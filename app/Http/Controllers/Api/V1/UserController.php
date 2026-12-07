@@ -41,6 +41,54 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
 use Throwable;
 
+use App\Services\User\UserService;
+use App\Services\Auth\AuthService;
+
+class UserController extends Controller
+{
+    public function __construct(
+        private readonly UserService $userService,
+        private readonly AuthService $authService
+    ) {}
+
+    public function index(): JsonResponse
+    {
+        return ApiResponse::success(
+            $this->userService->paginate(),
+            'Users fetched'
+        );
+    }
+
+    public function store(StoreUserRequest $request): JsonResponse
+    {
+        $user = $this->userService->create($request->validated());
+
+        return ApiResponse::success($user, 'User created', 201);
+    }
+
+    public function login(LoginUserRequest $request): JsonResponse
+    {
+        [$user, $token] = $this->authService->login(
+            $request->input('email'),
+            $request->input('password')
+        );
+
+        return ApiResponse::success([
+            'token_type' => 'Bearer',
+            'access_token' => $token,
+            'user' => $user,
+        ]);
+    }
+
+    public function logout(): JsonResponse
+    {
+        $token = (string) request()->bearerToken();
+
+        $this->authService->logout($token);
+
+        return ApiResponse::success(null, 'Logout successful');
+    }
+}
 class UserController extends Controller
 {
     

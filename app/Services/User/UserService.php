@@ -22,18 +22,49 @@
  * Contact: yvsoucom@gmail.com
  * GPL License: https://www.gnu.org/licenses/gpl-3.0.html
  */
+ 
+declare(strict_types=1);
 
-namespace App\Services;
-use App\Models\DomainPostId;
-use App\Models\DomainManager;
-use Illuminate\Support\Carbon;
-use App\Services\LocaleService;
-use App\Models\DomainPost;
+namespace App\Services\User;
+
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
+
 class UserService
 {
+    public function create(array $data): User
+    {
+        return User::create([
+            'name' => $data['name'] ?? '',
+            'email' => $data['email'],
+            'password' => Hash::make($data['password']),
+        ]);
+    }
 
- 
+    public function update(User $user, array $data): User
+    {
+        if (isset($data['password'])) {
+            $data['password'] = Hash::make($data['password']);
+        }
 
+        $user->fill($data);
+        $user->save();
 
+        return $user->fresh();
+    }
+
+    public function delete(User $user): void
+    {
+        $user->delete();
+    }
+
+    public function find(int $id): ?User
+    {
+        return User::find($id);
+    }
+
+    public function paginate(int $perPage = 20)
+    {
+        return User::query()->paginate($perPage);
+    }
 }
