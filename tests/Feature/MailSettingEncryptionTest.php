@@ -35,4 +35,24 @@ final class MailSettingEncryptionTest extends TestCase
 
         self::assertSame('test-smtp-secret', MailSetting::getSettings()['password']);
     }
+    #[Test]
+    public function unknown_mail_setting_keys_are_rejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        MailSetting::updateSettings(['arbitrary_key' => 'unexpected']);
+    }
+
+    #[Test]
+    public function administrator_settings_page_never_renders_the_saved_smtp_password(): void
+    {
+        MailSetting::updateSettings(['password' => 'sensitive-smtp-password']);
+        $admin = \App\Models\User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->get('/admin/setmail/edit')
+            ->assertOk()
+            ->assertDontSee('sensitive-smtp-password');
+    }
+
 }
