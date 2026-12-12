@@ -44,7 +44,7 @@ class CommentController extends Controller
     public function index(): JsonResponse
     {
         try {
-            $comments = DomainComment::query()->where('comment_approved', 1)->orderByDesc('comment_date')->paginate(20);
+            $comments = DomainComment::query()->where('comment_approved', 1)->orderByDesc('comment_date')->simplePaginate(20);
             $access = app(ApiPostAccessService::class);
             $comments->setCollection($comments->getCollection()->filter(function (DomainComment $comment) use ($access): bool {
                 $post = DomainPost::query()->find($comment->postid);
