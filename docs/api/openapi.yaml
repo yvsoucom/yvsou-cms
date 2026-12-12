@@ -1,0 +1,289 @@
+openapi: 3.1.0
+info:
+  title: YVSOU CMS REST API
+  version: 1.0.0
+  description: Versioned API for content, domains, permissions, files, messaging, search and token management.
+servers:
+  - url: https://yvsou.com/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      security: []
+      summary: Register an account
+      responses:
+        '201': { description: Account created }
+        '422': { description: Validation error }
+  /auth/login:
+    post:
+      security: []
+      summary: Authenticate and receive a bearer token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: Token issued }
+        '401': { description: Invalid credentials }
+  /auth/me:
+    get:
+      summary: Current authenticated user
+      responses:
+        '200': { description: Current user }
+        '401': { description: Unauthorized }
+  /auth/logout:
+    post:
+      summary: Revoke current bearer token
+      responses:
+        '200': { description: Token revoked }
+  /tokens:
+    get:
+      summary: List the current user's API tokens (never returns token plaintext)
+      responses:
+        '200': { description: Token metadata }
+    post:
+      summary: Create a scoped API token; plaintext is returned once
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scopes]
+              properties:
+                name: { type: string, maxLength: 100 }
+                scopes:
+                  type: array
+                  items: { type: string }
+                expires_in_days: { type: integer, minimum: 1, maximum: 365 }
+      responses:
+        '201': { description: Token created }
+        '422': { description: Invalid scope or request }
+  /tokens/{id}:
+    delete:
+      summary: Revoke one of the current user's tokens
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Token revoked }
+        '404': { description: Token not found }
+  /posts:
+    get:
+      security: []
+      summary: List published posts
+      responses:
+        '200': { description: Paginated published posts }
+    post:
+      summary: Create a post (posts.write)
+      responses:
+        '201': { description: Post created }
+  /posts/{id}:
+    get:
+      security: []
+      summary: Retrieve a published post
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Post }
+        '404': { description: Not found }
+    patch:
+      summary: Update an owned post (posts.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Post updated }
+    delete:
+      summary: Move an owned post to trash (posts.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Post trashed }
+  /comments:
+    get:
+      security: []
+      summary: List approved comments
+      responses:
+        '200': { description: Paginated approved comments }
+    post:
+      summary: Create a comment (comments.write)
+      responses:
+        '201': { description: Comment created }
+  /domains:
+    get:
+      security: []
+      summary: List public domains
+      responses:
+        '200': { description: Paginated public domains }
+    post:
+      summary: Create a domain (domains.write)
+      responses:
+        '201': { description: Domain created }
+  /domains/{domainId}/grants:
+    get:
+      summary: List user and group grants (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Domain grants }
+    post:
+      summary: Grant domain access to a user or group (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [type, user_id]
+                  properties:
+                    type: { const: user }
+                    user_id: { type: integer }
+                - type: object
+                  required: [type, group_id]
+                  properties:
+                    type: { const: group }
+                    group_id: { type: string }
+      responses:
+        '201': { description: Grant created }
+  /domains/{domainId}/grants/{type}/{grantId}:
+    delete:
+      summary: Remove a user or group grant (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+        - in: path
+          name: type
+          required: true
+          schema: { type: string, enum: [user, group] }
+        - in: path
+          name: grantId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Grant removed }
+  /files:
+    get:
+      summary: List current user's uploaded files (files.read)
+      responses:
+        '200': { description: Paginated file metadata }
+    post:
+      summary: Upload a private file up to 20 MiB (files.write)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201': { description: File uploaded }
+  /files/{id}:
+    get:
+      summary: Download an owned file (files.read)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: File stream }
+        '404': { description: File not found }
+    delete:
+      summary: Delete an owned file (files.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: File deleted }
+  /messages:
+    get:
+      summary: List direct messages sent or received by the current user (messages.read)
+      responses:
+        '200': { description: Paginated messages }
+    post:
+      summary: Send a direct user-to-user message (messages.write)
+      responses:
+        '201': { description: Message sent }
+  /messages/{id}:
+    get:
+      summary: Retrieve a direct message for a participant (messages.read)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Message }
+        '404': { description: Not found }
+    delete:
+      summary: Delete a message sent by the current user (messages.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Message deleted }
+  /messages/{id}/read:
+    patch:
+      summary: Mark a received message as read (messages.read)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Message marked read }
+  /search:
+    get:
+      security: []
+      summary: Search published post titles and content
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 200 }
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 50 }
+      responses:
+        '200': { description: Paginated search results }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
