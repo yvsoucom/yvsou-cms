@@ -30,6 +30,16 @@ class ExtendedApiRouteTest extends TestCase
             ['PATCH', '/api/v1/messages/1/read'],
             ['DELETE', '/api/v1/messages/1'],
             ['GET', '/api/v1/domains/group-1/grants'],
+            ['GET', '/api/v1/domains/group-1/membership'],
+            ['POST', '/api/v1/domains/group-1/membership'],
+            ['DELETE', '/api/v1/domains/group-1/membership'],
+            ['GET', '/api/v1/domains/group-1/members'],
+            ['GET', '/api/v1/domains/group-1/membership-requests'],
+            ['PATCH', '/api/v1/domains/group-1/membership-requests/2/approve'],
+            ['DELETE', '/api/v1/domains/group-1/members/2'],
+            ['GET', '/api/v1/notifications'],
+            ['GET', '/api/v1/notifications/unread-count'],
+            ['PATCH', '/api/v1/notifications/1/read'],
             ['POST', '/api/v1/domains/group-1/grants'],
             ['DELETE', '/api/v1/domains/group-1/grants/user/1'],
         ];
@@ -51,6 +61,9 @@ class ExtendedApiRouteTest extends TestCase
             ['POST', '/api/v1/messages', 'messages.write'],
             ['PATCH', '/api/v1/messages/1/read', 'messages.read'],
             ['POST', '/api/v1/domains/group-1/grants', 'domains.permissions'],
+            ['POST', '/api/v1/domains/group-1/membership', 'domains.members'],
+            ['GET', '/api/v1/domains/group-1/members', 'domains.members'],
+            ['GET', '/api/v1/notifications', 'messages.read'],
         ];
 
         foreach ($cases as [$method, $uri, $scope]) {
