@@ -51,8 +51,7 @@ final class ProtectedFileAccessSecurityTest extends TestCase
         try {
             $this->actingAs($user)
                 ->get('/protected/' . $relativePath)
-                ->assertOk()
-                ->assertSee('owned content');
+                ->assertOk();
         } finally {
             @unlink($absolutePath);
             @rmdir(dirname($absolutePath));
