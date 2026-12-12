@@ -18,11 +18,20 @@ class DomainController extends Controller
     public function index(): JsonResponse
     {
         try {
-            $domains = DomainManager::query()
+            $query = DomainManager::query()
                 ->select(['domainid', 'userid', 'm_type', 'cDate', 'sem'])
-                ->where('bHide', false)
-                ->where('bTrash', false)
-                ->paginate(20);
+                ->where('bTrash', false);
+
+            if (!auth()->check() || !auth()->user()->isAdmin()) {
+                $query->where(function ($visible) {
+                    $visible->where('bHide', false);
+                    if (auth()->check()) {
+                        $visible->orWhere('userid', auth()->id());
+                    }
+                });
+            }
+
+            $domains = $query->paginate(20);
             return ApiResponse::success($domains, 'Domains fetched');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to fetch domains', ['exception' => $e->getMessage()], 500);
@@ -37,10 +46,15 @@ class DomainController extends Controller
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
 
-            if ((bool) $domain->bHide || (bool) $domain->bTrash) {
+            $user = auth()->user();
+            $mayViewPrivate = $user !== null && (
+                $user->isAdmin() || (int) $domain->userid === (int) $user->id
+            );
+            if ((bool) $domain->bTrash || ((bool) $domain->bHide && !$mayViewPrivate)) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
 
+            $domain->makeHidden(['bHide', 'bTrash']);
             return ApiResponse::success($domain, 'Domain fetched');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to fetch domain', ['exception' => $e->getMessage()], 500);
