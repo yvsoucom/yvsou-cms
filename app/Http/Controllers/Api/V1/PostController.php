@@ -62,6 +62,7 @@ class PostController extends Controller
             $payload['updated_at'] = now();
 
             $post = DomainPost::query()->create($payload);
+            $post->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
 
             return ApiResponse::success($post, 'Post created', 201);
         } catch (Throwable $e) {
@@ -89,7 +90,10 @@ class PostController extends Controller
             $post->fill($payload);
             $post->save();
 
-            return ApiResponse::success($post->fresh(), 'Post updated');
+            $updatedPost = $post->fresh();
+            $updatedPost->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
+
+            return ApiResponse::success($updatedPost, 'Post updated');
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to update post', null, 500);
