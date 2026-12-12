@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\DomainController;
 use App\Http\Controllers\Api\V1\PostController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Middleware\ApiTokenMiddleware;
+use App\Http\Middleware\ApiRequestAuditMiddleware;
 use Illuminate\Support\Facades\Route;
 
 /*
