@@ -64,6 +64,17 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('/domains/{domainId}/grants/{type}/{grantId}', [DomainPermissionController::class, 'destroy'])
                 ->whereNumber('grantId');
         });
+        Route::middleware(['scope:domains.members'])->group(function (): void {
+            Route::get('/domains/{domainId}/membership', [DomainMembershipController::class, 'status']);
+            Route::post('/domains/{domainId}/membership', [DomainMembershipController::class, 'join']);
+            Route::delete('/domains/{domainId}/membership', [DomainMembershipController::class, 'leave']);
+            Route::get('/domains/{domainId}/members', [DomainMembershipController::class, 'members']);
+            Route::get('/domains/{domainId}/membership-requests', [DomainMembershipController::class, 'requests']);
+            Route::patch('/domains/{domainId}/membership-requests/{userId}/approve', [DomainMembershipController::class, 'approve'])
+                ->whereNumber('userId');
+            Route::delete('/domains/{domainId}/members/{userId}', [DomainMembershipController::class, 'remove'])
+                ->whereNumber('userId');
+        });
         Route::middleware(['scope:files.read'])->group(function (): void {
             Route::get('/files', [FileController::class, 'index']);
             Route::get('/files/{id}', [FileController::class, 'download'])->whereNumber('id');
@@ -73,6 +84,9 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('/files/{id}', [FileController::class, 'destroy'])->whereNumber('id');
         });
         Route::middleware(['scope:messages.read'])->group(function (): void {
+            Route::get('/notifications', [NotificationController::class, 'index']);
+            Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+            Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id');
             Route::get('/messages', [MessageController::class, 'index']);
             Route::get('/messages/{id}', [MessageController::class, 'show'])->whereNumber('id');
             Route::patch('/messages/{id}/read', [MessageController::class, 'markRead'])->whereNumber('id');
