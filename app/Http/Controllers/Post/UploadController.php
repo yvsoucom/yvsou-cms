@@ -69,11 +69,11 @@ class UploadController extends Controller
             //return response()->json(['success' => true, 'url' => Storage::url($path)]);
              return response()->json(['success' => true, 'url' => $url]);
         } catch (\Exception $e) {
-            \Log::error('File upload error: ' . $e->getMessage());
+            report($e);
+
             return response()->json([
                 'success' => false,
                 'error' => 'Server error during upload.',
-                'message' => $e->getMessage()
             ], 500);
         }
 
