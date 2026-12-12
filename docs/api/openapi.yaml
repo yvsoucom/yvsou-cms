@@ -127,6 +127,45 @@ paths:
       summary: Create a comment (comments.write)
       responses:
         '201': { description: Comment created }
+  /comments/{id}:
+    get:
+      security: []
+      summary: Retrieve an approved comment on a publicly readable post
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Comment }
+        '404': { description: Not found or not visible }
+    put:
+      summary: Replace editable fields of an owned comment (comments.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Comment updated }
+    patch:
+      summary: Partially update an owned comment (comments.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Comment updated }
+    delete:
+      summary: Delete an owned comment (comments.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Comment deleted }
   /domains:
     get:
       security: []
@@ -137,6 +176,45 @@ paths:
       summary: Create a domain (domains.write)
       responses:
         '201': { description: Domain created }
+  /domains/{id}:
+    get:
+      security: []
+      summary: Retrieve a public domain or an owner's private domain
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Domain }
+        '404': { description: Not found or not visible }
+    put:
+      summary: Update an owned domain (domains.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Domain updated }
+    patch:
+      summary: Partially update an owned domain (domains.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Domain updated }
+    delete:
+      summary: Move an owned domain to trash (domains.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Domain moved to trash }
   /domains/{domainId}/grants:
     get:
       summary: List user and group grants (domains.permissions)
@@ -228,6 +306,53 @@ paths:
           schema: { type: integer }
       responses:
         '200': { description: File deleted }
+  /users:
+    get:
+      summary: List users (users.read; administrator only)
+      responses:
+        '200': { description: Paginated users }
+    post:
+      summary: Create a user (users.write; administrator only)
+      responses:
+        '201': { description: User created }
+  /users/{id}:
+    get:
+      summary: Retrieve own profile or any user as administrator (users.read)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: User profile }
+        '404': { description: User not found }
+    put:
+      summary: Update own profile or any user as administrator (users.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: User updated }
+    patch:
+      summary: Partially update a user (users.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: User updated }
+    delete:
+      summary: Delete a user (users.write; administrator only)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: User deleted }
   /messages:
     get:
       summary: List direct messages sent or received by the current user (messages.read)
