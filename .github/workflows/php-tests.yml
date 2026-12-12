@@ -28,8 +28,12 @@ jobs:
           php-version: '8.4'
           extensions: bcmath, ctype, curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_sqlite, sqlite3, tokenizer, xml, zip
           coverage: none
+      - name: Validate Composer configuration
+        run: composer validate --no-check-publish
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Check PHP syntax
+        run: find app routes tests database/migrations -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Prepare test environment
         run: |
           printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://localhost\nDB_CONNECTION=sqlite\nDB_DATABASE=:memory:\nCACHE_STORE=array\nSESSION_DRIVER=array\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\n' > .env
@@ -37,4 +41,4 @@ jobs:
       - name: Verify API route registration
         run: php artisan route:list --path=api/v1
       - name: Run API test suite
-        run: php artisan test tests/Unit/Api
+        run: php artisan test tests/Unit/Api tests/Feature/Api
