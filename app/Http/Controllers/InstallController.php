@@ -33,6 +33,7 @@ use Illuminate\Http\Request;
 use Dotenv\Dotenv;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Symfony\Component\Process\Process;
 
 
@@ -479,6 +480,13 @@ class InstallController extends Controller
 
     public function done()
     {
+        abort_unless(
+            Schema::hasTable('users')
+                && \\App\\Models\\User::query()->where('role', 'admin')->exists(),
+            403,
+            'An administrator account must exist before installation can be completed.'
+        );
+
         File::put(storage_path('installed.lock'), now());
 
         return view('install.done');
