@@ -14,7 +14,8 @@ use Illuminate\Http\Request;
 class ApiTokenController extends Controller
 {
     private const ALLOWED_SCOPES = [
-        // tokens.manage is reserved for login-issued primary credentials.\n        'users.read', 'users.write',
+        // tokens.manage is reserved for login-issued primary credentials.
+        'users.read', 'users.write',
         'posts.read', 'posts.write',
         'comments.read', 'comments.write',
         'domains.read', 'domains.write', 'domains.permissions', 'domains.members',
