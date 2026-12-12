@@ -28,12 +28,25 @@ use Illuminate\Support\Facades\Crypt;
 
 class MailSetting extends Model
 {
+    private const ALLOWED_KEYS = [
+        'host',
+        'port',
+        'encryption',
+        'username',
+        'password',
+        'from_address',
+        'from_name',
+    ];
+
     protected $fillable = ['key', 'value'];
     public $timestamps = true;
 
     public static function getSettings(): array
     {
-        $settings = self::pluck('value', 'key')->toArray();
+        $settings = self::query()
+            ->whereIn('key', self::ALLOWED_KEYS)
+            ->pluck('value', 'key')
+            ->toArray();
 
         if (isset($settings['password']) && is_string($settings['password']) && $settings['password'] !== '') {
             try {
@@ -55,6 +68,10 @@ class MailSetting extends Model
     public static function updateSettings(array $data): void
     {
         foreach ($data as $key => $value) {
+            if (!in_array($key, self::ALLOWED_KEYS, true)) {
+                throw new \\InvalidArgumentException('Unsupported mail setting key.');
+            }
+
             if ($key === 'password') {
                 if ($value === null || $value === '') {
                     continue;
