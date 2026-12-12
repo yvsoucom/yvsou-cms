@@ -26,9 +26,6 @@ final class WebSocketSupervisor
 
         $base = base_path('ws');
         $confPath = storage_path("ws-{$driver}.conf");
-        $host = (string) config('websocket.host', '127.0.0.1');
-        $port = (int) config('websocket.port', 8080);
-
         $template = $driver === 'swoole'
             ? "[program:yvsou-ws]\ncommand=" . PHP_BINARY . " {$base}/swoole-server.php --daemon\ndirectory=" . base_path() . "\nautostart=true\nautorestart=true\nuser=www-data\nredirect_stderr=true\nstdout_logfile=" . storage_path('logs/websocket.log') . "\n"
             : "[program:yvsou-ws]\ncommand=" . PHP_BINARY . " {$base}/workerman-server.php start -d\ndirectory=" . base_path() . "\nautostart=true\nautorestart=true\nuser=www-data\nredirect_stderr=true\nstdout_logfile=" . storage_path('logs/websocket.log') . "\n";
