@@ -59,14 +59,23 @@ class PluginController extends Controller
 
     public function switch(Request $request)
     {
-        $theme = $request->input('theme');
-        // Save to config file or database
-        file_put_contents(
-            config_path('theme.php'),
-            "<?php return ['active' => '{$theme}'];"
-        );
-        \Artisan::call('config:clear');
-        \Artisan::call('view:clear');
+        $payload = $request->validate([
+            'theme' => ['required', 'string', 'regex:/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D'],
+        ]);
+        $theme = $payload['theme'];
+        $themePath = base_path("plugins/{$theme}");
+
+        abort_unless(File::isDirectory($themePath), 404);
+        abort_unless(file_exists($themePath . '/enabled.flag'), 403);
+
+        $metadata = json_decode((string) @file_get_contents($themePath . '/plugin.json'), true);
+        abort_unless(is_array($metadata) && ($metadata['type'] ?? null) === 'theme', 422);
+
+        // Serialize the validated value as PHP data; never interpolate request input into code.
+        $config = "<?php\nreturn " . var_export(['active' => $theme], true) . ";\n";
+        file_put_contents(config_path('theme.php'), $config, LOCK_EX);
+        Artisan::call('config:clear');
+        Artisan::call('view:clear');
 
         return redirect()->route('admin.plugins.index')
             ->with('success', 'Theme switched to ' . $theme);
@@ -134,7 +143,7 @@ class PluginController extends Controller
                 return back()->withErrors(['plugin_zip' => 'The archive contains an invalid entry name.']);
             }
 
-            $normalized = str_replace('\\\\', '/', $entryName);
+            $normalized = str_replace('\\', '/', $entryName);
             $trimmed = rtrim($normalized, '/');
             $segments = explode('/', $trimmed);
             if (
@@ -169,15 +178,18 @@ class PluginController extends Controller
                 if ($segments[0] !== $rootName) {
                     $hasRootFiles = true;
                 }
+            } elseif (str_ends_with($normalized, '/')) {
+                $rootName ??= $segments[0];
+                if ($segments[0] !== $rootName) {
+                    $hasRootFiles = true;
+                }
             } else {
                 $hasRootFiles = true;
             }
             $entries[] = $normalized;
         }
 
-        $firstEntry = $entries[0] ?? '';
-        $hasSingleRoot = !$hasRootFiles && $rootName !== null
-            && str_ends_with($firstEntry, '/');
+        $hasSingleRoot = !$hasRootFiles && $rootName !== null;
 
         $pluginName = $hasSingleRoot
             ? $rootName
