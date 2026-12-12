@@ -18,7 +18,10 @@ class DomainController extends Controller
     public function index(): JsonResponse
     {
         try {
-            $domains = DomainManager::query()->paginate(20);
+            $domains = DomainManager::query()
+                ->where('bHide', false)
+                ->where('bTrash', false)
+                ->paginate(20);
             return ApiResponse::success($domains, 'Domains fetched');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to fetch domains', ['exception' => $e->getMessage()], 500);
@@ -30,6 +33,10 @@ class DomainController extends Controller
         try {
             $domain = DomainManager::query()->find($id);
             if ($domain === null) {
+                return ApiResponse::error('Domain not found', ['id' => $id], 404);
+            }
+
+            if ((bool) $domain->bHide || (bool) $domain->bTrash) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
 
