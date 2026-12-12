@@ -65,6 +65,21 @@ class ApiRequestAuditMiddlewareTest extends TestCase
         $this->assertSame($response->headers->get('X-Request-Id'), $log->request_id);
     }
 
+    public function test_http_exception_status_is_preserved_in_audit_log(): void
+    {
+        $request = Request::create('/api/v1/private-resource', 'GET');
+
+        try {
+            (new ApiRequestAuditMiddleware())->handle(
+                $request,
+                fn () => throw new \\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException(),
+            );
+            $this->fail('Expected not-found exception was not rethrown');
+        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException) {
+            $this->assertSame(404, (int) DB::table('api_request_logs')->value('status_code'));
+        }
+    }
+
     public function test_unhandled_exception_is_audited_before_being_rethrown(): void
     {
         $request = Request::create('/api/v1/posts', 'POST');
