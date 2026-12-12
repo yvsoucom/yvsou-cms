@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\ApiTokenController;
+use App\Http\Controllers\Api\V1\ApiUsageController;
 use App\Http\Controllers\Api\V1\CommentController;
 use App\Http\Controllers\Api\V1\DomainMembershipController;
 use App\Http\Controllers\Api\V1\DomainPermissionController;
@@ -57,6 +58,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
             Route::get('/tokens', [ApiTokenController::class, 'index']);
             Route::post('/tokens', [ApiTokenController::class, 'store']);
             Route::delete('/tokens/{id}', [ApiTokenController::class, 'destroy'])->whereNumber('id');
+            Route::get('/admin/api-usage', [ApiUsageController::class, 'index']);
         });
 
         Route::middleware(['scope:posts.write'])->group(function (): void {
