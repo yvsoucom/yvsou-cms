@@ -45,11 +45,11 @@ paths:
         '200': { description: Token revoked }
   /tokens:
     get:
-      summary: List the current user's API tokens (never returns token plaintext)
+      summary: List the current user's API tokens (tokens.manage; never returns token plaintext)
       responses:
         '200': { description: Token metadata }
     post:
-      summary: Create a scoped API token; plaintext is returned once
+      summary: Create a scoped API token (tokens.manage); plaintext is returned once
       requestBody:
         required: true
         content:
@@ -68,7 +68,7 @@ paths:
         '422': { description: Invalid scope or request }
   /tokens/{id}:
     delete:
-      summary: Revoke one of the current user's tokens
+      summary: Revoke one of the current user's tokens (tokens.manage)
       parameters:
         - in: path
           name: id
