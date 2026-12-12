@@ -51,10 +51,12 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/auth/me', [UserController::class, 'me']);
         Route::post('/auth/logout', [UserController::class, 'logout']);
 
-        // Tokens are managed by their owner; plaintext is returned only once on creation.
-        Route::get('/tokens', [ApiTokenController::class, 'index']);
-        Route::post('/tokens', [ApiTokenController::class, 'store']);
-        Route::delete('/tokens/{id}', [ApiTokenController::class, 'destroy'])->whereNumber('id');
+        // Only primary token-management credentials may mint or revoke scoped tokens.
+        Route::middleware(['scope:tokens.manage'])->group(function (): void {
+            Route::get('/tokens', [ApiTokenController::class, 'index']);
+            Route::post('/tokens', [ApiTokenController::class, 'store']);
+            Route::delete('/tokens/{id}', [ApiTokenController::class, 'destroy'])->whereNumber('id');
+        });
 
         Route::middleware(['scope:posts.write'])->group(function (): void {
             Route::apiResource('posts', PostController::class)->except(['index', 'show']);
