@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Api;
 
-use App\Http\Controllers\Api\Middleware\ApiTokenMiddleware;
-use App\Http\Controllers\Api\Requests\LoginUserRequest;
-use App\Http\Controllers\Api\Requests\StoreUserRequest;
-use App\Http\Controllers\Api\Requests\UpdateUserRequest;
-use App\Http\Controllers\Api\UserController;
+use App\Http\Middleware\ApiTokenMiddleware;
+use App\Http\Requests\Api\V1\LoginUserRequest;
+use App\Http\Requests\Api\V1\StoreUserRequest;
+use App\Http\Requests\Api\V1\UpdateUserRequest;
+use App\Http\Controllers\Api\V1\UserController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
@@ -22,7 +22,6 @@ class UserApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        require base_path('routes/api.php');
 
         $this->controller = app(UserController::class);
     }
@@ -76,11 +75,11 @@ class UserApiTest extends TestCase
     {
         $indexRoute = $this->resolveRoute('GET', '/api/v1/users');
         $showRoute = $this->resolveRoute('GET', '/api/v1/users/1');
-        $registerRoute = $this->resolveRoute('POST', '/api/v1/users/register');
-        $loginRoute = $this->resolveRoute('POST', '/api/v1/users/login');
+        $registerRoute = $this->resolveRoute('POST', '/api/v1/auth/register');
+        $loginRoute = $this->resolveRoute('POST', '/api/v1/auth/login');
 
-        $this->assertNotContains(ApiTokenMiddleware::class, $indexRoute->gatherMiddleware());
-        $this->assertNotContains(ApiTokenMiddleware::class, $showRoute->gatherMiddleware());
+        $this->assertContains(ApiTokenMiddleware::class, $indexRoute->gatherMiddleware());
+        $this->assertContains(ApiTokenMiddleware::class, $showRoute->gatherMiddleware());
         $this->assertNotContains(ApiTokenMiddleware::class, $registerRoute->gatherMiddleware());
         $this->assertNotContains(ApiTokenMiddleware::class, $loginRoute->gatherMiddleware());
     }
@@ -90,8 +89,8 @@ class UserApiTest extends TestCase
         $storeRoute = $this->resolveRoute('POST', '/api/v1/users');
         $updateRoute = $this->resolveRoute('PATCH', '/api/v1/users/1');
         $destroyRoute = $this->resolveRoute('DELETE', '/api/v1/users/1');
-        $logoutRoute = $this->resolveRoute('POST', '/api/v1/users/logout');
-        $meRoute = $this->resolveRoute('GET', '/api/v1/users/me');
+        $logoutRoute = $this->resolveRoute('POST', '/api/v1/auth/logout');
+        $meRoute = $this->resolveRoute('GET', '/api/v1/auth/me');
 
         $this->assertContains(ApiTokenMiddleware::class, $storeRoute->gatherMiddleware());
         $this->assertContains(ApiTokenMiddleware::class, $updateRoute->gatherMiddleware());
