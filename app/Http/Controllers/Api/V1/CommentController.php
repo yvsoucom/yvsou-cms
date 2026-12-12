@@ -67,7 +67,7 @@ class CommentController extends Controller
     {
         try {
             $payload = $request->validated();
-            $payload['userid'] = $payload['userid'] ?? (auth()->id() ?? 0);
+            $payload['userid'] = (int) auth()->id();
             $payload['comment_date'] = now();
             $payload['comment_ip'] = request()->ip() ?? '0.0.0.0';
 
@@ -84,6 +84,10 @@ class CommentController extends Controller
             $comment = DomainComment::query()->find($id);
             if ($comment === null) {
                 return ApiResponse::error('Comment not found', ['id' => $id], 404);
+            }
+
+            if (!$this->canManage($comment)) {
+                return ApiResponse::error('Forbidden', null, 403);
             }
 
             $comment->fill($request->validated());
@@ -103,10 +107,22 @@ class CommentController extends Controller
                 return ApiResponse::error('Comment not found', ['id' => $id], 404);
             }
 
+            if (!$this->canManage($comment)) {
+                return ApiResponse::error('Forbidden', null, 403);
+            }
+
             $comment->delete();
             return ApiResponse::success(['id' => $id], 'Comment deleted');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to delete comment', ['exception' => $e->getMessage()], 500);
         }
+    }
+    private function canManage(DomainComment $comment): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null && (
+            $user->isAdmin() || (int) $comment->userid === (int) $user->id
+        );
     }
 }
