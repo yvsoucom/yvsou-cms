@@ -38,7 +38,7 @@ return [
     /*
     | WebSocket host and port
     */
-    'host' => env('WEBSOCKET_HOST', '0.0.0.0'),
+    'host' => env('WEBSOCKET_HOST', '127.0.0.1'),
     'port' => env('WEBSOCKET_PORT', 8080),
 
     /*
@@ -60,7 +60,7 @@ return [
 
     'swoole' => [
         'ssl' => env('SWOOLE_SSL', false),
-        'host' => env('SWOOLE_HOST', '0.0.0.0'),
+        'host' => env('SWOOLE_HOST', '127.0.0.1'),
         'port' => env('SWOOLE_PORT', 9502),
         'worker_num' => env('SWOOLE_WORKER_NUM', 4),
         'task_worker_num' => env('SWOOLE_TASK_WORKER_NUM', 4),
