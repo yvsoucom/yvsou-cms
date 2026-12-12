@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Services;
+namespace Tests\Unit\Services;
 
-use App\\Services\\AutoUpdaterService;
-use PHPUnit\\Framework\\Attributes\\Test;
+use App\Services\AutoUpdaterService;
+use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
-use Tests\\TestCase;
+use Tests\TestCase;
 use ZipArchive;
 
 final class AutoUpdaterArchiveSafetyTest extends TestCase
@@ -30,14 +30,14 @@ final class AutoUpdaterArchiveSafetyTest extends TestCase
 
         try {
             $service = app(AutoUpdaterService::class);
-            $method = new \\ReflectionMethod($service, 'extractZipSafely');
+            $method = new \ReflectionMethod($service, 'extractZipSafely');
 
             try {
                 $method->invoke($service, $source, $destination);
                 self::fail('Unsafe ZIP entry should have been rejected.');
-            } catch (\\ReflectionException $exception) {
+            } catch (\ReflectionException $exception) {
                 throw $exception;
-            } catch (\\Throwable $exception) {
+            } catch (\Throwable $exception) {
                 self::assertInstanceOf(RuntimeException::class, $exception->getPrevious() ?? $exception);
             }
 
@@ -67,7 +67,7 @@ final class AutoUpdaterArchiveSafetyTest extends TestCase
 
         try {
             $service = app(AutoUpdaterService::class);
-            $method = new \\ReflectionMethod($service, 'extractZipSafely');
+            $method = new \ReflectionMethod($service, 'extractZipSafely');
             $method->invoke($service, $source, $destination);
 
             self::assertFileExists($destination . '/release/README.md');
