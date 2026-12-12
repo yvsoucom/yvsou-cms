@@ -55,7 +55,9 @@ class ExtendedApiRouteTest extends TestCase
     public function test_extended_write_routes_require_bearer_authentication_and_scopes(): void
     {
         $cases = [
-            ['POST', '/api/v1/tokens', null],
+            ['GET', '/api/v1/tokens', 'tokens.manage'],
+            ['POST', '/api/v1/tokens', 'tokens.manage'],
+            ['DELETE', '/api/v1/tokens/1', 'tokens.manage'],
             ['POST', '/api/v1/files', 'files.write'],
             ['DELETE', '/api/v1/files/1', 'files.write'],
             ['POST', '/api/v1/messages', 'messages.write'],
