@@ -29,7 +29,7 @@ class SearchController extends Controller
                     ->orWhere('post_content', 'like', '%' . $term . '%');
             })
             ->orderByDesc('post_date')
-            ->paginate((int) ($payload['per_page'] ?? 20));
+            ->simplePaginate((int) ($payload['per_page'] ?? 20));
         $posts->setCollection($posts->getCollection()->filter(
             fn (DomainPost $post): bool => app(ApiPostAccessService::class)->canRead($post)
         )->values());
