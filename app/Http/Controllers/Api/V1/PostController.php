@@ -43,8 +43,8 @@ class PostController extends Controller
     {
         try {
             $payload = $request->validated();
-            $payload['post_author'] = $payload['post_author'] ?? (auth()->id() ?? 0);
-            $payload['revised_author'] = $payload['revised_author'] ?? (auth()->id() ?? 0);
+            $payload['post_author'] = (int) auth()->id();
+            $payload['revised_author'] = (int) auth()->id();
             $payload['post_date'] = now();
             $payload['updated_at'] = now();
 
@@ -64,7 +64,13 @@ class PostController extends Controller
                 return ApiResponse::error('Post not found', ['id' => $id], 404);
             }
 
+            if (!$this->canManage($post)) {
+                return ApiResponse::error('Forbidden', null, 403);
+            }
+
             $payload = $request->validated();
+            unset($payload['post_author']);
+            $payload['revised_author'] = (int) auth()->id();
             $payload['updated_at'] = now();
             $post->fill($payload);
             $post->save();
@@ -83,10 +89,24 @@ class PostController extends Controller
                 return ApiResponse::error('Post not found', ['id' => $id], 404);
             }
 
+            if (!$this->canManage($post)) {
+                return ApiResponse::error('Forbidden', null, 403);
+            }
+
             $post->delete();
             return ApiResponse::success(['id' => $id], 'Post deleted');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to delete post', ['exception' => $e->getMessage()], 500);
         }
+    }
+    private function canManage(DomainPost $post): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null && (
+            $user->isAdmin()
+            || (int) $post->post_author === (int) $user->id
+            || (int) $post->revised_author === (int) $user->id
+        );
     }
 }
