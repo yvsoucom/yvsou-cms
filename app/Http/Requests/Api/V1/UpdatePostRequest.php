@@ -42,8 +42,8 @@ class UpdatePostRequest extends FormRequest
     {
         return [
             'post_title' => ['sometimes', 'string', 'max:255'],
-            'post_content' => ['sometimes', 'string'],
-            'post_status' => ['sometimes', 'integer'],
+            'post_content' => ['sometimes', 'string', 'max:1000000'],
+            'post_status' => ['sometimes', 'integer', 'in:0,1,2'],
             'rights' => ['sometimes', 'string'],
             'comment_rights' => ['sometimes', 'string'],
             'canzip' => ['sometimes', 'boolean'],
