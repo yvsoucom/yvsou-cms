@@ -42,7 +42,7 @@ class StoreCommentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'postid' => ['required', 'integer'],
+            'postid' => ['required', 'integer', 'exists:domain_posts,id'],
             'comment_content' => ['required', 'string'],
             'userid' => ['nullable', 'integer'],
             'comment_parent' => ['nullable', 'integer'],
