@@ -43,6 +43,11 @@ class CommentController extends Controller
     {
         try {
             $comments = DomainComment::query()->where('comment_approved', 1)->orderByDesc('comment_date')->paginate(20);
+            $access = app(ApiPostAccessService::class);
+            $comments->setCollection($comments->getCollection()->filter(function (DomainComment $comment) use ($access): bool {
+                $post = DomainPost::query()->find($comment->postid);
+                return $post !== null && $access->canRead($post);
+            })->values());
             return ApiResponse::success($comments, 'Comments fetched');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to fetch comments', ['exception' => $e->getMessage()], 500);
@@ -57,6 +62,11 @@ class CommentController extends Controller
                 return ApiResponse::error('Comment not found', ['id' => $id], 404);
             }
 
+            $post = DomainPost::query()->find($comment->postid);
+            if (!$post || !app(ApiPostAccessService::class)->canRead($post)) {
+                return ApiResponse::error('Comment not found', null, 404);
+            }
+
             return ApiResponse::success($comment, 'Comment fetched');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to fetch comment', ['exception' => $e->getMessage()], 500);
@@ -67,6 +77,10 @@ class CommentController extends Controller
     {
         try {
             $payload = $request->validated();
+            $post = DomainPost::query()->find($payload['postid']);
+            if (!$post || !app(ApiPostAccessService::class)->canComment($post)) {
+                return ApiResponse::error('You do not have permission to comment on this post', null, 403);
+            }
             $payload['userid'] = (int) auth()->id();
             unset($payload['comment_approved']);
             $payload['comment_date'] = now();
