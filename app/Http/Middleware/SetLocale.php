@@ -32,16 +32,23 @@ class SetLocale
 {
     public function handle($request, Closure $next)
     {
-        // Load default locale from APP_LOCALE in .env or fallback to 'en'
-        $defaultLocale = env('APP_LOCALE', 'en');
+        // Resolve locale only from the configured allowlist before it reaches file paths or views.
         $supportedLocales = config('yvsou_config.LANGUAGESET', ['en', 'zh', 'ja', 'fr']);
+        if (!is_array($supportedLocales) || $supportedLocales === []) {
+            $supportedLocales = ['en'];
+        }
+
+        $defaultLocale = (string) env('APP_LOCALE', 'en');
+        if (!in_array($defaultLocale, $supportedLocales, true)) {
+            $defaultLocale = in_array('en', $supportedLocales, true) ? 'en' : $supportedLocales[0];
+        }
 
         // Priority: session -> cookie -> .env (APP_LOCALE)
         $locale = session('locale')
             ?? ($_COOKIE['locale'] ?? null)
             ?? $defaultLocale;
 
-        if (!in_array($locale, $supportedLocales)) {
+        if (!is_string($locale) || !in_array($locale, $supportedLocales, true)) {
             $locale = $defaultLocale;
         }
 
