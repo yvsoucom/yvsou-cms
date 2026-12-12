@@ -52,12 +52,12 @@ yvsou-cms uses **dual licensing** to support both open-source and commercial use
 
  ## Legal and Contribution Info
 
-- 📜 [License (GPLv3)](./LICENSE.txt) — Open source terms under GPLv3  
+- 📜 [License (GPL-3.0-or-later)](./LICENSE) — Open-source terms under GPL-3.0-or-later  
 - 💼 [Commercial License](./COMMERCIAL-LICENSE.md) — Terms for commercial usage and premium features  
 - 🤝 [Contributing Guide](./CONTRIBUTING.md) — How to contribute and contributor rights  
 
 
- Dual License Rights Overview: GPLv3 vs Commercial
+ Dual License Rights Overview: GPL-3.0-or-later vs Commercial
 +---------------------+-------------------------+-----------------------------+
 |                     | 👩‍💻 Contributor (GPLv3)  | 💼 Commercial User           |
 +---------------------+-------------------------+-----------------------------+
