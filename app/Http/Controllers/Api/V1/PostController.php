@@ -19,6 +19,9 @@ class PostController extends Controller
     {
         try {
             $posts = DomainPost::query()->select(['id', 'post_title', 'post_content', 'post_date', 'updated_at', 'post_status'])->where('post_status', 0)->orderByDesc('post_date')->paginate(20);
+            $posts->setCollection($posts->getCollection()->filter(
+                fn (DomainPost $post): bool => app(ApiPostAccessService::class)->canRead($post)
+            )->values());
             return ApiResponse::success($posts, 'Posts fetched');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to fetch posts', ['exception' => $e->getMessage()], 500);
@@ -33,9 +36,10 @@ class PostController extends Controller
                 return ApiResponse::error('Post not found', ['id' => $id], 404);
             }
 
-            if ((int) $post->post_status !== 0 && !$this->canManage($post)) {
+            if (!app(ApiPostAccessService::class)->canRead($post)) {
                 return ApiResponse::error('Post not found', null, 404);
             }
+            $post->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
 
             return ApiResponse::success($post, 'Post fetched');
         } catch (Throwable $e) {
