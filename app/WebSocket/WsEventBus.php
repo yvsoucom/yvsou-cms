@@ -1,69 +1,45 @@
 <?php
 /**
-* SPDX-FileCopyrightText: (c) 2025  Hangzhou Domain Zones Technology Co., Ltd.
-* SPDX-FileContributor: Lican Huang
-* @created 2026-01-07
-*
-* SPDX-License-Identifier: GPL-3.0-or-later
-* License: Dual Licensed – GPLv3 or Commercial
-*
-* This program is free software: you can redistribute it and/or modify
-* it under the terms of the GNU General Public License as published by
-* the Free Software Foundation, either version 3 of the License, or
-* (at your option) any later version.
-*
-* This program is distributed in the hope that it will be useful,
-* but WITHOUT ANY WARRANTY; without even the implied warranty of
-* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-* GNU General Public License for more details.
-*
-* As an alternative to GPLv3, commercial licensing is available for organizations
-* or individuals requiring proprietary usage, private modifications, or support.
-*
-* Contact: yvsoucom@gmail.com
-* GPL License: https://www.gnu.org/licenses/gpl-3.0.html
-*/
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
 
 namespace App\WebSocket;
 
-class WsEventBus
+final class WsEventBus
 {
-    /**
-     * Array of registered listeners
-     * Format: ['event.name' => [callable1, callable2, ...]]
-     */
+    /** @var array<string, list<callable>> */
     protected static array $listeners = [];
 
-    /**
-     * Register a listener for an event
-     *
-     * @param string   $event
-     * @param callable $callback function(...$args)
-     */
     public static function on(string $event, callable $callback): void
     {
-        if (!isset(self::$listeners[$event])) {
-            self::$listeners[$event] = [];
+        if ($event === '' || strlen($event) > 128) {
+            throw new \InvalidArgumentException('Event names must contain between 1 and 128 characters.');
         }
+
+        self::$listeners[$event] ??= [];
         self::$listeners[$event][] = $callback;
     }
 
-    /**
-     * Dispatch an event
-     *
-     * @param string $event
-     * @param mixed ...$args
-     */
-    public static function dispatch(string $event, ...$args): void
+    public static function dispatch(string $event, mixed ...$args): bool
     {
-        if (!isset(self::$listeners[$event])) return;
+        if (!isset(self::$listeners[$event])) {
+            return false;
+        }
 
+        $dispatched = false;
         foreach (self::$listeners[$event] as $listener) {
             try {
                 $listener(...$args);
-            } catch (\Throwable $e) {
-                error_log("WsEventBus listener error for event '{$event}': " . $e->getMessage());
+                $dispatched = true;
+            } catch (\Throwable $exception) {
+                error_log("WsEventBus listener error for event '{$event}': " . get_class($exception));
             }
         }
+
+        return $dispatched;
     }
 }
