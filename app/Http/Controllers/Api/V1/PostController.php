@@ -18,7 +18,7 @@ class PostController extends Controller
     public function index(): JsonResponse
     {
         try {
-            $posts = DomainPost::query()->where('post_status', 0)->orderByDesc('post_date')->paginate(20);
+            $posts = DomainPost::query()->select(['id', 'post_title', 'post_content', 'post_date', 'updated_at', 'post_status'])->where('post_status', 0)->orderByDesc('post_date')->paginate(20);
             return ApiResponse::success($posts, 'Posts fetched');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to fetch posts', ['exception' => $e->getMessage()], 500);
@@ -28,7 +28,7 @@ class PostController extends Controller
     public function show(int $id): JsonResponse
     {
         try {
-            $post = DomainPost::query()->find($id);
+            $post = DomainPost::query()->select(['id', 'post_title', 'post_content', 'post_date', 'updated_at', 'post_status', 'post_author', 'revised_author'])->find($id);
             if ($post === null) {
                 return ApiResponse::error('Post not found', ['id' => $id], 404);
             }
@@ -102,8 +102,10 @@ class PostController extends Controller
                 return ApiResponse::error('Forbidden', null, 403);
             }
 
-            $post->delete();
-            return ApiResponse::success(['id' => $id], 'Post deleted');
+            $post->post_status = 2;
+            $post->updated_at = now();
+            $post->save();
+            return ApiResponse::success(['id' => $id], 'Post moved to trash');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to delete post', ['exception' => $e->getMessage()], 500);
         }
