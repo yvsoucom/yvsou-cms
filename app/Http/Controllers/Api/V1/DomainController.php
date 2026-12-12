@@ -44,7 +44,8 @@ class DomainController extends Controller
             $domains = $query->paginate(20);
             return ApiResponse::success($domains, 'Domains fetched');
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to fetch domains', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to fetch domains', null, 500);
         }
     }
 
@@ -74,7 +75,8 @@ class DomainController extends Controller
             $domain->makeHidden(['bHide', 'bTrash']);
             return ApiResponse::success($domain, 'Domain fetched');
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to fetch domain', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to fetch domain', null, 500);
         }
     }
 
@@ -90,7 +92,8 @@ class DomainController extends Controller
             $domain = DomainManager::query()->create($payload);
             return ApiResponse::success($domain, 'Domain created', 201);
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to create domain', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to create domain', null, 500);
         }
     }
 
@@ -111,7 +114,8 @@ class DomainController extends Controller
 
             return ApiResponse::success($domain->fresh(), 'Domain updated');
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to update domain', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to update domain', null, 500);
         }
     }
 
@@ -131,7 +135,8 @@ class DomainController extends Controller
             $domain->save();
             return ApiResponse::success(['id' => $id], 'Domain moved to trash');
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to delete domain', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to delete domain', null, 500);
         }
     }
     private function canManage(DomainManager $domain): bool
