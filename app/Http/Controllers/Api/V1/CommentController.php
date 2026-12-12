@@ -42,7 +42,7 @@ class CommentController extends Controller
     public function index(): JsonResponse
     {
         try {
-            $comments = DomainComment::query()->paginate(20);
+            $comments = DomainComment::query()->where('comment_approved', 1)->orderByDesc('comment_date')->paginate(20);
             return ApiResponse::success($comments, 'Comments fetched');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to fetch comments', ['exception' => $e->getMessage()], 500);
@@ -52,7 +52,7 @@ class CommentController extends Controller
     public function show(int $id): JsonResponse
     {
         try {
-            $comment = DomainComment::query()->find($id);
+            $comment = DomainComment::query()->where('comment_approved', 1)->find($id);
             if ($comment === null) {
                 return ApiResponse::error('Comment not found', ['id' => $id], 404);
             }
@@ -68,6 +68,7 @@ class CommentController extends Controller
         try {
             $payload = $request->validated();
             $payload['userid'] = (int) auth()->id();
+            unset($payload['comment_approved']);
             $payload['comment_date'] = now();
             $payload['comment_ip'] = request()->ip() ?? '0.0.0.0';
 
