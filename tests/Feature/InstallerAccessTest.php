@@ -58,4 +58,24 @@ final class InstallerAccessTest extends TestCase
         self::assertFileDoesNotExist(storage_path('installed.lock'));
     }
 
+    #[Test]
+    public function installer_rejects_database_path_traversal_and_environment_line_injection(): void
+    {
+        @unlink(storage_path('installed.lock'));
+
+        $payload = [
+            'app_name' => "YVSOU\nAPP_DEBUG=true",
+            'app_url' => 'https://example.com',
+            'db_database' => '../.env',
+            'db_connection' => 'sqlite',
+            'default_lang' => 'en',
+            'lang_set' => ['en', 'zh'],
+        ];
+
+        $this->post('/install/saveEnv', $payload)
+            ->assertSessionHasErrors(['app_name', 'db_database']);
+
+        self::assertFileDoesNotExist(storage_path('installed.lock'));
+    }
+
 }
