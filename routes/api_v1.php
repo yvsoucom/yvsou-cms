@@ -23,6 +23,14 @@ use Illuminate\Support\Facades\Route;
 | Keep this file's prefix at /v1 so public URLs are /api/v1/...
 */
 Route::prefix('v1')->group(function (): void {
+    // Public OpenAPI document consumed by the static Swagger UI explorer.
+    Route::get('/openapi.yaml', function () {
+        return response()->file(base_path('docs/api/openapi.yaml'), [
+            'Content-Type' => 'application/vnd.oai.openapi; charset=UTF-8',
+            'Cache-Control' => 'public, max-age=300',
+        ]);
+    });
+
     // Public read endpoints.
     Route::get('/posts', [PostController::class, 'index'])->middleware('optional-api:posts.read');
     Route::get('/posts/{id}', [PostController::class, 'show'])->whereNumber('id')->middleware('optional-api:posts.read');
