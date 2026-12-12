@@ -43,8 +43,6 @@ class UpdatePostRequest extends FormRequest
         return [
             'post_title' => ['sometimes', 'string', 'max:255'],
             'post_content' => ['sometimes', 'string'],
-            'post_author' => ['sometimes', 'integer'],
-            'revised_author' => ['sometimes', 'integer'],
             'post_status' => ['sometimes', 'integer'],
             'rights' => ['sometimes', 'string'],
             'comment_rights' => ['sometimes', 'string'],
