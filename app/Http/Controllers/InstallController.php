@@ -100,7 +100,7 @@ class InstallController extends Controller
     protected function updateEnvDatabaseEngine($selectedEngine, $data): void
     {
         $dbName = (string) ($data['DB_DATABASE'] ?? '');
-        if (preg_match('/\A[A-Za-z0-9_.-]{1,64}\z/D', $dbName) !== 1) {
+        if ($dbName === '.' || $dbName === '..' || preg_match('/\A[A-Za-z0-9_.-]{1,64}\z/D', $dbName) !== 1) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'db_database' => 'Database names may contain only letters, numbers, dots, underscores, and hyphens.',
             ]);
