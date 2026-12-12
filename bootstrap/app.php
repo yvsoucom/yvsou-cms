@@ -47,8 +47,15 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        // Custom exception handling
-    
+        // Attach the audit request ID to framework-rendered API error responses too.
+        $exceptions->respond(function ($response) {
+            $requestId = request()->attributes->get('api_request_id');
+            if (is_string($requestId) && $requestId !== '') {
+                $response->headers->set('X-Request-Id', $requestId);
+            }
+
+            return $response;
+        });
     })->create();
 // 👇 Register route middleware alias
 app()->booted(function () {
