@@ -94,7 +94,7 @@ Treat HTTP status as authoritative. Common statuses are 401 (missing/invalid tok
 composer install
 cp .env.example .env
 php artisan key:generate
-php artisan test tests/Unit/Api
+php artisan test tests/Unit/Api tests/Feature/Api
 php artisan route:list --path=api/v1
 ```
 
@@ -102,4 +102,4 @@ Use a disposable test database for feature/integration tests. Never point automa
 
 ## Request IDs and audit records
 
-Every API v1 response includes an `X-Request-Id` header. Provide this value when reporting an API issue. The server records request metadata for operational auditing; it intentionally does not record request bodies, bearer credentials, or query strings. Administrators can review records through `GET /api/v1/admin/api-usage` using their primary login token. The endpoint is administrator-only even when the caller has the `tokens.manage` scope.
+Every API v1 response, including framework-rendered error responses, includes an `X-Request-Id` header. Provide this value when reporting an API issue. The server records request metadata for operational auditing; it intentionally does not record request bodies, bearer credentials, or query strings. Administrators can review records through `GET /api/v1/admin/api-usage` using their primary login token. The endpoint is administrator-only even when the caller has the `tokens.manage` scope.
