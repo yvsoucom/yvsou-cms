@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Route;
 | Laravel's api: route registration already adds the /api prefix.
 | Keep this file's prefix at /v1 so public URLs are /api/v1/...
 */
-Route::prefix('v1')->group(function (): void {
+Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(function (): void {
     // Public OpenAPI document consumed by the static Swagger UI explorer.
     Route::get('/openapi.yaml', function () {
         return response()->file(base_path('docs/api/openapi.yaml'), [
