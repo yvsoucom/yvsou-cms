@@ -17,7 +17,7 @@ The current API base path is `/api/v1`. Existing browser-facing web routes are s
 
 1. Register using `POST /api/v1/auth/register`, or authenticate an existing account with `POST /api/v1/auth/login`.
 2. Send the returned opaque token in the `Authorization: Bearer <token>` header.
-3. Create a purpose-specific token using `POST /api/v1/tokens`. Only the primary login token carries `tokens.manage`; do not include that scope in routine integration tokens.
+3. Create a purpose-specific token using `POST /api/v1/tokens`. Only the primary login token carries `tokens.manage`; the scope is reserved and cannot be delegated when creating secondary tokens.
 4. Request only the scopes needed by the integration. Revoke unused tokens and never commit tokens to source control.
 
 Public content reads can be called without a token. If a bearer token is supplied to a public read endpoint, it must be valid and include that endpoint's read scope.
@@ -27,7 +27,7 @@ Public content reads can be called without a token. If a bearer token is supplie
 | Scope | Permission |
 |---|---|
 | `users.read` / `users.write` | User profile and administrative user operations |
-| `tokens.manage` | List, create, and revoke the current user's API tokens; reserve for primary credentials |
+| `tokens.manage` | List, create, and revoke the current user's API tokens; reserved for login-issued primary credentials and not assignable to secondary tokens |
 | `posts.read` / `posts.write` | Post reads and writes |
 | `comments.read` / `comments.write` | Comment reads and writes |
 | `domains.read` / `domains.write` | Domain reads and writes |
