@@ -1,0 +1,100 @@
+# YVSOU CMS API v1 — Developer Guide
+
+## Interactive API explorer
+
+When the application is deployed, open:
+
+- Swagger UI: `/api-docs/`
+- OpenAPI document: `/api/v1/openapi.yaml`
+
+Swagger UI is served as a static page and loads the OpenAPI 3.1 document from the running application. The explorer is intended for development and integration work. Do not enter production bearer tokens into a shared or untrusted browser.
+
+## Base URL and version policy
+
+The current API base path is `/api/v1`. Existing browser-facing web routes are separate. Non-breaking additions may be made within v1. Changes that remove fields, change meanings, tighten previously documented behavior, or alter authentication contracts should be introduced under a new version prefix rather than silently changing v1.
+
+## Authentication
+
+1. Register using `POST /api/v1/auth/register`, or authenticate an existing account with `POST /api/v1/auth/login`.
+2. Send the returned opaque token in the `Authorization: Bearer <token>` header.
+3. Create a purpose-specific token using `POST /api/v1/tokens`.
+4. Request only the scopes needed by the integration. Revoke unused tokens and never commit tokens to source control.
+
+Public content reads can be called without a token. If a bearer token is supplied to a public read endpoint, it must be valid and include that endpoint's read scope.
+
+## Scope reference
+
+| Scope | Permission |
+|---|---|
+| `users.read` / `users.write` | User profile and administrative user operations |
+| `posts.read` / `posts.write` | Post reads and writes |
+| `comments.read` / `comments.write` | Comment reads and writes |
+| `domains.read` / `domains.write` | Domain reads and writes |
+| `domains.permissions` | Domain user/group grants |
+| `domains.members` | Domain membership and membership administration |
+| `files.read` / `files.write` | Private file listing/download and upload/delete |
+| `messages.read` / `messages.write` | Direct messages and unread direct-message notifications |
+| `search.read` | Published-content search |
+
+A scope is necessary but not sufficient: resource ownership, administrator status, domain membership, and CMS content rights are still enforced by the API.
+
+## Request examples
+
+Create a scoped token:
+
+```http
+POST /api/v1/tokens
+Authorization: Bearer YOUR_LOGIN_TOKEN
+Content-Type: application/json
+
+{
+  "name": "integration-readonly",
+  "scopes": ["posts.read", "search.read"],
+  "expires_in_days": 30
+}
+```
+
+List published posts:
+
+```http
+GET /api/v1/posts?per_page=20
+Authorization: Bearer YOUR_SCOPED_TOKEN
+Accept: application/json
+```
+
+Create a post:
+
+```http
+POST /api/v1/posts
+Authorization: Bearer YOUR_WRITE_TOKEN
+Content-Type: application/json
+
+{
+  "title": "API-created article",
+  "content": "Article body"
+}
+```
+
+## Error handling
+
+Treat HTTP status as authoritative. Common statuses are 401 (missing/invalid token), 403 (scope or resource permission denied), 404 (missing or intentionally hidden resource), 422 (validation failure), and 429 (rate limit). Do not assume that a 404 proves a private resource does not exist.
+
+## Data visibility and privacy
+
+- Public post/comment/search responses are filtered through published/approved state and CMS rights.
+- Hidden/private domains and their content are not globally enumerable.
+- File operations are private and owner-scoped.
+- Direct messages are visible only to their participants and authorized administrators.
+- The current v1 API does not expose domain-wide broadcast messaging or broadcast read receipts.
+
+## Testing locally
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan test tests/Unit/Api
+php artisan route:list --path=api/v1
+```
+
+Use a disposable test database for feature/integration tests. Never point automated test migrations at production data.
