@@ -43,7 +43,6 @@ class StoreDomainRequest extends FormRequest
     {
         return [
             'domainid' => ['required', 'string', 'max:255'],
-            'userid' => ['required', 'integer'],
             'm_type' => ['nullable', 'string', 'max:20'],
             'owner_rights' => ['nullable', 'string'],
             'own_group_rights' => ['nullable', 'string'],
