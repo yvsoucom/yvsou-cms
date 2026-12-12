@@ -99,3 +99,4 @@ php artisan route:list --path=api/v1
 ```
 
 Use a disposable test database for feature/integration tests. Never point automated test migrations at production data.
+\n## Request IDs and audit records\n\nEvery API v1 response includes an `X-Request-Id` header. Provide this value when reporting an API issue. The server records request metadata for operational auditing; it intentionally does not record request bodies, bearer credentials, or query strings. Administrators can review records through `GET /api/v1/admin/api-usage` using their primary login token. The endpoint is administrator-only even when the caller has the `tokens.manage` scope.\n
