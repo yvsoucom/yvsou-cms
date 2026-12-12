@@ -41,6 +41,11 @@ final class WebSocketCommand extends Command
             return self::FAILURE;
         }
 
+        if ($driver === 'swoole' && !extension_loaded('swoole')) {
+            $this->error('The Swoole PHP extension is not installed.');
+            return self::FAILURE;
+        }
+
         $script = base_path('ws/' . $driver . '-server.php');
         if (!is_file($script)) {
             $this->error('WebSocket server script is missing.');
