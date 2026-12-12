@@ -1,0 +1,30 @@
+name: PHP tests
+
+on:
+  push:
+    branches: [dev-4]
+  pull_request:
+    branches: [dev-4]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: bcmath, ctype, curl, dom, fileinfo, gd, intl, mbstring, pdo_sqlite, sqlite3, tokenizer, xml, zip
+          coverage: none
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare application key
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      - name: Run test suite
+        run: php artisan test
