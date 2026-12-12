@@ -41,7 +41,13 @@ class ApiTokenMiddlewareTest extends TestCase
 
     public function test_authentication_fails_with_invalid_token(): void
     {
-        $middleware = new ApiTokenMiddleware($this->tokenService);
+        $tokenService = Mockery::mock(ApiTokenService::class);
+        $tokenService->shouldReceive('resolveUser')
+            ->once()
+            ->with('invalid-token')
+            ->andReturn(null);
+
+        $middleware = new ApiTokenMiddleware($tokenService);
         $request = Request::create('/api/v1/posts', 'POST', [], [], [], [
             'HTTP_AUTHORIZATION' => 'Bearer invalid-token',
         ]);
