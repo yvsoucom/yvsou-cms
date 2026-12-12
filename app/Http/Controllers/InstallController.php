@@ -325,6 +325,18 @@ class InstallController extends Controller
     {
 
         $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255'],
+            'password' => ['required', 'string', 'min:12', 'max:255'],
+        ]);
+
+        $this->insert_admin($validated['name'], $validated['email'], $validated['password']);
+        return redirect(route('install.done'));
+    }
+    public function saveEnv(Request $request)
+    {
+
+        $validated = $request->validate([
             'app_name' => ['required', 'string', 'max:100', 'not_regex:/[\\r\\n]/'],
             'app_url' => ['required', 'url', 'max:255'],
             'db_database' => ['required', 'string', 'max:64', 'regex:/\\A[A-Za-z0-9_.-]{1,64}\\z/D'],
@@ -336,26 +348,6 @@ class InstallController extends Controller
             'default_lang' => ['nullable', 'in:en,zh,ja,fr'],
             'lang_set' => ['nullable', 'array', 'min:1'],
             'lang_set.*' => ['string', 'in:en,zh,ja,fr'],
-        ]);
-
-        $this->insert_admin($request->name, $request->email, $request->password);
-        return redirect(route('install.done'));
-    }
-    public function saveEnv(Request $request)
-    {
-
-        $validated = $request->validate([
-            'app_name' => 'required',
-            'app_url' => 'required',
-
-            'db_database' => 'required',
-
-            'db_connection' => 'required|in:mysql,pgsql,sqlite',
-
-
-            //'default_lang' => 'required',
-            // 'lang_set' => 'required|array|min:1', // Make sure language_set is an array and has at least one value
-
         ]);
 
 
