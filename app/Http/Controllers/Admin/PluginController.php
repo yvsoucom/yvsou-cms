@@ -43,10 +43,17 @@ class PluginController extends Controller
     }
 
 
-    public function toggle($plugin)
+    public function toggle(string $plugin)
     {
-        $flag = base_path("plugins/{$plugin}/enabled.flag");
+        abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
+        abort_if($plugin === 'DefaultTheme', 403);
+
+        $pluginPath = base_path("plugins/{$plugin}");
+        abort_unless(File::isDirectory($pluginPath), 404);
+
+        $flag = $pluginPath . '/enabled.flag';
         file_exists($flag) ? unlink($flag) : touch($flag);
+
         return back();
     }
 
@@ -65,9 +72,17 @@ class PluginController extends Controller
             ->with('success', 'Theme switched to ' . $theme);
     }
 
-    public function destroy($plugin)
+    public function destroy(string $plugin)
     {
-        File::deleteDirectory(base_path("plugins/{$plugin}"));
+        abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
+        abort_if($plugin === 'DefaultTheme' || $plugin === (string) config('theme.active'), 403);
+
+        $pluginPath = base_path("plugins/{$plugin}");
+        abort_unless(File::isDirectory($pluginPath), 404);
+        abort_if(file_exists($pluginPath . '/enabled.flag'), 403);
+
+        File::deleteDirectory($pluginPath);
+
         return back();
     }
 
@@ -97,52 +112,126 @@ class PluginController extends Controller
 
     public function upload(Request $request)
     {
-        $request->validate(['plugin_zip' => 'required|mimes:zip']);
-        $zip = new ZipArchive;
-        $file = $request->file('plugin_zip');
-
-        if ($zip->open($file->getRealPath()) === true) {
-            $pluginName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
-            $pluginsDir = base_path('plugins');
-            $destination = "{$pluginsDir}/{$pluginName}";
-
-            if (!file_exists($pluginsDir)) {
-                mkdir($pluginsDir, 0755, true);
-            }
-
-            // Check if the ZIP already contains the folder
-            $firstEntry = $zip->getNameIndex(0);
-            if (substr($firstEntry, -1) === '/') {
-                // ZIP has a root folder, extract into plugins/
-                $zip->extractTo($pluginsDir);
-            } else {
-                // ZIP has files directly, create plugin folder and extract
-                if (!file_exists($destination)) {
-                    mkdir($destination, 0755, true);
-                }
-                $zip->extractTo($destination);
-            }
-
-            $zip->close();
-        }
-        // ✅ Clear and cache configurations, routes, and views
-        Artisan::call('config:clear');
-        Artisan::call('config:cache');
-        Artisan::call('route:clear');
-        Artisan::call('route:cache');
-        Artisan::call('view:clear');
-        Artisan::call('view:cache');
-
-        $this->replaceMigrationPrefix($pluginName);
-
-        Artisan::call('migrate', [
-            '--path' => "plugins/{$pluginName}/database/migrations",
-            '--force' => true
+        $request->validate([
+            'plugin_zip' => ['required', 'file', 'mimes:zip', 'max:51200'],
         ]);
 
+        $file = $request->file('plugin_zip');
+        $zip = new ZipArchive();
+        if ($zip->open($file->getRealPath()) !== true) {
+            return back()->withErrors(['plugin_zip' => 'The uploaded ZIP archive could not be opened.']);
+        }
 
-        return back()->with('success', 'Plugin uploaded and caches refreshed successfully!');
+        $entries = [];
+        $totalUncompressedBytes = 0;
+        $rootName = null;
+        $hasRootFiles = false;
 
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $entryName = $zip->getNameIndex($i);
+            if (!is_string($entryName) || $entryName === '' || str_contains($entryName, "\\0")) {
+                $zip->close();
+                return back()->withErrors(['plugin_zip' => 'The archive contains an invalid entry name.']);
+            }
+
+            $normalized = str_replace('\\\\', '/', $entryName);
+            $trimmed = rtrim($normalized, '/');
+            $segments = explode('/', $trimmed);
+            if (
+                str_starts_with($normalized, '/')
+                || preg_match('/\\A[A-Za-z]:/', $normalized) === 1
+                || in_array('..', $segments, true)
+                || in_array('.', $segments, true)
+            ) {
+                $zip->close();
+                return back()->withErrors(['plugin_zip' => 'The archive contains an unsafe path.']);
+            }
+
+            $stat = $zip->statIndex($i);
+            $totalUncompressedBytes += (int) ($stat['size'] ?? 0);
+            if ($totalUncompressedBytes > 104857600 || $zip->numFiles > 2000) {
+                $zip->close();
+                return back()->withErrors(['plugin_zip' => 'The archive exceeds the allowed expanded size or entry count.']);
+            }
+
+            $opsys = 0;
+            $attributes = 0;
+            if ($zip->getExternalAttributesIndex($i, $opsys, $attributes) && $opsys === ZipArchive::OPSYS_UNIX) {
+                $fileType = (($attributes >> 16) & 0170000);
+                if ($fileType === 0120000) {
+                    $zip->close();
+                    return back()->withErrors(['plugin_zip' => 'Symbolic links are not allowed in plugin archives.']);
+                }
+            }
+
+            if (count($segments) > 1) {
+                $rootName ??= $segments[0];
+                if ($segments[0] !== $rootName) {
+                    $hasRootFiles = true;
+                }
+            } else {
+                $hasRootFiles = true;
+            }
+            $entries[] = $normalized;
+        }
+
+        $firstEntry = $entries[0] ?? '';
+        $hasSingleRoot = !$hasRootFiles && $rootName !== null
+            && str_ends_with($firstEntry, '/');
+
+        $pluginName = $hasSingleRoot
+            ? $rootName
+            : pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+
+        if (!is_string($pluginName) || preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $pluginName) !== 1 || $pluginName === 'DefaultTheme') {
+            $zip->close();
+            return back()->withErrors(['plugin_zip' => 'The plugin name must contain only letters, numbers, underscores, or hyphens.']);
+        }
+
+        $pluginsDir = base_path('plugins');
+        $destination = $pluginsDir . DIRECTORY_SEPARATOR . $pluginName;
+        if (File::exists($destination)) {
+            $zip->close();
+            return back()->withErrors(['plugin_zip' => 'A plugin with this name already exists. Disable and remove it before installing a replacement.']);
+        }
+
+        File::ensureDirectoryExists($pluginsDir);
+        File::ensureDirectoryExists($destination);
+
+        try {
+            $extracted = $zip->extractTo($hasSingleRoot ? $pluginsDir : $destination, $entries);
+            $zip->close();
+
+            if (!$extracted || !File::exists($destination . '/plugin.json')) {
+                throw new \\RuntimeException('The archive does not contain a valid plugin.json at its plugin root.');
+            }
+
+            $metadata = json_decode((string) File::get($destination . '/plugin.json'), true);
+            if (!is_array($metadata) || !isset($metadata['name'])) {
+                throw new \\RuntimeException('The plugin metadata file is invalid.');
+            }
+
+            $this->replaceMigrationPrefix($pluginName);
+
+            if (File::isDirectory($destination . '/database/migrations')) {
+                Artisan::call('migrate', [
+                    '--path' => "plugins/{$pluginName}/database/migrations",
+                    '--force' => true,
+                ]);
+            }
+
+            Artisan::call('config:clear');
+            Artisan::call('route:clear');
+            Artisan::call('view:clear');
+
+            return back()->with('success', 'Plugin uploaded successfully.');
+        } catch (\\Throwable $exception) {
+            $zip->close();
+            File::deleteDirectory($destination);
+            report($exception);
+
+            return back()->withErrors(['plugin_zip' => 'Plugin installation failed. Check the application log for details.']);
+        }
     }
 
 }
