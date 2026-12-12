@@ -19,6 +19,7 @@ class DomainController extends Controller
     {
         try {
             $domains = DomainManager::query()
+                ->select(['domainid', 'userid', 'm_type', 'cDate', 'sem'])
                 ->where('bHide', false)
                 ->where('bTrash', false)
                 ->paginate(20);
@@ -31,7 +32,7 @@ class DomainController extends Controller
     public function show(string $id): JsonResponse
     {
         try {
-            $domain = DomainManager::query()->find($id);
+            $domain = DomainManager::query()->select(['domainid', 'userid', 'm_type', 'cDate', 'sem', 'bHide', 'bTrash'])->find($id);
             if ($domain === null) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
@@ -95,8 +96,9 @@ class DomainController extends Controller
                 return ApiResponse::error('Forbidden', null, 403);
             }
 
-            $domain->delete();
-            return ApiResponse::success(['id' => $id], 'Domain deleted');
+            $domain->bTrash = true;
+            $domain->save();
+            return ApiResponse::success(['id' => $id], 'Domain moved to trash');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to delete domain', ['exception' => $e->getMessage()], 500);
         }
