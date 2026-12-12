@@ -215,12 +215,12 @@ class PluginController extends Controller
             $zip->close();
 
             if (!$extracted || !File::exists($destination . '/plugin.json')) {
-                throw new \\RuntimeException('The archive does not contain a valid plugin.json at its plugin root.');
+                throw new \RuntimeException('The archive does not contain a valid plugin.json at its plugin root.');
             }
 
             $metadata = json_decode((string) File::get($destination . '/plugin.json'), true);
             if (!is_array($metadata) || !isset($metadata['name'])) {
-                throw new \\RuntimeException('The plugin metadata file is invalid.');
+                throw new \RuntimeException('The plugin metadata file is invalid.');
             }
 
             $this->replaceMigrationPrefix($pluginName);
@@ -237,7 +237,7 @@ class PluginController extends Controller
             Artisan::call('view:clear');
 
             return back()->with('success', 'Plugin uploaded successfully.');
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             $zip->close();
             File::deleteDirectory($destination);
             report($exception);
