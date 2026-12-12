@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Api;
 
-use App\Http\Controllers\Api\Middleware\ApiTokenMiddleware;
-use App\Http\Controllers\Api\PostController;
-use App\Http\Controllers\Api\Requests\StorePostRequest;
-use App\Http\Controllers\Api\Requests\UpdatePostRequest;
+use App\Http\Middleware\ApiTokenMiddleware;
+use App\Http\Controllers\Api\V1\PostController;
+use App\Http\Requests\Api\V1\StorePostRequest;
+use App\Http\Requests\Api\V1\UpdatePostRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
@@ -21,7 +21,6 @@ class PostApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        require base_path('routes/api.php');
 
         $this->controller = app(PostController::class);
     }
