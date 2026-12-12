@@ -25,7 +25,8 @@ class PostController extends Controller
             )->values());
             return ApiResponse::success($posts, 'Posts fetched');
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to fetch posts', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to fetch posts', null, 500);
         }
     }
 
@@ -44,7 +45,8 @@ class PostController extends Controller
 
             return ApiResponse::success($post, 'Post fetched');
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to fetch post', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to fetch post', null, 500);
         }
     }
 
@@ -63,7 +65,8 @@ class PostController extends Controller
 
             return ApiResponse::success($post, 'Post created', 201);
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to create post', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to create post', null, 500);
         }
     }
 
@@ -88,7 +91,8 @@ class PostController extends Controller
 
             return ApiResponse::success($post->fresh(), 'Post updated');
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to update post', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to update post', null, 500);
         }
     }
 
@@ -109,7 +113,8 @@ class PostController extends Controller
             $post->save();
             return ApiResponse::success(['id' => $id], 'Post moved to trash');
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to delete post', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to delete post', null, 500);
         }
     }
     private function canManage(DomainPost $post): bool
