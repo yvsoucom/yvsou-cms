@@ -45,4 +45,13 @@ final class InstallerAccessTest extends TestCase
         $this->get('/install/done')->assertOk();
         self::assertFileExists(storage_path('installed.lock'));
     }
+    #[Test]
+    public function installation_cannot_be_marked_complete_without_an_admin_account(): void
+    {
+        @unlink(storage_path('installed.lock'));
+
+        $this->get('/install/done')->assertForbidden();
+        self::assertFileDoesNotExist(storage_path('installed.lock'));
+    }
+
 }
