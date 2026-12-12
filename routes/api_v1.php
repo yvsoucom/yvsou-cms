@@ -22,15 +22,15 @@ use Illuminate\Support\Facades\Route;
 */
 Route::prefix('v1')->group(function (): void {
     // Public read endpoints.
-    Route::get('/posts', [PostController::class, 'index']);
-    Route::get('/posts/{id}', [PostController::class, 'show'])->whereNumber('id');
-    Route::get('/comments', [CommentController::class, 'index']);
-    Route::get('/comments/{id}', [CommentController::class, 'show'])->whereNumber('id');
-    Route::get('/domains', [DomainController::class, 'index']);
-    Route::get('/domains/{id}', [DomainController::class, 'show']);
+    Route::get('/posts', [PostController::class, 'index'])->middleware('optional-api:posts.read');
+    Route::get('/posts/{id}', [PostController::class, 'show'])->whereNumber('id')->middleware('optional-api:posts.read');
+    Route::get('/comments', [CommentController::class, 'index'])->middleware('optional-api:comments.read');
+    Route::get('/comments/{id}', [CommentController::class, 'show'])->whereNumber('id')->middleware('optional-api:comments.read');
+    Route::get('/domains', [DomainController::class, 'index'])->middleware('optional-api:domains.read');
+    Route::get('/domains/{id}', [DomainController::class, 'show'])->middleware('optional-api:domains.read');
 
     // Public search is restricted to published content.
-    Route::get('/search', [SearchController::class, 'index']);
+    Route::get('/search', [SearchController::class, 'index'])->middleware('optional-api:posts.read');
 
     // Public authentication endpoints.
     Route::post('/auth/register', [UserController::class, 'register']);
