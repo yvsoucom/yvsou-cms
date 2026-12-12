@@ -1,62 +1,41 @@
 <?php
 /**
- * SPDX-FileCopyrightText: (c) 2025  Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
  * SPDX-FileContributor: Lican Huang
- * @created 2026-01-07
- *
- * SPDX-License-Identifier: GPL-3.0-or-later
- * License: Dual Licensed – GPLv3 or Commercial
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU General Public License for more details.
- *
- * As an alternative to GPLv3, commercial licensing is available for organizations
- * or individuals requiring proprietary usage, private modifications, or support.
- *
- * Contact: yvsoucom@gmail.com
- * GPL License: https://www.gnu.org/licenses/gpl-3.0.html
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
 
+declare(strict_types=1);
 
 namespace App\Services;
 
-class WebSocketSupervisor
-{
-    public static function generateConfig($driver)
-    {
-        $base = base_path('ws');
-        $confPath = storage_path("ws-{$driver}.conf");
+use InvalidArgumentException;
+use Illuminate\Support\Facades\File;
 
-        if ($driver === 'swoole') {
-            $template = <<<INI
-[program:yvsou-ws]
-command=php {$base}/swoole-server.php
-directory={$base}
-autostart=true
-autorestart=true
-user=www-data
-redirect_stderr=true
-stdout_logfile=/var/log/yvsou/ws.log
-INI;
-        } else {
-            $template = <<<INI
-[program:yvsou-ws]
-command=php {$base}/workerman-server.php start
-directory={$base}
-autostart=true
-autorestart=true
-user=www-data
-INI;
+final class WebSocketSupervisor
+{
+    public static function generateConfig(string $driver): string
+    {
+        if (!in_array($driver, ['workerman', 'swoole'], true)) {
+            throw new InvalidArgumentException('Unsupported WebSocket driver.');
         }
 
-        file_put_contents($confPath, $template);
+        if (!config('websocket.ws_enabled', false)) {
+            throw new InvalidArgumentException('WebSocket service is disabled.');
+        }
+
+        $base = base_path('ws');
+        $confPath = storage_path("ws-{$driver}.conf");
+        $host = (string) config('websocket.host', '127.0.0.1');
+        $port = (int) config('websocket.port', 8080);
+
+        $template = $driver === 'swoole'
+            ? "[program:yvsou-ws]\ncommand=" . PHP_BINARY . " {$base}/swoole-server.php --daemon\ndirectory=" . base_path() . "\nautostart=true\nautorestart=true\nuser=www-data\nredirect_stderr=true\nstdout_logfile=" . storage_path('logs/websocket.log') . "\n"
+            : "[program:yvsou-ws]\ncommand=" . PHP_BINARY . " {$base}/workerman-server.php start -d\ndirectory=" . base_path() . "\nautostart=true\nautorestart=true\nuser=www-data\nredirect_stderr=true\nstdout_logfile=" . storage_path('logs/websocket.log') . "\n";
+
+        File::ensureDirectoryExists(dirname($confPath));
+        File::put($confPath, $template);
+
         return $confPath;
     }
 }
