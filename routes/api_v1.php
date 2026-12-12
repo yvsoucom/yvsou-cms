@@ -78,7 +78,7 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('/messages/{id}/read', [MessageController::class, 'markRead'])->whereNumber('id');
         });
         Route::middleware(['scope:messages.write'])->group(function (): void {
-            Route::post('/messages', [MessageController::class, 'store']);
+            Route::post('/messages', [MessageController::class, 'store'])->middleware('throttle:30,1');
             Route::delete('/messages/{id}', [MessageController::class, 'destroy'])->whereNumber('id');
         });
 
