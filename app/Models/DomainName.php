@@ -47,7 +47,7 @@ class DomainName extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'checked' => 'bool',
+		'checked' => 'integer',
 		'rights' => 'bool'
 	];
 
