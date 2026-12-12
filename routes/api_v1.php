@@ -1,7 +1,12 @@
 <?php
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\ApiTokenController;
 use App\Http\Controllers\Api\V1\CommentController;
+use App\Http\Controllers\Api\V1\DomainPermissionController;
+use App\Http\Controllers\Api\V1\FileController;
+use App\Http\Controllers\Api\V1\MessageController;
+use App\Http\Controllers\Api\V1\SearchController;
 use App\Http\Controllers\Api\V1\DomainController;
 use App\Http\Controllers\Api\V1\PostController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -24,6 +29,9 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/domains', [DomainController::class, 'index']);
     Route::get('/domains/{id}', [DomainController::class, 'show']);
 
+    // Public search is restricted to published content.
+    Route::get('/search', [SearchController::class, 'index']);
+
     // Public authentication endpoints.
     Route::post('/auth/register', [UserController::class, 'register']);
     Route::post('/auth/login', [UserController::class, 'login']);
@@ -33,8 +41,46 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/auth/me', [UserController::class, 'me']);
         Route::post('/auth/logout', [UserController::class, 'logout']);
 
-        Route::apiResource('posts', PostController::class)->except(['index', 'show']);
-        Route::apiResource('comments', CommentController::class)->except(['index', 'show']);
+        // Tokens are managed by their owner; plaintext is returned only once on creation.
+        Route::get('/tokens', [ApiTokenController::class, 'index']);
+        Route::post('/tokens', [ApiTokenController::class, 'store']);
+        Route::delete('/tokens/{id}', [ApiTokenController::class, 'destroy'])->whereNumber('id');
+
+        Route::middleware(['scope:posts.write'])->group(function (): void {
+            Route::apiResource('posts', PostController::class)->except(['index', 'show']);
+        });
+        Route::middleware(['scope:comments.write'])->group(function (): void {
+            Route::apiResource('comments', CommentController::class)->except(['index', 'show']);
+        });
+
+        Route::middleware(['scope:domains.write'])->group(function (): void {
+            Route::post('/domains', [DomainController::class, 'store']);
+            Route::match(['put', 'patch'], '/domains/{id}', [DomainController::class, 'update']);
+            Route::delete('/domains/{id}', [DomainController::class, 'destroy']);
+        });
+        Route::middleware(['scope:domains.permissions'])->group(function (): void {
+            Route::get('/domains/{domainId}/grants', [DomainPermissionController::class, 'index']);
+            Route::post('/domains/{domainId}/grants', [DomainPermissionController::class, 'store']);
+            Route::delete('/domains/{domainId}/grants/{type}/{grantId}', [DomainPermissionController::class, 'destroy'])
+                ->whereNumber('grantId');
+        });
+        Route::middleware(['scope:files.read'])->group(function (): void {
+            Route::get('/files', [FileController::class, 'index']);
+            Route::get('/files/{id}', [FileController::class, 'download'])->whereNumber('id');
+        });
+        Route::middleware(['scope:files.write'])->group(function (): void {
+            Route::post('/files', [FileController::class, 'store']);
+            Route::delete('/files/{id}', [FileController::class, 'destroy'])->whereNumber('id');
+        });
+        Route::middleware(['scope:messages.read'])->group(function (): void {
+            Route::get('/messages', [MessageController::class, 'index']);
+            Route::get('/messages/{id}', [MessageController::class, 'show'])->whereNumber('id');
+            Route::patch('/messages/{id}/read', [MessageController::class, 'markRead'])->whereNumber('id');
+        });
+        Route::middleware(['scope:messages.write'])->group(function (): void {
+            Route::post('/messages', [MessageController::class, 'store']);
+            Route::delete('/messages/{id}', [MessageController::class, 'destroy'])->whereNumber('id');
+        });
 
         Route::get('/users', [UserController::class, 'index']);
         Route::get('/users/{id}', [UserController::class, 'show'])->whereNumber('id');
@@ -42,9 +88,6 @@ Route::prefix('v1')->group(function (): void {
         Route::match(['put', 'patch'], '/users/{id}', [UserController::class, 'update'])->whereNumber('id');
         Route::delete('/users/{id}', [UserController::class, 'destroy'])->whereNumber('id');
 
-        Route::post('/domains', [DomainController::class, 'store']);
-        Route::match(['put', 'patch'], '/domains/{id}', [DomainController::class, 'update']);
-        Route::delete('/domains/{id}', [DomainController::class, 'destroy']);
     });
 
     foreach (glob(base_path('plugins/*/routes/api.php')) ?: [] as $file) {
