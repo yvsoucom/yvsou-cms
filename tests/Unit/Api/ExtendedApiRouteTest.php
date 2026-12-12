@@ -56,6 +56,7 @@ class ExtendedApiRouteTest extends TestCase
     {
         $cases = [
             ['GET', '/api/v1/tokens', 'tokens.manage'],
+            ['GET', '/api/v1/admin/api-usage', 'tokens.manage'],
             ['POST', '/api/v1/tokens', 'tokens.manage'],
             ['DELETE', '/api/v1/tokens/1', 'tokens.manage'],
             ['POST', '/api/v1/files', 'files.write'],
