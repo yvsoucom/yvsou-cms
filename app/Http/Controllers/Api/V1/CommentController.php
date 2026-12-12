@@ -52,7 +52,8 @@ class CommentController extends Controller
             })->values());
             return ApiResponse::success($comments, 'Comments fetched');
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to fetch comments', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to fetch comments', null, 500);
         }
     }
 
@@ -71,7 +72,8 @@ class CommentController extends Controller
 
             return ApiResponse::success($comment, 'Comment fetched');
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to fetch comment', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to fetch comment', null, 500);
         }
     }
 
@@ -91,7 +93,8 @@ class CommentController extends Controller
             $comment = DomainComment::query()->create($payload);
             return ApiResponse::success($comment, 'Comment created', 201);
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to create comment', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to create comment', null, 500);
         }
     }
 
@@ -112,7 +115,8 @@ class CommentController extends Controller
 
             return ApiResponse::success($comment->fresh(), 'Comment updated');
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to update comment', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to update comment', null, 500);
         }
     }
 
@@ -131,7 +135,8 @@ class CommentController extends Controller
             $comment->delete();
             return ApiResponse::success(['id' => $id], 'Comment deleted');
         } catch (Throwable $e) {
-            return ApiResponse::error('Failed to delete comment', ['exception' => $e->getMessage()], 500);
+            report($e);
+            return ApiResponse::error('Failed to delete comment', null, 500);
         }
     }
     private function canManage(DomainComment $comment): bool
