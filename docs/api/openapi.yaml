@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: YVSOU CMS REST API
   version: 1.0.0
-  description: Versioned API for content, domains, permissions, files, messaging, search and token management.
+  description: Versioned API for content, domains, permissions, files, messaging, search, token management and administrator request auditing. API responses include an X-Request-Id header.
 servers:
   - url: https://yvsou.com/api/v1
 security:
