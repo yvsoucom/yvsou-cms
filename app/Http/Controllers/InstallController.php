@@ -364,11 +364,12 @@ class InstallController extends Controller
 
         $env = str_replace("BLOCKBOT=false", "BLOCKBOT=$blockbotstring ", $env);
 
-        $blockbotstring = 'false';
-        if ($websocket_enabled)
-            $blockbotstring = 'true';
-
-        $env = str_replace("WEBSOCKET_ENABLED=true", "BLOCKBOT=$blockbotstring ", $env);
+        $websocketEnabledString = $websocket_enabled ? 'true' : 'false';
+        $env = str_replace(
+            "WEBSOCKET_ENABLED=true",
+            "WEBSOCKET_ENABLED=$websocketEnabledString",
+            $env
+        );
 
 
         $envData = [
