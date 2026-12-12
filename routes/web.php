@@ -74,5 +74,6 @@ require __DIR__ . '/search.php';
 require __DIR__ . '/message.php';
 require __DIR__ . '/help.php';
 require __DIR__ . '/booking.php';
+require __DIR__ . '/websocket.php';
 
 
