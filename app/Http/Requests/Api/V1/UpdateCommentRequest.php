@@ -44,7 +44,6 @@ class UpdateCommentRequest extends FormRequest
         return [
             'comment_content' => ['sometimes', 'string'],
             'comment_parent' => ['sometimes', 'integer'],
-            'comment_approved' => ['sometimes', 'integer'],
             'post_version' => ['sometimes', 'integer'],
         ];
     }
