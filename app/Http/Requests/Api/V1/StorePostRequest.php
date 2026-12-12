@@ -41,10 +41,10 @@ class StorePostRequest extends FormRequest
     {
         return [
             'post_title' => ['required', 'string', 'max:255'],
-            'post_content' => ['required', 'string'],
+            'post_content' => ['required', 'string', 'max:1000000'],
             'post_author' => ['nullable', 'integer'],
             'revised_author' => ['nullable', 'integer'],
-            'post_status' => ['nullable', 'integer'],
+            'post_status' => ['nullable', 'integer', 'in:0,1,2'],
             'rights' => ['nullable', 'string'],
             'comment_rights' => ['nullable', 'string'],
             'canzip' => ['nullable', 'boolean'],
