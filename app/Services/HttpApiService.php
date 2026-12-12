@@ -32,35 +32,61 @@ use Illuminate\Support\Facades\Log;
 class HttpApiService
 {
     /**
-     * 通用调用接口方法（GET）
+     * Call an explicitly allowlisted HTTPS endpoint.
      */
     public function callRemote(string $url, array $query = []): array
     {
+        $parts = parse_url($url);
+        $host = is_array($parts) ? strtolower((string) ($parts['host'] ?? '')) : '';
+        $allowedHosts = config('services.remote_api.allowed_hosts', []);
+
+        if (
+            !is_array($parts)
+            || ($parts['scheme'] ?? null) !== 'https'
+            || $host === ''
+            || isset($parts['user'])
+            || isset($parts['pass'])
+            || !is_array($allowedHosts)
+            || !in_array($host, $allowedHosts, true)
+        ) {
+            return [
+                'error' => true,
+                'message' => 'Remote API host is not permitted.',
+            ];
+        }
+
         try {
             $response = Http::timeout(10)
-                ->retry(3, 200)
+                ->withOptions(['allow_redirects' => false])
                 ->get($url, $query);
 
             if ($response->successful()) {
-                return $response->json();
+                $data = $response->json();
+
+                return is_array($data)
+                    ? $data
+                    : ['data' => $data];
             }
 
-            Log::warning("调用失败：$url", [
+            Log::warning('Allowlisted remote API request failed.', [
+                'host' => $host,
                 'status' => $response->status(),
-                'body' => $response->body(),
             ]);
 
             return [
                 'error' => true,
-                'message' => '请求失败',
+                'message' => 'Remote API request failed.',
                 'status' => $response->status(),
             ];
-        } catch (\Throwable $e) {
-            Log::error("异常调用：$url", ['exception' => $e->getMessage()]);
+        } catch (\Throwable $exception) {
+            Log::error('Allowlisted remote API request threw an exception.', [
+                'host' => $host,
+                'exception_class' => get_class($exception),
+            ]);
 
             return [
                 'error' => true,
-                'message' => $e->getMessage(),
+                'message' => 'Remote API request failed.',
             ];
         }
     }
