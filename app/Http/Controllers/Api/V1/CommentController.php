@@ -44,7 +44,11 @@ class CommentController extends Controller
     public function index(): JsonResponse
     {
         try {
-            $comments = DomainComment::query()->where('comment_approved', 1)->orderByDesc('comment_date')->simplePaginate(20);
+            $comments = DomainComment::query()
+                ->select(['id', 'postid', 'comment_content', 'comment_date', 'comment_parent'])
+                ->where('comment_approved', 1)
+                ->orderByDesc('comment_date')
+                ->simplePaginate(20);
             $access = app(ApiPostAccessService::class);
             $comments->setCollection($comments->getCollection()->filter(function (DomainComment $comment) use ($access): bool {
                 $post = DomainPost::query()->find($comment->postid);
@@ -60,7 +64,10 @@ class CommentController extends Controller
     public function show(int $id): JsonResponse
     {
         try {
-            $comment = DomainComment::query()->where('comment_approved', 1)->find($id);
+            $comment = DomainComment::query()
+                ->select(['id', 'postid', 'comment_content', 'comment_date', 'comment_parent'])
+                ->where('comment_approved', 1)
+                ->find($id);
             if ($comment === null) {
                 return ApiResponse::error('Comment not found', ['id' => $id], 404);
             }
@@ -91,6 +98,8 @@ class CommentController extends Controller
             $payload['comment_ip'] = request()->ip() ?? '0.0.0.0';
 
             $comment = DomainComment::query()->create($payload);
+            $comment->makeHidden(['userid', 'comment_ip', 'comment_approved']);
+
             return ApiResponse::success($comment, 'Comment created', 201);
         } catch (Throwable $e) {
             report($e);
@@ -112,8 +121,10 @@ class CommentController extends Controller
 
             $comment->fill($request->validated());
             $comment->save();
+            $updatedComment = $comment->fresh();
+            $updatedComment->makeHidden(['userid', 'comment_ip', 'comment_approved']);
 
-            return ApiResponse::success($comment->fresh(), 'Comment updated');
+            return ApiResponse::success($updatedComment, 'Comment updated');
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to update comment', null, 500);
