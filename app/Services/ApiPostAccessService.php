@@ -11,11 +11,13 @@ class ApiPostAccessService
 {
     public function canRead(DomainPost $post): bool
     {
+        $user = auth()->user();
+        if ($user && ($user->isAdmin() || $user->isAuthorOfPost((string) $post->id))) {
+            return true;
+        }
+
         if ((int) $post->post_status !== 0) {
-            $user = auth()->user();
-            if (!$user || (!$user->isAdmin() && !$user->isAuthorOfPost((string) $post->id))) {
-                return false;
-            }
+            return false;
         }
 
         $groupIds = DomainPostId::query()
