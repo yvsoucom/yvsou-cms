@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Api;
 
-use App\Http\Controllers\Api\CommentController;
-use App\Http\Controllers\Api\Middleware\ApiTokenMiddleware;
-use App\Http\Controllers\Api\Requests\StoreCommentRequest;
-use App\Http\Controllers\Api\Requests\UpdateCommentRequest;
+use App\Http\Controllers\Api\V1\CommentController;
+use App\Http\Middleware\ApiTokenMiddleware;
+use App\Http\Requests\Api\V1\StoreCommentRequest;
+use App\Http\Requests\Api\V1\UpdateCommentRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
@@ -21,7 +21,6 @@ class CommentApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        require base_path('routes/api.php');
 
         $this->controller = app(CommentController::class);
     }
