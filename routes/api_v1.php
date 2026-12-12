@@ -82,11 +82,15 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('/messages/{id}', [MessageController::class, 'destroy'])->whereNumber('id');
         });
 
-        Route::get('/users', [UserController::class, 'index']);
-        Route::get('/users/{id}', [UserController::class, 'show'])->whereNumber('id');
-        Route::post('/users', [UserController::class, 'store']);
-        Route::match(['put', 'patch'], '/users/{id}', [UserController::class, 'update'])->whereNumber('id');
-        Route::delete('/users/{id}', [UserController::class, 'destroy'])->whereNumber('id');
+        Route::middleware(['scope:users.read'])->group(function (): void {
+            Route::get('/users', [UserController::class, 'index']);
+            Route::get('/users/{id}', [UserController::class, 'show'])->whereNumber('id');
+        });
+        Route::middleware(['scope:users.write'])->group(function (): void {
+            Route::post('/users', [UserController::class, 'store']);
+            Route::match(['put', 'patch'], '/users/{id}', [UserController::class, 'update'])->whereNumber('id');
+            Route::delete('/users/{id}', [UserController::class, 'destroy'])->whereNumber('id');
+        });
 
     });
 
