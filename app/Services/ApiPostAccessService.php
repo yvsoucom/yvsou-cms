@@ -12,7 +12,10 @@ class ApiPostAccessService
     public function canRead(DomainPost $post): bool
     {
         if ((int) $post->post_status !== 0) {
-            return false;
+            $user = auth()->user();
+            if (!$user || (!$user->isAdmin() && !$user->isAuthorOfPost((string) $post->id))) {
+                return false;
+            }
         }
 
         $groupIds = DomainPostId::query()
@@ -33,7 +36,7 @@ class ApiPostAccessService
 
     public function canComment(DomainPost $post): bool
     {
-        if (!$this->canRead($post)) {
+        if ((int) $post->post_status !== 0 || !$this->canRead($post)) {
             return false;
         }
 
