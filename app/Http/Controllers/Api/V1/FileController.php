@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\DomainUploadAttach;
+use App\Support\Api\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class FileController extends Controller
+{
+    public function store(Request $request): JsonResponse
+    {
+        $payload = $request->validate([
+            'file' => ['required', 'file', 'max:20480', 'mimes:pdf,txt,csv,jpg,jpeg,png,gif,webp,doc,docx,xls,xlsx,ppt,pptx,zip'],
+        ]);
+
+        $file = $payload['file'];
+        $userId = (int) $request->user()->id;
+        $extension = strtolower($file->getClientOriginalExtension());
+        $storedName = Str::uuid()->toString() . ($extension !== '' ? '.' . $extension : '');
+        $relativePath = $file->storeAs('api-uploads/' . $userId, $storedName, 'local');
+
+        if ($relativePath === false) {
+            return ApiResponse::error('File could not be stored', null, 500);
+        }
+
+        $originalName = basename($file->getClientOriginalName());
+        $record = DomainUploadAttach::query()->create([
+            'userid' => $userId,
+            'md5filename' => md5($relativePath),
+            'filedownloadname' => $originalName,
+            'realfilename' => $relativePath,
+            'extention' => $extension,
+        ]);
+
+        return ApiResponse::success([
+            'id' => $record->id,
+            'download_name' => $record->filedownloadname,
+            'extension' => $record->extention,
+            'size' => $file->getSize(),
+        ], 'File uploaded', 201);
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $files = DomainUploadAttach::query()
+            ->where('userid', (int) $request->user()->id)
+            ->orderByDesc('id')
+            ->paginate(min(100, max(1, $request->integer('per_page', 20))));
+
+        $files->getCollection()->transform(fn (DomainUploadAttach $file) => [
+            'id' => $file->id,
+            'download_name' => $file->filedownloadname,
+            'extension' => $file->extention,
+        ]);
+
+        return ApiResponse::success($files, 'Files fetched');
+    }
+
+    public function download(Request $request, int $id): StreamedResponse|JsonResponse
+    {
+        $file = DomainUploadAttach::query()->find($id);
+        if (!$file) {
+            return ApiResponse::error('File not found', null, 404);
+        }
+        if ((int) $file->userid !== (int) $request->user()->id && !$request->user()->isAdmin()) {
+            return ApiResponse::error('Forbidden', null, 403);
+        }
+        if (!Storage::disk('local')->exists($file->realfilename)) {
+            return ApiResponse::error('File content not found', null, 404);
+        }
+
+        return Storage::disk('local')->download(
+            $file->realfilename,
+            basename($file->filedownloadname)
+        );
+    }
+
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        $file = DomainUploadAttach::query()->find($id);
+        if (!$file) {
+            return ApiResponse::error('File not found', null, 404);
+        }
+        if ((int) $file->userid !== (int) $request->user()->id && !$request->user()->isAdmin()) {
+            return ApiResponse::error('Forbidden', null, 403);
+        }
+
+        Storage::disk('local')->delete($file->realfilename);
+        $file->delete();
+
+        return ApiResponse::success(['id' => $id], 'File deleted');
+    }
+}
