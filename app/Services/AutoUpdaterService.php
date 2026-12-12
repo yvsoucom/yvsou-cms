@@ -57,32 +57,18 @@ class AutoUpdaterService
         return $response->json();
     }
 
-    public function isOutdated()
+    public function isOutdated(): array
     {
         $release = $this->checkLatestVersion();
-        logger(" release verion");
-
-        $latest = $release['tag_name'];
-        logger($latest);
+        $latest = is_array($release) ? ($release['tag_name'] ?? null) : null;
         $current = $this->app_version;
 
-        logger(" curent verion");
-        logger($current);
-        Log::debug('Current version: [' . $current . ']');
-        Log::debug('Latest version: [' . $latest . ']');
-        Log::debug('Compare: ' . (version_compare($current, $latest, '<') ? 'true' : 'false'));
-
-        if ($latest && version_compare($current, $latest, '<')) {
-            logger($latest);
-            return [
-                'outdated' => true,
-                'latest' => $latest,
-                'current' => $current,
-            ];
+        if (!is_string($latest) || $latest === '') {
+            return ['outdated' => false, 'latest' => null, 'current' => $current];
         }
 
         return [
-            'outdated' => false,
+            'outdated' => version_compare($current, $latest, '<'),
             'latest' => $latest,
             'current' => $current,
         ];
@@ -96,24 +82,30 @@ class AutoUpdaterService
             return null;
         }
 
-        $outdated = $this->isOutdated();
-        if (!$outdated['outdated']) {
+        $latestTag = $release['tag_name'] ?? null;
+        if (!is_string($latestTag) || $latestTag === '' || !version_compare($this->app_version, $latestTag, '<')) {
             return null;
         }
 
         $asset = collect($release['assets'] ?? [])
-            ->firstWhere('name', 'installvendor-' . $release['tag_name'] . '.zip');
+            ->firstWhere('name', 'installvendor-' . $latestTag . '.zip');
 
         if (!$asset) {
             \Log::warning("No matching ZIP asset found for tag {$release['tag_name']}");
             return null;
         }
 
-        $zipUrl = $asset['browser_download_url'];
-        $fileName = 'update-' . $release['tag_name'] . '.zip';
+        $zipUrl = $asset['browser_download_url'] ?? null;
+        if (!is_string($zipUrl) || parse_url($zipUrl, PHP_URL_SCHEME) !== 'https' || parse_url($zipUrl, PHP_URL_HOST) !== 'github.com') {
+            Log::warning('Rejected update asset URL because it is not a trusted HTTPS GitHub URL.');
+            return null;
+        }
+
+        $fileName = 'update-' . $latestTag . '.zip';
         $tempPath = storage_path("app/{$fileName}");
 
-        $response = Http::withHeaders([
+        File::ensureDirectoryExists(dirname($tempPath));
+        $response = Http::timeout(120)->withHeaders([
             'Accept' => 'application/vnd.github.v3+json',
         ])->sink($tempPath)->get($zipUrl);
 
@@ -213,13 +205,7 @@ class AutoUpdaterService
         }
         File::makeDirectory($tempDir, 0755, true);
 
-        $zip = new \ZipArchive;
-        if ($zip->open($zipPath) === TRUE) {
-            $zip->extractTo($tempDir);
-            $zip->close();
-        } else {
-            throw new \Exception("Cannot open ZIP file: $zipPath");
-        }
+        $this->extractZipSafely((string) $zipPath, $tempDir);
 
         // Detect if ZIP has a single root folder
         $dirs = File::directories($tempDir);
@@ -237,6 +223,66 @@ class AutoUpdaterService
         File::deleteDirectory(storage_path('app/tmp_update'));
         $this->runPostUpdate();
         return true;
+    }
+
+    /**
+     * Extract a release archive only after rejecting unsafe paths and symbolic links.
+     */
+    private function extractZipSafely(string $zipPath, string $destination): void
+    {
+        $zip = new \ZipArchive();
+        if ($zip->open($zipPath) !== true) {
+            throw new RuntimeException("Cannot open update ZIP file: {$zipPath}");
+        }
+
+        try {
+            if ($zip->numFiles > 20000) {
+                throw new RuntimeException('Update archive contains too many entries.');
+            }
+
+            $entries = [];
+            $totalUncompressedBytes = 0;
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $entryName = $zip->getNameIndex($i);
+                if (!is_string($entryName) || $entryName === '' || str_contains($entryName, "\0")) {
+                    throw new RuntimeException('Update archive contains an invalid entry name.');
+                }
+
+                $segments = explode('/', rtrim($entryName, '/'));
+                if (
+                    str_starts_with($entryName, '/')
+                    || str_contains($entryName, '\\')
+                    || preg_match('/\A[A-Za-z]:/', $entryName) === 1
+                    || in_array('..', $segments, true)
+                    || in_array('.', $segments, true)
+                ) {
+                    throw new RuntimeException('Update archive contains an unsafe path.');
+                }
+
+                $stat = $zip->statIndex($i);
+                $totalUncompressedBytes += (int) ($stat['size'] ?? 0);
+                if ($totalUncompressedBytes > 536870912) {
+                    throw new RuntimeException('Update archive exceeds the expanded-size limit.');
+                }
+
+                $opsys = 0;
+                $attributes = 0;
+                if ($zip->getExternalAttributesIndex($i, $opsys, $attributes) && $opsys === \ZipArchive::OPSYS_UNIX) {
+                    $fileType = (($attributes >> 16) & 0170000);
+                    if ($fileType === 0120000) {
+                        throw new RuntimeException('Update archives may not contain symbolic links.');
+                    }
+                }
+
+                $entries[] = $entryName;
+            }
+
+            if (!$zip->extractTo($destination, $entries)) {
+                throw new RuntimeException('Could not extract the update archive.');
+            }
+        } finally {
+            $zip->close();
+        }
     }
 
     private function copyFiles($source, $destination, $exclude)
