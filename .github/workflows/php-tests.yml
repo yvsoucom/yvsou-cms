@@ -39,7 +39,7 @@ jobs:
 
       - name: Prepare test environment
         run: |
-          printf 'APP_NAME=YVSOU\\nAPP_ENV=testing\\nAPP_KEY=\\nAPP_DEBUG=true\\nAPP_URL=http://localhost\\nDB_CONNECTION=sqlite\\nDB_DATABASE=:memory:\\nCACHE_STORE=array\\nSESSION_DRIVER=array\\nQUEUE_CONNECTION=sync\\nMAIL_MAILER=array\\n' > .env
+          printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://localhost\nDB_CONNECTION=sqlite\nDB_DATABASE=:memory:\nCACHE_STORE=array\nSESSION_DRIVER=array\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\n' > .env
           php artisan key:generate --force
 
       - name: Check PHP syntax across the repository
