@@ -43,6 +43,29 @@ paths:
       summary: Revoke current bearer token
       responses:
         '200': { description: Token revoked }
+  /admin/api-usage:
+    get:
+      summary: List API request audit records (tokens.manage; administrator only)
+      parameters:
+        - in: query
+          name: user_id
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: status_code
+          schema: { type: integer, minimum: 100, maximum: 599 }
+        - in: query
+          name: from
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          schema: { type: string, format: date }
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200': { description: Paginated audit records }
+        '403': { description: Administrator role required }
+        '401': { description: Unauthorized }
   /tokens:
     get:
       summary: List the current user's API tokens (tokens.manage; never returns token plaintext)
