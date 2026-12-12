@@ -69,7 +69,7 @@ class MailSetting extends Model
     {
         foreach ($data as $key => $value) {
             if (!in_array($key, self::ALLOWED_KEYS, true)) {
-                throw new \\InvalidArgumentException('Unsupported mail setting key.');
+                throw new \InvalidArgumentException('Unsupported mail setting key.');
             }
 
             if ($key === 'password') {
