@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\DomainPost;
+use App\Support\Api\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class SearchController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $payload = $request->validate([
+            'q' => ['required', 'string', 'min:2', 'max:200'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        $term = trim($payload['q']);
+        $posts = DomainPost::query()
+            ->where('post_status', 0)
+            ->where(function ($query) use ($term): void {
+                $query->where('post_title', 'like', '%' . $term . '%')
+                    ->orWhere('post_content', 'like', '%' . $term . '%');
+            })
+            ->orderByDesc('post_date')
+            ->paginate((int) ($payload['per_page'] ?? 20));
+
+        return ApiResponse::success($posts, 'Search results fetched', 200, [
+            'query' => $term,
+        ]);
+    }
+}
