@@ -30,28 +30,8 @@ class ApiPostAccessService
         $rights = app(RightsService::class);
 
         foreach ($groupIds as $groupId) {
-            $domain = DomainManager::query()->where('domainid', (string) $groupId)->first();
-            if (!$domain || (bool) $domain->bTrash) {
+            if (!$this->canAccessDomain((string) $groupId)) {
                 continue;
-            }
-
-            if ((bool) $domain->bHide) {
-                $user = auth()->user();
-                if (!$user) {
-                    continue;
-                }
-
-                $isMember = DomainName::query()
-                    ->where('domainid', (string) $groupId)
-                    ->where('userid', (int) $user->id)
-                    ->where('checked', 0)
-                    ->exists();
-                $isGranted = $user->isGrantUser((string) $groupId)
-                    || $user->withingrantgroup((string) $groupId);
-
-                if (!$isMember && !$isGranted && (int) $domain->userid !== (int) $user->id && !$user->isAdmin()) {
-                    continue;
-                }
             }
 
             if ($rights->checkFileAccess((string) $groupId, (string) $post->id)) {
@@ -76,11 +56,44 @@ class ApiPostAccessService
         $rights = app(RightsService::class);
 
         foreach ($groupIds as $groupId) {
+            // Do not borrow comment rights from a private group the caller cannot access.
+            if (!$this->canAccessDomain((string) $groupId)) {
+                continue;
+            }
+
             if ($rights->checkCommentRightPermission((int) $post->id, (string) $groupId, 'WRITE')) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private function canAccessDomain(string $groupId): bool
+    {
+        $domain = DomainManager::query()->where('domainid', $groupId)->first();
+        if ($domain === null || (bool) $domain->bTrash) {
+            return false;
+        }
+
+        if (!(bool) $domain->bHide) {
+            return true;
+        }
+
+        $user = auth()->user();
+        if ($user === null) {
+            return false;
+        }
+
+        $isMember = DomainName::query()
+            ->where('domainid', $groupId)
+            ->where('userid', (int) $user->id)
+            ->where('checked', 0)
+            ->exists();
+        $isGranted = $user->isGrantUser($groupId)
+            || $user->withingrantgroup($groupId);
+        $isOwner = (int) $domain->userid === (int) $user->id;
+
+        return $isMember || $isGranted || $isOwner || $user->isAdmin();
     }
 }
