@@ -69,10 +69,12 @@
                             </td>
                             <td class="p-3 border-b border-gray-200 dark:border-gray-700">
                                 @if( $plugin['name'] != "DefaultTheme")
-                                <a href="{{ route('admin.plugins.toggle', $plugin['name']) }}"
-                                    class="text-blue-600 dark:text-blue-400 hover:underline mr-2">
-                                    {{ $plugin['enabled'] ? 'Disable' : 'Enable' }}
-                                </a>
+                                <form action="{{ route('admin.plugins.toggle', $plugin['name']) }}" method="POST" class="inline">
+                                    @csrf
+                                    <button type="submit" class="text-blue-600 dark:text-blue-400 hover:underline mr-2">
+                                        {{ $plugin['enabled'] ? 'Disable' : 'Enable' }}
+                                    </button>
+                                </form>
                                 @endif
                                 @if($plugin['enabled'])
                                 @if($plugin['type'] == "theme")
@@ -90,10 +92,13 @@
                                 @endif
                                 @if( $plugin['name'] != "DefaultTheme")
                                   @if(!$plugin['enabled'])
-                                <a href="{{ route('admin.plugins.destroy', $plugin['name']) }}"
-                                    class="text-red-600 dark:text-red-400 hover:underline">
-                                    {{ __('plugin.Delete') }} 
-                                </a>
+                                <form action="{{ route('admin.plugins.destroy', $plugin['name']) }}" method="POST" class="inline">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="text-red-600 dark:text-red-400 hover:underline">
+                                        {{ __('plugin.Delete') }}
+                                    </button>
+                                </form>
                                 @endif
                                 @endif
                             </td>
