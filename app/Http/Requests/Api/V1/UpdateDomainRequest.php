@@ -42,12 +42,12 @@ class UpdateDomainRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'm_type' => ['sometimes', 'string', 'max:20'],
-            'owner_rights' => ['sometimes', 'string'],
-            'own_group_rights' => ['sometimes', 'string'],
-            'grant_group_rights' => ['sometimes', 'string'],
-            'grant_user_rights' => ['sometimes', 'string'],
-            'any_user_rights' => ['sometimes', 'string'],
+            'm_type' => ['sometimes', 'in:c,m,s'],
+            'owner_rights' => ['sometimes', 'integer', 'min:0', 'max:255'],
+            'own_group_rights' => ['sometimes', 'integer', 'min:0', 'max:255'],
+            'grant_group_rights' => ['sometimes', 'integer', 'min:0', 'max:255'],
+            'grant_user_rights' => ['sometimes', 'integer', 'min:0', 'max:255'],
+            'any_user_rights' => ['sometimes', 'integer', 'min:0', 'max:255'],
             'bHide' => ['sometimes', 'boolean'],
             'bTrash' => ['sometimes', 'boolean'],
         ];
