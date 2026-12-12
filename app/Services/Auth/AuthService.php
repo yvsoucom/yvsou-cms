@@ -49,7 +49,7 @@ class AuthService
         $token = $this->tokenService->issue(
             $user,
             'user',
-            ['users.read'],
+            ['users.read', 'tokens.manage'],
             'login'
         );
 
