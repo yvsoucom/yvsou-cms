@@ -105,7 +105,7 @@ class PluginController extends Controller
         $migrationPath = $pluginPath . '/database/migrations';
 
         if (!File::exists($migrationPath)) {
-            throw new \Exception("Migration path not found: $migrationPath");
+            return;
         }
 
         $files = File::allFiles($migrationPath);
