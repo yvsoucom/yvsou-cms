@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 class ApiRequestAuditMiddleware
@@ -16,11 +21,12 @@ class ApiRequestAuditMiddleware
     {
         $startedAt = microtime(true);
         $requestId = (string) Str::uuid();
+        $request->attributes->set('api_request_id', $requestId);
 
         try {
             $response = $next($request);
         } catch (Throwable $exception) {
-            $this->record($request, $requestId, 500, $startedAt);
+            $this->record($request, $requestId, $this->statusFor($exception), $startedAt);
             throw $exception;
         }
 
@@ -28,6 +34,27 @@ class ApiRequestAuditMiddleware
         $response->headers->set('X-Request-Id', $requestId);
 
         return $response;
+    }
+
+    private function statusFor(Throwable $exception): int
+    {
+        if ($exception instanceof HttpExceptionInterface) {
+            return $exception->getStatusCode();
+        }
+        if ($exception instanceof ValidationException) {
+            return $exception->status;
+        }
+        if ($exception instanceof AuthenticationException) {
+            return 401;
+        }
+        if ($exception instanceof AuthorizationException) {
+            return 403;
+        }
+        if ($exception instanceof ModelNotFoundException) {
+            return 404;
+        }
+
+        return 500;
     }
 
     private function record(Request $request, string $requestId, int $statusCode, float $startedAt): void
