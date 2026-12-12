@@ -15,7 +15,7 @@ class ApiUsageController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        if (!$request->user() instanceof User || !$request->user()->isAdmin()) {
+        if (!($request->user() instanceof User) || !$request->user()->isAdmin()) {
             return ApiResponse::error('Forbidden', null, 403);
         }
 
@@ -23,7 +23,7 @@ class ApiUsageController extends Controller
             'user_id' => ['sometimes', 'integer', 'min:1'],
             'status_code' => ['sometimes', 'integer', 'between:100,599'],
             'from' => ['sometimes', 'date'],
-            'to' => ['sometimes', 'date', 'after_or_equal:from'],
+            'to' => ['sometimes', 'date'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
 
