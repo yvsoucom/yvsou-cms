@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Api\v1;
+namespace App\Http\Controllers\Api\V1;
 
 use App\Support\Api\ApiResponse;
 use App\Http\Requests\Api\V1\StoreDomainRequest;
