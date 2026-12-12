@@ -301,31 +301,27 @@ class RightsService
         return $record?->userid; // Returns user ID or null if not found
     }
 
-    public function attachfileAccess(string $filename, string $groupid, string $pid): string
+    public function attachfileAccess(string $filename, string $groupid, string $pid): bool
     {
-        $user = auth()->user();
-        $attachedfileownerid = $this->getUploadOwnerId($filename);
-        // for migrate 
-        if (!$attachedfileownerid)
-            return true;
-        //
-        if ($attachedfileownerid === $user->id)
-            return true;
-        if ($user) {
-            //     logger("userid, attachedfileownerid", [$user->id, $attachedfileownerid]);
-            if (ConstantService::$adminHasAllRights) {
-                if ($user->isAdmin() || $user->id === $attachedfileownerid)
-                    return true;
-            } else {
-                if ($user->id === $attachedfileownerid)
-                    return true;
-            }
-        }
-        $accesspermition = (new RightsService())->checkFileAccess($groupid, $pid);
-        //    logger("accesspermition ", [$accesspermition]);
-        return $accesspermition;
+        $attachedFileOwnerId = $this->getUploadOwnerId($filename);
 
+        // Unknown files must never inherit access merely because no metadata row exists.
+        if ($attachedFileOwnerId === null) {
+            return false;
+        }
+
+        $user = auth()->user();
+        if ($user !== null && (int) $attachedFileOwnerId === (int) $user->id) {
+            return true;
+        }
+
+        if ($user !== null && ConstantService::$adminHasAllRights && $user->isAdmin()) {
+            return true;
+        }
+
+        return $this->checkFileAccess($groupid, $pid);
     }
+
     public function checkFileAccess(string $groupid, string $pid): bool
     {
         // Only admins OR authors OR users with all 3 permissions can view
