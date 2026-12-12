@@ -21,6 +21,7 @@ class SearchController extends Controller
 
         $term = trim($payload['q']);
         $posts = DomainPost::query()
+            ->select(['id', 'post_title', 'post_content', 'post_date'])
             ->where('post_status', 0)
             ->where(function ($query) use ($term): void {
                 $query->where('post_title', 'like', '%' . $term . '%')
