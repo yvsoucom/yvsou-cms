@@ -86,7 +86,12 @@ final class BookingController extends Controller
         $isProvider = $actorId === (int) $booking->post->post_author;
 
         abort_unless($isRequester || $isProvider, 404);
-        abort_unless($booking->status === 'relay' && is_string($booking->tmp_file) && $booking->tmp_file !== '', 404);
+        abort_unless(
+            $booking->status === 'relay'
+                && is_string($booking->tmp_file)
+                && str_starts_with($booking->tmp_file, 'bookings/' . $booking->id . '/'),
+            404
+        );
         abort_unless(Storage::disk('local')->exists($booking->tmp_file), 404);
 
         return Storage::disk('local')->download($booking->tmp_file);
