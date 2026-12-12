@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Api;
 
-use App\Http\Controllers\Api\Middleware\ApiTokenMiddleware;
-use App\Http\Controllers\Api\Support\ApiTokenService;
+use App\Http\Middleware\ApiTokenMiddleware;
+use App\Http\Controllers\Api\V1\Support\ApiTokenService;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Mockery;
