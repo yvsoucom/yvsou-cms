@@ -32,7 +32,7 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/domains/{id}', [DomainController::class, 'show'])->middleware('optional-api:domains.read');
 
     // Public search is restricted to published content.
-    Route::get('/search', [SearchController::class, 'index'])->middleware('optional-api:posts.read');
+    Route::get('/search', [SearchController::class, 'index'])->middleware('optional-api:search.read');
 
     // Public authentication endpoints.
     Route::post('/auth/register', [UserController::class, 'register'])->middleware('throttle:5,1');
