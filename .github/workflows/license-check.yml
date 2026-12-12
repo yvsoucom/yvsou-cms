@@ -22,7 +22,7 @@ jobs:
           EXTENSIONS="php js ts css scss vue blade.php html"
 
           # SPDX license patterns allowed
-          SPDX_PATTERN="SPDX-License-Identifier:\s*(GPL-3.0(-or-later)?|LicenseRef-Proprietary)"
+          SPDX_PATTERN="SPDX-License-Identifier:\\s*(GPL-3.0(-or-later)?|LicenseRef-Proprietary|MIT)"
 
           # Temp file to hold missing files
           MISSING_FILE_REPORT=missing_spdx_files.txt
