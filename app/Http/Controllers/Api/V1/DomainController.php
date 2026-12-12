@@ -9,6 +9,8 @@ use App\Http\Requests\Api\V1\StoreDomainRequest;
 use App\Http\Requests\Api\V1\UpdateDomainRequest;
 use App\Http\Controllers\Controller;
 use App\Models\DomainManager;
+use App\Models\DomainName;
+use App\Models\DomainGrantUser;
 use Illuminate\Http\JsonResponse;
 use Throwable;
 
@@ -26,7 +28,15 @@ class DomainController extends Controller
                 $query->where(function ($visible) {
                     $visible->where('bHide', false);
                     if (auth()->check()) {
-                        $visible->orWhere('userid', auth()->id());
+                        $userId = (int) auth()->id();
+                        $visible->orWhere('userid', $userId)
+                            ->orWhereIn('domainid', DomainName::query()
+                                ->select('domainid')
+                                ->where('userid', $userId)
+                                ->where('checked', 0))
+                            ->orWhereIn('domainid', DomainGrantUser::query()
+                                ->select('domainid')
+                                ->where('userid', $userId));
                     }
                 });
             }
@@ -48,7 +58,14 @@ class DomainController extends Controller
 
             $user = auth()->user();
             $mayViewPrivate = $user !== null && (
-                $user->isAdmin() || (int) $domain->userid === (int) $user->id
+                $user->isAdmin()
+                || (int) $domain->userid === (int) $user->id
+                || DomainName::query()->where('domainid', $id)
+                    ->where('userid', (int) $user->id)->where('checked', 0)->exists()
+                || DomainGrantUser::query()->where('domainid', $id)
+                    ->where('userid', (int) $user->id)->exists()
+                || $user->isGrantUser($id)
+                || $user->withingrantgroup($id)
             );
             if ((bool) $domain->bTrash || ((bool) $domain->bHide && !$mayViewPrivate)) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
