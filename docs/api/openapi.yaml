@@ -318,6 +318,83 @@ paths:
           schema: { type: integer }
       responses:
         '200': { description: File deleted }
+  /domains/{domainId}/membership:
+    get:
+      summary: Get the current user's domain membership state (domains.members)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Membership state }
+    post:
+      summary: Join a public domain or request access to a private domain (domains.members)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      responses:
+        '201': { description: Joined domain }
+        '202': { description: Membership request submitted }
+    delete:
+      summary: Leave a domain (domains.members)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Left domain }
+  /domains/{domainId}/members:
+    get:
+      summary: List active members (domains.members; owner/admin only)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Paginated active members }
+  /domains/{domainId}/membership-requests:
+    get:
+      summary: List pending membership requests (domains.members; owner/admin only)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Paginated membership requests }
+  /domains/{domainId}/membership-requests/{userId}/approve:
+    patch:
+      summary: Approve a pending member (domains.members; owner/admin only)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+        - in: path
+          name: userId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Membership approved }
+  /domains/{domainId}/members/{userId}:
+    delete:
+      summary: Remove a member (domains.members; owner/admin only)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+        - in: path
+          name: userId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Member removed }
   /users:
     get:
       summary: List users (users.read; administrator only)
@@ -365,6 +442,26 @@ paths:
           schema: { type: integer }
       responses:
         '200': { description: User deleted }
+  /notifications:
+    get:
+      summary: List unread direct-message notifications for the current user (messages.read)
+      responses:
+        '200': { description: Paginated unread notifications }
+  /notifications/unread-count:
+    get:
+      summary: Get unread direct-message notification count (messages.read)
+      responses:
+        '200': { description: Unread count }
+  /notifications/{id}/read:
+    patch:
+      summary: Mark a direct-message notification as read (messages.read)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Notification marked read }
   /messages:
     get:
       summary: List direct messages sent or received by the current user (messages.read)
