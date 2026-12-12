@@ -10,6 +10,7 @@ use App\Http\Requests\Api\V1\StorePostRequest;
 use App\Http\Requests\Api\V1\UpdatePostRequest;
 use App\Http\Controllers\Controller;
 use App\Models\DomainPost;
+use App\Services\ApiPostAccessService;
 use Illuminate\Http\JsonResponse;
 use Throwable;
 
@@ -57,9 +58,6 @@ class PostController extends Controller
             $payload['ip'] = substr((string) request()->ip(), 0, 15);
             $payload['md5code'] = md5($payload['post_content']);
             $payload['updated_at'] = now();
-            if (array_key_exists('post_content', $payload)) {
-                $payload['md5code'] = md5($payload['post_content']);
-            }
 
             $post = DomainPost::query()->create($payload);
 
