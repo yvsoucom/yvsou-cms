@@ -54,8 +54,8 @@ Route::middleware(['auth',  'role:admin'])->prefix('admin')->name('admin.')->gro
     Route::prefix('plugins')->name('plugins.')->group(function () {
         Route::get('/', [PluginController::class, 'index'])->name('index');
         Route::post('/upload', [PluginController::class, 'upload'])->name('upload');
-        Route::get('/toggle/{plugin}', [PluginController::class, 'toggle'])->name('toggle');
-        Route::get('/delete/{plugin}', [PluginController::class, 'destroy'])->name('destroy');
+        Route::post('/toggle/{plugin}', [PluginController::class, 'toggle'])->where('plugin', '[A-Za-z0-9][A-Za-z0-9_-]{0,63}')->name('toggle');
+        Route::delete('/delete/{plugin}', [PluginController::class, 'destroy'])->where('plugin', '[A-Za-z0-9][A-Za-z0-9_-]{0,63}')->name('destroy');
         Route::post('/switch', [PluginController::class, 'switch'])->name('switch');
 
     });
