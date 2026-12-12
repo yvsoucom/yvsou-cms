@@ -80,69 +80,99 @@ class InstallController extends Controller
         return view('install.step1');
     }
 
-    protected function updateEnvDatabaseEngine($selectedEngine, $data)
+    protected function formatEnvValue(string $value): string
     {
-        // logger("updateEnvDatabaseEngine", [$selectedEngine, $data]);
+        if (str_contains($value, "\r") || str_contains($value, "\n") || str_contains($value, "\0")) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'configuration' => 'Environment values cannot contain line breaks or null bytes.',
+            ]);
+        }
+
+        $escaped = str_replace(
+            ['\\', '"', '$'],
+            ['\\\\', '\\"', '\\$'],
+            $value
+        );
+
+        return '"' . $escaped . '"';
+    }
+
+    protected function updateEnvDatabaseEngine($selectedEngine, $data): void
+    {
+        $dbName = (string) ($data['DB_DATABASE'] ?? '');
+        if (preg_match('/\A[A-Za-z0-9_.-]{1,64}\z/D', $dbName) !== 1) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'db_database' => 'Database names may contain only letters, numbers, dots, underscores, and hyphens.',
+            ]);
+        }
+
         $envPath = base_path('.env');
         $content = file_get_contents($envPath);
 
-        // Define block markers
         $blocks = [
             'mysql' => ['### MYSQL_START ###', '### MYSQL_END ###'],
             'pgsql' => ['### PGSQL_START ###', '### PGSQL_END ###'],
             'sqlite' => ['### SQLITE_START ###', '### SQLITE_END ###'],
         ];
 
-        foreach ($blocks as $engine => [$start, $end]) {
-            // Extract the block content
-            $pattern = "/({$start})(.*?){$end}/s";
-            if (preg_match($pattern, $content, $matches)) {
-                $blockContent = $matches[2];
-
-                if ($engine === $selectedEngine) {
-                    // Uncomment and update the selected block
-                    $blockContent = preg_replace('/^#\s?/m', '', $blockContent);
-
-                    // Update values
-
-                    if ($engine === 'sqlite') {
-                        // Ensure the database is placed under storage/sqlite/
-                        $dbName = $data['DB_DATABASE'] ?? 'database.sqlite';
-                        $dbPath = 'storage/sqlite/' . $dbName;
-
-                        // Make sure directory exists
-                        if (!is_dir(storage_path('sqlite'))) {
-                            mkdir(storage_path('sqlite'), 0755, true);
-                        }
-
-                        // Create the SQLite file if it does not exist
-                        $fullPath = storage_path('sqlite/' . $dbName);
-                        logger("SQLite DB Path", [$fullPath]);
-                        if (!file_exists($fullPath)) {
-                            touch($fullPath);
-                            chmod($fullPath, 0664);
-                        }
-
-                        $blockContent = preg_replace('/DB_DATABASE=.*/', 'DB_DATABASE=' . $fullPath, $blockContent);
-                    } else {
-                        // MySQL / PostgreSQL updates
-                        $blockContent = preg_replace('/DB_HOST=.*/', 'DB_HOST=' . ($data['DB_HOST'] ?? '127.0.0.1'), $blockContent);
-                        $blockContent = preg_replace('/DB_PORT=.*/', 'DB_PORT=' . ($data['DB_PORT'] ?? ($engine === 'mysql' ? '3306' : '5432')), $blockContent);
-                        $blockContent = preg_replace('/DB_DATABASE=.*/', 'DB_DATABASE=' . ($data['DB_DATABASE'] ?? 'laravel'), $blockContent);
-                        $blockContent = preg_replace('/DB_USERNAME=.*/', 'DB_USERNAME=' . ($data['DB_USERNAME'] ?? ($engine === 'mysql' ? 'root' : 'postgres')), $blockContent);
-                        $blockContent = preg_replace('/DB_PASSWORD=.*/', 'DB_PASSWORD=' . ($data['DB_PASSWORD'] ?? ''), $blockContent);
-                    }
-                } else {
-                    // Comment out other blocks
-                    $blockContent = preg_replace('/^(?!#)/m', '# ', $blockContent);
-                }
-
-                // Replace in content
-                $content = preg_replace($pattern, "$start$blockContent$end", $content);
+        foreach ($blocks as $engine => [$startMarker, $endMarker]) {
+            $pattern = '/(' . preg_quote($startMarker, '/') . ')(.*?)(' . preg_quote($endMarker, '/') . ')/s';
+            if (!preg_match($pattern, $content, $matches)) {
+                continue;
             }
+
+            $blockContent = $matches[2];
+            if ($engine === $selectedEngine) {
+                $blockContent = preg_replace('/^#\s?/m', '', $blockContent);
+
+                if ($engine === 'sqlite') {
+                    $dbPath = storage_path('sqlite/' . $dbName);
+                    File::ensureDirectoryExists(dirname($dbPath));
+                    if (!file_exists($dbPath)) {
+                        touch($dbPath);
+                        chmod($dbPath, 0664);
+                    }
+
+                    $blockContent = preg_replace_callback(
+                        '/^DB_DATABASE=.*$/m',
+                        fn (): string => 'DB_DATABASE=' . $this->formatEnvValue($dbPath),
+                        $blockContent
+                    );
+                } else {
+                    $host = (string) (($data['DB_HOST'] ?? '') ?: '127.0.0.1');
+                    $port = (string) (($data['DB_PORT'] ?? '') ?: ($engine === 'mysql' ? '3306' : '5432'));
+                    $username = (string) (($data['DB_USERNAME'] ?? '') ?: ($engine === 'mysql' ? 'root' : 'postgres'));
+                    $password = (string) ($data['DB_PASSWORD'] ?? '');
+
+                    $values = [
+                        'DB_HOST' => $host,
+                        'DB_PORT' => $port,
+                        'DB_DATABASE' => $dbName,
+                        'DB_USERNAME' => $username,
+                        'DB_PASSWORD' => $password,
+                    ];
+
+                    foreach ($values as $key => $value) {
+                        $blockContent = preg_replace_callback(
+                            '/^' . preg_quote($key, '/') . '=.*$/m',
+                            fn (): string => $key . '=' . $this->formatEnvValue($value),
+                            $blockContent
+                        );
+                    }
+                }
+            } else {
+                $blockContent = preg_replace('/^(?!#)/m', '# ', $blockContent);
+            }
+
+            $content = preg_replace_callback(
+                $pattern,
+                fn (): string => $startMarker . $blockContent . $endMarker,
+                $content,
+                1
+            );
         }
 
-        file_put_contents($envPath, $content);
+        File::put($envPath, $content);
     }
 
 
@@ -295,12 +325,17 @@ class InstallController extends Controller
     {
 
         $validated = $request->validate([
-
-
-            'name' => 'required',
-            'email' => 'required',
-            'password' => 'required',
-
+            'app_name' => ['required', 'string', 'max:100', 'not_regex:/[\\r\\n]/'],
+            'app_url' => ['required', 'url', 'max:255'],
+            'db_database' => ['required', 'string', 'max:64', 'regex:/\\A[A-Za-z0-9_.-]{1,64}\\z/D'],
+            'db_connection' => ['required', 'in:mysql,pgsql,sqlite'],
+            'db_host' => ['nullable', 'string', 'max:255', 'regex:/\\A[A-Za-z0-9_.:-]{1,255}\\z/D'],
+            'db_port' => ['nullable', 'integer', 'between:1,65535'],
+            'db_username' => ['nullable', 'string', 'max:255', 'not_regex:/[\\r\\n]/'],
+            'db_password' => ['nullable', 'string', 'max:4096', 'not_regex:/[\\r\\n]/'],
+            'default_lang' => ['nullable', 'in:en,zh,ja,fr'],
+            'lang_set' => ['nullable', 'array', 'min:1'],
+            'lang_set.*' => ['string', 'in:en,zh,ja,fr'],
         ]);
 
         $this->insert_admin($request->name, $request->email, $request->password);
@@ -334,10 +369,10 @@ class InstallController extends Controller
 
         #  file_put_contents(config_path('yvsou_example_config.php'), json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         $env = File::get(base_path('.env'));
-        $defaultLang = $request->default_lang ?? 'en';
+        $defaultLang = $validated['default_lang'] ?? 'en';
         $env = str_replace('APP_LOCALE=en', 'APP_LOCALE=' . $defaultLang, $env);
 
-        $languages = $request->input('lang_set', []);
+        $languages = $validated['lang_set'] ?? [];
 
         // Convert to JSON string
 
@@ -374,23 +409,23 @@ class InstallController extends Controller
 
 
         $envData = [
-            'DB_CONNECTION' => $request->db_connection,
-            'DB_HOST' => $request->db_host ?? '',
-            'DB_PORT' => $request->db_port ?? '',
-            'DB_DATABASE' => $request->db_database,
-            'DB_USERNAME' => $request->db_username ?? '',
-            'DB_PASSWORD' => $request->db_password ?? '',
+            'DB_CONNECTION' => $validated['db_connection'],
+            'DB_HOST' => $validated['db_host'] ?? '',
+            'DB_PORT' => $validated['db_port'] ?? '',
+            'DB_DATABASE' => $validated['db_database'],
+            'DB_USERNAME' => $validated['db_username'] ?? '',
+            'DB_PASSWORD' => $validated['db_password'] ?? '',
         ];
 
-        $env = str_replace('APP_NAME=yvsou-cms', 'APP_NAME=' . $request->app_name, $env);
-        $env = str_replace('APP_URL=http://127.0.0.1:8000', 'APP_URL=' . $request->app_url, $env);
+        $env = str_replace('APP_NAME=yvsou-cms', 'APP_NAME=' . $this->formatEnvValue($validated['app_name']), $env);
+        $env = str_replace('APP_URL=http://127.0.0.1:8000', 'APP_URL=' . $this->formatEnvValue($validated['app_url']), $env);
 
         logger("before  put env", [""]);
 
         File::put(base_path('.env'), $env);
         logger("After  put env", [""]);
 
-        $this->updateEnvDatabaseEngine($request->db_connection, $envData);
+        $this->updateEnvDatabaseEngine($validated['db_connection'], $envData);
         logger("After  updateEnvDatabaseEngine", [""]);
         $this->generateAppKey();
         logger("after generateAppKey", [""]);
