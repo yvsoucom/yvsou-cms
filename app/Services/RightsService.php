@@ -315,6 +315,26 @@ class RightsService
             return true;
         }
 
+        $domain = DomainManager::query()->where('domainid', $groupid)->first();
+        if ($domain !== null && (bool) $domain->bHide) {
+            if ($user === null) {
+                return false;
+            }
+
+            $isMember = DomainName::query()
+                ->where('domainid', $groupid)
+                ->where('userid', (int) $user->id)
+                ->where('checked', 0)
+                ->exists();
+            $isGranted = $user->isGrantUser($groupid) || $user->withingrantgroup($groupid);
+            $isOwner = (int) $domain->userid === (int) $user->id;
+            $isAdmin = ConstantService::$adminHasAllRights && $user->isAdmin();
+
+            if (!$isMember && !$isGranted && !$isOwner && !$isAdmin) {
+                return false;
+            }
+        }
+
         if ($user !== null && ConstantService::$adminHasAllRights && $user->isAdmin()) {
             return true;
         }
