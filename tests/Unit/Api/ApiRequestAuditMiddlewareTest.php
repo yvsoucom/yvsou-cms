@@ -72,10 +72,10 @@ class ApiRequestAuditMiddlewareTest extends TestCase
         try {
             (new ApiRequestAuditMiddleware())->handle(
                 $request,
-                fn () => throw new \\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException(),
+                fn () => throw new \Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException(),
             );
             $this->fail('Expected not-found exception was not rethrown');
-        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException) {
+        } catch (\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException) {
             $this->assertSame(404, (int) DB::table('api_request_logs')->value('status_code'));
         }
     }
