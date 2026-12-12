@@ -43,6 +43,7 @@ class DomainController extends Controller
     {
         try {
             $payload = $request->validated();
+            $payload['userid'] = (int) auth()->id();
             $payload['IP'] = request()->ip() ?? '0.0.0.0';
             $payload['cDate'] = now();
             $payload['m_type'] = $payload['m_type'] ?? 'c';
@@ -62,6 +63,10 @@ class DomainController extends Controller
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
 
+            if (!$this->canManage($domain)) {
+                return ApiResponse::error('Forbidden', null, 403);
+            }
+
             $domain->fill($request->validated());
             $domain->save();
 
@@ -79,10 +84,22 @@ class DomainController extends Controller
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
 
+            if (!$this->canManage($domain)) {
+                return ApiResponse::error('Forbidden', null, 403);
+            }
+
             $domain->delete();
             return ApiResponse::success(['id' => $id], 'Domain deleted');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to delete domain', ['exception' => $e->getMessage()], 500);
         }
+    }
+    private function canManage(DomainManager $domain): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null && (
+            $user->isAdmin() || (int) $domain->userid === (int) $user->id
+        );
     }
 }
