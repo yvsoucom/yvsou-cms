@@ -79,7 +79,9 @@ paths:
         '404': { description: Token not found }
   /posts:
     get:
-      security: []
+      security:
+        - bearerAuth: []
+        - {}
       summary: List published posts
       responses:
         '200': { description: Paginated published posts }
@@ -89,7 +91,9 @@ paths:
         '201': { description: Post created }
   /posts/{id}:
     get:
-      security: []
+      security:
+        - bearerAuth: []
+        - {}
       summary: Retrieve a published post
       parameters:
         - in: path
@@ -119,7 +123,9 @@ paths:
         '200': { description: Post trashed }
   /comments:
     get:
-      security: []
+      security:
+        - bearerAuth: []
+        - {}
       summary: List approved comments
       responses:
         '200': { description: Paginated approved comments }
@@ -129,7 +135,9 @@ paths:
         '201': { description: Comment created }
   /comments/{id}:
     get:
-      security: []
+      security:
+        - bearerAuth: []
+        - {}
       summary: Retrieve an approved comment on a publicly readable post
       parameters:
         - in: path
@@ -168,7 +176,9 @@ paths:
         '200': { description: Comment deleted }
   /domains:
     get:
-      security: []
+      security:
+        - bearerAuth: []
+        - {}
       summary: List public domains
       responses:
         '200': { description: Paginated public domains }
@@ -178,7 +188,9 @@ paths:
         '201': { description: Domain created }
   /domains/{id}:
     get:
-      security: []
+      security:
+        - bearerAuth: []
+        - {}
       summary: Retrieve a public domain or an owner's private domain
       parameters:
         - in: path
@@ -394,7 +406,9 @@ paths:
         '200': { description: Message marked read }
   /search:
     get:
-      security: []
+      security:
+        - bearerAuth: []
+        - {}
       summary: Search published post titles and content
       parameters:
         - in: query
