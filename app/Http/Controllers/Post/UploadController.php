@@ -91,6 +91,10 @@ class UploadController extends Controller
             ->latest('id') // Or 'created_at' if preferred
             ->first();
 
+        if ($latestAttach === null) {
+            return response()->json(['error' => 'No uploaded file was found.'], 404);
+        }
+
         return response()->json([
             'realfilename' => $latestAttach->realfilename,
             'filedownloadname' => $latestAttach->filedownloadname,
