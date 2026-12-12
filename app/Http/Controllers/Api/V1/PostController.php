@@ -19,7 +19,7 @@ class PostController extends Controller
     public function index(): JsonResponse
     {
         try {
-            $posts = DomainPost::query()->select(['id', 'post_title', 'post_content', 'post_date', 'updated_at', 'post_status'])->where('post_status', 0)->orderByDesc('post_date')->paginate(20);
+            $posts = DomainPost::query()->select(['id', 'post_title', 'post_content', 'post_date', 'updated_at', 'post_status'])->where('post_status', 0)->orderByDesc('post_date')->simplePaginate(20);
             $posts->setCollection($posts->getCollection()->filter(
                 fn (DomainPost $post): bool => app(ApiPostAccessService::class)->canRead($post)
             )->values());
