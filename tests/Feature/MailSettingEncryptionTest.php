@@ -1,0 +1,38 @@
+<?php
+// SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+// SPDX-FileContributor: Lican Huang
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\MailSetting;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+final class MailSettingEncryptionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    #[Test]
+    public function smtp_passwords_are_encrypted_at_rest_and_decrypted_for_runtime_use(): void
+    {
+        MailSetting::updateSettings(['password' => 'test-smtp-secret']);
+
+        $storedValue = MailSetting::query()->where('key', 'password')->value('value');
+
+        self::assertNotSame('test-smtp-secret', $storedValue);
+        self::assertSame('test-smtp-secret', MailSetting::getSettings()['password']);
+    }
+
+    #[Test]
+    public function submitting_an_empty_password_preserves_the_existing_secret(): void
+    {
+        MailSetting::updateSettings(['password' => 'test-smtp-secret']);
+        MailSetting::updateSettings(['password' => '']);
+
+        self::assertSame('test-smtp-secret', MailSetting::getSettings()['password']);
+    }
+}
