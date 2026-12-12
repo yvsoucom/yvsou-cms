@@ -1,4 +1,7 @@
-// database/migrations/xxxx_create_api_tokens_table.php
+<?php
+/**
+ * API token storage migration.
+ */
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
