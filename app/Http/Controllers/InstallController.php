@@ -339,7 +339,7 @@ class InstallController extends Controller
         $validated = $request->validate([
             'app_name' => ['required', 'string', 'max:100', 'not_regex:/[\\r\\n]/'],
             'app_url' => ['required', 'url', 'max:255'],
-            'db_database' => ['required', 'string', 'max:64', 'regex:/\\A[A-Za-z0-9_.-]{1,64}\\z/D'],
+            'db_database' => ['required', 'string', 'max:64', 'regex:/\\A[A-Za-z0-9_.-]{1,64}\\z/D', 'not_in:.,..'],
             'db_connection' => ['required', 'in:mysql,pgsql,sqlite'],
             'db_host' => ['nullable', 'string', 'max:255', 'regex:/\\A[A-Za-z0-9_.:-]{1,255}\\z/D'],
             'db_port' => ['nullable', 'integer', 'between:1,65535'],
