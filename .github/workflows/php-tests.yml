@@ -1,4 +1,4 @@
-name: PHP API tests
+name: Application test suite
 
 on:
   push:
@@ -11,7 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  api-tests:
+  php-tests:
+    name: PHP syntax and full PHPUnit suite
     runs-on: ubuntu-latest
     env:
       APP_ENV: testing
@@ -22,23 +23,48 @@ jobs:
       QUEUE_CONNECTION: sync
     steps:
       - uses: actions/checkout@v4
+
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: bcmath, ctype, curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_sqlite, sqlite3, tokenizer, xml, zip
           coverage: none
+
       - name: Validate Composer configuration
         run: composer validate --no-check-publish
+
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
-      - name: Check PHP syntax
-        run: find app routes tests database/migrations -name '*.php' -print0 | xargs -0 -n1 php -l
+
       - name: Prepare test environment
         run: |
-          printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://localhost\nDB_CONNECTION=sqlite\nDB_DATABASE=:memory:\nCACHE_STORE=array\nSESSION_DRIVER=array\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\n' > .env
+          printf 'APP_NAME=YVSOU\\nAPP_ENV=testing\\nAPP_KEY=\\nAPP_DEBUG=true\\nAPP_URL=http://localhost\\nDB_CONNECTION=sqlite\\nDB_DATABASE=:memory:\\nCACHE_STORE=array\\nSESSION_DRIVER=array\\nQUEUE_CONNECTION=sync\\nMAIL_MAILER=array\\n' > .env
           php artisan key:generate --force
-      - name: Verify API route registration
-        run: php artisan route:list --path=api/v1
-      - name: Run API test suite
-        run: php artisan test tests/Unit/Api tests/Feature/Api
+
+      - name: Check PHP syntax across the repository
+        run: find . -type f -name '*.php' -not -path './vendor/*' -not -path './public/vendor/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Verify route registration
+        run: php artisan route:list
+
+      - name: Run the complete PHPUnit suite
+        run: php artisan test
+
+  frontend-build:
+    name: Frontend dependency and production build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend assets
+        run: npm run build
