@@ -43,9 +43,9 @@ class StoreCommentRequest extends FormRequest
     {
         return [
             'postid' => ['required', 'integer', 'exists:domain_posts,id'],
-            'comment_content' => ['required', 'string'],
+            'comment_content' => ['required', 'string', 'max:60000'],
             'userid' => ['nullable', 'integer'],
-            'comment_parent' => ['nullable', 'integer'],
+            'comment_parent' => ['nullable', 'integer', 'min:0'],
             'comment_approved' => ['nullable', 'integer'],
         ];
     }
