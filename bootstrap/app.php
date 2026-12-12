@@ -42,6 +42,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\CheckRole::class,
             'prevent.reinstall' => PreventReinstall::class,
             'scope' => \App\Http\Middleware\CheckScope::class,
+            'optional-api' => \App\Http\Middleware\OptionalApiTokenMiddleware::class,
         ]);
 
     })
