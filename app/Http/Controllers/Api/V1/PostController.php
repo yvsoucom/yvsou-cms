@@ -18,7 +18,7 @@ class PostController extends Controller
     public function index(): JsonResponse
     {
         try {
-            $posts = DomainPost::query()->paginate(20);
+            $posts = DomainPost::query()->where('post_status', 0)->orderByDesc('post_date')->paginate(20);
             return ApiResponse::success($posts, 'Posts fetched');
         } catch (Throwable $e) {
             return ApiResponse::error('Failed to fetch posts', ['exception' => $e->getMessage()], 500);
@@ -31,6 +31,10 @@ class PostController extends Controller
             $post = DomainPost::query()->find($id);
             if ($post === null) {
                 return ApiResponse::error('Post not found', ['id' => $id], 404);
+            }
+
+            if ((int) $post->post_status !== 0 && !$this->canManage($post)) {
+                return ApiResponse::error('Post not found', null, 404);
             }
 
             return ApiResponse::success($post, 'Post fetched');
@@ -46,7 +50,12 @@ class PostController extends Controller
             $payload['post_author'] = (int) auth()->id();
             $payload['revised_author'] = (int) auth()->id();
             $payload['post_date'] = now();
+            $payload['ip'] = substr((string) request()->ip(), 0, 15);
+            $payload['md5code'] = md5($payload['post_content']);
             $payload['updated_at'] = now();
+            if (array_key_exists('post_content', $payload)) {
+                $payload['md5code'] = md5($payload['post_content']);
+            }
 
             $post = DomainPost::query()->create($payload);
 
@@ -69,7 +78,7 @@ class PostController extends Controller
             }
 
             $payload = $request->validated();
-            unset($payload['post_author']);
+            unset($payload['post_author'], $payload['revised_author']);
             $payload['revised_author'] = (int) auth()->id();
             $payload['updated_at'] = now();
             $post->fill($payload);
