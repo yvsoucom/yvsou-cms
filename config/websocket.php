@@ -33,7 +33,7 @@ return [
     | Set to true if the user wants to run Workerman WebSocket server.
     |
     */
-    'ws_enabled' => env('WEBSOCKET_ENABLED', true),
+    'ws_enabled' => env('WEBSOCKET_ENABLED', false),
 
     /*
     | WebSocket host and port
