@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Api;
 
-use App\Http\Controllers\Api\DomainController;
-use App\Http\Controllers\Api\Middleware\ApiTokenMiddleware;
-use App\Http\Controllers\Api\Requests\StoreDomainRequest;
-use App\Http\Controllers\Api\Requests\UpdateDomainRequest;
+use App\Http\Controllers\Api\V1\DomainController;
+use App\Http\Middleware\ApiTokenMiddleware;
+use App\Http\Requests\Api\V1\StoreDomainRequest;
+use App\Http\Requests\Api\V1\UpdateDomainRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
@@ -21,7 +21,6 @@ class DomainApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        require base_path('routes/api.php');
 
         $this->controller = app(DomainController::class);
     }
