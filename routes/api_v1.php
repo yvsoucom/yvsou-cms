@@ -33,8 +33,8 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/search', [SearchController::class, 'index'])->middleware('optional-api:posts.read');
 
     // Public authentication endpoints.
-    Route::post('/auth/register', [UserController::class, 'register']);
-    Route::post('/auth/login', [UserController::class, 'login']);
+    Route::post('/auth/register', [UserController::class, 'register'])->middleware('throttle:5,1');
+    Route::post('/auth/login', [UserController::class, 'login'])->middleware('throttle:10,1');
 
     // All writes and private user endpoints require a bearer token.
     Route::middleware([ApiTokenMiddleware::class])->group(function (): void {
