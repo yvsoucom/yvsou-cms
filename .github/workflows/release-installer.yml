@@ -27,6 +27,12 @@ jobs:
         npm --version
         zip -v | head -n 2
 
+    - name: Verify release tag matches application version
+      if: github.ref_type == 'tag'
+      run: |
+        APP_VERSION="$(php -r '$version = require "config/version.php"; echo $version["app_version"];')"
+        test "$APP_VERSION" = "$GITHUB_REF_NAME"
+
     - name: Validate Composer lockfile
       run: composer validate --no-check-publish
 
@@ -40,7 +46,7 @@ jobs:
     - name: Install & build frontend
       run: |
         set -eux 
-        npm install --no-audit --no-fund
+        npm ci --no-audit --no-fund
         npm run build
 
     
