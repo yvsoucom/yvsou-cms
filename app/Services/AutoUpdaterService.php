@@ -759,7 +759,13 @@ class AutoUpdaterService
 
             if (str_starts_with($relativePath, 'config/')) {
                 if ($relativePath === 'config/version.php') {
-                    // The application version is owned by the core release.
+                    // The application version is owned by the core release, unlike
+                    // site-specific configuration, so always install the release copy.
+                    File::ensureDirectoryExists(dirname($target));
+                    if (!copy($file->getPathname(), $target)) {
+                        throw new RuntimeException('Could not update the application version file.');
+                    }
+                    continue;
                 } elseif ($file->isDir()) {
                     if (!is_dir($target)) {
                         File::makeDirectory($target, 0755, true);
