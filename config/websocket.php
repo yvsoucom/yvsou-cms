@@ -41,6 +41,9 @@ return [
     'host' => env('WEBSOCKET_HOST', '127.0.0.1'),
     'port' => env('WEBSOCKET_PORT', 8080),
 
+    // Maximum incoming WebSocket message size in bytes (clamped by each server).
+    'max_message_bytes' => env('WEBSOCKET_MAX_MESSAGE_BYTES', 65536),
+
     /*
     | Number of worker processes (currently one for correct direct-message routing)
     */
