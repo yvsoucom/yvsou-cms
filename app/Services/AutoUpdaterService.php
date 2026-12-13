@@ -248,7 +248,7 @@ class AutoUpdaterService
         $connection = DB::connection($connectionName);
         $driver = $connection->getDriverName();
         $config = $connection->getConfig();
-        $databaseBackup = $backupDirectory . DIRECTORY_SEPARATOR . 'database';
+        $databaseBackup = $backupDirectory . DIRECTORY_SEPARATOR . 'database-backup';
         File::ensureDirectoryExists($databaseBackup);
 
         if ($driver === 'sqlite') {
@@ -457,7 +457,7 @@ class AutoUpdaterService
 
     private function restoreApplicationFiles(string $backupDirectory): void
     {
-        $this->copyTree($backupDirectory, base_path(), ['database', 'backup-manifest.json']);
+        $this->copyTree($backupDirectory, base_path(), ['database-backup', 'backup-manifest.json']);
     }
 
     public function updateFromZip($zipPath, $destination): bool
