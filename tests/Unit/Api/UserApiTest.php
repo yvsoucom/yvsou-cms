@@ -18,10 +18,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class UserApiTest extends TestCase
 {
+    use RefreshDatabase;
+
 
     private UserController $controller;
     protected function setUp(): void
