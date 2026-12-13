@@ -1,5 +1,0 @@
-Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-
-Files: .github/workflows/actions-runner-diagnostic.yml .github/workflows/php-tests.yml docs/api/developer-guide.md docs/api/openapi.yaml docs/api/postman/YVSOU-CMS-Demo-Tasks.postman_collection.json docs/api/v1.md docs/security-review.md docs/testing.md
-Copyright: 2024-2026 Lican Huang
-License: GPL-3.0-or-later OR LicenseRef-Proprietary
