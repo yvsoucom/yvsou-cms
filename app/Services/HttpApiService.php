@@ -46,6 +46,7 @@ class HttpApiService
             || $host === ''
             || isset($parts['user'])
             || isset($parts['pass'])
+            || (isset($parts['port']) && $parts['port'] !== 443)
             || !is_array($allowedHosts)
             || !in_array($host, $allowedHosts, true)
         ) {
