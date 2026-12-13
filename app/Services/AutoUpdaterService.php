@@ -120,33 +120,42 @@ class AutoUpdaterService
 
     public function runPostUpdate(): bool
     {
-        // exec('composer install --no-dev --optimize-autoloader');
         try {
-            \Artisan::call('migrate', [
-                '--force' => true // run without confirmation in production
+            $commands = [
+                ['migrate', ['--force' => true]],
+                ['config:clear', []],
+                ['cache:clear', []],
+                ['route:clear', []],
+                ['view:clear', []],
+            ];
+
+            foreach ($commands as [$command, $arguments]) {
+                $exitCode = Artisan::call($command, $arguments);
+                $output = Artisan::output();
+
+                if ($exitCode !== 0) {
+                    Log::error('Post-update command failed.', [
+                        'command' => $command,
+                        'exit_code' => $exitCode,
+                        'output' => $output,
+                    ]);
+
+                    return false;
+                }
+            }
+
+            Log::info('Post-update migrations and cache clearing completed.');
+
+            return true;
+        } catch (Throwable $exception) {
+            Log::error('Post-update processing failed.', [
+                'exception_class' => get_class($exception),
+                'message' => $exception->getMessage(),
             ]);
-        } catch (\Exception $e) {
-            Log::error("❌ Post-update migrate db fail: " . $e->getMessage());
 
             return false;
         }
-        try {
-            // Clear caches
-            \Artisan::call('config:clear');
-            \Artisan::call('cache:clear');
-            \Artisan::call('route:clear');
-            \Artisan::call('view:clear');
-            \Artisan::call('config:cache');
-            \Artisan::call('route:cache');
-            \Artisan::call('view:cache');
-            Log::info("Post-update complete.");
-        } catch (\Exception $e) {
-            Log::error("❌ Post-update failed: " . $e->getMessage());
-            return false;
-        }
-        return true;
     }
-
 
     public function applyUpdate(): bool
     {
@@ -189,40 +198,58 @@ class AutoUpdaterService
         }
     }
 
-    public function updateFromZip($zipPath, $destination)
+    public function updateFromZip($zipPath, $destination): bool
     {
-        $exclude = ['.env', 'storage', 'bootstrap/cache', 'config'];
-        $excludebackup = ['storage'];
-        $tempDir = storage_path('app/tmp_update');
+        $exclude = ['.env', 'storage', 'bootstrap/cache'];
+        $tempRoot = storage_path('app/tmp_update');
         $backupDir = storage_path('app/backup_' . date('Ymd_His'));
 
-        // 1. Backup old app
-        $this->copyRecursive(base_path(), $backupDir, $excludebackup);
+        try {
+            // Keep a recoverable copy before touching the live application.
+            $this->copyRecursive(base_path(), $backupDir, ['storage']);
 
-        // 1. Extract ZIP to temp folder
-        if (File::exists($tempDir)) {
-            File::deleteDirectory($tempDir);
+            if (File::exists($tempRoot)) {
+                File::deleteDirectory($tempRoot);
+            }
+            File::makeDirectory($tempRoot, 0755, true);
+
+            $this->extractZipSafely((string) $zipPath, $tempRoot);
+
+            // Release archives are expected to contain one top-level application directory.
+            $directories = File::directories($tempRoot);
+            if (count($directories) === 1 && File::files($tempRoot) === []) {
+                $sourceRoot = $directories[0];
+            } else {
+                $sourceRoot = $tempRoot;
+            }
+
+            $this->copyFiles($sourceRoot, $destination, $exclude);
+
+            // Do not delete files absent from the core archive. Those may be user data,
+            // locally installed plugins, themes, or custom application extensions.
+            File::deleteDirectory($tempRoot);
+
+            if (!$this->runPostUpdate()) {
+                Log::error('[Updater] Files were copied, but post-update migrations/cache clearing failed. Backup retained at: ' . $backupDir);
+                return false;
+            }
+
+            Log::info('[Updater] Update completed. Backup retained at: ' . $backupDir);
+
+            return true;
+        } catch (Throwable $exception) {
+            Log::error('[Updater] Update failed. Backup retained when available.', [
+                'backup' => $backupDir,
+                'exception_class' => get_class($exception),
+                'message' => $exception->getMessage(),
+            ]);
+
+            if (File::exists($tempRoot)) {
+                File::deleteDirectory($tempRoot);
+            }
+
+            return false;
         }
-        File::makeDirectory($tempDir, 0755, true);
-
-        $this->extractZipSafely((string) $zipPath, $tempDir);
-
-        // Detect if ZIP has a single root folder
-        $dirs = File::directories($tempDir);
-        if (count($dirs) === 1) {
-            $tempDir = $dirs[0];
-        }
-
-        // 2. Overwrite files first
-        $this->copyFiles($tempDir, $destination, $exclude);
-
-        // 3. Delete files not in ZIP
-        $this->deleteExtraFiles($destination, $tempDir, $exclude);
-
-        // Cleanup temp folder
-        File::deleteDirectory(storage_path('app/tmp_update'));
-        $this->runPostUpdate();
-        return true;
     }
 
     /**
@@ -285,57 +312,42 @@ class AutoUpdaterService
         }
     }
 
-    private function copyFiles($source, $destination, $exclude)
+    private function copyFiles(string $source, string $destination, array $exclude): void
     {
-        $iterator = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($source, \RecursiveDirectoryIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::SELF_FIRST
+        $iterator = new \\RecursiveIteratorIterator(
+            new \\RecursiveDirectoryIterator($source, \\RecursiveDirectoryIterator::SKIP_DOTS),
+            \\RecursiveIteratorIterator::SELF_FIRST
         );
 
         foreach ($iterator as $file) {
             $relativePath = str_replace($source . DIRECTORY_SEPARATOR, '', $file->getPathname());
 
-            // Skip excluded paths
             foreach ($exclude as $skip) {
-                if (str_starts_with($relativePath, $skip)) {
+                if ($relativePath === $skip || str_starts_with($relativePath, $skip . DIRECTORY_SEPARATOR)) {
                     continue 2;
                 }
+            }
+
+            // Preserve site-specific configuration, but keep the core release version current.
+            if (
+                ($relativePath === 'config' || str_starts_with($relativePath, 'config' . DIRECTORY_SEPARATOR))
+                && $relativePath !== 'config/version.php'
+            ) {
+                continue;
             }
 
             $target = $destination . DIRECTORY_SEPARATOR . $relativePath;
 
             if ($file->isDir()) {
-                if (!file_exists($target))
-                    mkdir($target, 0755, true);
-            } else {
-                copy($file->getPathname(), $target);
-            }
-        }
-    }
-
-    private function deleteExtraFiles($destination, $source, $exclude)
-    {
-        $iterator = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($destination, \RecursiveDirectoryIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::CHILD_FIRST
-        );
-
-        $sourceFiles = collect(File::allFiles($source))
-            ->map(fn($f) => str_replace($source . DIRECTORY_SEPARATOR, '', $f->getPathname()))
-            ->toArray();
-
-        foreach ($iterator as $file) {
-            $relativePath = str_replace($destination . DIRECTORY_SEPARATOR, '', $file->getPathname());
-
-            // Skip excluded paths
-            foreach ($exclude as $skip) {
-                if (str_starts_with($relativePath, $skip)) {
-                    continue 2;
+                if (!is_dir($target)) {
+                    File::makeDirectory($target, 0755, true);
                 }
+                continue;
             }
 
-            if (!in_array($relativePath, $sourceFiles)) {
-                $file->isDir() ? @rmdir($file->getPathname()) : @unlink($file->getPathname());
+            File::ensureDirectoryExists(dirname($target));
+            if (!copy($file->getPathname(), $target)) {
+                throw new RuntimeException("Could not update application file: {$relativePath}");
             }
         }
     }
