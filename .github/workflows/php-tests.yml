@@ -80,7 +80,7 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Install frontend dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Run frontend unit tests
         run: npm run test:unit
       - name: Build frontend assets
