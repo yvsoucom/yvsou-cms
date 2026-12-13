@@ -477,7 +477,7 @@ paths:
         '200': { description: Unread count }
   /notifications/{id}/read:
     patch:
-      summary: Mark a direct-message notification as read (messages.read)
+      summary: Mark a direct-message notification as read (messages.write)
       parameters:
         - in: path
           name: id
@@ -516,7 +516,7 @@ paths:
         '200': { description: Message deleted }
   /messages/{id}/read:
     patch:
-      summary: Mark a received message as read (messages.read)
+      summary: Mark a received message as read (messages.write)
       parameters:
         - in: path
           name: id
