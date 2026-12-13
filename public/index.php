@@ -91,7 +91,7 @@ if (!file_exists($installedFlag) && is_file($envPath)) {
         $_SERVER['APP_KEY'] = $appKey;
     } else {
         // Dotenv's immutable loader does not replace an empty process-level APP_KEY.
-        $envKey = trim($keyMatch[1], " \t\n\r\0\x0B\"'");
+        $envKey = trim((string) ($keyMatch[1] ?? ''), " \t\n\r\0\x0B\"'");
         $runtimeKey = getenv('APP_KEY') ?: ($_ENV['APP_KEY'] ?? $_SERVER['APP_KEY'] ?? '');
         if (!is_string($runtimeKey) || trim($runtimeKey) === '') {
             putenv('APP_KEY=' . $envKey);
