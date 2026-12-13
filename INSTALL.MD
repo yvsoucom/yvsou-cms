@@ -81,7 +81,7 @@ Do not delete or recreate the production database during an update. Do not run `
 
 ### About one-click updates
 
-The project is moving toward a WordPress-like in-dashboard update experience. A secure automatic updater must first implement release verification, compatibility checks, maintenance mode, backup/restore, protected file replacement, migration execution, and recovery handling. Until a release explicitly documents that this updater is available, treat the steps above as the supported manual deployment procedure; do not assume that downloading a release automatically updates the running site.
+The current alpha includes an administrator-facing updater, but its backup and failure-recovery behavior must be strengthened and tested before it is relied on for production one-click updates. Until that work is complete, use the manual procedure above. Do not run the updater on a production site without a verified database and file backup.
 
 ## 7. Check release integrity
 
