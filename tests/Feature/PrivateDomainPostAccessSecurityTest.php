@@ -26,10 +26,12 @@ final class PrivateDomainPostAccessSecurityTest extends TestCase
     {
         [$owner, $post] = $this->createPrivateDomainPost();
 
-        $this->get(route('post.index', [
+        $url = route('post.index', [
             'groupid' => 'private-posts.example',
             'pid' => $post->id,
-        ]))->assertRedirect(route('login'));
+        ]);
+
+        $this->get($url)->assertRedirect(route('login', ['redirect' => $url]));
     }
 
     public function test_authenticated_non_member_cannot_open_post_from_private_domain(): void
