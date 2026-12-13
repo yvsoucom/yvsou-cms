@@ -2,7 +2,7 @@ name: Actions runner diagnostic
 
 on:
   push:
-    branches: [dev-4]
+    branches: [main, dev-4]
   workflow_dispatch:
 
 permissions:
