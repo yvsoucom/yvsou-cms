@@ -25,6 +25,6 @@
 // config/version.php
 return [
   'github_repo' => 'yvsoucom/yvsou-cms',
-  'app_version' => 'v4.0.0',
+  'app_version' => 'v4.000-alpha',
   'env_version' => 'env-v3.0.1',
 ];
