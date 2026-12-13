@@ -75,7 +75,7 @@ class ExtendedApiRouteTest extends TestCase
 
             $this->assertStringContainsString(ApiTokenMiddleware::class, $middleware);
             if ($scope !== null) {
-                $this->assertStringContainsString(CheckScope::class, $middleware);
+                $this->assertStringContainsString('scope:', $middleware);
                 $this->assertStringContainsString($scope, $middleware);
             }
         }
