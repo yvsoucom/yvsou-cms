@@ -306,7 +306,7 @@ class InstallController extends Controller
             }
 
             $contents = File::get($envPath);
-            if (preg_match('/^APP_KEY\s*=\s*(.*?)\s*$/m', $contents, $matches) === 1
+            if (preg_match('/^APP_KEY\s*=\s*([^#\r\n]*?)(?:\s+#.*)?$/m', $contents, $matches) === 1
                 && trim($matches[1], " \t\n\r\0\x0B\"'") !== '') {
                 return true;
             }
