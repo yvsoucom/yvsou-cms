@@ -40,10 +40,16 @@ class ApiRequestAuditMiddlewareTest extends TestCase
             $table->timestamp('created_at')->nullable();
             });
         }
+
+        DB::table('api_request_logs')->delete();
     }
 
     protected function tearDown(): void
     {
+        if (Schema::hasTable('api_request_logs')) {
+            DB::table('api_request_logs')->delete();
+        }
+
         if ($this->createdAuditTable) {
             Schema::dropIfExists('api_request_logs');
         }
