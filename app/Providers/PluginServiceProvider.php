@@ -5,9 +5,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
 
-namespace App\\Providers;
+namespace App\Providers;
 
-use Illuminate\\Support\\ServiceProvider;
+use Illuminate\Support\ServiceProvider;
 
 class PluginServiceProvider extends ServiceProvider
 {
@@ -98,6 +98,6 @@ class PluginServiceProvider extends ServiceProvider
             return null;
         }
 
-        return $namespace === '' ? $className : $namespace . '\\\\' . $className;
+        return $namespace === '' ? $className : $namespace . '\\' . $className;
     }
 }
