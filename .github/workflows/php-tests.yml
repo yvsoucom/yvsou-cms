@@ -51,7 +51,7 @@ jobs:
       APP_DEBUG: true
       APP_URL: http://127.0.0.1:8000
       DB_CONNECTION: sqlite
-      DB_DATABASE: ':memory:'
+      DB_DATABASE: storage/testing.sqlite
       CACHE_STORE: array
       SESSION_DRIVER: array
       QUEUE_CONNECTION: sync
@@ -70,6 +70,10 @@ jobs:
         run: |
           printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://127.0.0.1:8000\nDB_CONNECTION=sqlite\nDB_DATABASE=:memory:\nCACHE_STORE=array\nSESSION_DRIVER=array\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\n' > .env
           php artisan key:generate --force
+          mkdir -p storage
+          touch storage/testing.sqlite
+          php artisan migrate --force
+          touch storage/installed.lock
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
