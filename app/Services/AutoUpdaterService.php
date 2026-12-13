@@ -468,8 +468,19 @@ class AutoUpdaterService
         $maintenanceEnabled = false;
         $databaseBackup = null;
         $filesChanged = false;
+        $lockHandle = null;
 
         try {
+            File::ensureDirectoryExists(storage_path('app'));
+            $lockHandle = fopen(storage_path('app/update.lock'), 'c');
+            if ($lockHandle === false || !flock($lockHandle, LOCK_EX | LOCK_NB)) {
+                if (is_resource($lockHandle)) {
+                    fclose($lockHandle);
+                }
+                $lockHandle = null;
+                throw new RuntimeException('Another update is already running, or the update lock cannot be acquired.');
+            }
+
             if (!is_file($zipPath) || !is_readable($zipPath)) {
                 throw new RuntimeException('Update archive is missing or unreadable.');
             }
@@ -477,7 +488,7 @@ class AutoUpdaterService
                 throw new RuntimeException('Updates may only be applied to the current application root.');
             }
 
-            $this->extractZipSafely((string) $zipPath, $tempRoot);
+            if (File::exists($tempRoot)) {\n                File::deleteDirectory($tempRoot);\n            }\n            File::makeDirectory($tempRoot, 0755, true);\n            $this->extractZipSafely((string) $zipPath, $tempRoot);
             $directories = File::directories($tempRoot);
             if (count($directories) === 1 && File::files($tempRoot) === []) {
                 $sourceRoot = $directories[0];
@@ -572,6 +583,10 @@ class AutoUpdaterService
                         'message' => $exception->getMessage(),
                     ]);
                 }
+            }
+            if (is_resource($lockHandle)) {
+                flock($lockHandle, LOCK_UN);
+                fclose($lockHandle);
             }
         }
     }
