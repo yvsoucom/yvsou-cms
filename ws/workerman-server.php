@@ -7,6 +7,7 @@
 
 declare(strict_types=1);
 
+use App\WebSocket\WsNetworkPolicy;
 use App\WebSocket\WsTokenAuthenticator;
 use Workerman\Connection\TcpConnection;
 use Workerman\Timer;
@@ -26,6 +27,10 @@ if (!config('websocket.ws_enabled', false)) {
 $wsConfig = config('websocket.workerman', []);
 $host = (string) config('websocket.host', '127.0.0.1');
 $port = (int) config('websocket.port', 8080);
+if (!WsNetworkPolicy::isLoopback($host)) {
+    fwrite(STDERR, "WebSocket servers must bind to a loopback IP. Expose them through a TLS-terminating reverse proxy.\\n");
+    exit(1);
+}
 // One worker keeps the in-memory connection registry consistent. Scale only after adding a shared broker.
 $workerCount = 1;
 $heartbeatInterval = max(5, min(120, (int) ($wsConfig['heartbeat_interval'] ?? 30)));
