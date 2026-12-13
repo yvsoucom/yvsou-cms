@@ -662,6 +662,64 @@ class AutoUpdaterService
         }
     }
 
+    private function hardenLegacyWebSocketConfig(string $configPath): void
+    {
+        $contents = File::get($configPath);
+        $replacements = [
+            "env('WEBSOCKET_ENABLED', true)" => "env('WEBSOCKET_ENABLED', false)",
+            "env('WEBSOCKET_HOST', '0.0.0.0')" => "env('WEBSOCKET_HOST', '127.0.0.1')",
+            "env('WEBSOCKET_WORKER_COUNT', 4)" => "env('WEBSOCKET_WORKER_COUNT', 1)",
+            "env('SWOOLE_HOST', '0.0.0.0')" => "env('SWOOLE_HOST', '127.0.0.1')",
+            "env('SWOOLE_WORKER_NUM', 4)" => "env('SWOOLE_WORKER_NUM', 1)",
+        ];
+
+        $updated = str_replace(array_keys($replacements), array_values($replacements), $contents);
+
+        if (!str_contains($updated, "'max_message_bytes'")) {
+            $portLine = "    'port' => env('WEBSOCKET_PORT', 8080),";
+            if (str_contains($updated, $portLine)) {
+                $updated = str_replace(
+                    $portLine,
+                    $portLine . PHP_EOL . PHP_EOL
+                        . "    // Maximum incoming WebSocket message size in bytes." . PHP_EOL
+                        . "    'max_message_bytes' => env('WEBSOCKET_MAX_MESSAGE_BYTES', 65536),",
+                    $updated
+                );
+            }
+        }
+
+        if ($updated !== $contents && File::put($configPath, $updated) === false) {
+            throw new RuntimeException('Could not safely update legacy WebSocket configuration defaults.');
+        }
+    }
+
+    private function mergeApiTokenGuard(string $configPath): void
+    {
+        $contents = File::get($configPath);
+        if (str_contains($contents, "'api' =>") || str_contains($contents, '"api" =>')) {
+            return;
+        }
+
+        $marker = "'guards' => [";
+        $position = strpos($contents, $marker);
+        if ($position === false) {
+            Log::warning('Could not merge the API token guard into the existing auth configuration.');
+            return;
+        }
+
+        $insertAt = $position + strlen($marker);
+        $guard = PHP_EOL
+            . "        'api' => [" . PHP_EOL
+            . "            'driver' => 'api-token'," . PHP_EOL
+            . "            'provider' => 'users'," . PHP_EOL
+            . "        ]," . PHP_EOL;
+
+        $updated = substr($contents, 0, $insertAt) . $guard . substr($contents, $insertAt);
+        if (File::put($configPath, $updated) === false) {
+            throw new RuntimeException('Could not merge the API token guard into auth configuration.');
+        }
+    }
+
     private function copyFiles(string $source, string $destination, array $exclude): void
     {
         $iterator = new \RecursiveIteratorIterator(
@@ -678,7 +736,7 @@ class AutoUpdaterService
                 }
             }
 
-            // DefaultTheme ships with the CMS core; all separately installed plugins remain untouched.
+            // DefaultTheme ships with the CMS core; separately installed extensions remain untouched.
             if (
                 ($relativePath === 'plugins' || str_starts_with($relativePath, 'plugins' . DIRECTORY_SEPARATOR))
                 && $relativePath !== 'plugins'
@@ -688,15 +746,40 @@ class AutoUpdaterService
                 continue;
             }
 
-            // Preserve site-specific configuration, but keep the core release version current.
-            if (
-                ($relativePath === 'config' || str_starts_with($relativePath, 'config' . DIRECTORY_SEPARATOR))
-                && $relativePath !== 'config/version.php'
-            ) {
+            $target = $destination . DIRECTORY_SEPARATOR . $relativePath;
+
+            // Preserve site-specific configuration, but install new config files and
+            // safely migrate only the core defaults that changed for this release.
+            if ($relativePath === 'config') {
+                if (!is_dir($target)) {
+                    File::makeDirectory($target, 0755, true);
+                }
                 continue;
             }
 
-            $target = $destination . DIRECTORY_SEPARATOR . $relativePath;
+            if (str_starts_with($relativePath, 'config/')) {
+                if ($relativePath === 'config/version.php') {
+                    // The application version is owned by the core release.
+                } elseif ($file->isDir()) {
+                    if (!is_dir($target)) {
+                        File::makeDirectory($target, 0755, true);
+                    }
+                    continue;
+                } elseif (!File::exists($target)) {
+                    File::ensureDirectoryExists(dirname($target));
+                    if (!copy($file->getPathname(), $target)) {
+                        throw new RuntimeException("Could not install new configuration file: {$relativePath}");
+                    }
+                    continue;
+                } else {
+                    if ($relativePath === 'config/websocket.php') {
+                        $this->hardenLegacyWebSocketConfig($target);
+                    } elseif ($relativePath === 'config/auth.php') {
+                        $this->mergeApiTokenGuard($target);
+                    }
+                    continue;
+                }
+            }
 
             if ($file->isDir()) {
                 if (!is_dir($target)) {
