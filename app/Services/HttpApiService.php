@@ -38,7 +38,7 @@ class HttpApiService
     {
         $parts = parse_url($url);
         $host = is_array($parts) ? strtolower((string) ($parts['host'] ?? '')) : '';
-        $allowedHosts = config('services.remote_api.allowed_hosts', []);
+        $allowedHosts = config('services.remote_api.allowed_hosts', config('remote_api.allowed_hosts', []));
 
         if (
             !is_array($parts)
