@@ -53,7 +53,10 @@ class PluginController extends Controller
         abort_unless(File::isDirectory($pluginPath), 404);
 
         $flag = $pluginPath . '/enabled.flag';
-        file_exists($flag) ? unlink($flag) : touch($flag);
+        $changed = file_exists($flag) ? @unlink($flag) : @touch($flag);
+        abort_unless($changed, 500, 'The plugin enabled state could not be changed.');
+
+        $this->clearPluginCaches();
 
         return back();
     }
@@ -74,9 +77,8 @@ class PluginController extends Controller
 
         // Serialize the validated value as PHP data; never interpolate request input into code.
         $config = "<?php\nreturn " . var_export(['active' => $theme], true) . ";\n";
-        file_put_contents(config_path('theme.php'), $config, LOCK_EX);
-        Artisan::call('config:clear');
-        Artisan::call('view:clear');
+        abort_unless(file_put_contents(config_path('theme.php'), $config, LOCK_EX) !== false, 500);
+        $this->clearPluginCaches();
 
         return redirect()->route('admin.plugins.index')
             ->with('success', 'Theme switched to ' . $theme);
@@ -91,12 +93,27 @@ class PluginController extends Controller
         abort_unless(File::isDirectory($pluginPath), 404);
         abort_if(file_exists($pluginPath . '/enabled.flag'), 403);
 
-        File::deleteDirectory($pluginPath);
+        abort_unless(File::deleteDirectory($pluginPath), 500, 'The plugin directory could not be removed.');
+        $this->clearPluginCaches();
 
         return back();
     }
 
 
+
+    private function clearPluginCaches(): void
+    {
+        foreach (['config:clear', 'route:clear', 'view:clear'] as $command) {
+            $exitCode = Artisan::call($command);
+            if ($exitCode !== 0) {
+                Log::error('Plugin cache refresh failed.', [
+                    'command' => $command,
+                    'output' => Artisan::output(),
+                ]);
+                throw new \\RuntimeException("Unable to run {$command} after changing plugin state.");
+            }
+        }
+    }
 
     function replaceMigrationPrefix(string $pluginName): void
     {
@@ -242,9 +259,7 @@ class PluginController extends Controller
                 }
             }
 
-            Artisan::call('config:clear');
-            Artisan::call('route:clear');
-            Artisan::call('view:clear');
+            $this->clearPluginCaches();
 
             return back()->with('success', 'Plugin uploaded successfully.');
         } catch (\Throwable $exception) {
