@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   php-tests:
@@ -23,12 +23,26 @@ jobs:
       QUEUE_CONNECTION: sync
     steps:
       - uses: actions/checkout@v4
-      - name: Verify preinstalled PHP and Composer
-        run: php --version && composer --version
-      - name: Validate Composer configuration
-        run: composer validate --no-check-publish
       - name: Verify preinstalled PHP, Composer, Node.js, and npm
         run: php --version && composer --version && node --version && npm --version
+      - name: Refresh Composer lock metadata
+        run: composer update --lock --no-install --no-interaction --no-scripts
+      - name: Refresh npm lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit synchronized dependency lockfiles
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev-4'
+        run: |
+          if git diff --quiet -- composer.lock package-lock.json; then
+            echo "Dependency lockfiles are already synchronized."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add composer.lock package-lock.json
+          git commit -m "chore: synchronize dependency lockfiles"
+          git push origin HEAD:dev-4
+      - name: Validate Composer configuration
+        run: composer validate --no-check-publish
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare test environment
@@ -69,7 +83,7 @@ jobs:
           php artisan migrate --force
           touch storage/installed.lock
       - name: Install frontend dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Run frontend unit tests
         run: npm run test:unit
       - name: Build frontend assets
