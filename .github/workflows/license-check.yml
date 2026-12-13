@@ -36,9 +36,9 @@ jobs:
 
           echo "Checked $checked source files."
 
-          if (("\${#missing[@]}" > 0)); then
-            echo "::error::\${#missing[@]} source files are missing a valid SPDX-License-Identifier."
-            printf ' - %s\n' "\${missing[@]}"
+          if (("${#missing[@]}" > 0)); then
+            echo "::error::${#missing[@]} source files are missing a valid SPDX-License-Identifier."
+            printf ' - %s\n' "${missing[@]}"
             exit 1
           fi
 
