@@ -23,6 +23,7 @@ class ApiRequestAuditMiddlewareTest extends TestCase
     {
         parent::setUp();
 
+        Schema::dropIfExists('api_request_logs');
         Schema::create('api_request_logs', function (Blueprint $table): void {
             $table->bigIncrements('id');
             $table->uuid('request_id')->unique();
