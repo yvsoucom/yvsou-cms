@@ -18,7 +18,7 @@ jobs:
           echo "OS:"
           uname -a
           echo "PHP:"
-          if command -v php >/dev/null 2>&1; then php --version; else echo "PHP not installed"; fi
+          if command -v php >/dev/null 2>&1; then php --version; php -m; else echo "PHP not installed"; fi
           echo "Composer:"
           if command -v composer >/dev/null 2>&1; then composer --version; else echo "Composer not installed"; fi
           echo "Node:"
