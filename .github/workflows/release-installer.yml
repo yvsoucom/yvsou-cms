@@ -60,7 +60,8 @@ jobs:
         cp vite.config.js tailwind.config.js postcss.config.js build_common/ || true
         
         # Plugins and themes are optional extensions installed separately by users.
-        # Keep the CMS core release independent of Git submodules.
+        # Ship only the empty installation target, never submodule contents.
+        mkdir -p build_common/plugins
 
         mkdir -p build_common/storage/app/{private,public,protected-files}
         mkdir -p build_common/storage/framework/{cache,sessions,testing,views}
