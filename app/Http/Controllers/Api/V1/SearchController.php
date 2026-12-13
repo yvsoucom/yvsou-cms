@@ -26,6 +26,7 @@ class SearchController extends Controller
         ]);
 
         $term = trim($payload['q']);
+        /** @var \\Illuminate\\Pagination\\Paginator $posts */
         $posts = DomainPost::query()
             ->select(['id', 'post_title', 'post_content', 'post_date'])
             ->where('post_status', 0)
