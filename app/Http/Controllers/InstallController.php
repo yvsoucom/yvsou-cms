@@ -227,16 +227,6 @@ class InstallController extends Controller
     public function generateAppKey(): bool
     {
         try {
-            $runtimeAppKey = getenv('APP_KEY');
-            if ($runtimeAppKey === false || trim((string) $runtimeAppKey) === '') {
-                $runtimeAppKey = $_ENV['APP_KEY'] ?? $_SERVER['APP_KEY'] ?? '';
-            }
-
-            if (is_string($runtimeAppKey) && trim($runtimeAppKey) !== '') {
-                Config::set('app.key', $runtimeAppKey);
-                return true;
-            }
-
             $envPath = base_path('.env');
             if (!File::exists($envPath)) {
                 return false;
