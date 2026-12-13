@@ -40,6 +40,25 @@ final class RemoteApiAllowlistTest extends TestCase
     }
 
     #[Test]
+    public function it_uses_the_upgrade_safe_allowlist_when_legacy_services_config_has_no_remote_api_key(): void
+    {
+        config([
+            'services.remote_api' => [],
+            'remote_api.allowed_hosts' => ['api.example.com'],
+        ]);
+        Http::fake([
+            'https://api.example.com/*' => Http::response(['ok' => true], 200),
+        ]);
+
+        $result = app(HttpApiService::class)->callRemote('https://api.example.com/status');
+
+        self::assertSame(['ok' => true], $result);
+        Http::assertSent(static fn (ClientRequest $request): bool =>
+            $request->url() === 'https://api.example.com/status'
+        );
+    }
+
+    #[Test]
     public function it_calls_only_an_exact_allowlisted_https_host(): void
     {
         config(['services.remote_api.allowed_hosts' => ['api.example.com']]);
