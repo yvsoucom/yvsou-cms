@@ -26,7 +26,7 @@ jobs:
       - name: Verify preinstalled PHP and Composer
         run: php --version && composer --version
       - name: Refresh Composer lock metadata
-        run: composer update --lock --no-install --no-interaction
+        run: composer update --lock --no-install --no-interaction --no-scripts
       - name: Validate Composer configuration
         run: composer validate --no-check-publish
       - name: Verify preinstalled PHP, Composer, Node.js, and npm
