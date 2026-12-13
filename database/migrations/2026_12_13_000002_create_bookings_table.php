@@ -35,6 +35,9 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('bookings');
+        // Some existing installations may already have a bookings table created
+        // outside Laravel's migration history. Since up() deliberately preserves
+        // such tables, rollback cannot safely determine who owns the table.
+        // Preserve it rather than risk deleting existing booking data.
     }
 };
