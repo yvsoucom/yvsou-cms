@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\V1\CommentController;
 use App\Http\Middleware\ApiTokenMiddleware;
 use App\Http\Requests\Api\V1\StoreCommentRequest;
 use App\Http\Requests\Api\V1\UpdateCommentRequest;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
@@ -16,11 +18,22 @@ use Tests\TestCase;
 
 class CommentApiTest extends TestCase
 {
+    use RefreshDatabase;
 
     private CommentController $controller;
     protected function setUp(): void
     {
         parent::setUp();
+
+        DB::table('domain_posts')->insert([
+            'id' => 1,
+            'post_title' => 'Test post',
+            'post_author' => 1,
+            'post_content' => 'Test content',
+            'post_date' => now(),
+            'ip' => '127.0.0.1',
+            'md5code' => md5('test-post'),
+        ]);
 
         $this->controller = app(CommentController::class);
     }
