@@ -1,0 +1,22 @@
+name: Actions runner diagnostic
+
+on:
+  push:
+    branches: [dev-4]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runner-check:
+    name: Verify GitHub-hosted runner startup
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Confirm runner started
+        run: |
+          echo "GitHub Actions runner started successfully."
+          echo "Runner: $RUNNER_NAME"
+          echo "OS: $RUNNER_OS"
+          uname -a
