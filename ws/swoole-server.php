@@ -29,11 +29,13 @@ $port = (int) ($wsConfig['port'] ?? 9502);
 // One worker keeps the in-memory connection registry consistent. Scale only after adding a shared broker.
 $workerCount = 1;
 $maxConnections = max(1, min(10000, (int) ($wsConfig['max_conn'] ?? 1000)));
+$maxMessageBytes = max(1024, min(1048576, (int) config('websocket.max_message_bytes', 65536)));
 
 $server = new Server($host, $port);
 $server->set([
     'worker_num' => $workerCount,
     'max_conn' => $maxConnections,
+    'package_max_length' => $maxMessageBytes,
     'max_request' => max(100, min(100000, (int) ($wsConfig['max_request'] ?? 10000))),
     'daemonize' => in_array('--daemon', $_SERVER['argv'] ?? [], true),
     'heartbeat_idle_time' => 60,
@@ -60,7 +62,12 @@ $server->on('open', static function (Server $server, object $request) use (&$aut
     $authenticated[$request->fd] = $identity;
 });
 
-$server->on('message', static function (Server $server, object $frame) use (&$authenticated, &$messageWindows): void {
+$server->on('message', static function (Server $server, object $frame) use (&$authenticated, &$messageWindows, $maxMessageBytes): void {
+    if (!is_string($frame->data) || strlen($frame->data) > $maxMessageBytes) {
+        $server->disconnect($frame->fd, 1009, 'Message too big');
+        return;
+    }
+
     $sender = $authenticated[$frame->fd] ?? null;
     if ($sender === null || !in_array('messages.write', $sender['scopes'], true)) {
         $server->disconnect($frame->fd, 1008, 'Forbidden');
