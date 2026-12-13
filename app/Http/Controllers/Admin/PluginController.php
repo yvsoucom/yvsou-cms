@@ -110,7 +110,7 @@ class PluginController extends Controller
                     'command' => $command,
                     'output' => Artisan::output(),
                 ]);
-                throw new \\RuntimeException("Unable to run {$command} after changing plugin state.");
+                throw new \RuntimeException("Unable to run {$command} after changing plugin state.");
             }
         }
     }
