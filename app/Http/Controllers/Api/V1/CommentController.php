@@ -48,7 +48,7 @@ class CommentController extends Controller
                 ->select(['id', 'postid', 'comment_content', 'comment_date', 'comment_parent'])
                 ->where('comment_approved', 1)
                 ->orderByDesc('comment_date')
-                ->simplePaginate(20);
+                ->paginate(20);
             $access = app(ApiPostAccessService::class);
             $comments->setCollection($comments->getCollection()->filter(function (DomainComment $comment) use ($access): bool {
                 $post = DomainPost::query()->find($comment->postid);
