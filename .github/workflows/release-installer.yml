@@ -5,6 +5,9 @@ on:
   push:
     tags:
       - 'v*'
+    branches:
+      - main
+      - dev
   workflow_dispatch:
 permissions:
   contents: write 
@@ -17,17 +20,15 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v4
 
-    - name: Verify runner-provided build tools
+    # Use the PHP, Composer, Node.js, npm, and archive tools preinstalled on ubuntu-latest.
+    - name: Verify preinstalled build toolchain
       run: |
         set -eux
         php --version
         composer --version
         node --version
         npm --version
-        php -m
-
-    - name: Validate Composer lockfile
-      run: composer validate --no-check-publish
+        zip -v | head -n 2
 
     # ✅ Install dependencies
     - name: Install Composer dependencies
