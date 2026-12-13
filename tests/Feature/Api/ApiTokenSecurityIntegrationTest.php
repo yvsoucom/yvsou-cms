@@ -60,6 +60,25 @@ class ApiTokenSecurityIntegrationTest extends TestCase
             ]);
     }
 
+    public function test_read_only_message_scope_cannot_change_read_state(): void
+    {
+        $user = $this->makeUser();
+        $readOnlyToken = app(ApiTokenService::class)->issue(
+            $user,
+            'user',
+            ['messages.read'],
+            'read-only'
+        );
+
+        $this->withHeader('Authorization', 'Bearer '.$readOnlyToken)
+            ->patchJson('/api/v1/messages/1/read')
+            ->assertForbidden();
+
+        $this->withHeader('Authorization', 'Bearer '.$readOnlyToken)
+            ->patchJson('/api/v1/notifications/1/read')
+            ->assertForbidden();
+    }
+
     private function makeUser(): User
     {
         return User::query()->create([
