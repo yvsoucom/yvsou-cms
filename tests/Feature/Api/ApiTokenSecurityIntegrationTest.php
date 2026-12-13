@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api;
 
-use App\Http\Controllers\Api\V1\Support\ApiTokenService;
+use App\Services\ApiTokenService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
