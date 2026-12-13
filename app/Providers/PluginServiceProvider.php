@@ -1,70 +1,103 @@
 <?php
 /**
- * SPDX-FileCopyrightText: (c) 2025  Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
  * SPDX-FileContributor: Lican Huang
- * @created 2025-08-13
- *
- * SPDX-License-Identifier: GPL-3.0-or-later
- * License: Dual Licensed – GPLv3 or Commercial
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU General Public License for more details.
- *
- * As an alternative to GPLv3, commercial licensing is available for organizations
- * or individuals requiring proprietary usage, private modifications, or support.
- *
- * Contact: yvsoucom@gmail.com
- * GPL License: https://www.gnu.org/licenses/gpl-3.0.html
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
 
+namespace App\\Providers;
 
-namespace App\Providers;
-
-use Illuminate\Support\ServiceProvider;
+use Illuminate\\Support\\ServiceProvider;
 
 class PluginServiceProvider extends ServiceProvider
 {
-    public function register()
+    public function register(): void
     {
         $pluginPath = base_path('plugins');
+        if (!is_dir($pluginPath)) {
+            return;
+        }
 
-        foreach (glob("$pluginPath/*/src/*ServiceProvider.php") as $providerPath) {
-            require_once $providerPath;
-
-            $class = $this->getClassFromPath($providerPath);
-
-            if (class_exists($class)) {
-                $this->app->register($class);
-            } else {
-                logger()->warning("Plugin class [$class] not found in [$providerPath]");
+        foreach (glob($pluginPath . '/*/src/*ServiceProvider.php') ?: [] as $providerPath) {
+            $providerClass = $this->getProviderClassFromFile($providerPath);
+            if ($providerClass === null) {
+                logger()->warning("Skipping plugin provider without a discoverable class: [{$providerPath}]");
+                continue;
             }
 
-            // 🔽 Load translations dynamically
-            $pluginRoot = dirname(dirname($providerPath)); // e.g., plugins/MoneyPlugin
-            $langPath = $pluginRoot . '/resources/lang';
-            $pluginName = basename($pluginRoot);
+            require_once $providerPath;
+            if (!class_exists($providerClass)) {
+                logger()->warning("Plugin service provider class [{$providerClass}] was not declared by [{$providerPath}]");
+                continue;
+            }
 
+            if (!is_subclass_of($providerClass, ServiceProvider::class)) {
+                logger()->warning("Plugin class [{$providerClass}] is not a Laravel service provider.");
+                continue;
+            }
+
+            $this->app->register($providerClass);
+            $pluginRoot = dirname(dirname($providerPath));
+            $langPath = $pluginRoot . '/resources/lang';
             if (is_dir($langPath)) {
-                $this->loadTranslationsFrom($langPath, $pluginName);
+                $this->loadTranslationsFrom($langPath, basename($pluginRoot));
             }
         }
     }
 
-
-    private function getClassFromPath(string $path): string
+    private function getProviderClassFromFile(string $path): ?string
     {
-        // Remove base path and normalize slashes
-        $relativePath = str_replace(base_path() . DIRECTORY_SEPARATOR, '', $path);
+        $source = file_get_contents($path);
+        if ($source === false) {
+            return null;
+        }
 
-        // Convert path to namespace
-        $class = str_replace(['/', '\\'], '\\', $relativePath);
-        return str_replace('.php', '', $class); // Final result
+        $tokens = token_get_all($source);
+        $namespace = '';
+        $className = null;
+
+        for ($i = 0, $count = count($tokens); $i < $count; $i++) {
+            $token = $tokens[$i];
+
+            if (is_array($token) && $token[0] === T_NAMESPACE) {
+                $namespaceParts = [];
+                for ($i++; $i < $count; $i++) {
+                    $part = $tokens[$i];
+                    if ($part === ';' || $part === '{') {
+                        break;
+                    }
+                    if (is_array($part) && in_array($part[0], [T_STRING, T_NAME_QUALIFIED, T_NS_SEPARATOR], true)) {
+                        $namespaceParts[] = $part[1];
+                    }
+                }
+                $namespace = implode('', $namespaceParts);
+                continue;
+            }
+
+            if (is_array($token) && $token[0] === T_CLASS) {
+                $previous = $i - 1;
+                while ($previous >= 0 && is_array($tokens[$previous])
+                    && in_array($tokens[$previous][0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                    $previous--;
+                }
+                if ($previous >= 0 && is_array($tokens[$previous])
+                    && in_array($tokens[$previous][0], [T_NEW, T_DOUBLE_COLON], true)) {
+                    continue;
+                }
+
+                for ($j = $i + 1; $j < $count; $j++) {
+                    if (is_array($tokens[$j]) && $tokens[$j][0] === T_STRING) {
+                        $className = $tokens[$j][1];
+                        break 2;
+                    }
+                }
+            }
+        }
+
+        if ($className === null) {
+            return null;
+        }
+
+        return $namespace === '' ? $className : $namespace . '\\\\' . $className;
     }
 }
