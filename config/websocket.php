@@ -62,7 +62,6 @@ return [
     ],
 
     'swoole' => [
-        'ssl' => env('SWOOLE_SSL', false),
         'host' => env('SWOOLE_HOST', '127.0.0.1'),
         'port' => env('SWOOLE_PORT', 9502),
         'worker_num' => env('SWOOLE_WORKER_NUM', 1),
