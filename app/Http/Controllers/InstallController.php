@@ -306,14 +306,14 @@ class InstallController extends Controller
             }
 
             $contents = File::get($envPath);
-            if (preg_match('/^\\s*APP_KEY\\s*=\\s*["\\']?([^"\\'\\r\\n#]+)["\\']?\\s*$/m', $contents, $matches) === 1
+            if (preg_match('/^APP_KEY\s*=\s*(.*?)\s*$/m', $contents, $matches) === 1
                 && trim($matches[1]) !== '') {
                 return true;
             }
 
             $key = 'base64:' . base64_encode(random_bytes(32));
-            if (preg_match('/^\\s*APP_KEY\\s*=.*$/m', $contents) === 1) {
-                $contents = preg_replace('/^\\s*APP_KEY\\s*=.*$/m', 'APP_KEY=' . $key, $contents, 1);
+            if (preg_match('/^APP_KEY\s*=.*$/m', $contents) === 1) {
+                $contents = preg_replace('/^APP_KEY\s*=.*$/m', 'APP_KEY=' . $key, $contents, 1);
             } else {
                 $contents = rtrim($contents) . PHP_EOL . 'APP_KEY=' . $key . PHP_EOL;
             }
