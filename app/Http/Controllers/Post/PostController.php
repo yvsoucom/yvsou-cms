@@ -243,8 +243,9 @@ class PostController extends Controller
             return response()->json(['error' => 'Post not found'], 404);
         }
         if ($post->post_status === 0) {
-            if (!(new RightsService())->fileAccess($groupid, $pid)) {
-                return;
+            $accessResponse = (new RightsService())->fileAccess($groupid, $pid);
+            if ($accessResponse !== true) {
+                return $accessResponse;
             }
             $content = nl2br($post->post_content);
             $content = $this->convertToMigrateRelative($content);
@@ -285,8 +286,9 @@ class PostController extends Controller
             $comments = $this->showComments($pid);
 
         } elseif ($post->post_status === 1) {
-            if (!(new RightsService())->fileAccess($groupid, $pid)) {
-                return;
+            $accessResponse = (new RightsService())->fileAccess($groupid, $pid);
+            if ($accessResponse !== true) {
+                return $accessResponse;
             }
             $content = nl2br($post->post_content);
             $content = $this->convertToMigrateRelative($content);
@@ -299,8 +301,9 @@ class PostController extends Controller
             $domain_links = (new DomainService())->get_joinGroupLink_by_uniqid($groupid);
             $comments = $this->showComments($pid);
         } elseif ($post->post_status === 2) {
-            if (!(new RightsService())->fileAccess($groupid, $pid)) {
-                return;
+            $accessResponse = (new RightsService())->fileAccess($groupid, $pid);
+            if ($accessResponse !== true) {
+                return $accessResponse;
             }
             $content = nl2br($post->post_content);
             $content = $this->convertToMigrateRelative($content);
