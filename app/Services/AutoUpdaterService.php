@@ -664,9 +664,9 @@ class AutoUpdaterService
 
     private function copyFiles(string $source, string $destination, array $exclude): void
     {
-        $iterator = new \\RecursiveIteratorIterator(
-            new \\RecursiveDirectoryIterator($source, \\RecursiveDirectoryIterator::SKIP_DOTS),
-            \\RecursiveIteratorIterator::SELF_FIRST
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($source, \RecursiveDirectoryIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST
         );
 
         foreach ($iterator as $file) {
