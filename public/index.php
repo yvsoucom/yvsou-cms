@@ -45,8 +45,11 @@ if (!file_exists($installedFlag)) {
     }
 }
 
-if (!file_exists($envPath) && file_exists($installEnvPath)) {
-    copy($installEnvPath, $envPath);
+if (!file_exists($envPath)) {
+    if (!is_file($installEnvPath) || !copy($installEnvPath, $envPath)) {
+        http_response_code(500);
+        exit('Unable to create .env from env.example. Check the application directory permissions.');
+    }
 }
 
 // Generate APP_KEY before Laravel's cookie/session middleware, but never rotate a configured key.
