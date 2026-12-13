@@ -12,37 +12,34 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Check SPDX license headers in source files
+        shell: bash
         run: |
-          EXCLUDE_DIRS="vendor|node_modules|storage|bootstrap|public|\.git|\.github"
+          set -euo pipefail
 
-          # File extensions to check for SPDX headers
-          EXTENSIONS="php js ts css scss vue blade.php html"
+          missing=()
+          checked=0
+          pattern='SPDX-License-Identifier:[[:space:]]*(GPL-3\\.0(-or-later)?|LicenseRef-Proprietary|MIT)([[:space:]]+(OR|AND)[[:space:]]+(GPL-3\\.0(-or-later)?|LicenseRef-Proprietary|MIT))*'
 
-          # SPDX license patterns allowed
-          SPDX_PATTERN="SPDX-License-Identifier:\\s*(GPL-3.0(-or-later)?|LicenseRef-Proprietary|MIT)"
+          while IFS= read -r -d '' file; do
+            checked=$((checked + 1))
+            if ! grep -qE "$pattern" "$file"; then
+              missing+=("$file")
+            fi
+          done < <(
+            find . \\
+              -type d \\( -name .git -o -name vendor -o -name node_modules -o -name storage -o -path './public/build' \\) -prune -o \\
+              -type f \\( -iname '*.php' -o -iname '*.js' -o -iname '*.ts' -o -iname '*.css' -o -iname '*.scss' -o -iname '*.vue' -o -iname '*.html' \\) -print0
+          )
 
-          # Temp file to hold missing files
-          MISSING_FILE_REPORT=missing_spdx_files.txt
-          > "$MISSING_FILE_REPORT"
+          echo "Checked $checked source files."
 
-          # Find all files with matching extensions excluding excluded dirs
-          find . -type f \( $(printf -- "-iname '*.%s' -o " $EXTENSIONS) -false \) \
-            | grep -Ev "$EXCLUDE_DIRS" \
-            | while read -r file; do
-                if ! grep -qE "$SPDX_PATTERN" "$file"; then
-                  echo "$file" >> "$MISSING_FILE_REPORT"
-                fi
-              done
-
-          if [ -s "$MISSING_FILE_REPORT" ]; then
-            echo "❌ The following files are missing SPDX license headers:"
-            cat "$MISSING_FILE_REPORT"
+          if (("${#missing[@]}" > 0)); then
+            echo "::error::${#missing[@]} source files are missing a valid SPDX-License-Identifier."
+            printf ' - %s\\n' "${missing[@]}"
             exit 1
-          else
-            echo "✅ All checked source files have valid SPDX license headers."
           fi
 
- 
+          echo "All checked source files contain an accepted SPDX license expression."
