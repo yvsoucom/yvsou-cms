@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "YVSOU CMS Demo Tasks REST API",
-    "description": "SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary\nREST CRUD smoke-test collection for the CMS demo_tasks resource.",
+    "description": "REST CRUD smoke-test collection for the CMS demo_tasks resource.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
