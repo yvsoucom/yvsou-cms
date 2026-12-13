@@ -58,7 +58,7 @@ class DemoTaskRestApiTest extends TestCase
     public function test_full_crud_lifecycle_persists_in_the_configured_database(): void
     {
         $user = $this->makeUser();
-        $token = app(ApiTokenService::class)->issue($user, 'user', ['demo.tasks.write'], 'demo-api');
+        $token = app(ApiTokenService::class)->issue($user, 'user', ['demo.tasks.read', 'demo.tasks.write'], 'demo-api');
         $headers = ['Authorization' => 'Bearer '.$token];
 
         $created = $this->withHeaders($headers)
@@ -111,7 +111,7 @@ class DemoTaskRestApiTest extends TestCase
     public function test_validation_filtering_pagination_and_not_found_responses(): void
     {
         $user = $this->makeUser();
-        $token = app(ApiTokenService::class)->issue($user, 'user', ['demo.tasks.write'], 'demo-api');
+        $token = app(ApiTokenService::class)->issue($user, 'user', ['demo.tasks.read', 'demo.tasks.write'], 'demo-api');
 
         $this->withToken($token)
             ->postJson('/api/v1/demo/tasks', ['title' => ''])
