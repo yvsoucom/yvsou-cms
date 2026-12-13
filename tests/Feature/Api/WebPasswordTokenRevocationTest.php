@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature\\Api;
+namespace Tests\Feature\Api;
 
-use App\\Models\\User;
-use App\\Services\\ApiTokenService;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\Hash;
-use Illuminate\\Support\\Facades\\Password;
-use Tests\\TestCase;
+use App\Models\User;
+use App\Services\ApiTokenService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Tests\TestCase;
 
 final class WebPasswordTokenRevocationTest extends TestCase
 {
