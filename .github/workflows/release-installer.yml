@@ -26,7 +26,7 @@ jobs:
         set -eux 
         sudo add-apt-repository ppa:ondrej/php -y
         sudo apt-get update
-        sudo apt-get install -y php8.3 php8.3-cli php8.3-mbstring php8.3-xml php8.3-mysql php8.3-sqlite3 unzip curl git
+        sudo apt-get install -y php8.3 php8.3-cli php8.3-bcmath php8.3-curl php8.3-gd php8.3-intl php8.3-mbstring php8.3-xml php8.3-mysql php8.3-sqlite3 php8.3-zip unzip curl git
         curl -sS https://getcomposer.org/installer | php
         sudo mv composer.phar /usr/local/bin/composer
         sudo apt-get install -y npm
@@ -42,7 +42,7 @@ jobs:
     - name: Install & build frontend
       run: |
         set -eux 
-        npm ci
+        npm install --no-audit --no-fund
         npm run build
 
     
