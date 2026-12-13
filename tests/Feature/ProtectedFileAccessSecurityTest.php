@@ -64,6 +64,35 @@ final class ProtectedFileAccessSecurityTest extends TestCase
     }
 
     #[Test]
+    public function a_private_file_cannot_borrow_access_from_an_attachment_with_the_same_basename(): void
+    {
+        $user = User::factory()->create();
+        $relativePath = 'uploads/unregistered/abc123.txt';
+        $registeredPath = 'uploads/registered/abc123.txt';
+        $absolutePath = storage_path('app/private/' . $relativePath);
+        @mkdir(dirname($absolutePath), 0755, true);
+        file_put_contents($absolutePath, 'different private content');
+
+        DomainUploadAttach::query()->create([
+            'userid' => $user->id,
+            'md5filename' => 'abc123',
+            'filedownloadname' => 'registered.txt',
+            'realfilename' => $registeredPath,
+            'extention' => 'txt',
+        ]);
+
+        try {
+            $this->actingAs($user)
+                ->get('/protected/' . $relativePath . '?groupid=0&pid=0')
+                ->assertNotFound();
+        } finally {
+            @unlink($absolutePath);
+            @rmdir(dirname($absolutePath));
+            @rmdir(dirname(dirname($absolutePath)));
+        }
+    }
+
+    #[Test]
     public function path_traversal_is_rejected_for_protected_file_downloads(): void
     {
         $this->get('/protected/%2E%2E%2F.env')->assertNotFound();
