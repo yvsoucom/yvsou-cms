@@ -116,14 +116,14 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::middleware(['scope:messages.read'])->group(function (): void {
             Route::get('/notifications', [NotificationController::class, 'index']);
             Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
-            Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id');
             Route::get('/messages', [MessageController::class, 'index']);
             Route::get('/messages/{id}', [MessageController::class, 'show'])->whereNumber('id');
-            Route::patch('/messages/{id}/read', [MessageController::class, 'markRead'])->whereNumber('id');
         });
         Route::middleware(['scope:messages.write'])->group(function (): void {
             Route::post('/messages', [MessageController::class, 'store'])->middleware('throttle:30,1');
             Route::delete('/messages/{id}', [MessageController::class, 'destroy'])->whereNumber('id');
+            Route::patch('/messages/{id}/read', [MessageController::class, 'markRead'])->whereNumber('id');
+            Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id');
         });
 
         Route::middleware(['scope:users.read'])->group(function (): void {
