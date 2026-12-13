@@ -298,14 +298,14 @@ class RightsService
             return null;
         }
 
-        $relativePath = ltrim(str_replace('\\\\', '/', $path), '/');
+        $relativePath = ltrim(str_replace('\\', '/', $path), '/');
         if (str_starts_with($relativePath, 'protected/')) {
             $relativePath = substr($relativePath, strlen('protected/'));
         }
 
         if (
             $relativePath === ''
-            || str_contains($relativePath, "\\0")
+            || str_contains($relativePath, chr(0))
             || in_array('..', explode('/', $relativePath), true)
             || in_array('.', explode('/', $relativePath), true)
         ) {
