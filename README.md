@@ -78,6 +78,7 @@ git clone https://github.com/yvsoucom/yvsou-cms.git
 # Go into the project directory
 cd yvsou-cms
 copy env.example .env
+php artisan key:generate
 copy yvsou_example_config.php  config/yvsou_config.php
 run mysql install.sql or install57.sql
 edit .env for db setting
