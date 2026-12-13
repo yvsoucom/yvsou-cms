@@ -83,12 +83,22 @@ class DomainMembershipController extends Controller
 
     public function leave(Request $request, string $domainId): JsonResponse
     {
-        $deleted = DomainName::query()->where('domainid', $domainId)
-            ->where('userid', (int) $request->user()->id)->delete();
+        $membership = DomainName::query()->where('domainid', $domainId)
+            ->where('userid', (int) $request->user()->id)->first();
 
-        return $deleted
-            ? ApiResponse::success(['domain_id' => $domainId], 'Left domain')
-            : ApiResponse::error('Membership not found', null, 404);
+        if (!$membership) {
+            return ApiResponse::error('Membership not found', null, 404);
+        }
+
+        // A member must not be able to erase an owner-imposed block and rejoin.
+        // Only the domain owner or an administrator may clear blocked membership.
+        if ((int) $membership->checked === 1) {
+            return ApiResponse::error('Blocked membership can only be cleared by the domain owner or an administrator', null, 403);
+        }
+
+        $membership->delete();
+
+        return ApiResponse::success(['domain_id' => $domainId], 'Left domain');
     }
 
     public function members(string $domainId): JsonResponse
