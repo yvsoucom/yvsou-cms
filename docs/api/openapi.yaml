@@ -540,6 +540,99 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 50 }
       responses:
         '200': { description: Paginated search results }
+  /demo/tasks:
+    get:
+      security:
+        - bearerAuth: []
+        - {}
+      summary: List demo tasks (optional demo.tasks.read scope)
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, in_progress, completed] }
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200': { description: Paginated demo tasks }
+        '422': { description: Invalid filter }
+    post:
+      summary: Create a demo task (demo.tasks.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string, maxLength: 255 }
+                description: { type: string, nullable: true, maxLength: 10000 }
+                status: { type: string, enum: [pending, in_progress, completed], default: pending }
+      responses:
+        '201': { description: Demo task created }
+        '401': { description: Bearer token required }
+        '403': { description: demo.tasks.write scope required }
+        '422': { description: Validation error }
+  /demo/tasks/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    get:
+      security:
+        - bearerAuth: []
+        - {}
+      summary: Retrieve a demo task (optional demo.tasks.read scope)
+      responses:
+        '200': { description: Demo task }
+        '404': { description: Demo task not found }
+    put:
+      summary: Replace all editable demo task fields (demo.tasks.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, description, status]
+              properties:
+                title: { type: string, maxLength: 255 }
+                description: { type: string, nullable: true, maxLength: 10000 }
+                status: { type: string, enum: [pending, in_progress, completed] }
+      responses:
+        '200': { description: Demo task replaced }
+        '401': { description: Bearer token required }
+        '403': { description: demo.tasks.write scope required }
+        '404': { description: Demo task not found }
+        '422': { description: Validation error }
+    patch:
+      summary: Partially update a demo task (demo.tasks.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                title: { type: string, maxLength: 255 }
+                description: { type: string, nullable: true, maxLength: 10000 }
+                status: { type: string, enum: [pending, in_progress, completed] }
+      responses:
+        '200': { description: Demo task updated }
+        '401': { description: Bearer token required }
+        '403': { description: demo.tasks.write scope required }
+        '404': { description: Demo task not found }
+        '422': { description: Validation error }
+    delete:
+      summary: Permanently delete a demo task (demo.tasks.write)
+      responses:
+        '200': { description: Demo task deleted }
+        '401': { description: Bearer token required }
+        '403': { description: demo.tasks.write scope required }
+        '404': { description: Demo task not found }
 components:
   securitySchemes:
     bearerAuth:
