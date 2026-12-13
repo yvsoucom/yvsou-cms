@@ -92,7 +92,8 @@ class DomainController extends Controller
             $payload['userid'] = (int) auth()->id();
             $payload['IP'] = request()->ip() ?? '0.0.0.0';
             $payload['cDate'] = now();
-            $payload['m_type'] = $payload['m_type'] ?? 'c';
+            // A newly created domain must have a primary owner record.
+            $payload['m_type'] = 'c';
 
             $domain = DomainManager::query()->create($payload);
             return ApiResponse::success($domain, 'Domain created', 201);
