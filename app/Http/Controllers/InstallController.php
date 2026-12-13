@@ -181,7 +181,7 @@ class InstallController extends Controller
         try {
             // Reload .env file
             logger("Reloading database from .env", [""]);
-            $dotenv = Dotenv::createImmutable(base_path());
+            $dotenv = Dotenv::createMutable(base_path());
             $dotenv->load();
             // Update Laravel config manually from env
             logger("Reloading database from .env - updating config", [""]);
