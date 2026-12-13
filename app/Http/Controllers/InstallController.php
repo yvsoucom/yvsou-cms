@@ -388,7 +388,15 @@ class InstallController extends Controller
         $isBlockBot = $request->boolean('is_blockbot', false);
         $websocket_enabled = $request->boolean('websocket_enabled', false);
 
-        logger("requestafter", [$validated]);
+        logger('Installer environment settings submitted.', [
+            'app_name' => $validated['app_name'],
+            'db_connection' => $validated['db_connection'],
+            'db_host' => $validated['db_host'] ?? null,
+            'db_database' => $validated['db_database'],
+            'db_username' => $validated['db_username'] ?? null,
+            'db_password_provided' => isset($validated['db_password']) && $validated['db_password'] !== '',
+            'websocket_enabled' => $websocket_enabled,
+        ]);
 
 
 
@@ -486,6 +494,12 @@ class InstallController extends Controller
     public function showMigrate()
     {
         return view('install.migrate');
+    }
+
+    public function migrateStream()
+    {
+        // Retain the legacy route while directing clients to the supported migration page.
+        return redirect()->route('install.migrate');
     }
 
     public function step3()
