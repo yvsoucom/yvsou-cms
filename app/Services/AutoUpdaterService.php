@@ -488,7 +488,10 @@ class AutoUpdaterService
                 throw new RuntimeException('Updates may only be applied to the current application root.');
             }
 
-            if (File::exists($tempRoot)) {\n                File::deleteDirectory($tempRoot);\n            }\n            File::makeDirectory($tempRoot, 0755, true);\n            $this->extractZipSafely((string) $zipPath, $tempRoot);
+            if (File::exists($tempRoot)) {
+                File::deleteDirectory($tempRoot);
+            }
+            File::makeDirectory($tempRoot, 0755, true);\n            $this->extractZipSafely((string) $zipPath, $tempRoot);
             $directories = File::directories($tempRoot);
             if (count($directories) === 1 && File::files($tempRoot) === []) {
                 $sourceRoot = $directories[0];
