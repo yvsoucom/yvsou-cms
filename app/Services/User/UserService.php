@@ -28,6 +28,7 @@ declare(strict_types=1);
 namespace App\Services\User;
 
 use App\Models\User;
+use App\Services\ApiTokenService;
 use Illuminate\Support\Facades\Hash;
 
 class UserService
@@ -44,7 +45,8 @@ class UserService
 
     public function update(User $user, array $data): User
     {
-        if (isset($data['password'])) {
+        $passwordChanged = isset($data['password']);
+        if ($passwordChanged) {
             $data['password'] = Hash::make($data['password']);
         }
 
@@ -54,6 +56,10 @@ class UserService
 
         $user->fill($data);
         $user->save();
+
+        if ($passwordChanged) {
+            app(ApiTokenService::class)->revokeAll($user);
+        }
 
         return $user->fresh();
     }
