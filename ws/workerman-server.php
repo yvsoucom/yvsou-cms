@@ -29,6 +29,8 @@ $port = (int) config('websocket.port', 8080);
 // One worker keeps the in-memory connection registry consistent. Scale only after adding a shared broker.
 $workerCount = 1;
 $heartbeatInterval = max(5, min(120, (int) ($wsConfig['heartbeat_interval'] ?? 30)));
+$maxMessageBytes = max(1024, min(1048576, (int) config('websocket.max_message_bytes', 65536)));
+Worker::$maxPackageSize = $maxMessageBytes;
 
 $worker = new Worker("websocket://{$host}:{$port}");
 $worker->count = $workerCount;
@@ -57,7 +59,12 @@ $worker->onWebSocketConnect = static function (TcpConnection $connection, string
     $authenticated[$connection->id] = $identity;
 };
 
-$worker->onMessage = static function (TcpConnection $connection, string $data) use (&$connections, &$authenticated, &$messageWindows): void {
+$worker->onMessage = static function (TcpConnection $connection, string $data) use (&$connections, &$authenticated, &$messageWindows, $maxMessageBytes): void {
+    if (strlen($data) > $maxMessageBytes) {
+        $connection->close();
+        return;
+    }
+
     $sender = $authenticated[$connection->id] ?? null;
     if ($sender === null || !in_array('messages.write', $sender['scopes'], true)) {
         $connection->close();
