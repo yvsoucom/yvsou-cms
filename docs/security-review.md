@@ -20,7 +20,8 @@ This document records the security controls and operational boundaries introduce
 - Sending requires messages.write; delivery requires messages.read.
 - The legacy anonymous broadcast behavior has been removed. Only direct user-targeted messages are accepted.
 - User IDs are derived from the authenticated token, never from client-supplied identity fields.
-- Message payloads are bounded to 4,000 characters.
+- Message payloads are bounded to 4,000 characters, with a per-connection limit of 30 messages per minute.
+- Both implementations run one worker until a shared cross-worker connection broker is introduced; increasing worker counts would otherwise break recipient routing.
 - The server binds to loopback by default. Deploy behind a TLS-terminating reverse proxy before enabling it.
 - ws:start and ws:control start refuse to start while the service is disabled.
 
