@@ -62,8 +62,13 @@ if (!file_exists($installedFlag) && is_file($envPath)) {
     $envContents = file_get_contents($envPath);
     $hasAppKey = preg_match('/^APP_KEY\s*=\s*([^#\r\n]*?)(?:\s+#.*)?$/m', $envContents, $keyMatch) === 1
         && trim($keyMatch[1], " \t\n\r\0\x0B\"'") !== '';
+    $runtimeAppKey = getenv('APP_KEY');
+    if ($runtimeAppKey === false || trim((string) $runtimeAppKey) === '') {
+        $runtimeAppKey = $_ENV['APP_KEY'] ?? $_SERVER['APP_KEY'] ?? '';
+    }
+    $hasRuntimeAppKey = is_string($runtimeAppKey) && trim($runtimeAppKey) !== '';
 
-    if (!$hasAppKey) {
+    if (!$hasAppKey && !$hasRuntimeAppKey) {
         if (!is_writable($envPath)) {
             http_response_code(500);
             exit('The .env file is not writable and APP_KEY is missing. Check file permissions before installation.');
