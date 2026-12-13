@@ -29,6 +29,9 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
 class PreventReinstall
 {
     public function handle(Request $request, Closure $next)
@@ -37,9 +40,28 @@ class PreventReinstall
         $installedFlag = storage_path('installed.lock');
         $isInstallRoute = Str::startsWith($request->path(), 'install');
 
-        if (file_exists($installedFlag)   && $isInstallRoute) {
-            return redirect('/')->with('message', '✅ Site already installed.');
+        if ($isInstallRoute) {
+            $isInstalled = file_exists($installedFlag);
+            $adminAccountExists = false;
+
+            // The marker is runtime state and may not be present after a clean source checkout.
+            // A pre-existing administrator account is a second signal that installation is complete.
+            if (!$isInstalled) {
+                try {
+                    $adminAccountExists = Schema::hasTable('users')
+                        && DB::table('users')->where('role', 'admin')->exists();
+                } catch (Throwable) {
+                    // During first installation the database may not yet be configured.
+                    $adminAccountExists = false;
+                }
+            }
+
+            $isCompletionRoute = $request->is('install/done');
+            if ($isInstalled || ($adminAccountExists && !$isCompletionRoute)) {
+                return redirect('/')->with('message', 'Site already installed.');
+            }
         }
+
         return $next($request);
     }
 }

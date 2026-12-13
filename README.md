@@ -1,270 +1,130 @@
-SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
+SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
 SPDX-FileContributor: Lican Huang
 SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
- 
-## About yvsou-cms
-  
- 
-**yvsou-cms** is a powerful content management system developed with Laravel by Hangzhou Domain Zones Technology Co., Ltd.  It features fine-grained permission control, dynamic directory structures, and is designed for extensibility and commercial readiness. yvsou-cms also features dynamic themes and plugins frameworks and shortcodes and filters similar with wordpress. yvsou-cms is a newly redeveloped content management system built with Laravel, encompassing the core functionalities of the DSCloud Platform, which was originally launched in 2011 by Hangzhou Domain Zones Technology Co., Ltd.
 
+# YVSOU-CMS
 
+**YVSOU-CMS** is a Laravel-based content management system developed by Hangzhou Domain Zones Technology Co., Ltd. It provides fine-grained permission control, a dynamic hierarchical directory system, extensible plugins and themes, shortcodes, filters, REST APIs, and optional WebSocket services.
 
----
-→ ## ⭐ Star This Repository  
-→ **If you use yvsou-cms in your projects, star it to show support and help others discover it!**  
-→ *Why star?* Stars improve GitHub visibility and prioritize bug fixes for active users.  
+The CMS is designed for extensibility and commercial readiness. It is a redevelopment of core capabilities from the DSCloud platform, originally launched in 2011.
 
-[![GitHub Stars](https://img.shields.io/github/stars/yvsoucom/yvsou-cms?style=social)](https://github.com/yvsoucom/yvsou-cms/stargazers)  
-→ *Embedded star counter for social proof*  
+## Features
 
-## 🚀 Features
+- Dynamic and hierarchical directory system
+- Group and file-based access control (GFAC)
+- Laravel-based application architecture
+- Optional plugins and dynamically switchable themes
+- Shortcodes and filters
+- REST API with scoped bearer-token permissions
+- MySQL, PostgreSQL, and SQLite database support
+- Browser-based first-time installation
+- Database schema management through Laravel migrations
+- WebSocket support using Workerman or Swoole
 
-- Dynamic and hierarchical directory system  
-- Group and File-based access control (GFAC)  
-- Clean Laravel architecture  
-- Optional commercial-grade add-ons  
-- Dynamic themes upload and switch
-- Dynamic plugins upload and activation
-- Shortcodes and filters similar with wordpress
-- Multi database engines supported, such as Mysql , PostgreSQL and SQLite
-- Easy install guide similar with wordpress
-- Easy upgrade similar with wordpress
-- websocket support("workerman" or "swoole")
+## Requirements
 
+- PHP 8.2 or later, with the extensions required by Laravel and the selected database driver
+- A supported database: MySQL, PostgreSQL, or SQLite
+- A web server configured to serve the application's `public/` directory
+- Writable `storage/` and `bootstrap/cache/` directories
 
----
+The release package is intended to include the application runtime dependencies and compiled frontend assets. A production server should not need Node.js or Composer for the normal browser-based installation.
 
-## 📄 Key Files
+## Installation and updates
 
-| File                  | Description                                 |
-|-----------------------|---------------------------------------------|
-| `composer.json`       | Laravel dependencies and package config     |
-| `env.example`         | Sample environment configuration file       |
-| `yvsou_example_config`| Sample custom  configuration file           |
-| `routes/web.php`      | Web routes for frontend/backend             |
+Install YVSOU-CMS from the packaged source release and complete the browser-based setup at `https://your-domain.example/install`.
 
+The installer collects the application and database connection settings. The target database must already exist and the configured database user must have permission to create and alter tables. **Laravel migrations create and evolve the CMS tables; users do not import SQL dump files or run install.sql scripts.**
 
+For updates, use a compatible packaged source release and the supported updater when available. Back up the database and application configuration before replacing application files or applying migrations. Never overwrite the existing `.env`, user uploads, or locally installed extensions during an update.
 
+See [INSTALL.MD](./INSTALL.MD) for the installation and update guide. The administrator-facing updater now verifies release checksums, creates retained database and application-file backups, enables maintenance mode, applies Laravel migrations, and attempts rollback if deployment fails. It remains an alpha feature: test it on a staging copy first. MySQL and PostgreSQL automatic rollback require their native dump/restore command-line tools.
 
-## 🛡️ License Options
+## Key files
 
-yvsou-cms uses **dual licensing** to support both open-source and commercial use:
+| File | Purpose |
+|---|---|
+| `composer.json` / `composer.lock` | PHP dependency definitions |
+| `env.example` | Example environment configuration |
+| `config/version.php` | CMS version metadata |
+| `routes/web.php` | Web routes |
+| `routes/api_v1.php` | Versioned REST API routes |
+| `database/migrations/` | Database schema history |
 
- ## Legal and Contribution Info
+## Development
 
-- 📜 [License (GPLv3)](./LICENSE.txt) — Open source terms under GPLv3  
-- 💼 [Commercial License](./COMMERCIAL-LICENSE.md) — Terms for commercial usage and premium features  
-- 🤝 [Contributing Guide](./CONTRIBUTING.md) — How to contribute and contributor rights  
+For contributors working from Git:
 
-
- Dual License Rights Overview: GPLv3 vs Commercial
-+---------------------+-------------------------+-----------------------------+
-|                     | 👩‍💻 Contributor (GPLv3)  | 💼 Commercial User           |
-+---------------------+-------------------------+-----------------------------+
-| Use Freely          | ✅ Yes                  | ✅ Yes                      |
-| Modify              | ✅ Yes                  | ✅ Yes                      |
-| Share/Redistribute  | ✅ Yes (GPL required)   | ✅ Yes (no GPL required)    |
-| Attribution         | ✅ Required             | ❌ Not required             |
-| Private Use Only    | ✅ Yes                  | ✅ Yes                      |
-| Legal Support       | ❌ No                   | ✅ Yes                      |
-| Pay License Fee     | ❌ No                   | ✅ Yes (if not GPL)         |
-+---------------------+-------------------------+-----------------------------+
-
-## Dev guide
-
-# Clone your repository from GitHub
+```bash
 git clone https://github.com/yvsoucom/yvsou-cms.git
-
-# Go into the project directory
 cd yvsou-cms
-copy env.example .env
-copy yvsou_example_config.php  config/yvsou_config.php
-run mysql install.sql or install57.sql
-edit .env for db setting
-
-# Install PHP dependencies
+cp env.example .env
 composer install
+php artisan key:generate
+```
 
-# Install Node.js dependencies
+Configure the database connection in `.env`. Create the target database first (for example, through the database server's administration tool), then run:
+
+```bash
+php artisan migrate
 npm install
+npm run build
+```
 
-# run yvsou-cms app
-npm run dev
+For local development, start the Laravel server and Vite development server using the scripts appropriate to your environment. Do not use legacy `install.sql` or `install57.sql` instructions; schema changes belong in versioned Laravel migrations.
 
+## Plugins and themes
 
-## Installation
-  [INSTALL.MD](./INSTALL.MD) — Guide for installation 
+Plugins and third-party themes are optional extensions and are installed separately by the site administrator. They are not bundled as Git submodules in the core CMS release. The core application must remain usable when optional extensions are not installed.
 
-[Working? Let us know ](https://github.com/yvsoucom/yvsou-cms/issues)
+- [MoneyPlugin](https://github.com/yvsoucom/MoneyPlugin)
+- [PurityTheme](https://github.com/yvsoucom/PurityTheme)
 
-## 🛠️ Contribute
-1. [Check out Good First Issues](https://github.com/yvsoucom/yvsou-cms/issues?q=is:open+is:issue+label:%22good+first+issue%22)
+## License
 
-2. [Contribution Guidelines](./CONTRIBUTING.md)
+YVSOU-CMS is dual-licensed under:
 
-3. Submit a PR!
+- [GPL-3.0-or-later](./LICENSE)
+- [Commercial License](./COMMERCIAL-LICENSE.md)
 
-→ New contributors welcome! 🙌
+See the [Contributing Guide](./CONTRIBUTING.md) for contribution terms.
 
-## Plugins
-  MoneyPlugin , plugin supports several pay methods and accounting transactions  
-  [https://github.com/yvsoucom/MoneyPlugin] https://github.com/yvsoucom/MoneyPlugin
+## Project links
 
-## Themes
-  PurityTheme , simple theme demostrates dunamic theme support.
-  [https://github.com/yvsoucom/PurityTheme] https://github.com/yvsoucom/PurityTheme
- 
-## Live Metrics  
+- [Installation guide](./INSTALL.MD)
+- [Issues](https://github.com/yvsoucom/yvsou-cms/issues)
+- [Live metrics](https://yvsoucom.github.io/metrics-dashboard/)
+- [Demo site](https://cms.yvsou.com/)
+- [Test site](https://cms-test.yvsou.com/)
 
-You can access the live Metrics here:
+## WebSocket service
 
-[https://yvsoucom.github.io/metrics-dashboard/](https://yvsoucom.github.io/metrics-dashboard/)
+WebSocket support is disabled by default and requires scoped API bearer tokens. Configure the service in `.env`:
 
-## Demo migration site  from dscloud platform
-
-[https://cms.yvsou.com/]  migration from dscloud platform  (https://cms.yvsou.com/)     
-
-## Demo test web site
-
-[https://cms-test.yvsou.com/]   test yvsou-cms site  (https://cms-test.yvsou.com/)
-
-
-
-# WebSocket Server (Workerman / Swoole)
-
-yvsou-cms supports two WebSocket engines:
-
-Workerman (default, pure PHP, easy to deploy)
-
-Swoole (high-performance, requires PHP extension)
-
-Only one engine runs at a time, selected by configuration.
-
-1. Choose WebSocket Engine
-
-In istallation, you choose the websocket driver.
-
-Check your .env file:
-
+```dotenv
+WEBSOCKET_ENABLED=true
 WEBSOCKET_DRIVER=workerman
+WEBSOCKET_HOST=127.0.0.1
+WEBSOCKET_PORT=8080
 
+# Swoole configuration, when using the Swoole driver:
+SWOOLE_HOST=127.0.0.1
+SWOOLE_PORT=9502
+```
 
-or
+The WebSocket listener binds to loopback. Put a TLS-terminating reverse proxy in front of it; do not expose the listener directly to the public internet.
 
-WEBSOCKET_DRIVER=swoole
+Start Workerman with:
 
+```bash
+php artisan ws:start
+php artisan ws:control status
+php artisan ws:control stop
+```
 
-No code changes are required.
+Swoole lifecycle management should be handled by a process supervisor and requires the PHP Swoole extension. The current implementation uses a single worker because its connection registry is in memory; multi-worker deployment requires a shared message broker.
 
-2. Configuration
+## References
 
-WebSocket settings are defined in:
-
-config/websocket.php
-
-
-Example:
-
-return [
-    'driver' => env('WEBSOCKET_DRIVER', 'workerman'),
-
-    'workerman' => [
-        'host' => '0.0.0.0',
-        'port' => 8080,
-        'worker_count' => 4,
-        'heartbeat' => 10,
-    ],
-
-    'swoole' => [
-        'host' => '0.0.0.0',
-        'port' => 9502,
-        'worker_num' => 4,
-        'task_worker_num' => 2,
-        'heartbeat_idle_time' => 60,
-        'heartbeat_check_interval' => 30,
-    ],
-];
-
-3. Start WebSocket Server
-
-The system provides one unified command:
-
-php artisan websocket:start
-
-
-The command automatically starts:
-
-Workerman if WEBSOCKET_DRIVER=workerman
-
-Swoole if WEBSOCKET_DRIVER=swoole
-
-4. Run as Background Service (Recommended)
-Using Supervisor
-[program:yvsou-websocket]
-command=php artisan websocket:start
-directory=/path/to/yvsou-cms
-autostart=true
-autorestart=true
-user=www
-stdout_logfile=/var/log/yvsou-websocket.log
-stderr_logfile=/var/log/yvsou-websocket-error.log
-
-
-This ensures the WebSocket server:
-
-Restarts automatically on crash
-
-Runs independently of Laravel HTTP requests
-
-5. Architecture Notes
-
-WebSocket servers do NOT start automatically with Laravel HTTP
-
-They run as separate CLI processes
-
-Laravel is bootstrapped only to:
-
-Load config
-
-Access services
-
-Dispatch events
-
-This design ensures:
-
-✔ No performance impact on HTTP
-✔ Clean separation of concerns
-✔ Easy debugging and scaling
-
-6. When to Use Which Engine
-Engine	Recommended For
-Workerman	Shared hosting, simple deployment
-Swoole	High concurrency, long-running connections
-7. File Structure
-ws/
-├── workerman-server.php
-└── swoole-server.php
-
-app/Console/Commands/
-└── WebSocketStartCommand.php
-
-8. Notes
-
-Only one WebSocket engine runs at a time
-
-Switching engines only requires changing .env
-
-No database migration is required
-
-Heartbeat is handled internally by each engine
-
-
-
-
-
-
-## Publish Paper References
-[Lican Huang, Authorization Policies and Co-Operating Strategies of DSCloud Platform
-](https://arxiv.org/pdf/1801.02147)
-[Lican Huang, Directory Service Provided by DSCloud Platform
-](https://arxiv.org/pdf/1710.08101)
+- [Authorization Policies and Co-Operating Strategies of DSCloud Platform](https://arxiv.org/pdf/1801.02147)
+- [Directory Service Provided by DSCloud Platform](https://arxiv.org/pdf/1710.08101)

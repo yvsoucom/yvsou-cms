@@ -1,0 +1,31 @@
+<!--
+SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+SPDX-FileContributor: Lican Huang
+SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YVSOU CMS API Explorer</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui.css">
+  <style>html{box-sizing:border-box;overflow-y:scroll}*,*:before,*:after{box-sizing:inherit}body{margin:0;background:#fafafa}.topbar{display:none}.notice{max-width:1460px;margin:16px auto;padding:0 20px;color:#444;font:14px/1.5 system-ui,sans-serif}</style>
+</head>
+<body>
+  <div class="notice"><strong>YVSOU CMS REST API v1</strong> — Use a scoped development token. Avoid entering production credentials on shared devices.</div>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+  <script>
+    window.ui = SwaggerUIBundle({
+      url: "/api/v1/openapi.yaml",
+      dom_id: "#swagger-ui",
+      deepLinking: true,
+      displayRequestDuration: true,
+      persistAuthorization: false,
+      presets: [SwaggerUIBundle.presets.apis],
+      layout: "BaseLayout"
+    });
+  </script>
+</body>
+</html>

@@ -1,101 +1,139 @@
 <?php
 /**
-* SPDX-FileCopyrightText: (c) 2025  Hangzhou Domain Zones Technology Co., Ltd.
-* SPDX-FileContributor: Lican Huang
-* @created 2026-01-06
-*
-* SPDX-License-Identifier: GPL-3.0-or-later
-* License: Dual Licensed – GPLv3 or Commercial
-*
-* This program is free software: you can redistribute it and/or modify
-* it under the terms of the GNU General Public License as published by
-* the Free Software Foundation, either version 3 of the License, or
-* (at your option) any later version.
-*
-* This program is distributed in the hope that it will be useful,
-* but WITHOUT ANY WARRANTY; without even the implied warranty of
-* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-* GNU General Public License for more details.
-*
-* As an alternative to GPLv3, commercial licensing is available for organizations
-* or individuals requiring proprietary usage, private modifications, or support.
-*
-* Contact: yvsoucom@gmail.com
-* GPL License: https://www.gnu.org/licenses/gpl-3.0.html
-*/
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
 
+declare(strict_types=1);
 
-// ws/workerman-server.php
-
-use Workerman\Worker;
+use App\WebSocket\WsNetworkPolicy;
+use App\WebSocket\WsTokenAuthenticator;
 use Workerman\Connection\TcpConnection;
- 
 use Workerman\Timer;
+use Workerman\Worker;
 
 require __DIR__ . '/../vendor/autoload.php';
 
-// Bootstrap Laravel
 $app = require_once __DIR__ . '/../bootstrap/app.php';
 $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
 $kernel->bootstrap();
 
-// Load websocket config
-$wsConfig = config('websocket.workerman', [
-    'host' => '0.0.0.0',
-    'port' => 8080,
-    'worker_count' => 4,
-    'heartbeat_interval' => 10, // seconds
-]);
+if (!config('websocket.ws_enabled', false)) {
+    fwrite(STDERR, "WebSocket service is disabled. Set WEBSOCKET_ENABLED=true after configuring TLS and authentication.\n");
+    exit(1);
+}
 
-$ws_worker = new Worker("websocket://{$wsConfig['host']}:{$wsConfig['port']}");
+$wsConfig = config('websocket.workerman', []);
+$host = (string) config('websocket.host', '127.0.0.1');
+$port = (int) config('websocket.port', 8080);
+if (!WsNetworkPolicy::isLoopback($host)) {
+    fwrite(STDERR, "WebSocket servers must bind to a loopback IP. Expose them through a TLS-terminating reverse proxy.\n");
+    exit(1);
+}
+// One worker keeps the in-memory connection registry consistent. Scale only after adding a shared broker.
+$workerCount = 1;
+$heartbeatInterval = max(5, min(120, (int) ($wsConfig['heartbeat_interval'] ?? 30)));
+$maxMessageBytes = max(1024, min(1048576, (int) config('websocket.max_message_bytes', 65536)));
+Worker::$maxPackageSize = $maxMessageBytes;
 
-// Set number of processes
-$ws_worker->count = $wsConfig['worker_count'];
+$worker = new Worker("websocket://{$host}:{$port}");
+$worker->count = $workerCount;
 
-// Store connections and uid mapping
-$connections = []; // connection id => TcpConnection
-$uids = [];        // connection id => uid
+$connections = [];
+$authenticated = [];
+$messageWindows = [];
+$authenticator = app(WsTokenAuthenticator::class);
 
-// On new connection
-$ws_worker->onConnect = function (TcpConnection $connection) use (&$connections) {
-    echo "Client connected: {$connection->id}\n";
+$worker->onConnect = static function (TcpConnection $connection) use (&$connections): void {
     $connections[$connection->id] = $connection;
 };
 
-// On message received
-$ws_worker->onMessage = function (TcpConnection $connection, $data) use (&$connections, &$uids) {
-    $msgData = json_decode($data, true) ?: ['act' => 'chat', 'msg' => $data];
-
-    // Assign uid if not already assigned
-    if (!isset($uids[$connection->id])) {
-        $uids[$connection->id] = $msgData['uid'] ?? $connection->id;
+$worker->onWebSocketConnect = static function (TcpConnection $connection, string $httpBuffer) use (&$authenticated, $authenticator): void {
+    if (!preg_match('/^Authorization:\s*Bearer\s+([^\s]+)/im', $httpBuffer, $matches)) {
+        $connection->close();
+        return;
     }
 
-    foreach ($connections as $conn) {
-        $conn->send(json_encode([
-            'user' => $conn === $connection ? 'you' : $uids[$connection->id],
-            'act'  => $msgData['act'],
-            'msg'  => $msgData['msg'],
-        ]));
+    $identity = $authenticator->authenticate($matches[1]);
+    if ($identity === null) {
+        $connection->close();
+        return;
+    }
+
+    $authenticated[$connection->id] = $identity;
+};
+
+$worker->onMessage = static function (TcpConnection $connection, string $data) use (&$connections, &$authenticated, &$messageWindows, $maxMessageBytes): void {
+    if (strlen($data) > $maxMessageBytes) {
+        $connection->close();
+        return;
+    }
+
+    $sender = $authenticated[$connection->id] ?? null;
+    if ($sender === null || !in_array('messages.write', $sender['scopes'], true)) {
+        $connection->close();
+        return;
+    }
+
+    $now = time();
+    $window = $messageWindows[$connection->id] ?? ['started_at' => $now, 'count' => 0];
+    if ($now - $window['started_at'] >= 60) {
+        $window = ['started_at' => $now, 'count' => 0];
+    }
+    if ($window['count'] >= 30) {
+        return;
+    }
+    $window['count']++;
+    $messageWindows[$connection->id] = $window;
+
+    $message = json_decode($data, true);
+    if (!is_array($message) || ($message['act'] ?? null) !== 'direct') {
+        return;
+    }
+
+    $recipientId = filter_var($message['to'] ?? null, FILTER_VALIDATE_INT);
+    $body = $message['msg'] ?? null;
+    if ($recipientId === false || $recipientId < 1 || !is_string($body) || trim($body) === '' || mb_strlen($body) > 4000) {
+        return;
+    }
+
+    $payload = json_encode([
+        'act' => 'direct',
+        'from' => $sender['user_id'],
+        'msg' => $body,
+    ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+
+    if (!is_string($payload)) {
+        return;
+    }
+
+    foreach ($authenticated as $connectionId => $recipient) {
+        if (
+            $recipient['user_id'] === $recipientId
+            && in_array('messages.read', $recipient['scopes'], true)
+            && isset($connections[$connectionId])
+        ) {
+            $connections[$connectionId]->send($payload);
+        }
     }
 };
 
-// On connection closed
-$ws_worker->onClose = function (TcpConnection $connection) use (&$connections, &$uids) {
-    echo "Client disconnected: {$connection->id}\n";
-    unset($connections[$connection->id], $uids[$connection->id]);
+$worker->onClose = static function (TcpConnection $connection) use (&$connections, &$authenticated, &$messageWindows): void {
+    unset($connections[$connection->id], $authenticated[$connection->id], $messageWindows[$connection->id]);
 };
 
-// Heartbeat timer
-Timer::add($wsConfig['heartbeat_interval'], function () use (&$connections) {
-    foreach ($connections as $connection) {
-        $connection->send(json_encode([
-            'act'  => 'heartbeat',
-            'time' => time(),
-        ]));
+Timer::add($heartbeatInterval, static function () use (&$connections, &$authenticated): void {
+    $payload = json_encode(['act' => 'heartbeat', 'time' => time()]);
+    if (!is_string($payload)) {
+        return;
+    }
+
+    foreach ($connections as $connectionId => $connection) {
+        if (isset($authenticated[$connectionId])) {
+            $connection->send($payload);
+        }
     }
 });
 
-// Run all workers
 Worker::runAll();
- 

@@ -1,71 +1,114 @@
-SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-SPDX-FileCopyrightText: 2025  
+SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
 SPDX-FileContributor: Lican Huang
 SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
-# yvsou-cms – Installation Guide
-Welcome to yvsou-cms!
+# YVSOU-CMS Installation and Update Guide
 
+YVSOU-CMS uses a browser-based installer. The intended experience is similar to WordPress: upload or extract the release package, open the installation page, enter the site and database settings, and let the application prepare its database schema.
 
+## 1. Server requirements
 
-You can choose lean or vendor-included install based on your server.
+- PHP 8.2 or later and the PHP extensions required by Laravel and your selected database driver.
+- MySQL, PostgreSQL, or SQLite.
+- A web server whose document root points to the package's `public/` directory.
+- Write access for the application to `.env`, `storage/`, and `bootstrap/cache/` during installation and operation.
+- HTTPS is strongly recommended, especially for the administrator account and installation process.
 
-✅ Option 1: Lean Installer
-Use this if your server has Composer.
+The normal release package should include Composer runtime dependencies (`vendor/`) and compiled frontend assets. Composer and Node.js should not be required on the production server for a standard packaged installation.
 
-Download:
-Get the latest installer-vX.Y.Z.zip from Releases.
+## 2. Prepare the database
 
-Upload & Unzip:
-Upload the ZIP to your server and extract it.
+Create an empty database using your hosting control panel or database administrator. Create a database user and grant it the permissions needed to create, alter, index, and access tables in that database.
 
-http://your.com/install
+You do **not** need to create CMS tables manually. You do **not** need to import `install.sql`, `install57.sql`, or any other SQL dump.
 
-if server has composer  OK,
-otherwise,
-in shell run ./composer.sh
+For SQLite, ensure the application can create and write the configured database file and its parent directory.
 
-http://your.com/install again
+## 3. Upload the release package
 
-✅ Option 2: Vendor-Included Installer
-Use this if your server does not have Composer.
+1. Download the YVSOU-CMS release package and its checksum file from the project's GitHub Releases page.
+2. Verify the package checksum before extracting it.
+3. Upload and extract the package on your server.
+4. Configure the web server document root to the package's `public/` directory.
+5. Ensure `storage/` and `bootstrap/cache/` are writable by the PHP process.
 
-Download:
-Get the latest installvendor-vX.Y.Z.zip from Releases.
+Do not expose the project root, `.env`, `vendor/`, or other application source directories directly through the web server. Only the `public/` directory should be web-accessible.
 
-Upload & Unzip:
-Upload the ZIP and extract it.
-✅ The vendor/ directory is already included!
+## 4. Run the browser installer
 
-http://your.com/install
+Open:
 
-After install success, login in admin user , and go to dashboard, set email settings.
+```text
+https://your-domain.example/install
+```
 
-✅ How to Verify the SHA-256 Checksum
-Before you install, it’s good practice to verify the file integrity:
+Follow the installer steps:
 
-# 1️⃣ Download the .zip and the .sha256 file from the GitHub Release page
-#    For example: installer-v1.0.0.zip and checksums-sha256.txt
+1. Select the site language and enter the site name and URL.
+2. Select MySQL, PostgreSQL, or SQLite and enter the database connection details.
+3. Let the installer verify the connection and prepare the application configuration.
+4. Run the database migration step. Laravel migrations create the required CMS tables and record the applied migration versions.
+5. Create the initial administrator account.
+6. Complete installation and sign in to the administration dashboard.
 
-# 2️⃣ Calculate the SHA-256 checksum of the downloaded file:
-sha256sum installer-v1.0.0.zip
+The installer generates an application encryption key when one is not already configured. It must preserve an existing key during upgrades; changing it can invalidate encrypted data and sessions.
 
-# 3️⃣ Compare the output to the value in checksums-sha256.txt:
-#    It should match exactly. For example:
-#    1234567890abcdef...  installer-v1.0.0.zip
+If the installer reports a database connection or migration error, check the database credentials and permissions and review the Laravel log in `storage/logs/`. Do not try to fix the problem by importing an SQL dump.
 
-# On Mac, use:
-shasum -a 256 installer-v1.0.0.zip
+## 5. After installation
 
-# On Windows (PowerShell):
-Get-FileHash installer-v1.0.0.zip -Algorithm SHA256
+- Sign in with the administrator account created during setup.
+- Configure mail delivery and other site settings in the administration area.
+- Configure HTTPS and production server settings.
+- Install only the plugins and themes you need. Plugins and third-party themes are separate extensions and are not included in the core package.
+- Remove any temporary installation access if the deployment instructions for your release require it. The installation lock should prevent a second installation.
 
-🔄 How to Update
-Check for updates:
-We provide automatic version checks via GitHub API.
+## 6. Updating an existing site
 
-Download the new release and check config and dbscripts version.
-if no chnages, 
-Your custom configs (.env, config/) won’t be overwritten if you keep them separate!
-if ther are any change,
-update the changes automatically.
+**Always back up before updating.** At minimum, back up the database, the existing `.env`, user-uploaded files, and any locally installed plugins or themes.
+
+The safe update sequence is:
+
+1. Read the release notes and confirm that the release supports your current CMS version, PHP version, and database engine.
+2. Put the site into maintenance mode or otherwise prevent writes during the update.
+3. Back up the database and files listed above and verify that the backup can be restored.
+4. Deploy the new core source package without overwriting `.env`, user uploads, or separately installed plugins and themes.
+5. Run the release's database migrations. Migrations apply only schema changes not yet recorded in the migrations table; never import a fresh-install SQL dump over an existing site.
+6. Clear/rebuild Laravel caches as directed by the release notes.
+7. Check the site, administrator login, key pages, and API endpoints before returning the site to normal operation.
+
+Do not delete or recreate the production database during an update. Do not run `migrate:fresh` on a live site.
+
+### About one-click updates
+
+The administrator-facing updater now verifies release checksums, takes a database and application-file backup, enables maintenance mode, applies migrations, and attempts rollback if deployment fails. It is still an alpha feature and must be tested on a staging copy before production use.
+
+The administrator updater verifies the release SHA-256 checksum and creates a retained backup before deployment. SQLite backups use the configured file database. MySQL automatic rollback requires the server's `mysqldump` and `mysql` command-line clients; PostgreSQL requires `pg_dump` and `pg_restore`. If the required backup utility is unavailable or the backup cannot be verified, the updater refuses to modify application files. Backups are stored under `storage/app/update-backups/`; protect this directory because backups contain configuration and database data.
+
+## 7. Check release integrity
+
+Download the release archive and `checksums-sha256.txt` from the same GitHub Release.
+
+On Linux:
+
+```bash
+sha256sum yvsou-cms-<version>.zip
+```
+
+On macOS:
+
+```bash
+shasum -a 256 yvsou-cms-<version>.zip
+```
+
+On Windows PowerShell:
+
+```powershell
+Get-FileHash yvsou-cms-<version>.zip -Algorithm SHA256
+```
+
+Compare the result with the matching entry in `checksums-sha256.txt`. The values must match exactly.
+
+## 8. Developer installation
+
+For development from the Git repository, see the Development section in [README.md](./README.md). Developers may use Composer, Node.js, Artisan, and Git. These tools are not part of the normal browser-based installation workflow for end users.

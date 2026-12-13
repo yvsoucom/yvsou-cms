@@ -1,76 +1,99 @@
 <?php
 /**
-* SPDX-FileCopyrightText: (c) 2025  Hangzhou Domain Zones Technology Co., Ltd.
-* SPDX-FileContributor: Lican Huang
-* @created 2025-09-04
-*
-* SPDX-License-Identifier: GPL-3.0-or-later
-* License: Dual Licensed – GPLv3 or Commercial
-*
-* This program is free software: you can redistribute it and/or modify
-* it under the terms of the GNU General Public License as published by
-* the Free Software Foundation, either version 3 of the License, or
-* (at your option) any later version.
-*
-* This program is distributed in the hope that it will be useful,
-* but WITHOUT ANY WARRANTY; without even the implied warranty of
-* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-* GNU General Public License for more details.
-*
-* As an alternative to GPLv3, commercial licensing is available for organizations
-* or individuals requiring proprietary usage, private modifications, or support.
-*
-* Contact: yvsoucom@gmail.com
-* GPL License: https://www.gnu.org/licenses/gpl-3.0.html
-*/
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Post;
 
+use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\DomainPost;
+use App\Services\ApiPostAccessService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use App\Http\Controllers\Controller;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
-class BookingController extends Controller
+final class BookingController extends Controller
 {
-    public function requestFile(DomainPost $post)
+    public function requestFile(DomainPost $post, Request $request, ApiPostAccessService $access): JsonResponse
     {
-        $booking = Booking::create([
-            'post_id'      => $post->id,
-            'requester_id' => Auth::id(),
-            'status'       => 'pending',
+        $requesterId = (int) $request->user()->id;
+
+        abort_unless($access->canRead($post), 404);
+        abort_if((int) $post->post_status !== 0, 404);
+        abort_if((int) $post->post_author === $requesterId, 409, 'Authors cannot request their own files.');
+
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requesterId,
+            'status' => 'pending',
         ]);
 
-        // TODO: WebSocket notify provider
         return response()->json([
-            'message' => 'Request sent to provider',
-            'booking' => $booking,
-        ]);
+            'message' => 'Request sent to the post owner.',
+            'booking' => $booking->only(['id', 'post_id', 'requester_id', 'status', 'created_at']),
+        ], 201);
     }
 
-    public function relayUpload(Request $request, Booking $booking)
+    public function relayUpload(Request $request, Booking $booking): JsonResponse
     {
-        $file = $request->file('file');
-        $path = $file->store('tmp'); // storage/app/tmp
+        $booking->loadMissing('post');
 
-        $booking->update([
-            'status'   => 'relay',
-            'tmp_file' => $path,
+        abort_unless((int) $request->user()->id === (int) $booking->post->post_author, 403);
+        abort_unless($booking->status === 'pending', 409, 'This booking is not awaiting a file.');
+
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'max:20480', 'mimes:pdf,doc,docx,txt,rtf,png,jpg,jpeg'],
         ]);
 
-        // TODO: WebSocket notify consumer
-        return response()->json([
-            'message' => 'File uploaded to relay',
-            'booking' => $booking,
-        ]);
-    }
+        $path = $validated['file']->store('bookings/' . $booking->id, 'local');
+        abort_if(!is_string($path) || $path === '', 500, 'The uploaded file could not be stored.');
 
-    public function download(Booking $booking)
-    {
-        if ($booking->status !== 'relay') {
-            return response()->json(['error' => 'File not available'], 400);
+        try {
+            DB::transaction(function () use ($booking, $path): void {
+                $locked = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+                abort_unless($locked->status === 'pending', 409, 'This booking has already been fulfilled.');
+
+                $locked->update([
+                    'status' => 'relay',
+                    'tmp_file' => $path,
+                ]);
+            });
+        } catch (\Throwable $exception) {
+            Storage::disk('local')->delete($path);
+            throw $exception;
         }
 
-        return response()->download(storage_path("app/{$booking->tmp_file}"));
+        return response()->json([
+            'message' => 'File uploaded for the requester.',
+            'booking' => $booking->fresh()->only(['id', 'post_id', 'requester_id', 'status', 'created_at']),
+        ]);
+    }
+
+    public function download(Request $request, Booking $booking): BinaryFileResponse|StreamedResponse
+    {
+        $booking->loadMissing('post');
+
+        $actorId = (int) $request->user()->id;
+        $isRequester = $actorId === (int) $booking->requester_id;
+        $isProvider = $actorId === (int) $booking->post->post_author;
+
+        abort_unless($isRequester || $isProvider, 404);
+        abort_unless(
+            $booking->status === 'relay'
+                && is_string($booking->tmp_file)
+                && str_starts_with($booking->tmp_file, 'bookings/' . $booking->id . '/'),
+            404
+        );
+        abort_unless(Storage::disk('local')->exists($booking->tmp_file), 404);
+
+        return Storage::disk('local')->download($booking->tmp_file);
     }
 }

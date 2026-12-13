@@ -27,7 +27,7 @@ Route::middleware(['web', 'prevent.reinstall'])->prefix('install')->name('instal
 
 });
 
-Route::prefix('install')->name('install.')->group(function() {
+Route::middleware(['prevent.reinstall'])->prefix('install')->name('install.')->group(function () {
     Route::get('websocket', [\App\Http\Controllers\Install\WebSocketController::class, 'show'])
         ->name('websocket');
     Route::post('websocket', [\App\Http\Controllers\Install\WebSocketController::class, 'store'])

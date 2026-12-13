@@ -1,0 +1,156 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Support\Api\ApiResponse;
+use App\Http\Requests\Api\V1\StoreDomainRequest;
+use App\Http\Requests\Api\V1\UpdateDomainRequest;
+use App\Http\Controllers\Controller;
+use App\Models\DomainManager;
+use App\Models\DomainName;
+use App\Models\DomainGrantUser;
+use Illuminate\Http\JsonResponse;
+use Throwable;
+
+class DomainController extends Controller
+{
+    
+    public function index(): JsonResponse
+    {
+        try {
+            $query = DomainManager::query()
+                ->select(['domainid', 'userid', 'm_type', 'cDate', 'sem'])
+                ->where('bTrash', false);
+
+            if (!auth()->check() || !auth()->user()->isAdmin()) {
+                $query->where(function ($visible) {
+                    $visible->where('bHide', false);
+                    if (auth()->check()) {
+                        $userId = (int) auth()->id();
+                        $visible->orWhere('userid', $userId)
+                            ->orWhereIn('domainid', DomainName::query()
+                                ->select('domainid')
+                                ->where('userid', $userId)
+                                ->where('checked', 0))
+                            ->orWhereIn('domainid', DomainGrantUser::query()
+                                ->select('domainid')
+                                ->where('userid', $userId));
+                    }
+                });
+            }
+
+            $domains = $query->paginate(20);
+            return ApiResponse::success($domains, 'Domains fetched');
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to fetch domains', null, 500);
+        }
+    }
+
+    public function show(string $id): JsonResponse
+    {
+        try {
+            $domain = DomainManager::query()->select(['domainid', 'userid', 'm_type', 'cDate', 'sem', 'bHide', 'bTrash'])->find($id);
+            if ($domain === null) {
+                return ApiResponse::error('Domain not found', ['id' => $id], 404);
+            }
+
+            $user = auth()->user();
+            $mayViewPrivate = $user !== null && (
+                $user->isAdmin()
+                || (int) $domain->userid === (int) $user->id
+                || DomainName::query()->where('domainid', $id)
+                    ->where('userid', (int) $user->id)->where('checked', 0)->exists()
+                || DomainGrantUser::query()->where('domainid', $id)
+                    ->where('userid', (int) $user->id)->exists()
+                || $user->isGrantUser($id)
+                || $user->withingrantgroup($id)
+            );
+            if ((bool) $domain->bTrash || ((bool) $domain->bHide && !$mayViewPrivate)) {
+                return ApiResponse::error('Domain not found', ['id' => $id], 404);
+            }
+
+            $domain->makeHidden(['bHide', 'bTrash']);
+            return ApiResponse::success($domain, 'Domain fetched');
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to fetch domain', null, 500);
+        }
+    }
+
+    public function store(StoreDomainRequest $request): JsonResponse
+    {
+        try {
+            $payload = $request->validated();
+            $payload['userid'] = (int) auth()->id();
+            $payload['IP'] = request()->ip() ?? '0.0.0.0';
+            $payload['cDate'] = now();
+            // A newly created domain must have a primary owner record.
+            $payload['m_type'] = 'c';
+
+            $domain = DomainManager::query()->create($payload);
+            return ApiResponse::success($domain, 'Domain created', 201);
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to create domain', null, 500);
+        }
+    }
+
+    public function update(UpdateDomainRequest $request, string $id): JsonResponse
+    {
+        try {
+            $domain = DomainManager::query()->find($id);
+            if ($domain === null) {
+                return ApiResponse::error('Domain not found', ['id' => $id], 404);
+            }
+
+            if (!$this->canManage($domain)) {
+                return ApiResponse::error('Forbidden', null, 403);
+            }
+
+            $domain->fill($request->validated());
+            $domain->save();
+
+            return ApiResponse::success($domain->fresh(), 'Domain updated');
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to update domain', null, 500);
+        }
+    }
+
+    public function destroy(string $id): JsonResponse
+    {
+        try {
+            $domain = DomainManager::query()->find($id);
+            if ($domain === null) {
+                return ApiResponse::error('Domain not found', ['id' => $id], 404);
+            }
+
+            if (!$this->canManage($domain)) {
+                return ApiResponse::error('Forbidden', null, 403);
+            }
+
+            $domain->bTrash = true;
+            $domain->save();
+            return ApiResponse::success(['id' => $id], 'Domain moved to trash');
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to delete domain', null, 500);
+        }
+    }
+    private function canManage(DomainManager $domain): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null && (
+            $user->isAdmin() || (int) $domain->userid === (int) $user->id
+        );
+    }
+}

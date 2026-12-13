@@ -33,18 +33,21 @@ return [
     | Set to true if the user wants to run Workerman WebSocket server.
     |
     */
-    'ws_enabled' => env('WEBSOCKET_ENABLED', true),
+    'ws_enabled' => env('WEBSOCKET_ENABLED', false),
 
     /*
     | WebSocket host and port
     */
-    'host' => env('WEBSOCKET_HOST', '0.0.0.0'),
+    'host' => env('WEBSOCKET_HOST', '127.0.0.1'),
     'port' => env('WEBSOCKET_PORT', 8080),
 
+    // Maximum incoming WebSocket message size in bytes (clamped by each server).
+    'max_message_bytes' => env('WEBSOCKET_MAX_MESSAGE_BYTES', 65536),
+
     /*
-    | Number of worker processes
+    | Number of worker processes (currently one for correct direct-message routing)
     */
-    'worker_count' => env('WEBSOCKET_WORKER_COUNT', 4),
+    'worker_count' => env('WEBSOCKET_WORKER_COUNT', 1),
      /*
     | WebSocket driver.  swoole or workerman
     */
@@ -59,10 +62,9 @@ return [
     ],
 
     'swoole' => [
-        'ssl' => env('SWOOLE_SSL', false),
-        'host' => env('SWOOLE_HOST', '0.0.0.0'),
+        'host' => env('SWOOLE_HOST', '127.0.0.1'),
         'port' => env('SWOOLE_PORT', 9502),
-        'worker_num' => env('SWOOLE_WORKER_NUM', 4),
+        'worker_num' => env('SWOOLE_WORKER_NUM', 1),
         'task_worker_num' => env('SWOOLE_TASK_WORKER_NUM', 4),
         'max_conn' => env('SWOOLE_MAX_CONN', 10000),
         'max_request' => env('SWOOLE_MAX_REQUEST', 10000),

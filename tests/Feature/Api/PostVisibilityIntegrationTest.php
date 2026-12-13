@@ -1,0 +1,187 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Api;
+
+use App\Models\DomainManager;
+use App\Models\DomainName;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class PostVisibilityIntegrationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_published_post_in_public_domain_is_visible_to_anonymous_reader(): void
+    {
+        [, $post] = $this->makePostFixture('public.example', false);
+
+        $this->getJson('/api/v1/posts/'.$post->id)
+            ->assertOk()
+            ->assertJsonFragment(['post_title' => 'Visibility fixture']);
+    }
+
+    public function test_private_domain_post_is_hidden_from_anonymous_reader(): void
+    {
+        [, $post] = $this->makePostFixture('private.example', true);
+
+        $this->getJson('/api/v1/posts/'.$post->id)->assertNotFound();
+    }
+
+    public function test_private_domain_post_is_visible_to_active_member(): void
+    {
+        [$owner, $post] = $this->makePostFixture('member.example', true);
+        $member = $this->makeUser('member');
+        DomainName::query()->create([
+            'userid' => $member->id,
+            'domainid' => 'member.example',
+            'checked' => 0,
+            'rights' => false,
+            'name4group' => $member->alias_name,
+        ]);
+
+        $this->actingAs($member)->getJson('/api/v1/posts/'.$post->id)->assertOk();
+    }
+
+    public function test_private_domain_post_is_visible_to_directly_granted_user(): void
+    {
+        [, $post] = $this->makePostFixture('direct-grant.example', true);
+        $grantee = $this->makeUser('direct-grantee');
+        DB::table('domain_grant_users')->insert([
+            'domainid' => 'direct-grant.example',
+            'userid' => $grantee->id,
+        ]);
+
+        $this->actingAs($grantee)->getJson('/api/v1/posts/'.$post->id)->assertOk();
+    }
+
+    public function test_private_domain_post_is_visible_to_member_of_granted_group(): void
+    {
+        [, $post] = $this->makePostFixture('group-grant.example', true);
+        $member = $this->makeUser('group-grantee');
+        DomainManager::query()->create([
+            'domainid' => 'granted-members.example',
+            'userid' => $this->makeUser('granted-owner')->id,
+            'm_type' => 'c',
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+        DomainName::query()->create([
+            'userid' => $member->id,
+            'domainid' => 'granted-members.example',
+            'checked' => 0,
+            'rights' => false,
+            'name4group' => $member->alias_name,
+        ]);
+        DB::table('domain_grant_groups')->insert([
+            'domainid' => 'group-grant.example',
+            'grant_domain' => 'granted-members.example',
+        ]);
+
+        $this->actingAs($member)->getJson('/api/v1/posts/'.$post->id)->assertOk();
+    }
+
+    public function test_private_domain_post_is_visible_to_domain_owner(): void
+    {
+        [$owner, $post] = $this->makePostFixture('owner.example', true);
+        $this->actingAs($owner)->getJson('/api/v1/posts/'.$post->id)->assertOk();
+    }
+
+    public function test_private_domain_post_is_visible_to_administrator(): void
+    {
+        [, $post] = $this->makePostFixture('admin.example', true);
+        $admin = $this->makeUser('administrator', 'admin');
+
+        $this->actingAs($admin)->getJson('/api/v1/posts/'.$post->id)->assertOk();
+    }
+
+    public function test_post_in_trashed_domain_is_not_visible_to_non_privileged_member(): void
+    {
+        [, $post] = $this->makePostFixture('trashed.example', true, true);
+        $member = $this->makeUser('trashed-member');
+        DomainName::query()->create([
+            'userid' => $member->id,
+            'domainid' => 'trashed.example',
+            'checked' => 0,
+            'rights' => false,
+            'name4group' => $member->alias_name,
+        ]);
+
+        $this->actingAs($member)->getJson('/api/v1/posts/'.$post->id)->assertNotFound();
+    }
+
+    public function test_unpublished_post_is_not_visible_to_anonymous_reader(): void
+    {
+        [, $post] = $this->makePostFixture('draft.example', false, false, 1);
+
+        $this->getJson('/api/v1/posts/'.$post->id)->assertNotFound();
+    }
+
+    private function makePostFixture(
+        string $domainId,
+        bool $private,
+        bool $trashed = false,
+        int $status = 0
+    ): array {
+        $owner = $this->makeUser('owner-'.str_replace('.', '-', $domainId));
+        $author = $this->makeUser('author-'.str_replace('.', '-', $domainId));
+
+        DomainManager::query()->create([
+            'domainid' => $domainId,
+            'userid' => $owner->id,
+            'm_type' => 'c',
+            'any_user_rights' => 255,
+            'bHide' => $private,
+            'bTrash' => $trashed,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+
+        $post = DomainPost::query()->create([
+            'post_title' => 'Visibility fixture',
+            'post_author' => $author->id,
+            'revised_author' => $author->id,
+            'post_content' => 'API visibility integration test.',
+            'post_date' => now(),
+            'updated_at' => now(),
+            'post_status' => $status,
+            'ip' => '127.0.0.1',
+            'md5code' => md5($domainId),
+            'rights' => '44444',
+            'comment_rights' => '66666',
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => $domainId,
+            'lang' => 1,
+            'guserid' => $author->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        return [$owner, $post];
+    }
+
+    private function makeUser(string $prefix, string $role = 'user'): User
+    {
+        return User::query()->create([
+            'name' => $prefix.'-'.uniqid(),
+            'alias_name' => $prefix.'-alias-'.uniqid(),
+            'email' => $prefix.'-'.uniqid().'@example.test',
+            'password' => Hash::make('test-password'),
+            'role' => $role,
+        ]);
+    }
+}

@@ -1,13 +1,18 @@
 <?php
+/**
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
 
 declare(strict_types=1);
 
 namespace Tests\Unit\Api;
 
-use App\Http\Controllers\Api\DomainController;
-use App\Http\Controllers\Api\Middleware\ApiTokenMiddleware;
-use App\Http\Controllers\Api\Requests\StoreDomainRequest;
-use App\Http\Controllers\Api\Requests\UpdateDomainRequest;
+use App\Http\Controllers\Api\V1\DomainController;
+use App\Http\Middleware\ApiTokenMiddleware;
+use App\Http\Requests\Api\V1\StoreDomainRequest;
+use App\Http\Requests\Api\V1\UpdateDomainRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
@@ -21,7 +26,6 @@ class DomainApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        require base_path('routes/api.php');
 
         $this->controller = app(DomainController::class);
     }
@@ -37,14 +41,12 @@ class DomainApiTest extends TestCase
 
         $this->assertTrue($validator->fails());
         $this->assertArrayHasKey('domainid', $validator->errors()->toArray());
-        $this->assertArrayHasKey('userid', $validator->errors()->toArray());
     }
 
     public function test_store_domain_validation_success_case(): void
     {
         $validator = Validator::make([
             'domainid' => 'group-1',
-            'userid' => 1,
             'm_type' => 'c',
         ], (new StoreDomainRequest())->rules());
 

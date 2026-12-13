@@ -69,11 +69,11 @@ class UploadController extends Controller
             //return response()->json(['success' => true, 'url' => Storage::url($path)]);
              return response()->json(['success' => true, 'url' => $url]);
         } catch (\Exception $e) {
-            \Log::error('File upload error: ' . $e->getMessage());
+            report($e);
+
             return response()->json([
                 'success' => false,
                 'error' => 'Server error during upload.',
-                'message' => $e->getMessage()
             ], 500);
         }
 
@@ -90,6 +90,10 @@ class UploadController extends Controller
         $latestAttach = DomainUploadAttach::where('userid', Auth::id())
             ->latest('id') // Or 'created_at' if preferred
             ->first();
+
+        if ($latestAttach === null) {
+            return response()->json(['error' => 'No uploaded file was found.'], 404);
+        }
 
         return response()->json([
             'realfilename' => $latestAttach->realfilename,

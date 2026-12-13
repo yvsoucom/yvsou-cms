@@ -38,4 +38,13 @@ return [
         ],
     ],
 
+    // Exact HTTPS hosts permitted by the optional remote-call integration.
+    // An empty list disables outbound remote calls by default.
+    'remote_api' => [
+        'allowed_hosts' => array_values(array_filter(array_map(
+            static fn (string $host): string => strtolower(trim($host)),
+            explode(',', (string) env('REMOTE_API_ALLOWED_HOSTS', ''))
+        ))),
+    ],
+
 ];

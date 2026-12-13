@@ -26,11 +26,9 @@ jobs:
         set -eux 
         sudo add-apt-repository ppa:ondrej/php -y
         sudo apt-get update
-        sudo apt-get install -y php8.3 php8.3-cli php8.3-mbstring php8.3-xml php8.3-mysql php8.3-sqlite3 unzip curl git
+        sudo apt-get install -y php8.3 php8.3-cli php8.3-bcmath php8.3-curl php8.3-gd php8.3-intl php8.3-mbstring php8.3-xml php8.3-mysql php8.3-sqlite3 php8.3-zip unzip curl git
         curl -sS https://getcomposer.org/installer | php
         sudo mv composer.phar /usr/local/bin/composer
-        sudo apt-get install -y npm
-        sudo npm install -g npm@latest
 
     # ✅ Install dependencies
     - name: Install Composer dependencies
@@ -38,11 +36,16 @@ jobs:
         set -eux
         composer install --no-dev --optimize-autoloader
 
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+
     # ✅ Build frontend
     - name: Install & build frontend
       run: |
         set -eux 
-        npm ci
+        npm install --no-audit --no-fund
         npm run build
 
     
@@ -59,11 +62,11 @@ jobs:
         cp composer.sh build_common/ || true
         cp vite.config.js tailwind.config.js postcss.config.js build_common/ || true
         
-        if [ -d plugins ]; then    
-          cp -r plugins build_common/
-        else
-          mkdir -p build_common/plugins
-        fi
+        # Plugins and themes are optional extensions installed separately by users.
+        # Ship only the empty installation target, never submodule contents.
+        mkdir -p build_common/plugins build_common/themes
+        # DefaultTheme is part of the CMS core; third-party plugin/theme submodules are not.
+        cp -r plugins/DefaultTheme build_common/plugins/
 
         mkdir -p build_common/storage/app/{private,public,protected-files}
         mkdir -p build_common/storage/framework/{cache,sessions,testing,views}
@@ -110,10 +113,12 @@ jobs:
         set -eux 
         git config --global user.email "ci@example.com"
         git config --global user.name "CI Bot"
-        if gh release view ${{ github.ref_name }}; then
-          echo "Release for tag ${{ github.ref_name }} already exists."
+        if gh release view "${GITHUB_REF_NAME}"; then
+          echo "Release for tag ${GITHUB_REF_NAME} already exists."
+        elif [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes "Pre-release for ${GITHUB_REF_NAME}" --prerelease
         else
-          gh release create ${{ github.ref_name }} --title "${{ github.ref_name }}" --notes "Auto release for ${{ github.ref_name }}"
+          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes "Auto release for ${GITHUB_REF_NAME}"
         fi  
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

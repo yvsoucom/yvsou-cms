@@ -33,7 +33,8 @@
                             {{ __('mail.' . str_replace("_", " ", $field)) }}
                         </label>
                         <input type="{{ $field === 'password' ? 'password' : 'text' }}" name="{{ $field }}"
-                            value="{{ $settings[$field] ?? '' }}"
+                            value="{{ $field === 'password' ? '' : ($settings[$field] ?? '') }}"
+                            @if($field === 'password') autocomplete="new-password" placeholder="Leave blank to keep the current password" @endif
                             class="w-full border border-gray-300 dark:border-gray-600 rounded-md p-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200">
                     </div>
                 @endforeach

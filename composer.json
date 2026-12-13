@@ -1,13 +1,13 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "yvsoucom/yvsou-cms",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Laravel-based content management system with fine-grained rights, dynamic domains, plugins, and extensible APIs.",
     "keywords": [
         "laravel",
         "framework"
     ],
-    "license": "MIT",
+    "license": "GPL-3.0-or-later OR LicenseRef-Proprietary",
     "require": {
         "php": "^8.2",
         "alipaysdk/easysdk": "^2.0",
@@ -52,7 +52,7 @@
         "files": [
             "app/helpers.php",
             "app/Helpers/shortcode_helpers.php",
-             "app/Helpers/filter_helpers.php"
+            "app/Helpers/filter_helpers.php"
         ]
     },
     "autoload-dev": {
@@ -69,7 +69,7 @@
             "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
         ],
         "post-root-package-install": [
-            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
+            "@php -r \"file_exists('.env') || copy('env.example', '.env');\""
         ],
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi",

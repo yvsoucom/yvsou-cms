@@ -21,7 +21,8 @@
     <form method="POST" action="{{ route('install.websocket.store') }}">
         @csrf
 
-        <p class="mb-4">Choose your WebSocket server driver. You can only select one.</p>
+        <p class="mb-4">Choose a WebSocket server driver. The service remains disabled by default until you explicitly enable it after deployment.</p>
+        <p class="mb-4 text-sm text-amber-700">Before enabling it, configure a TLS-terminating reverse proxy, keep the server bound to localhost, and issue API tokens with messages.read or messages.write scopes. Anonymous broadcast messaging is not supported.</p>
 
         <div class="space-y-3 mb-6">
             <label class="flex items-center space-x-3">

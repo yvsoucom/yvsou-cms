@@ -43,11 +43,11 @@ use Illuminate\Database\Eloquent\Model;
 class DomainName extends Model
 {
 	protected $table = 'domain_names';
-	public $incrementing = false;
+	public $incrementing = true;
 	public $timestamps = false;
 
 	protected $casts = [
-		'checked' => 'bool',
+		'checked' => 'integer',
 		'rights' => 'bool'
 	];
 

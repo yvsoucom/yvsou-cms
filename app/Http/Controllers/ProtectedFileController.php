@@ -27,29 +27,47 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use App\Services\RightsService;
 class ProtectedFileController extends Controller
 {
-    public function show($filename, Request $request)
+    public function show(string $filename, Request $request)
     {
-        $groupid = $request->query('groupid');
-        $pid = $request->query('pid');
-        if (!$groupid)
-            $groupid = "0";
-        if (!$pid)
-            $pid = 0;
-      //  logger("groipid, pid",[$groupid, $pid]);
-        if (!(new RightsService())->attachfileAccess($filename, $groupid, $pid)) {
+        // Treat the route value as a relative path beneath private storage only.
+        if (
+            $filename === ''
+            || str_starts_with($filename, '/')
+            || str_contains($filename, '\\')
+            || str_contains($filename, "\0")
+            || in_array('..', explode('/', $filename), true)
+            || in_array('.', explode('/', $filename), true)
+        ) {
             abort(404);
         }
-        $path = storage_path("app/private/{$filename}");
-        if (!file_exists($path)) {
+
+        $privateRoot = realpath(storage_path('app/private'));
+        $path = $privateRoot === false
+            ? false
+            : realpath($privateRoot . DIRECTORY_SEPARATOR . $filename);
+
+        if (
+            $privateRoot === false
+            || $path === false
+            || !str_starts_with($path, $privateRoot . DIRECTORY_SEPARATOR)
+            || !is_file($path)
+        ) {
+            abort(404);
+        }
+
+        $groupId = trim((string) $request->query('groupid', '0'));
+        $postId = (string) $request->query('pid', '0');
+        if ($groupId === '' || strlen($groupId) > 600 || !ctype_digit($postId)) {
+            abort(404);
+        }
+
+        if (!(new RightsService())->attachfileAccess($filename, $groupId, $postId)) {
             abort(404);
         }
 
         return response()->file($path);
     }
-
-
 }

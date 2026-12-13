@@ -1,11 +1,16 @@
 <?php
+/**
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
 
 declare(strict_types=1);
 
 namespace Tests\Unit\Api;
 
-use App\Http\Controllers\Api\Middleware\ApiTokenMiddleware;
-use App\Http\Controllers\Api\Support\ApiTokenService;
+use App\Http\Middleware\ApiTokenMiddleware;
+use App\Http\Controllers\Api\V1\Support\ApiTokenService;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Mockery;
@@ -41,7 +46,13 @@ class ApiTokenMiddlewareTest extends TestCase
 
     public function test_authentication_fails_with_invalid_token(): void
     {
-        $middleware = new ApiTokenMiddleware($this->tokenService);
+        $tokenService = Mockery::mock(ApiTokenService::class);
+        $tokenService->shouldReceive('resolveUser')
+            ->once()
+            ->with('invalid-token')
+            ->andReturn(null);
+
+        $middleware = new ApiTokenMiddleware($tokenService);
         $request = Request::create('/api/v1/posts', 'POST', [], [], [], [
             'HTTP_AUTHORIZATION' => 'Bearer invalid-token',
         ]);

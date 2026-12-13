@@ -1,0 +1,161 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
+use App\Http\Controllers\Api\V1\ApiTokenController;
+use App\Http\Controllers\Api\V1\ApiUsageController;
+use App\Http\Controllers\Api\V1\CommentController;
+use App\Http\Controllers\Api\V1\DomainMembershipController;
+use App\Http\Controllers\Api\V1\DomainPermissionController;
+use App\Http\Controllers\Api\V1\FileController;
+use App\Http\Controllers\Api\V1\MessageController;
+use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\SearchController;
+use App\Http\Controllers\Api\V1\DomainController;
+use App\Http\Controllers\Api\V1\DemoTaskController;
+use App\Http\Controllers\Api\V1\PostController;
+use App\Http\Controllers\Api\V1\UserController;
+use App\Http\Middleware\ApiTokenMiddleware;
+use App\Http\Middleware\ApiRequestAuditMiddleware;
+use App\Http\Middleware\EnsureDemoTasksTable;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Versioned REST API
+|--------------------------------------------------------------------------
+| Laravel's api: route registration already adds the /api prefix.
+| Keep this file's prefix at /v1 so public URLs are /api/v1/...
+*/
+Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(function (): void {
+    // Public OpenAPI document consumed by the static Swagger UI explorer.
+    Route::get('/openapi.yaml', function () {
+        $document = base_path('docs/api/openapi.yaml');
+        abort_unless(is_file($document) && is_readable($document), 404);
+
+        return response(file_get_contents($document), 200, [
+            'Content-Type' => 'application/vnd.oai.openapi; charset=UTF-8',
+            'Cache-Control' => 'public, max-age=300',
+        ]);
+    });
+
+    // Public read endpoints.
+    Route::get('/posts', [PostController::class, 'index'])->middleware('optional-api:posts.read');
+    Route::get('/posts/{id}', [PostController::class, 'show'])->whereNumber('id')->middleware('optional-api:posts.read');
+    Route::get('/comments', [CommentController::class, 'index'])->middleware('optional-api:comments.read');
+    Route::get('/comments/{id}', [CommentController::class, 'show'])->whereNumber('id')->middleware('optional-api:comments.read');
+    Route::get('/domains', [DomainController::class, 'index'])->middleware('optional-api:domains.read');
+    Route::get('/domains/{id}', [DomainController::class, 'show'])->middleware('optional-api:domains.read');
+
+    // Demo resource: public reads; writes require a scoped API token.
+    Route::get('/demo/tasks', [DemoTaskController::class, 'index'])->middleware([EnsureDemoTasksTable::class, 'optional-api:demo.tasks.read']);
+    Route::get('/demo/tasks/{id}', [DemoTaskController::class, 'show'])->whereNumber('id')->middleware([EnsureDemoTasksTable::class, 'optional-api:demo.tasks.read']);
+
+    // Public search is restricted to published content.
+    Route::get('/search', [SearchController::class, 'index'])->middleware('optional-api:search.read');
+
+    // Public authentication endpoints.
+    Route::post('/auth/register', [UserController::class, 'register'])->middleware('throttle:5,1');
+    Route::post('/auth/login', [UserController::class, 'login'])->middleware('throttle:10,1');
+
+    // All writes and private user endpoints require a bearer token.
+    Route::middleware([ApiTokenMiddleware::class])->group(function (): void {
+        Route::get('/auth/me', [UserController::class, 'me']);
+        Route::post('/auth/logout', [UserController::class, 'logout']);
+
+        // Only primary token-management credentials may mint or revoke scoped tokens.
+        Route::middleware(['scope:tokens.manage'])->group(function (): void {
+            Route::get('/tokens', [ApiTokenController::class, 'index']);
+            Route::post('/tokens', [ApiTokenController::class, 'store']);
+            Route::delete('/tokens/{id}', [ApiTokenController::class, 'destroy'])->whereNumber('id');
+            Route::get('/admin/api-usage', [ApiUsageController::class, 'index']);
+        });
+
+        Route::middleware(['scope:posts.write'])->group(function (): void {
+            Route::apiResource('posts', PostController::class)->except(['index', 'show']);
+        });
+        Route::middleware(['scope:comments.write'])->group(function (): void {
+            Route::apiResource('comments', CommentController::class)->except(['index', 'show']);
+        });
+
+        Route::middleware(['scope:domains.write'])->group(function (): void {
+            Route::post('/domains', [DomainController::class, 'store']);
+            Route::match(['put', 'patch'], '/domains/{id}', [DomainController::class, 'update']);
+            Route::delete('/domains/{id}', [DomainController::class, 'destroy']);
+        });
+        Route::middleware(['scope:domains.permissions'])->group(function (): void {
+            Route::get('/domains/{domainId}/grants', [DomainPermissionController::class, 'index']);
+            Route::post('/domains/{domainId}/grants', [DomainPermissionController::class, 'store']);
+            Route::delete('/domains/{domainId}/grants/{type}/{grantId}', [DomainPermissionController::class, 'destroy'])
+                ->whereNumber('grantId');
+        });
+        Route::middleware(['scope:domains.members'])->group(function (): void {
+            Route::get('/domains/{domainId}/membership', [DomainMembershipController::class, 'status']);
+            Route::post('/domains/{domainId}/membership', [DomainMembershipController::class, 'join']);
+            Route::delete('/domains/{domainId}/membership', [DomainMembershipController::class, 'leave']);
+            Route::get('/domains/{domainId}/members', [DomainMembershipController::class, 'members']);
+            Route::get('/domains/{domainId}/membership-requests', [DomainMembershipController::class, 'requests']);
+            Route::patch('/domains/{domainId}/membership-requests/{userId}/approve', [DomainMembershipController::class, 'approve'])
+                ->whereNumber('userId');
+            Route::delete('/domains/{domainId}/members/{userId}', [DomainMembershipController::class, 'remove'])
+                ->whereNumber('userId');
+        });
+        Route::middleware(['scope:files.read'])->group(function (): void {
+            Route::get('/files', [FileController::class, 'index']);
+            Route::get('/files/{id}', [FileController::class, 'download'])->whereNumber('id');
+        });
+        Route::middleware(['scope:files.write'])->group(function (): void {
+            Route::post('/files', [FileController::class, 'store']);
+            Route::delete('/files/{id}', [FileController::class, 'destroy'])->whereNumber('id');
+        });
+        Route::middleware(['scope:messages.read'])->group(function (): void {
+            Route::get('/notifications', [NotificationController::class, 'index']);
+            Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+            Route::get('/messages', [MessageController::class, 'index']);
+            Route::get('/messages/{id}', [MessageController::class, 'show'])->whereNumber('id');
+        });
+        Route::middleware(['scope:messages.write'])->group(function (): void {
+            Route::post('/messages', [MessageController::class, 'store'])->middleware('throttle:30,1');
+            Route::delete('/messages/{id}', [MessageController::class, 'destroy'])->whereNumber('id');
+            Route::patch('/messages/{id}/read', [MessageController::class, 'markRead'])->whereNumber('id');
+            Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id');
+        });
+
+        Route::middleware(['scope:users.read'])->group(function (): void {
+            Route::get('/users', [UserController::class, 'index']);
+            Route::get('/users/{id}', [UserController::class, 'show'])->whereNumber('id');
+        });
+        Route::middleware(['scope:users.write'])->group(function (): void {
+            Route::post('/users', [UserController::class, 'store']);
+            Route::match(['put', 'patch'], '/users/{id}', [UserController::class, 'update'])->whereNumber('id');
+            Route::delete('/users/{id}', [UserController::class, 'destroy'])->whereNumber('id');
+        });
+
+    });
+
+    // Ensure the installer-created table exists before token middleware queries the database.
+    Route::middleware([
+        EnsureDemoTasksTable::class,
+        ApiTokenMiddleware::class,
+        'scope:demo.tasks.write',
+    ])->group(function (): void {
+        Route::post('/demo/tasks', [DemoTaskController::class, 'store']);
+        Route::put('/demo/tasks/{id}', [DemoTaskController::class, 'update'])->whereNumber('id');
+        Route::patch('/demo/tasks/{id}', [DemoTaskController::class, 'update'])->whereNumber('id');
+        Route::delete('/demo/tasks/{id}', [DemoTaskController::class, 'destroy'])->whereNumber('id');
+    });
+
+    foreach (glob(base_path('plugins/*/routes/api.php')) ?: [] as $file) {
+        $pluginRoot = dirname(dirname($file));
+        if (!is_file($pluginRoot . '/enabled.flag')) {
+            continue;
+        }
+
+        require $file;
+    }
+});

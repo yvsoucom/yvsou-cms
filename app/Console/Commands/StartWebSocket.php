@@ -1,63 +1,62 @@
 <?php
 /**
-* SPDX-FileCopyrightText: (c) 2025  Hangzhou Domain Zones Technology Co., Ltd.
-* SPDX-FileContributor: Lican Huang
-* @created 2025-08-27
-*
-* SPDX-License-Identifier: GPL-3.0-or-later
-* License: Dual Licensed – GPLv3 or Commercial
-*
-* This program is free software: you can redistribute it and/or modify
-* it under the terms of the GNU General Public License as published by
-* the Free Software Foundation, either version 3 of the License, or
-* (at your option) any later version.
-*
-* This program is distributed in the hope that it will be useful,
-* but WITHOUT ANY WARRANTY; without even the implied warranty of
-* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-* GNU General Public License for more details.
-*
-* As an alternative to GPLv3, commercial licensing is available for organizations
-* or individuals requiring proprietary usage, private modifications, or support.
-*
-* Contact: yvsoucom@gmail.com
-* GPL License: https://www.gnu.org/licenses/gpl-3.0.html
-*/
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
 
- 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Symfony\Component\Process\Process;
 
-class StartWebSocket extends Command
+final class StartWebSocket extends Command
 {
     protected $signature = 'ws:start {--daemon}';
-    protected $description = 'Start the WebSocket server (Workerman or Swoole)';
+    protected $description = 'Start the authenticated WebSocket server';
 
-    public function handle()
+    public function handle(): int
     {
-        $driver = config('websocket.ws_driver');
-
-        if ($driver === 'workerman') {
-            $this->info('Starting Workerman WebSocket server...');
-            $cmd = "php " . base_path('ws/workerman-server.php') . " start";
-            if ($this->option('daemon')) {
-                $cmd .= " -d";
-            }
-            exec($cmd);
-
-        } elseif ($driver === 'swoole') {
-            $this->info('Starting Swoole WebSocket server...');
-            $cmd = "php " . base_path('ws/swoole-server.php');
-            if ($this->option('daemon')) {
-                $cmd .= " --daemon";
-            }
-            exec($cmd);
-
-        } else {
-            $this->error('Invalid WebSocket driver configured.');
+        if (!config('websocket.ws_enabled', false)) {
+            $this->error('WebSocket service is disabled. Set WEBSOCKET_ENABLED=true only after configuring TLS and scoped API tokens.');
+            return self::FAILURE;
         }
+
+        $driver = (string) config('websocket.ws_driver', 'workerman');
+        if (!in_array($driver, ['workerman', 'swoole'], true)) {
+            $this->error('Invalid WebSocket driver configured.');
+            return self::FAILURE;
+        }
+
+        if ($driver === 'swoole' && !extension_loaded('swoole')) {
+            $this->error('The Swoole PHP extension is not installed.');
+            return self::FAILURE;
+        }
+
+        $script = base_path('ws/' . $driver . '-server.php');
+        if (!is_file($script)) {
+            $this->error('WebSocket server script is missing.');
+            return self::FAILURE;
+        }
+
+        $command = [PHP_BINARY, $script];
+        if ($driver === 'workerman') {
+            $command[] = 'start';
+            if ($this->option('daemon')) {
+                $command[] = '-d';
+            }
+        } elseif ($this->option('daemon')) {
+            $command[] = '--daemon';
+        }
+
+        $process = new Process($command, base_path());
+        $process->setTimeout(null);
+        $exitCode = $process->run(function (string $type, string $buffer): void {
+            $this->output->write($buffer);
+        });
+
+        return $exitCode === 0 ? self::SUCCESS : self::FAILURE;
     }
 }
-
-  

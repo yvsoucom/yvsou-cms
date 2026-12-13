@@ -1,116 +1,142 @@
 <?php
 /**
-* SPDX-FileCopyrightText: (c) 2025  Hangzhou Domain Zones Technology Co., Ltd.
-* SPDX-FileContributor: Lican Huang
-* @created 2026-01-06
-*
-* SPDX-License-Identifier: GPL-3.0-or-later
-* License: Dual Licensed – GPLv3 or Commercial
-*
-* This program is free software: you can redistribute it and/or modify
-* it under the terms of the GNU General Public License as published by
-* the Free Software Foundation, either version 3 of the License, or
-* (at your option) any later version.
-*
-* This program is distributed in the hope that it will be useful,
-* but WITHOUT ANY WARRANTY; without even the implied warranty of
-* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-* GNU General Public License for more details.
-*
-* As an alternative to GPLv3, commercial licensing is available for organizations
-* or individuals requiring proprietary usage, private modifications, or support.
-*
-* Contact: yvsoucom@gmail.com
-* GPL License: https://www.gnu.org/licenses/gpl-3.0.html
-*/
- 
-// ws/swoole-server.php
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
 
-use Swoole\WebSocket\Server;
-use Swoole\Timer;
+declare(strict_types=1);
+
+use App\WebSocket\WsNetworkPolicy;
+use App\WebSocket\WsTokenAuthenticator;
 use Illuminate\Contracts\Console\Kernel;
+use Swoole\Timer;
+use Swoole\WebSocket\Server;
 
 require __DIR__ . '/../vendor/autoload.php';
 
-// Bootstrap Laravel
 $app = require_once __DIR__ . '/../bootstrap/app.php';
 $kernel = $app->make(Kernel::class);
 $kernel->bootstrap();
 
-// Load websocket config
-$wsConfig = config('websocket.swoole', [
-    'host' => '0.0.0.0',
-    'port' => 9502,
-    'worker_num' => 4,
-    'task_worker_num' => 2,
-    'max_conn' => 1000,
-    'max_request' => 10000,
-]);
+if (!config('websocket.ws_enabled', false)) {
+    fwrite(STDERR, "WebSocket service is disabled. Set WEBSOCKET_ENABLED=true after configuring TLS and authentication.\n");
+    exit(1);
+}
 
-$server = new Server($wsConfig['host'], $wsConfig['port']);
+$wsConfig = config('websocket.swoole', []);
+$host = (string) ($wsConfig['host'] ?? '127.0.0.1');
+$port = (int) ($wsConfig['port'] ?? 9502);
+if (!WsNetworkPolicy::isLoopback($host)) {
+    fwrite(STDERR, "WebSocket servers must bind to a loopback IP. Expose them through a TLS-terminating reverse proxy.\n");
+    exit(1);
+}
+// One worker keeps the in-memory connection registry consistent. Scale only after adding a shared broker.
+$workerCount = 1;
+$maxConnections = max(1, min(10000, (int) ($wsConfig['max_conn'] ?? 1000)));
+$maxMessageBytes = max(1024, min(1048576, (int) config('websocket.max_message_bytes', 65536)));
 
+$server = new Server($host, $port);
 $server->set([
-    'worker_num' => $wsConfig['worker_num'],
-    'task_worker_num' => $wsConfig['task_worker_num'],
-    'max_conn' => $wsConfig['max_conn'],
-    'max_request' => $wsConfig['max_request'],
-    'daemonize' => in_array('--daemon', $_SERVER['argv'] ?? []),
-    // native heartbeat for idle connections
-    'heartbeat_idle_time' => 60,        // disconnect clients idle for 60s
-    'heartbeat_check_interval' => 10,   // check every 10s
+    'worker_num' => $workerCount,
+    'max_conn' => $maxConnections,
+    'package_max_length' => $maxMessageBytes,
+    'max_request' => max(100, min(100000, (int) ($wsConfig['max_request'] ?? 10000))),
+    'daemonize' => in_array('--daemon', $_SERVER['argv'] ?? [], true),
+    'heartbeat_idle_time' => 60,
+    'heartbeat_check_interval' => 10,
 ]);
 
-/**
- * When client connects
- */
-$server->on('open', function (Server $server, $request) {
-    echo "Client {$request->fd} connected\n";
+$authenticated = [];
+$messageWindows = [];
+$authenticator = app(WsTokenAuthenticator::class);
+
+$server->on('open', static function (Server $server, object $request) use (&$authenticated, $authenticator): void {
+    $authorization = $request->header['authorization'] ?? '';
+    if (!is_string($authorization) || !preg_match('/^Bearer\s+([^\s]+)$/i', trim($authorization), $matches)) {
+        $server->disconnect($request->fd, 1008, 'Unauthorized');
+        return;
+    }
+
+    $identity = $authenticator->authenticate($matches[1]);
+    if ($identity === null) {
+        $server->disconnect($request->fd, 1008, 'Unauthorized');
+        return;
+    }
+
+    $authenticated[$request->fd] = $identity;
 });
 
-/**
- * When message received
- * JSON format: {"act":"chat","msg":"Hello"}
- */
-$server->on('message', function (Server $server, $frame) {
-    $data = json_decode($frame->data, true) ?: ['act' => 'chat', 'msg' => $frame->data];
+$server->on('message', static function (Server $server, object $frame) use (&$authenticated, &$messageWindows, $maxMessageBytes): void {
+    if (!is_string($frame->data) || strlen($frame->data) > $maxMessageBytes) {
+        $server->disconnect($frame->fd, 1009, 'Message too big');
+        return;
+    }
 
-    foreach ($server->connections as $fd) {
-        if ($server->isEstablished($fd)) {
-            $server->push($fd, json_encode([
-                'user' => $frame->fd === $fd ? 'you' : $frame->fd,
-                'act'  => $data['act'] ?? 'chat',
-                'msg'  => $data['msg'] ?? '',
-            ]));
+    $sender = $authenticated[$frame->fd] ?? null;
+    if ($sender === null || !in_array('messages.write', $sender['scopes'], true)) {
+        $server->disconnect($frame->fd, 1008, 'Forbidden');
+        return;
+    }
+
+    $now = time();
+    $window = $messageWindows[$frame->fd] ?? ['started_at' => $now, 'count' => 0];
+    if ($now - $window['started_at'] >= 60) {
+        $window = ['started_at' => $now, 'count' => 0];
+    }
+    if ($window['count'] >= 30) {
+        return;
+    }
+    $window['count']++;
+    $messageWindows[$frame->fd] = $window;
+
+    $message = json_decode($frame->data, true);
+    if (!is_array($message) || ($message['act'] ?? null) !== 'direct') {
+        return;
+    }
+
+    $recipientId = filter_var($message['to'] ?? null, FILTER_VALIDATE_INT);
+    $body = $message['msg'] ?? null;
+    if ($recipientId === false || $recipientId < 1 || !is_string($body) || trim($body) === '' || mb_strlen($body) > 4000) {
+        return;
+    }
+
+    $payload = json_encode([
+        'act' => 'direct',
+        'from' => $sender['user_id'],
+        'msg' => $body,
+    ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+
+    if (!is_string($payload)) {
+        return;
+    }
+
+    foreach ($authenticated as $fd => $recipient) {
+        if (
+            $recipient['user_id'] === $recipientId
+            && in_array('messages.read', $recipient['scopes'], true)
+            && $server->isEstablished($fd)
+        ) {
+            $server->push($fd, $payload);
         }
     }
 });
 
-/**
- * When client disconnects
- */
-$server->on('close', function ($server, $fd) {
-    echo "Client {$fd} disconnected\n";
+$server->on('close', static function (Server $server, int $fd) use (&$authenticated, &$messageWindows): void {
+    unset($authenticated[$fd], $messageWindows[$fd]);
 });
 
-/**
- * Heartbeat: send to all clients every 10s
-*/
-// -------------------- Heartbeat --------------------
-// Use Swoole\Timer::tick() in Swoole 6+
+Timer::tick(30000, static function () use ($server, &$authenticated): void {
+    $payload = json_encode(['act' => 'heartbeat', 'time' => time()]);
+    if (!is_string($payload)) {
+        return;
+    }
 
-Timer::tick(10000, function () use ($server) {
-    foreach ($server->connections as $fd) {
+    foreach (array_keys($authenticated) as $fd) {
         if ($server->isEstablished($fd)) {
-            $server->push($fd, json_encode([
-                'act' => 'heartbeat',
-                'time' => time()
-            ]));
+            $server->push($fd, $payload);
         }
     }
 });
 
-/**
- * Start server
- */
 $server->start();
- 

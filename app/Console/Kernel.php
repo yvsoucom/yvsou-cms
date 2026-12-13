@@ -46,6 +46,9 @@ class Kernel extends ConsoleKernel
         // Example: scheduled cleanup
         // $schedule->command('tmp:cleanup')->daily();
         $schedule->command('tmp:cleanup')->dailyAt('02:00');
+
+        $schedule->command('tokens:prune')->daily();
+
     }
 
     /**
