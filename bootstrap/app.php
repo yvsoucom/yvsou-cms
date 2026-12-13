@@ -12,12 +12,8 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Cookie\Middleware\EncryptCookies;
 use App\Http\Middleware\PreventReinstall;
-use Illuminate\Routing\Router;
 
-use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
-use Illuminate\Session\Middleware\StartSession;
 
 
 
@@ -29,14 +25,14 @@ $app = Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api_v1.php',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // Register global middleware
-    
-        $middleware->append(EncryptCookies::class);
-        $middleware->append(AddQueuedCookiesToResponse::class);
-        $middleware->append(StartSession::class);
-        $middleware->append(\App\Http\Middleware\SetLocale::class);
+        // Session and cookie middleware are already part of Laravel's web
+        // middleware group. Keep locale handling there so it runs after the
+        // session has started, without starting a second session globally.
+        $middleware->web(append: [
+            \App\Http\Middleware\SetLocale::class,
+        ]);
 
-        // ✅ Route middleware (used by name in routes)
+        // Route middleware (used by name in routes)
     
         $middleware->alias([
             'role' => \App\Http\Middleware\CheckRole::class,
