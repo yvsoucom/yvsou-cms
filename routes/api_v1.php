@@ -16,7 +16,7 @@ use App\Http\Controllers\Api\V1\FileController;
 use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\SearchController;
-use App\Http\Controllers\Api\V1\DomainController;
+use App\Http\Controllers\Api\V1\DomainController;\nuse App\Http\Controllers\Api\V1\DemoTaskController;
 use App\Http\Controllers\Api\V1\PostController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Middleware\ApiTokenMiddleware;
