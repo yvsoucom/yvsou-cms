@@ -28,6 +28,18 @@ final class RemoteApiAllowlistTest extends TestCase
     }
 
     #[Test]
+    public function it_rejects_nonstandard_https_ports_even_for_allowlisted_hosts(): void
+    {
+        config(['services.remote_api.allowed_hosts' => ['api.example.com']]);
+        Http::fake();
+
+        $result = app(HttpApiService::class)->callRemote('https://api.example.com:8443/status');
+
+        self::assertTrue($result['error']);
+        Http::assertNothingSent();
+    }
+
+    #[Test]
     public function it_calls_only_an_exact_allowlisted_https_host(): void
     {
         config(['services.remote_api.allowed_hosts' => ['api.example.com']]);
