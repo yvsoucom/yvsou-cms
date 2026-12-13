@@ -108,16 +108,43 @@ class AutoUpdaterService
             return null;
         }
 
+        $checksumAsset = collect($release['assets'] ?? [])
+            ->firstWhere('name', 'checksums-sha256.txt');
+        $checksumUrl = $checksumAsset['browser_download_url'] ?? null;
+        if (!is_string($checksumUrl) || parse_url($checksumUrl, PHP_URL_SCHEME) !== 'https' || parse_url($checksumUrl, PHP_URL_HOST) !== 'github.com') {
+            Log::warning('Update release does not provide a trusted SHA-256 checksum file.');
+            return null;
+        }
+
         $fileName = 'update-' . $latestTag . '.zip';
         $tempPath = storage_path("app/{$fileName}");
-
         File::ensureDirectoryExists(dirname($tempPath));
-        $response = Http::timeout(120)->withHeaders([
-            'Accept' => 'application/vnd.github.v3+json',
-        ])->sink($tempPath)->get($zipUrl);
 
-        if ($response->failed()) {
-            \Log::error("Failed to download ZIP from GitHub: {$zipUrl}");
+        $checksumResponse = Http::timeout(30)->get($checksumUrl);
+        if ($checksumResponse->failed()) {
+            Log::warning('Could not download update checksum manifest.');
+            return null;
+        }
+
+        $response = Http::timeout(120)->sink($tempPath)->get($zipUrl);
+        if ($response->failed() || !is_file($tempPath)) {
+            @unlink($tempPath);
+            Log::error("Failed to download ZIP from GitHub: {$zipUrl}");
+            return null;
+        }
+
+        $expectedHash = null;
+        foreach (preg_split('/\r?\n/', $checksumResponse->body()) as $checksumLine) {
+            if (preg_match('/\A([a-fA-F0-9]{64})\s+\*?' . preg_quote('installvendor-' . $latestTag . '.zip', '/') . '\z/', trim($checksumLine), $matches) === 1) {
+                $expectedHash = strtolower($matches[1]);
+                break;
+            }
+        }
+
+        $actualHash = hash_file('sha256', $tempPath);
+        if (!is_string($expectedHash) || !is_string($actualHash) || !hash_equals($expectedHash, strtolower($actualHash))) {
+            @unlink($tempPath);
+            Log::error('Update archive SHA-256 verification failed.');
             return null;
         }
 
@@ -489,6 +516,12 @@ class AutoUpdaterService
             if (!$this->runPostUpdate()) {
                 throw new RuntimeException('Post-update migrations or cache clearing failed.');
             }
+
+            $upCode = Artisan::call('up');
+            if ($upCode !== 0) {
+                throw new RuntimeException('The update completed but the application could not leave maintenance mode.');
+            }
+            $maintenanceEnabled = false;
 
             Log::info('[Updater] Update completed; verified backup retained at ' . $backupDir);
             return true;
