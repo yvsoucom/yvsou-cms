@@ -27,6 +27,13 @@ class UpdaterController extends Controller
 
 
 
+    public function check(Request $request)
+    {
+        $result = $this->updater->isOutdated();
+
+        return back()->with('update_check', $result);
+    }
+
     public function run(Request $request)
     {
 
@@ -35,8 +42,8 @@ class UpdaterController extends Controller
         return back()->with(
             'status',
             $success
-            ? "Update applied! "
-            : "Update failed."
+                ? 'Update applied successfully. The previous application and database backup has been retained under storage/app/update-backups/.'
+                : 'Update failed. Check storage/logs/laravel.log and the retained update backup before retrying.'
         );
     }
 }
