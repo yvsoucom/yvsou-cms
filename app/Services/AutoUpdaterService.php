@@ -468,6 +468,7 @@ class AutoUpdaterService
         $maintenanceEnabled = false;
         $databaseBackup = null;
         $filesChanged = false;
+        $rollbackSucceeded = false;
         $lockHandle = null;
 
         try {
@@ -561,6 +562,7 @@ class AutoUpdaterService
                     Artisan::call('cache:clear');
                     Artisan::call('route:clear');
                     Artisan::call('view:clear');
+                    $rollbackSucceeded = true;
                     Log::warning('[Updater] Rollback completed from backup: ' . $backupDir);
                 } catch (Throwable $rollbackException) {
                     Log::critical('[Updater] Automatic rollback failed; manual recovery is required.', [
@@ -579,7 +581,9 @@ class AutoUpdaterService
             if (is_file($zipPath)) {
                 @unlink($zipPath);
             }
-            if ($maintenanceEnabled) {
+            // Keep the site in maintenance mode if rollback failed; exposing a
+            // partially restored application could cause further data damage.
+            if ($maintenanceEnabled && $rollbackSucceeded) {
                 try {
                     Artisan::call('up');
                 } catch (Throwable $exception) {
