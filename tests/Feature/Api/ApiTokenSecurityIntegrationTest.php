@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api;
 
-use App\Http\Controllers\Api\V1\Support\ApiTokenService;
+use App\Services\ApiTokenService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -77,6 +77,34 @@ class ApiTokenSecurityIntegrationTest extends TestCase
         $this->withHeader('Authorization', 'Bearer '.$readOnlyToken)
             ->patchJson('/api/v1/notifications/1/read')
             ->assertForbidden();
+    }
+
+    public function test_expired_and_revoked_tokens_cannot_be_resolved_or_supply_scopes(): void
+    {
+        $user = $this->makeUser();
+        $service = app(ApiTokenService::class);
+
+        $expiredToken = $service->issue(
+            $user,
+            'user',
+            ['posts.read'],
+            'expired-token',
+            -1
+        );
+
+        $this->assertNull($service->resolveUser($expiredToken));
+        $this->assertSame([], $service->getScopes($expiredToken));
+
+        $revokedToken = $service->issue(
+            $user,
+            'user',
+            ['posts.read'],
+            'revoked-token'
+        );
+        $service->revoke($revokedToken);
+
+        $this->assertNull($service->resolveUser($revokedToken));
+        $this->assertSame([], $service->getScopes($revokedToken));
     }
 
     private function makeUser(): User

@@ -81,7 +81,41 @@ class ApiTokenService
 
     public function user(string $plainToken): ?User
     {
+        return $this->resolveUser($plainToken);
+    }
+
+    /**
+     * Resolve an active bearer token to its owner.
+     */
+    public function resolveUser(string $plainToken): ?User
+    {
         return $this->resolve($plainToken)?->user;
+    }
+
+    /**
+     * Return scopes only for an active, non-revoked token.
+     *
+     * @return array<int, string>
+     */
+    public function getScopes(string $plainToken): array
+    {
+        $token = ApiToken::query()
+            ->where('token_hash', hash('sha256', $plainToken))
+            ->where('is_revoked', false)
+            ->where(function ($query): void {
+                $query->whereNull('expires_at')
+                    ->orWhere('expires_at', '>', now());
+            })
+            ->first();
+
+        if ($token === null || !is_array($token->scopes)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $token->scopes,
+            static fn ($scope): bool => is_string($scope)
+        ));
     }
 
     public function revoke(string $plainToken): void

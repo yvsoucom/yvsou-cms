@@ -29,7 +29,7 @@ namespace App\Auth\Guards;
 use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Contracts\Auth\Authenticatable;
 use App\Models\User;
-use App\Http\Controllers\Api\V1\Support\ApiTokenService;
+use App\Services\ApiTokenService;
 
 class ApiTokenGuard implements Guard
 {

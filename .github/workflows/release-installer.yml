@@ -32,13 +32,16 @@ jobs:
           APP_VERSION="$(php -r '$version = require "config/version.php"; echo $version["app_version"];')"
           test "$APP_VERSION" = "$GITHUB_REF_NAME"
 
+      - name: Validate Composer lockfile
+        run: composer validate --no-check-publish
+
       - name: Install Composer dependencies
         run: composer install --no-dev --optimize-autoloader --no-interaction
 
       - name: Install and build frontend
         run: |
           set -eux
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build
 
       - name: Prepare common build structure

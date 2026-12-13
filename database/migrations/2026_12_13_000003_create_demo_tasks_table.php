@@ -33,6 +33,10 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('demo_tasks');
+        // The table may have existed before this migration and been preserved
+        // by up(). Without a durable ownership marker, dropping it here could
+        // destroy pre-existing application data during rollback.
+        // Preserve the table; operators can remove it explicitly after backup
+        // if they are certain it was created solely by this migration.
     }
 };

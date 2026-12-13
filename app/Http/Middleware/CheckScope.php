@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Http\Controllers\Api\V1\Support\ApiTokenService;
+use App\Services\ApiTokenService;
 use App\Support\Api\ApiResponse;
 use Closure;
 use Illuminate\Http\Request;

@@ -7,6 +7,10 @@ reason = "non-copyrightable"
 [[annotations]]
 path = [
   ".github/workflows/actions-runner-diagnostic.yml",
+  ".github/workflows/actions-two-job-diagnostic.yml",
+  ".github/workflows/php-node-setup-diagnostic.yml",
+  ".github/workflows/php-setup-action-diagnostic.yml",
+  ".github/workflows/runner-toolchain-diagnostic.yml",
   ".github/workflows/php-tests.yml",
   "docs/api/developer-guide.md",
   "docs/api/openapi.yaml",

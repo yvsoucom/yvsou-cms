@@ -337,10 +337,6 @@ class RightsService
             return true;
         }
 
-        if (!$this->canAccessDomainVisibility($groupid, $pid)) {
-            return false;
-        }
-
         return $this->checkFileAccess($groupid, $pid);
     }
 
