@@ -25,9 +25,11 @@ class PostController extends Controller
     {
         try {
             $posts = DomainPost::query()->select(['id', 'post_title', 'post_content', 'post_date', 'updated_at', 'post_status'])->where('post_status', 0)->orderByDesc('post_date')->simplePaginate(20);
-            $posts->setCollection($posts->getCollection()->filter(
+            $items = $posts->getCollection();
+            $visibleItems = $items->filter(
                 fn (DomainPost $post): bool => app(ApiPostAccessService::class)->canRead($post)
-            )->values());
+            )->values()->all();
+            $items->splice(0, $items->count(), $visibleItems);
             return ApiResponse::success($posts, 'Posts fetched');
         } catch (Throwable $e) {
             report($e);
