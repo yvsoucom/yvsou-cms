@@ -555,6 +555,7 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
         '200': { description: Paginated demo tasks }
+        '503': { description: Demo API unavailable until database installation completes }
         '422': { description: Invalid filter }
     post:
       summary: Create a demo task (demo.tasks.write)
@@ -587,6 +588,7 @@ paths:
       summary: Retrieve a demo task (optional demo.tasks.read scope)
       responses:
         '200': { description: Demo task }
+        '503': { description: Demo API unavailable until database installation completes }
         '404': { description: Demo task not found }
     put:
       summary: Replace all editable demo task fields (demo.tasks.write)
@@ -603,6 +605,7 @@ paths:
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task replaced }
+        '503': { description: Demo API unavailable until database installation completes }
         '401': { description: Bearer token required }
         '403': { description: demo.tasks.write scope required }
         '404': { description: Demo task not found }
@@ -622,6 +625,7 @@ paths:
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task updated }
+        '503': { description: Demo API unavailable until database installation completes }
         '401': { description: Bearer token required }
         '403': { description: demo.tasks.write scope required }
         '404': { description: Demo task not found }
@@ -630,6 +634,7 @@ paths:
       summary: Permanently delete a demo task (demo.tasks.write)
       responses:
         '200': { description: Demo task deleted }
+        '503': { description: Demo API unavailable until database installation completes }
         '401': { description: Bearer token required }
         '403': { description: demo.tasks.write scope required }
         '404': { description: Demo task not found }
