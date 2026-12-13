@@ -24,12 +24,38 @@ $basePath = dirname(__DIR__);
 $envPath = $basePath . '/.env';
 $installEnvPath = $basePath . '/env.example';
 
+if (!file_exists($installedFlag)) {
+    foreach ([
+        $basePath . '/storage',
+        $basePath . '/storage/app',
+        $basePath . '/storage/app/private',
+        $basePath . '/storage/app/public',
+        $basePath . '/storage/app/protected-files',
+        $basePath . '/storage/app/tmp',
+        $basePath . '/storage/framework',
+        $basePath . '/storage/framework/cache',
+        $basePath . '/storage/framework/sessions',
+        $basePath . '/storage/framework/testing',
+        $basePath . '/storage/framework/views',
+        $basePath . '/storage/logs',
+    ] as $directory) {
+        if (!is_dir($directory)) {
+            mkdir($directory, 0775, true);
+        }
+    }
+}
+
 if (!file_exists($envPath) && file_exists($installEnvPath)) {
     copy($installEnvPath, $envPath);
 }
 
 // Generate APP_KEY before Laravel's cookie/session middleware, but never rotate a configured key.
-if (!file_exists($installedFlag) && is_file($envPath) && is_writable($envPath)) {
+if (!file_exists($installedFlag) && is_file($envPath)) {
+    if (!is_writable($envPath)) {
+        http_response_code(500);
+        exit('The .env file is not writable. Check file permissions before installation.');
+    }
+
     $envContents = file_get_contents($envPath);
     $hasAppKey = preg_match('/^APP_KEY\s*=\s*(.*?)\s*$/m', $envContents, $keyMatch) === 1
         && trim($keyMatch[1], " \t\n\r\0\x0B\"'") !== '';
