@@ -62,6 +62,8 @@ jobs:
         # Plugins and themes are optional extensions installed separately by users.
         # Ship only the empty installation target, never submodule contents.
         mkdir -p build_common/plugins build_common/themes
+        # DefaultTheme is part of the CMS core; third-party plugin/theme submodules are not.
+        cp -r plugins/DefaultTheme build_common/plugins/
 
         mkdir -p build_common/storage/app/{private,public,protected-files}
         mkdir -p build_common/storage/framework/{cache,sessions,testing,views}
