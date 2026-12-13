@@ -18,7 +18,7 @@ final class CustomConfigSettingsSecurityTest extends TestCase
     public function unsupported_locale_cannot_be_used_to_construct_a_language_file_path(): void
     {
         config(['yvsou_config.LANGUAGESET' => ['en', 'zh']]);
-        app()->setLocale('../../config');
+        app()->setLocale('fr');
 
         $this->expectException(HttpException::class);
         app(CustomConfigSettingsController::class)->edit();
