@@ -36,3 +36,8 @@ This document records the security controls and operational boundaries introduce
 The repository CI workflow has repeatedly returned GitHub Actions startup_failure before any job was created. This is not a test pass or a code-level failure. The full PHPUnit suite and frontend production build must complete on an available runner before the branch is considered release-ready.
 
 For deployments, configure TLS at the reverse proxy, keep WebSocket listeners on loopback, set a restrictive remote API host allowlist, and use short-lived least-privilege API tokens.
+
+
+## CI validation trigger
+
+A temporary pull request targets dev-4 solely to trigger the full PHP and frontend CI workflow. It is not intended for merging.
