@@ -213,8 +213,9 @@ class AutoUpdaterService
         $backupDir = storage_path('app/backup_' . date('Ymd_His'));
 
         try {
-            // Keep a recoverable copy before touching the live application.
-            $this->copyRecursive(base_path(), $backupDir, ['storage']);
+            if (realpath($destination) !== realpath(base_path())) {
+                throw new RuntimeException('Updates may only be applied to the current application root.');
+            }
 
             if (File::exists($tempRoot)) {
                 File::deleteDirectory($tempRoot);
@@ -230,6 +231,9 @@ class AutoUpdaterService
             } else {
                 $sourceRoot = $tempRoot;
             }
+
+            // Back up only after the archive has passed all safety checks.
+            $this->copyRecursive(base_path(), $backupDir, ['storage']);
 
             $this->copyFiles($sourceRoot, $destination, $exclude);
 
@@ -276,6 +280,7 @@ class AutoUpdaterService
             }
 
             $entries = [];
+            $seenEntries = [];
             $totalUncompressedBytes = 0;
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $entryName = $zip->getNameIndex($i);
@@ -283,7 +288,13 @@ class AutoUpdaterService
                     throw new RuntimeException('Update archive contains an invalid entry name.');
                 }
 
-                $segments = explode('/', rtrim($entryName, '/'));
+                $normalizedEntry = rtrim($entryName, '/');
+                if ($normalizedEntry === '' || isset($seenEntries[$normalizedEntry])) {
+                    throw new RuntimeException('Update archive contains duplicate or conflicting entry paths.');
+                }
+                $seenEntries[$normalizedEntry] = true;
+
+                $segments = explode('/', $normalizedEntry);
                 if (
                     str_starts_with($entryName, '/')
                     || str_contains($entryName, '\\')
