@@ -35,9 +35,11 @@ class SearchController extends Controller
             })
             ->orderByDesc('post_date')
             ->simplePaginate((int) ($payload['per_page'] ?? 20));
-        $posts->setCollection($posts->getCollection()->filter(
+        $items = $posts->getCollection();
+        $visibleItems = $items->filter(
             fn (DomainPost $post): bool => app(ApiPostAccessService::class)->canRead($post)
-        )->values());
+        )->values()->all();
+        $items->splice(0, $items->count(), $visibleItems);
 
         return ApiResponse::success($posts, 'Search results fetched', 200, [
             'query' => $term,
