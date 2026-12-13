@@ -40,7 +40,7 @@ final class DomainMembershipBlockSecurityTest extends TestCase
             'domainid' => 'blocked-public.example',
             'checked' => 1,
             'rights' => false,
-            'name4group' => $blocked->alias_name,
+            'name4group' => 'Blocked member',
         ]);
 
         $token = app(ApiTokenService::class)->issue(
