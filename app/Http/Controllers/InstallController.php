@@ -307,7 +307,7 @@ class InstallController extends Controller
 
             $contents = File::get($envPath);
             if (preg_match('/^APP_KEY\s*=\s*(.*?)\s*$/m', $contents, $matches) === 1
-                && trim($matches[1]) !== '') {
+                && trim($matches[1], " \t\n\r\0\x0B\"'") !== '') {
                 return true;
             }
 
@@ -328,7 +328,7 @@ class InstallController extends Controller
             Config::set('app.key', $key);
 
             return true;
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             Log::error('Failed to generate first-install APP_KEY: ' . $e->getMessage());
             return false;
         }
@@ -376,8 +376,8 @@ class InstallController extends Controller
             'db_connection' => ['required', 'in:mysql,pgsql,sqlite'],
             'db_host' => ['nullable', 'string', 'max:255', 'regex:/\\A[A-Za-z0-9_.:-]{1,255}\\z/D'],
             'db_port' => ['nullable', 'integer', 'between:1,65535'],
-            'db_username' => ['nullable', 'string', 'max:255', 'not_regex:/[\\r\\n]/'],
-            'db_password' => ['nullable', 'string', 'max:4096', 'not_regex:/[\\r\\n]/'],
+            'db_username' => ['nullable', 'string', 'max:255', 'not_regex:/[\\r\n]/'],
+            'db_password' => ['nullable', 'string', 'max:4096', 'not_regex:/[\\r\n]/'],
             'default_lang' => ['nullable', 'in:en,zh,ja,fr'],
             'lang_set' => ['nullable', 'array', 'min:1'],
             'lang_set.*' => ['string', 'in:en,zh,ja,fr'],
@@ -506,7 +506,7 @@ class InstallController extends Controller
             ]);
 
             $output = Artisan::output();
-            logger("Migration command exited with code {$exitCode}:\\n" . $output);
+            logger("Migration command exited with code {$exitCode}:\n" . $output);
 
             if ($exitCode !== 0) {
                 return response()->json([
@@ -523,8 +523,8 @@ class InstallController extends Controller
                 'success' => true,
                 'redirect' => route('install.step3'),
             ]);
-        } catch (\\Throwable $e) {
-            logger()->error("Database migration failed: " . $e->getMessage() . "\\n" . $e->getTraceAsString());
+        } catch (\Throwable $e) {
+            logger()->error("Database migration failed: " . $e->getMessage() . "\n" . $e->getTraceAsString());
 
             return response()->json([
                 'success' => false,
