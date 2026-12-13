@@ -151,6 +151,11 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
     });
 
     foreach (glob(base_path('plugins/*/routes/api.php')) ?: [] as $file) {
+        $pluginRoot = dirname(dirname($file));
+        if (!is_file($pluginRoot . '/enabled.flag')) {
+            continue;
+        }
+
         require $file;
     }
 });
