@@ -38,7 +38,7 @@ The installer collects the application and database connection settings. The tar
 
 For updates, use a compatible packaged source release and the supported updater when available. Back up the database and application configuration before replacing application files or applying migrations. Never overwrite the existing `.env`, user uploads, or locally installed extensions during an update.
 
-See [INSTALL.MD](./INSTALL.MD) for the installation and update guide. The current alpha release may still require an administrator to perform the documented file deployment steps; do not assume unattended one-click updates are available unless the release explicitly provides that updater.
+See [INSTALL.MD](./INSTALL.MD) for the installation and update guide. The administrator-facing updater now verifies release checksums, creates retained database and application-file backups, enables maintenance mode, applies Laravel migrations, and attempts rollback if deployment fails. It remains an alpha feature: test it on a staging copy first. MySQL and PostgreSQL automatic rollback require their native dump/restore command-line tools.
 
 ## Key files
 
