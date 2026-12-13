@@ -738,7 +738,7 @@ class AutoUpdaterService
 
             // DefaultTheme ships with the CMS core; separately installed extensions remain untouched.
             if (
-                ($relativePath === 'plugins' || str_starts_with($relativePath, 'plugins' . DIRECTORY_SEPARATOR))
+                ($relativePath === 'plugins' || str_starts_with($relativePath, 'plugins/'))
                 && $relativePath !== 'plugins'
                 && $relativePath !== 'plugins/DefaultTheme'
                 && !str_starts_with($relativePath, 'plugins/DefaultTheme' . DIRECTORY_SEPARATOR)
