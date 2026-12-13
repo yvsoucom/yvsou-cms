@@ -79,6 +79,34 @@ class ApiTokenSecurityIntegrationTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_expired_and_revoked_tokens_cannot_be_resolved_or_supply_scopes(): void
+    {
+        $user = $this->makeUser();
+        $service = app(ApiTokenService::class);
+
+        $expiredToken = $service->issue(
+            $user,
+            'user',
+            ['posts.read'],
+            'expired-token',
+            -1
+        );
+
+        $this->assertNull($service->resolveUser($expiredToken));
+        $this->assertSame([], $service->getScopes($expiredToken));
+
+        $revokedToken = $service->issue(
+            $user,
+            'user',
+            ['posts.read'],
+            'revoked-token'
+        );
+        $service->revoke($revokedToken);
+
+        $this->assertNull($service->resolveUser($revokedToken));
+        $this->assertSame([], $service->getScopes($revokedToken));
+    }
+
     private function makeUser(): User
     {
         return User::query()->create([
