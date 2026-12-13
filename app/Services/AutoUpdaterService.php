@@ -457,7 +457,7 @@ class AutoUpdaterService
 
     private function restoreApplicationFiles(string $backupDirectory): void
     {
-        $this->copyTree($backupDirectory, base_path(), ['database']);
+        $this->copyTree($backupDirectory, base_path(), ['database', 'backup-manifest.json']);
     }
 
     public function updateFromZip($zipPath, $destination): bool
@@ -654,7 +654,7 @@ class AutoUpdaterService
             $relativePath = str_replace(DIRECTORY_SEPARATOR, '/', str_replace($source . DIRECTORY_SEPARATOR, '', $file->getPathname()));
 
             foreach ($exclude as $skip) {
-                if ($relativePath === $skip || str_starts_with($relativePath, $skip . DIRECTORY_SEPARATOR)) {
+                if ($relativePath === $skip || str_starts_with($relativePath, $skip . '/')) {
                     continue 2;
                 }
             }
