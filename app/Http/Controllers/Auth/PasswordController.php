@@ -40,7 +40,14 @@ class PasswordController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $validated = $request->validateWithBag('updatePassword', [
-            'current_password' => ['required', 'current_password'],
+            'current_password' => [
+                'required',
+                function (string $attribute, mixed $value, \Closure $fail) use ($request): void {
+                    if (!is_string($value) || !Hash::check($value, $request->user()->getAuthPassword())) {
+                        $fail(__('auth.password'));
+                    }
+                },
+            ],
             'password' => ['required', Password::defaults(), 'confirmed'],
         ]);
 
