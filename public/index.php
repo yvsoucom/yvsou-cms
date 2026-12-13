@@ -19,7 +19,40 @@ use Illuminate\Support\Str;
 define('LARAVEL_START', microtime(true));
 
 $installedFlag = __DIR__ . '/../storage/installed.lock';
-$inInstaller = strpos($_SERVER['REQUEST_URI'], '/install') !== false;
+$inInstaller = strpos($_SERVER['REQUEST_URI'] ?? '/', '/install') !== false;
+$basePath = dirname(__DIR__);
+$envPath = $basePath . '/.env';
+$installEnvPath = $basePath . '/env.example';
+
+if (!file_exists($envPath) && file_exists($installEnvPath)) {
+    copy($installEnvPath, $envPath);
+}
+
+// Generate APP_KEY before Laravel's cookie/session middleware, but never rotate a configured key.
+if (!file_exists($installedFlag) && is_file($envPath) && is_writable($envPath)) {
+    $envContents = file_get_contents($envPath);
+    $hasAppKey = preg_match('/^\\s*APP_KEY\\s*=\\s*["\\']?([^"\\'\\r\\n#]+)["\\']?\\s*$/m', $envContents, $keyMatch) === 1
+        && trim($keyMatch[1]) !== '';
+
+    if (!$hasAppKey) {
+        $appKey = 'base64:' . base64_encode(random_bytes(32));
+        if (preg_match('/^\\s*APP_KEY\\s*=.*$/m', $envContents) === 1) {
+            $envContents = preg_replace('/^\\s*APP_KEY\\s*=.*$/m', 'APP_KEY=' . $appKey, $envContents, 1);
+        } else {
+            $envContents = rtrim($envContents) . PHP_EOL . 'APP_KEY=' . $appKey . PHP_EOL;
+        }
+
+        if (file_put_contents($envPath, $envContents, LOCK_EX) === false) {
+            http_response_code(500);
+            exit('Unable to write APP_KEY to .env. Check file permissions.');
+        }
+
+        putenv('APP_KEY=' . $appKey);
+        $_ENV['APP_KEY'] = $appKey;
+        $_SERVER['APP_KEY'] = $appKey;
+        @unlink($basePath . '/bootstrap/cache/config.php');
+    }
+}
 
 if (!file_exists($installedFlag) && !$inInstaller) {
     // Check storage structure
@@ -50,15 +83,6 @@ if (!file_exists($installedFlag) && !$inInstaller) {
         echo "Composer dependencies missing. Please run <code>composer install</code> manually.";
         exit;
     }
-
-    // Create .env from example if not exists
-    $envPath = __DIR__ . '/../.env';
-    $installEnvPath = __DIR__ . '/../env.example';
-    if (file_exists($installEnvPath)) {
-        copy($installEnvPath, $envPath);
-    }
-
-
 
     header('Location: install');
     exit;
