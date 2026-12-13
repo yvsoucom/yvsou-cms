@@ -72,6 +72,8 @@ class NewPasswordController extends Controller
                     'remember_token' => Str::random(60),
                 ])->save();
 
+                app(ApiTokenService::class)->revokeAll($user);
+
                 event(new PasswordReset($user));
             }
         );
