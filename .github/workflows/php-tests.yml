@@ -86,7 +86,7 @@ jobs:
           php artisan migrate --force
           touch storage/installed.lock
       - name: Install frontend dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Run frontend unit tests
         run: npm run test:unit
       - name: Build frontend assets
