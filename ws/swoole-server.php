@@ -7,6 +7,7 @@
 
 declare(strict_types=1);
 
+use App\WebSocket\WsNetworkPolicy;
 use App\WebSocket\WsTokenAuthenticator;
 use Illuminate\Contracts\Console\Kernel;
 use Swoole\Timer;
@@ -26,6 +27,10 @@ if (!config('websocket.ws_enabled', false)) {
 $wsConfig = config('websocket.swoole', []);
 $host = (string) ($wsConfig['host'] ?? '127.0.0.1');
 $port = (int) ($wsConfig['port'] ?? 9502);
+if (!WsNetworkPolicy::isLoopback($host)) {
+    fwrite(STDERR, "WebSocket servers must bind to a loopback IP. Expose them through a TLS-terminating reverse proxy.\\n");
+    exit(1);
+}
 // One worker keeps the in-memory connection registry consistent. Scale only after adding a shared broker.
 $workerCount = 1;
 $maxConnections = max(1, min(10000, (int) ($wsConfig['max_conn'] ?? 1000)));
