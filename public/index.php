@@ -33,7 +33,6 @@ if (!file_exists($installedFlag) && is_file($envPath) && is_writable($envPath)) 
     $envContents = file_get_contents($envPath);
     $hasAppKey = preg_match('/^APP_KEY\s*=\s*(.*?)\s*$/m', $envContents, $keyMatch) === 1
         && trim($keyMatch[1], " \t\n\r\0\x0B\"'") !== '';
-        && trim($keyMatch[1]) !== '';
 
     if (!$hasAppKey) {
         $appKey = 'base64:' . base64_encode(random_bytes(32));
