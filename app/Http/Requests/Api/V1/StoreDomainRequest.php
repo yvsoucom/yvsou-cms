@@ -42,8 +42,7 @@ class StoreDomainRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'domainid' => ['required', 'string', 'max:255'],
-            'm_type' => ['nullable', 'in:c,m,s'],
+            'domainid' => ['required', 'string', 'max:600', 'unique:domain_managers,domainid'],
             'owner_rights' => ['nullable', 'integer', 'min:0', 'max:255'],
             'own_group_rights' => ['nullable', 'integer', 'min:0', 'max:255'],
             'grant_group_rights' => ['nullable', 'integer', 'min:0', 'max:255'],
