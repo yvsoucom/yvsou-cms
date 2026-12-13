@@ -31,13 +31,14 @@ if (!file_exists($envPath) && file_exists($installEnvPath)) {
 // Generate APP_KEY before Laravel's cookie/session middleware, but never rotate a configured key.
 if (!file_exists($installedFlag) && is_file($envPath) && is_writable($envPath)) {
     $envContents = file_get_contents($envPath);
-    $hasAppKey = preg_match('/^\\s*APP_KEY\\s*=\\s*["\\']?([^"\\'\\r\\n#]+)["\\']?\\s*$/m', $envContents, $keyMatch) === 1
+    $hasAppKey = preg_match('/^APP_KEY\s*=\s*(.*?)\s*$/m', $envContents, $keyMatch) === 1
+        && trim($keyMatch[1], " \t\n\r\0\x0B\"'") !== '';
         && trim($keyMatch[1]) !== '';
 
     if (!$hasAppKey) {
         $appKey = 'base64:' . base64_encode(random_bytes(32));
-        if (preg_match('/^\\s*APP_KEY\\s*=.*$/m', $envContents) === 1) {
-            $envContents = preg_replace('/^\\s*APP_KEY\\s*=.*$/m', 'APP_KEY=' . $appKey, $envContents, 1);
+        if (preg_match('/^APP_KEY\s*=.*$/m', $envContents) === 1) {
+            $envContents = preg_replace('/^APP_KEY\s*=.*$/m', 'APP_KEY=' . $appKey, $envContents, 1);
         } else {
             $envContents = rtrim($envContents) . PHP_EOL . 'APP_KEY=' . $appKey . PHP_EOL;
         }
