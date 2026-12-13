@@ -26,7 +26,8 @@ class ApiTokenController extends Controller
         'domains.read', 'domains.write', 'domains.permissions', 'domains.members',
         'files.read', 'files.write',
         'messages.read', 'messages.write',
-        'search.read',\n        'demo.tasks.read', 'demo.tasks.write',
+        'search.read',
+        'demo.tasks.read', 'demo.tasks.write',
     ];
 
     public function index(Request $request): JsonResponse
