@@ -243,9 +243,16 @@ class InstallController extends Controller
             }
 
             $contents = File::get($envPath);
-            if (preg_match('/^APP_KEY\s*=\s*([^#\r\n]*?)(?:\s+#.*)?$/m', $contents, $matches) === 1
-                && trim($matches[1], " \t\n\r\0\x0B\"'") !== '') {
-                return true;
+            if (preg_match('/^APP_KEY\s*=\s*([^#\r\n]*?)(?:\s+#.*)?$/m', $contents, $matches) === 1) {
+                $existingKey = trim($matches[1], " \t\n\r\0\x0B\"'");
+                if ($existingKey !== '') {
+                    putenv('APP_KEY=' . $existingKey);
+                    $_ENV['APP_KEY'] = $existingKey;
+                    $_SERVER['APP_KEY'] = $existingKey;
+                    Config::set('app.key', $existingKey);
+
+                    return true;
+                }
             }
 
             $key = 'base64:' . base64_encode(random_bytes(32));
