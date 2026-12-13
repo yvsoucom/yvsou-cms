@@ -36,6 +36,28 @@ final class MailSettingEncryptionTest extends TestCase
         self::assertSame('test-smtp-secret', MailSetting::getSettings()['password']);
     }
     #[Test]
+    public function encrypted_password_payload_is_not_rewritten_when_decryption_fails(): void
+    {
+        $encryptedLookingValue = base64_encode(json_encode([
+            'iv' => 'invalid-iv',
+            'value' => 'ciphertext',
+            'mac' => 'invalid-mac',
+        ], JSON_THROW_ON_ERROR));
+
+        MailSetting::query()->updateOrCreate(
+            ['key' => 'password'],
+            ['value' => $encryptedLookingValue]
+        );
+
+        $before = MailSetting::query()->where('key', 'password')->value('value');
+        $settings = MailSetting::getSettings();
+        $after = MailSetting::query()->where('key', 'password')->value('value');
+
+        self::assertArrayNotHasKey('password', $settings);
+        self::assertSame($before, $after);
+    }
+
+    #[Test]
     public function unknown_mail_setting_keys_are_rejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
