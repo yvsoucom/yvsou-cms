@@ -1,6 +1,6 @@
 <?php
 /**
- * SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
  * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
@@ -8,6 +8,7 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Throwable;
 
 class PluginServiceProvider extends ServiceProvider
 {
@@ -19,28 +20,36 @@ class PluginServiceProvider extends ServiceProvider
         }
 
         foreach (glob($pluginPath . '/*/src/*ServiceProvider.php') ?: [] as $providerPath) {
-            $providerClass = $this->getProviderClassFromFile($providerPath);
-            if ($providerClass === null) {
-                logger()->warning("Skipping plugin provider without a discoverable class: [{$providerPath}]");
-                continue;
-            }
+            try {
+                $providerClass = $this->getProviderClassFromFile($providerPath);
+                if ($providerClass === null) {
+                    logger()->warning("Skipping plugin provider without a discoverable class: [{$providerPath}]");
+                    continue;
+                }
 
-            require_once $providerPath;
-            if (!class_exists($providerClass)) {
-                logger()->warning("Plugin service provider class [{$providerClass}] was not declared by [{$providerPath}]");
-                continue;
-            }
+                require_once $providerPath;
+                if (!class_exists($providerClass)) {
+                    logger()->warning("Plugin service provider class [{$providerClass}] was not declared by [{$providerPath}]");
+                    continue;
+                }
 
-            if (!is_subclass_of($providerClass, ServiceProvider::class)) {
-                logger()->warning("Plugin class [{$providerClass}] is not a Laravel service provider.");
-                continue;
-            }
+                if (!is_subclass_of($providerClass, ServiceProvider::class)) {
+                    logger()->warning("Plugin class [{$providerClass}] is not a Laravel service provider.");
+                    continue;
+                }
 
-            $this->app->register($providerClass);
-            $pluginRoot = dirname(dirname($providerPath));
-            $langPath = $pluginRoot . '/resources/lang';
-            if (is_dir($langPath)) {
-                $this->loadTranslationsFrom($langPath, basename($pluginRoot));
+                $this->app->register($providerClass);
+
+                $pluginRoot = dirname(dirname($providerPath));
+                $langPath = $pluginRoot . '/resources/lang';
+                if (is_dir($langPath)) {
+                    $this->loadTranslationsFrom($langPath, basename($pluginRoot));
+                }
+            } catch (Throwable $exception) {
+                // A missing, incompatible, or broken optional extension must not prevent
+                // the CMS core from booting.
+                logger()->warning("Optional plugin provider skipped [{$providerPath}]: " . $exception->getMessage());
+                report($exception);
             }
         }
     }
