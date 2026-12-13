@@ -36,6 +36,8 @@ use RuntimeException;
 use ZipArchive;
 use Throwable;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\Process\Process;
 class AutoUpdaterService
 {
     protected string $repo;
@@ -207,25 +209,246 @@ class AutoUpdaterService
         }
     }
 
-    public function updateFromZip($zipPath, $destination): bool
+    /**
+     * Create a restorable database backup before changing application files.
+     * SQLite is copied with VACUUM INTO; MySQL/PostgreSQL require their native
+     * dump utilities. The updater fails closed if a consistent backup cannot
+     * be produced.
+     */
+    private function backupDatabase(string $backupDirectory): array
     {
-        $exclude = ['.env', 'storage', 'bootstrap/cache'];
-        $tempRoot = storage_path('app/tmp_update');
-        $backupDir = storage_path('app/backup_' . date('Ymd_His'));
+        $connectionName = config('database.default');
+        $connection = DB::connection($connectionName);
+        $driver = $connection->getDriverName();
+        $config = $connection->getConfig();
+        $databaseBackup = $backupDirectory . DIRECTORY_SEPARATOR . 'database';
+        File::ensureDirectoryExists($databaseBackup);
+
+        if ($driver === 'sqlite') {
+            $databasePath = $config['database'] ?? null;
+            if (!is_string($databasePath) || $databasePath === '' || $databasePath === ':memory:') {
+                throw new RuntimeException('Automatic updates require a file-backed SQLite database.');
+            }
+
+            $sourcePath = str_starts_with($databasePath, DIRECTORY_SEPARATOR)
+                ? $databasePath
+                : base_path($databasePath);
+            if (!is_file($sourcePath) || !is_readable($sourcePath)) {
+                throw new RuntimeException('The configured SQLite database file is missing or unreadable.');
+            }
+
+            $targetPath = $databaseBackup . DIRECTORY_SEPARATOR . 'database.sqlite';
+            $pdo = $connection->getPdo();
+            $pdo->exec('PRAGMA wal_checkpoint(FULL)');
+            if (is_file($targetPath)) {
+                File::delete($targetPath);
+            }
+            $pdo->exec('VACUUM INTO ' . $pdo->quote($targetPath));
+            if (!is_file($targetPath) || filesize($targetPath) === 0) {
+                throw new RuntimeException('SQLite database backup could not be verified.');
+            }
+
+            return ['driver' => 'sqlite', 'path' => $targetPath, 'database_path' => $sourcePath];
+        }
+
+        if ($driver === 'mysql') {
+            $dumpBinary = $this->findExecutable('mysqldump');
+            $restoreBinary = $this->findExecutable('mysql');
+            if (!$dumpBinary || !$restoreBinary) {
+                throw new RuntimeException('MySQL updates require mysqldump and mysql client utilities for verified backup and restore.');
+            }
+
+            $targetPath = $databaseBackup . DIRECTORY_SEPARATOR . 'database.sql';
+            $arguments = [
+                $dumpBinary,
+                '--single-transaction',
+                '--routines',
+                '--triggers',
+                '--host=' . ($config['host'] ?? '127.0.0.1'),
+                '--port=' . ($config['port'] ?? 3306),
+                '--user=' . ($config['username'] ?? ''),
+                '--result-file=' . $targetPath,
+                (string) ($config['database'] ?? ''),
+            ];
+            $process = new Process($arguments, base_path(), [
+                'MYSQL_PWD' => (string) ($config['password'] ?? ''),
+            ], null, 600);
+            $process->run();
+            if (!$process->isSuccessful() || !is_file($targetPath) || filesize($targetPath) === 0) {
+                throw new RuntimeException('MySQL database backup failed: ' . trim($process->getErrorOutput() . ' ' . $process->getOutput()));
+            }
+
+            return ['driver' => 'mysql', 'path' => $targetPath, 'restore_binary' => $restoreBinary, 'config' => $config];
+        }
+
+        if ($driver === 'pgsql') {
+            $dumpBinary = $this->findExecutable('pg_dump');
+            $restoreBinary = $this->findExecutable('pg_restore');
+            if (!$dumpBinary || !$restoreBinary) {
+                throw new RuntimeException('PostgreSQL updates require pg_dump and pg_restore utilities for verified backup and restore.');
+            }
+
+            $targetPath = $databaseBackup . DIRECTORY_SEPARATOR . 'database.dump';
+            $arguments = [
+                $dumpBinary,
+                '--format=custom',
+                '--no-owner',
+                '--file=' . $targetPath,
+                '--host=' . ($config['host'] ?? '127.0.0.1'),
+                '--port=' . ($config['port'] ?? 5432),
+                '--username=' . ($config['username'] ?? ''),
+                (string) ($config['database'] ?? ''),
+            ];
+            $process = new Process($arguments, base_path(), [
+                'PGPASSWORD' => (string) ($config['password'] ?? ''),
+            ], null, 600);
+            $process->run();
+            if (!$process->isSuccessful() || !is_file($targetPath) || filesize($targetPath) === 0) {
+                throw new RuntimeException('PostgreSQL database backup failed: ' . trim($process->getErrorOutput() . ' ' . $process->getOutput()));
+            }
+
+            return ['driver' => 'pgsql', 'path' => $targetPath, 'restore_binary' => $restoreBinary, 'config' => $config];
+        }
+
+        throw new RuntimeException('Automatic updates do not support database driver: ' . $driver);
+    }
+
+    private function findExecutable(string $binary): ?string
+    {
+        $process = new Process(['sh', '-lc', 'command -v ' . escapeshellarg($binary)]);
+        $process->run();
+        if (!$process->isSuccessful()) {
+            return null;
+        }
+
+        $path = trim($process->getOutput());
+        return $path !== '' && is_executable($path) ? $path : null;
+    }
+
+    private function restoreDatabase(array $backup): void
+    {
+        if (($backup['driver'] ?? null) === 'sqlite') {
+            $source = $backup['path'] ?? null;
+            $destination = $backup['database_path'] ?? null;
+            if (!is_string($source) || !is_file($source) || !is_string($destination)) {
+                throw new RuntimeException('SQLite backup metadata is invalid.');
+            }
+
+            DB::purge();
+            if (!copy($source, $destination)) {
+                throw new RuntimeException('Could not restore the SQLite database backup.');
+            }
+            DB::purge();
+            return;
+        }
+
+        $config = $backup['config'] ?? [];
+        $driver = $backup['driver'] ?? '';
+        if ($driver === 'mysql') {
+            $process = new Process([
+                $backup['restore_binary'],
+                '--host=' . ($config['host'] ?? '127.0.0.1'),
+                '--port=' . ($config['port'] ?? 3306),
+                '--user=' . ($config['username'] ?? ''),
+                (string) ($config['database'] ?? ''),
+            ], base_path(), ['MYSQL_PWD' => (string) ($config['password'] ?? '')], null, 600);
+        } elseif ($driver === 'pgsql') {
+            $process = new Process([
+                $backup['restore_binary'],
+                '--clean',
+                '--if-exists',
+                '--no-owner',
+                '--host=' . ($config['host'] ?? '127.0.0.1'),
+                '--port=' . ($config['port'] ?? 5432),
+                '--username=' . ($config['username'] ?? ''),
+                '--dbname=' . (string) ($config['database'] ?? ''),
+                $backup['path'],
+            ], base_path(), ['PGPASSWORD' => (string) ($config['password'] ?? '')], null, 600);
+            $process->run();
+            if (!$process->isSuccessful()) {
+                throw new RuntimeException('PostgreSQL database restore failed: ' . trim($process->getErrorOutput() . ' ' . $process->getOutput()));
+            }
+            return;
+        } else {
+            throw new RuntimeException('Unsupported database backup driver.');
+        }
+
+        $input = fopen($backup['path'], 'rb');
+        if ($input === false) {
+            throw new RuntimeException('Could not open database backup for restore.');
+        }
 
         try {
+            $process->setInput($input);
+            $process->run();
+        } finally {
+            fclose($input);
+        }
+
+        if (!$process->isSuccessful()) {
+            throw new RuntimeException('MySQL database restore failed: ' . trim($process->getErrorOutput() . ' ' . $process->getOutput()));
+        }
+    }
+
+    private function copyTree(string $source, string $destination, array $exclude = []): void
+    {
+        if (!is_dir($source)) {
+            throw new RuntimeException('Backup source directory is missing: ' . $source);
+        }
+
+        File::ensureDirectoryExists($destination);
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($source, RecursiveDirectoryIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST
+        );
+
+        foreach ($iterator as $item) {
+            $relative = str_replace($source . DIRECTORY_SEPARATOR, '', $item->getPathname());
+            foreach ($exclude as $skip) {
+                if ($relative === $skip || str_starts_with($relative, $skip . DIRECTORY_SEPARATOR)) {
+                    continue 2;
+                }
+            }
+
+            $target = $destination . DIRECTORY_SEPARATOR . $relative;
+            if ($item->isLink()) {
+                continue;
+            }
+            if ($item->isDir()) {
+                File::ensureDirectoryExists($target);
+            } else {
+                File::ensureDirectoryExists(dirname($target));
+                if (!copy($item->getPathname(), $target)) {
+                    throw new RuntimeException('Could not back up application file: ' . $relative);
+                }
+                @chmod($target, fileperms($item->getPathname()) & 0777);
+            }
+        }
+    }
+
+    private function restoreApplicationFiles(string $backupDirectory): void
+    {
+        $this->copyTree($backupDirectory, base_path(), ['database']);
+    }
+
+    public function updateFromZip($zipPath, $destination): bool
+    {
+        $exclude = ['.env', 'storage', 'bootstrap/cache', 'plugins', 'themes'];
+        $tempRoot = storage_path('app/tmp_update');
+        $backupDir = storage_path('app/update-backups/' . date('Ymd_His') . '-' . bin2hex(random_bytes(4)));
+        $maintenanceEnabled = false;
+        $databaseBackup = null;
+        $filesChanged = false;
+
+        try {
+            if (!is_file($zipPath) || !is_readable($zipPath)) {
+                throw new RuntimeException('Update archive is missing or unreadable.');
+            }
             if (realpath($destination) !== realpath(base_path())) {
                 throw new RuntimeException('Updates may only be applied to the current application root.');
             }
 
-            if (File::exists($tempRoot)) {
-                File::deleteDirectory($tempRoot);
-            }
-            File::makeDirectory($tempRoot, 0755, true);
-
             $this->extractZipSafely((string) $zipPath, $tempRoot);
-
-            // Release archives are expected to contain one top-level application directory.
             $directories = File::directories($tempRoot);
             if (count($directories) === 1 && File::files($tempRoot) === []) {
                 $sourceRoot = $directories[0];
@@ -233,35 +456,88 @@ class AutoUpdaterService
                 $sourceRoot = $tempRoot;
             }
 
-            // Back up only after the archive has passed all safety checks.
-            $this->copyRecursive(base_path(), $backupDir, ['storage']);
-
-            $this->copyFiles($sourceRoot, $destination, $exclude);
-
-            // Do not delete files absent from the core archive. Those may be user data,
-            // locally installed plugins, themes, or custom application extensions.
-            File::deleteDirectory($tempRoot);
-
-            if (!$this->runPostUpdate()) {
-                Log::error('[Updater] Files were copied, but post-update migrations/cache clearing failed. Backup retained at: ' . $backupDir);
-                return false;
+            foreach (['artisan', 'composer.json', 'bootstrap/app.php', 'config/version.php', 'database/migrations'] as $required) {
+                if (!File::exists($sourceRoot . DIRECTORY_SEPARATOR . $required)) {
+                    throw new RuntimeException('Update archive is incomplete; missing ' . $required);
+                }
             }
 
-            Log::info('[Updater] Update completed. Backup retained at: ' . $backupDir);
+            $backupParent = dirname($backupDir);
+            File::ensureDirectoryExists($backupParent);
+            File::makeDirectory($backupDir, 0750, true);
 
+            // Database backup must succeed before application files are touched.
+            $databaseBackup = $this->backupDatabase($backupDir);
+            $this->copyTree(base_path(), $backupDir, ['storage', 'vendor', 'node_modules']);
+            File::ensureDirectoryExists($backupDir . DIRECTORY_SEPARATOR . 'database');
+            File::put($backupDir . DIRECTORY_SEPARATOR . 'backup-manifest.json', json_encode([
+                'created_at' => now()->toIso8601String(),
+                'current_version' => $this->app_version,
+                'target_version' => basename($zipPath),
+                'database_driver' => $databaseBackup['driver'],
+            ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+
+            $downCode = Artisan::call('down', ['--retry' => 60]);
+            if ($downCode !== 0) {
+                throw new RuntimeException('Could not enable maintenance mode; update aborted.');
+            }
+            $maintenanceEnabled = true;
+
+            $this->copyFiles($sourceRoot, $destination, $exclude);
+            $filesChanged = true;
+
+            if (!$this->runPostUpdate()) {
+                throw new RuntimeException('Post-update migrations or cache clearing failed.');
+            }
+
+            Log::info('[Updater] Update completed; verified backup retained at ' . $backupDir);
             return true;
         } catch (Throwable $exception) {
-            Log::error('[Updater] Update failed. Backup retained when available.', [
+            Log::error('[Updater] Update failed; attempting rollback.', [
                 'backup' => $backupDir,
+                'files_changed' => $filesChanged,
+                'database_backup_created' => $databaseBackup !== null,
                 'exception_class' => get_class($exception),
                 'message' => $exception->getMessage(),
             ]);
 
-            if (File::exists($tempRoot)) {
-                File::deleteDirectory($tempRoot);
+            if ($databaseBackup !== null) {
+                try {
+                    if ($filesChanged && File::isDirectory($backupDir)) {
+                        $this->restoreApplicationFiles($backupDir);
+                    }
+                    $this->restoreDatabase($databaseBackup);
+                    Artisan::call('config:clear');
+                    Artisan::call('cache:clear');
+                    Artisan::call('route:clear');
+                    Artisan::call('view:clear');
+                    Log::warning('[Updater] Rollback completed from backup: ' . $backupDir);
+                } catch (Throwable $rollbackException) {
+                    Log::critical('[Updater] Automatic rollback failed; manual recovery is required.', [
+                        'backup' => $backupDir,
+                        'exception_class' => get_class($rollbackException),
+                        'message' => $rollbackException->getMessage(),
+                    ]);
+                }
             }
 
             return false;
+        } finally {
+            if (File::exists($tempRoot)) {
+                File::deleteDirectory($tempRoot);
+            }
+            if (is_file($zipPath)) {
+                @unlink($zipPath);
+            }
+            if ($maintenanceEnabled) {
+                try {
+                    Artisan::call('up');
+                } catch (Throwable $exception) {
+                    Log::critical('[Updater] Could not disable maintenance mode after update/rollback.', [
+                        'message' => $exception->getMessage(),
+                    ]);
+                }
+            }
         }
     }
 
