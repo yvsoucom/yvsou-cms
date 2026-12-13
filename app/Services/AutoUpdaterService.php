@@ -508,7 +508,7 @@ class AutoUpdaterService
 
             $backupParent = dirname($backupDir);
             File::ensureDirectoryExists($backupParent);
-            File::makeDirectory($backupDir, 0750, true);
+            File::makeDirectory($backupDir, 0700, true);
 
             // Database backup must succeed before application files are touched.
             $databaseBackup = $this->backupDatabase($backupDir);
