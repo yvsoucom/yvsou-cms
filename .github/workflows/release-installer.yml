@@ -1,127 +1,130 @@
-
 name: Build & Upload Installer Packages
 
 on:
   push:
     tags:
       - 'v*'
-    branches:
-      - main
-      - dev
   workflow_dispatch:
+
 permissions:
-  contents: write 
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-    # ✅ Official GitHub checkout action (verified)
-    - name: Checkout repository
-      uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    # Use the PHP, Composer, Node.js, npm, and archive tools preinstalled on ubuntu-latest.
-    - name: Verify preinstalled build toolchain
-      run: |
-        set -eux
-        php --version
-        composer --version
-        node --version
-        npm --version
-        zip -v | head -n 2
+      - name: Verify preinstalled build toolchain
+        run: |
+          set -eux
+          php --version
+          composer --version
+          node --version
+          npm --version
+          zip -v | head -n 2
 
-    # ✅ Install dependencies
-    - name: Install Composer dependencies
-      run: |
-        set -eux
-        composer install --no-dev --optimize-autoloader
+      - name: Verify release tag matches application version
+        if: github.ref_type == 'tag'
+        run: |
+          APP_VERSION="$(php -r '$version = require "config/version.php"; echo $version["app_version"];')"
+          test "$APP_VERSION" = "$GITHUB_REF_NAME"
 
-    # ✅ Build frontend
-    - name: Install & build frontend
-      run: |
-        set -eux 
-        npm install --no-audit --no-fund
-        npm run build
+      - name: Install Composer dependencies
+        run: composer install --no-dev --optimize-autoloader --no-interaction
 
-    
-    # ✅ Prepare build structure once
-    - name: Prepare common build structure
-      run: |
-        set -eux 
-        mkdir -p build_common
-        cp -r app bootstrap config database public resources routes build_common/
-        cp composer.json composer.lock artisan   build_common/
-         
-        cp *.* build_common/ || true
-        rm -f build_common/*.sh || true
-        cp composer.sh build_common/ || true
-        cp vite.config.js tailwind.config.js postcss.config.js build_common/ || true
-        
-        # Plugins and themes are optional extensions installed separately by users.
-        # Ship only the empty installation target, never submodule contents.
-        mkdir -p build_common/plugins build_common/themes
-        # DefaultTheme is part of the CMS core; third-party plugin/theme submodules are not.
-        cp -r plugins/DefaultTheme build_common/plugins/
+      - name: Install and build frontend
+        run: |
+          set -eux
+          npm install --no-audit --no-fund
+          npm run build
 
-        mkdir -p build_common/storage/app/{private,public,protected-files}
-        mkdir -p build_common/storage/framework/{cache,sessions,testing,views}
-        mkdir -p build_common/storage/logs
-      
-    # ✅ Build installer.zip
-    - name: Build installer.zip
-      run: |
-        set -eux 
-        mkdir -p staging/yvsou-cms
-        cp -r build_common/* staging/yvsou-cms/
-        cd staging
-        zip -r ../installer-${{ github.ref_name }}.zip yvsou-cms \
-          --exclude='**/*.log' --exclude='node_modules/*' --exclude='.git/*' --exclude='bootstrap/cache/*.php'
+      - name: Prepare common build structure
+        run: |
+          set -eux
+          mkdir -p build_common
+          cp -r app bootstrap config database public resources routes build_common/
+          cp composer.json composer.lock artisan build_common/
+          cp *.* build_common/ || true
+          rm -f build_common/*.sh || true
+          cp composer.sh build_common/ || true
+          cp vite.config.js tailwind.config.js postcss.config.js build_common/ || true
 
-    # ✅ Build installvendor.zip
-    - name: Build installvendor.zip
-      run: |
-        set -eux 
-        cp -r vendor build_common/
-        mkdir -p staging_vendor/yvsou-cms
-        cp -r build_common/* staging_vendor/yvsou-cms/
-        cd staging_vendor
-        zip -r ../installvendor-${{ github.ref_name }}.zip yvsou-cms \
-          --exclude='**/*.log' --exclude='node_modules/*' --exclude='.git/*' --exclude='bootstrap/cache/*.php'
+          # Plugins and themes are optional extensions installed separately by users.
+          # Ship only the empty installation target, never submodule contents.
+          mkdir -p build_common/plugins build_common/themes
+          cp -r plugins/DefaultTheme build_common/plugins/
 
-     # ✅ Create source archives
-    - name: Create source.zip and source.tar.gz
-      run: |
-        git archive --format zip --output source-${{ github.ref_name }}.zip HEAD
-        git archive --format tar.gz --output source-${{ github.ref_name }}.tar.gz HEAD
-      
-    # ✅ Generate SHA-256 checksums
-    - name: Generate SHA-256 checksums
-      run: |
-        set -eux 
-        sha256sum *.zip > checksums-sha256.txt
-        sha256sum *.tar.gz >> checksums-sha256.txt
-        cat checksums-sha256.txt
+          mkdir -p build_common/storage/app/{private,public,protected-files}
+          mkdir -p build_common/storage/framework/{cache,sessions,testing,views}
+          mkdir -p build_common/storage/logs
 
-    - name: Create GitHub Release if not exists  
-      if: github.ref_type == 'tag'
-      run: |
-        set -eux 
-        git config --global user.email "ci@example.com"
-        git config --global user.name "CI Bot"
-        if gh release view "${GITHUB_REF_NAME}"; then
-          echo "Release for tag ${GITHUB_REF_NAME} already exists."
-        elif [[ "${GITHUB_REF_NAME}" == *-* ]]; then
-          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes "Pre-release for ${GITHUB_REF_NAME}" --prerelease
-        else
-          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes "Auto release for ${GITHUB_REF_NAME}"
-        fi  
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    # ✅ Use official GitHub CLI to upload releases
-    - name: Upload release assets
-      if: github.ref_type == 'tag'
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        set -eux 
-        gh release upload ${{ github.ref_name }} installer-${{ github.ref_name }}.zip installvendor-${{ github.ref_name }}.zip source-${{ github.ref_name }}.zip source-${{ github.ref_name }}.tar.gz checksums-sha256.txt --clobber
+      - name: Build installer package
+        run: |
+          set -eux
+          PACKAGE="yvsou-cms-${GITHUB_REF_NAME}-installer.zip"
+          mkdir -p staging/yvsou-cms
+          cp -r build_common/* staging/yvsou-cms/
+          (cd staging && zip -r "../$PACKAGE" yvsou-cms \
+            --exclude='**/*.log' --exclude='node_modules/*' --exclude='.git/*' --exclude='bootstrap/cache/*.php')
+          echo "INSTALLER_PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
+
+      - name: Build vendor-inclusive installer package
+        run: |
+          set -eux
+          PACKAGE="yvsou-cms-${GITHUB_REF_NAME}-installer-with-vendor.zip"
+          cp -r vendor build_common/
+          mkdir -p staging_vendor/yvsou-cms
+          cp -r build_common/* staging_vendor/yvsou-cms/
+          (cd staging_vendor && zip -r "../$PACKAGE" yvsou-cms \
+            --exclude='**/*.log' --exclude='node_modules/*' --exclude='.git/*' --exclude='bootstrap/cache/*.php')
+          echo "VENDOR_PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
+
+      - name: Generate SHA-256 checksums
+        run: |
+          set -eux
+          sha256sum "$INSTALLER_PACKAGE" "$VENDOR_PACKAGE" > checksums-sha256.txt
+          cat checksums-sha256.txt
+
+      - name: Create GitHub Release if not exists
+        if: github.ref_type == 'tag'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eux
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release for $GITHUB_REF_NAME already exists."
+          else
+            NOTES="$(cat <<'EOF'
+          ## Downloads
+
+          - **Installer (recommended):** `yvsou-cms-<version>-installer.zip`. Includes the CMS application; Composer dependencies must be installed on the server.
+          - **Installer with vendor dependencies:** `yvsou-cms-<version>-installer-with-vendor.zip`. Includes Composer dependencies and is suitable for environments where running Composer during deployment is inconvenient.
+
+          ## Source code
+
+          Use GitHub's automatically generated **Source code (zip)** or **Source code (tar.gz)** archives below the assets. These are source snapshots, not prebuilt installation packages.
+
+          ## Verification
+
+          Verify either installer package using `checksums-sha256.txt` and SHA-256 before deployment.
+
+          Third-party plugins and themes are not bundled; install them separately.
+          EOF
+          )"
+            if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+              gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "$NOTES" --prerelease
+            else
+              gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "$NOTES"
+            fi
+          fi
+
+      - name: Upload release assets
+        if: github.ref_type == 'tag'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eux
+          gh release upload "$GITHUB_REF_NAME" "$INSTALLER_PACKAGE" "$VENDOR_PACKAGE" checksums-sha256.txt --clobber
