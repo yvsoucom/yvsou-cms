@@ -33,7 +33,9 @@ final class SetLocale
             $supportedLocales = ['en'];
         }
 
-        $defaultLocale = (string) config('app.locale', 'en');
+        $defaultLocale = in_array('en', $supportedLocales, true)
+            ? 'en'
+            : (string) config('app.locale', $supportedLocales[0]);
         if (!in_array($defaultLocale, $supportedLocales, true)) {
             $defaultLocale = in_array('en', $supportedLocales, true)
                 ? 'en'
