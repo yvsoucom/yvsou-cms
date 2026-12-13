@@ -21,7 +21,7 @@ jobs:
 
           missing=()
           checked=0
-          pattern='SPDX-License-Identifier:[[:space:]]*(GPL-3\\.0(-or-later)?|LicenseRef-Proprietary|MIT)([[:space:]]+(OR|AND)[[:space:]]+(GPL-3\\.0(-or-later)?|LicenseRef-Proprietary|MIT))*'
+          pattern='SPDX-License-Identifier:[[:space:]]*(GPL-3\.0(-or-later)?|LicenseRef-Proprietary|MIT)([[:space:]]+(OR|AND)[[:space:]]+(GPL-3\.0(-or-later)?|LicenseRef-Proprietary|MIT))*'
 
           while IFS= read -r -d '' file; do
             checked=$((checked + 1))
@@ -29,16 +29,16 @@ jobs:
               missing+=("$file")
             fi
           done < <(
-            find . \\
-              -type d \\( -name .git -o -name vendor -o -name node_modules -o -name storage -o -path './public/build' \\) -prune -o \\
-              -type f \\( -iname '*.php' -o -iname '*.js' -o -iname '*.ts' -o -iname '*.css' -o -iname '*.scss' -o -iname '*.vue' -o -iname '*.html' \\) -print0
+            find . \
+              -type d \( -name .git -o -name vendor -o -name node_modules -o -name storage -o -path './public/build' \) -prune -o \
+              -type f \( -iname '*.php' -o -iname '*.js' -o -iname '*.ts' -o -iname '*.css' -o -iname '*.scss' -o -iname '*.vue' -o -iname '*.html' \) -print0
           )
 
           echo "Checked $checked source files."
 
-          if (("${#missing[@]}" > 0)); then
-            echo "::error::${#missing[@]} source files are missing a valid SPDX-License-Identifier."
-            printf ' - %s\\n' "${missing[@]}"
+          if (("\${#missing[@]}" > 0)); then
+            echo "::error::\${#missing[@]} source files are missing a valid SPDX-License-Identifier."
+            printf ' - %s\n' "\${missing[@]}"
             exit 1
           fi
 
