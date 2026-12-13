@@ -110,10 +110,12 @@ jobs:
         set -eux 
         git config --global user.email "ci@example.com"
         git config --global user.name "CI Bot"
-        if gh release view ${{ github.ref_name }}; then
-          echo "Release for tag ${{ github.ref_name }} already exists."
+        if gh release view "${GITHUB_REF_NAME}"; then
+          echo "Release for tag ${GITHUB_REF_NAME} already exists."
+        elif [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes "Pre-release for ${GITHUB_REF_NAME}" --prerelease
         else
-          gh release create ${{ github.ref_name }} --title "${{ github.ref_name }}" --notes "Auto release for ${{ github.ref_name }}"
+          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes "Auto release for ${GITHUB_REF_NAME}"
         fi  
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
