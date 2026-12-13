@@ -44,6 +44,7 @@ class CommentController extends Controller
     public function index(): JsonResponse
     {
         try {
+            /** @var \\Illuminate\\Pagination\\LengthAwarePaginator $comments */
             $comments = DomainComment::query()
                 ->select(['id', 'postid', 'comment_content', 'comment_date', 'comment_parent'])
                 ->where('comment_approved', 1)
