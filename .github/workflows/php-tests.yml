@@ -23,13 +23,12 @@ jobs:
       QUEUE_CONNECTION: sync
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: bcmath, ctype, curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_sqlite, sqlite3, tokenizer, xml, zip
-          coverage: none
+      - name: Verify preinstalled PHP and Composer
+        run: php --version && composer --version
       - name: Validate Composer configuration
         run: composer validate --no-check-publish
+      - name: Verify preinstalled PHP, Composer, Node.js, and npm
+        run: php --version && composer --version && node --version && npm --version
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare test environment
@@ -59,11 +58,6 @@ jobs:
       CI: true
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: bcmath, ctype, curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_sqlite, sqlite3, tokenizer, xml, zip
-          coverage: none
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare Laravel test environment
@@ -74,11 +68,6 @@ jobs:
           touch storage/testing.sqlite
           php artisan migrate --force
           touch storage/installed.lock
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
       - name: Install frontend dependencies
         run: npm install --no-audit --no-fund
       - name: Run frontend unit tests
