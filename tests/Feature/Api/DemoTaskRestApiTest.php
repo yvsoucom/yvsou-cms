@@ -14,6 +14,7 @@ use App\Models\DemoTask;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class DemoTaskRestApiTest extends TestCase
