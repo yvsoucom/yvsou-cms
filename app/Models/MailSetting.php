@@ -25,6 +25,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Log;
 
 class MailSetting extends Model
 {
@@ -52,17 +53,37 @@ class MailSetting extends Model
             try {
                 $settings['password'] = Crypt::decryptString($settings['password']);
             } catch (DecryptException) {
-                // Upgrade legacy plaintext SMTP passwords the first time they are read.
-                $legacyPassword = $settings['password'];
-                self::query()->updateOrCreate(
-                    ['key' => 'password'],
-                    ['value' => Crypt::encryptString($legacyPassword)]
-                );
-                $settings['password'] = $legacyPassword;
+                // Never reinterpret a recognizable encrypted payload as plaintext when APP_KEY
+                // is wrong or has changed; doing so would permanently overwrite the secret.
+                if (self::looksLikeEncryptedPayload($settings['password'])) {
+                    Log::error('SMTP password could not be decrypted. Verify that the original APP_KEY is configured.');
+                    unset($settings['password']);
+                } else {
+                    // Upgrade legacy plaintext SMTP passwords the first time they are read.
+                    $legacyPassword = $settings['password'];
+                    self::query()->updateOrCreate(
+                        ['key' => 'password'],
+                        ['value' => Crypt::encryptString($legacyPassword)]
+                    );
+                    $settings['password'] = $legacyPassword;
+                }
             }
         }
 
         return $settings;
+    }
+
+    private static function looksLikeEncryptedPayload(string $value): bool
+    {
+        $decoded = base64_decode($value, true);
+        if (!is_string($decoded)) {
+            return false;
+        }
+
+        $payload = json_decode($decoded, true);
+
+        return is_array($payload)
+            && isset($payload['iv'], $payload['value'], $payload['mac']);
     }
 
     public static function updateSettings(array $data): void
