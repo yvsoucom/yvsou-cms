@@ -193,84 +193,11 @@ class InstallController extends Controller
             $dbName = env('DB_DATABASE');
             logger("Reloading DB connection: $connection, DB: $dbName");
 
-            switch ($connection) {
-                case 'mysql':
-                    Config::set('database.connections.mysql.host', env('DB_HOST', '127.0.0.1'));
-                    Config::set('database.connections.mysql.port', env('DB_PORT', 3306));
-                    Config::set('database.connections.mysql.database', env('DB_DATABASE', 'laravel'));
-                    Config::set('database.connections.mysql.username', env('DB_USERNAME', 'root'));
-                    Config::set('database.connections.mysql.password', env('DB_PASSWORD', ''));
-                    break;
-                case 'pgsql':
-                    Config::set('database.connections.pgsql.host', env('DB_HOST', '127.0.0.1'));
-                    Config::set('database.connections.pgsql.port', env('DB_PORT', 5432));
-                    Config::set('database.connections.pgsql.database', env('DB_DATABASE', 'laravel'));
-                    Config::set('database.connections.pgsql.username', env('DB_USERNAME', 'postgres'));
-                    Config::set('database.connections.pgsql.password', env('DB_PASSWORD', ''));
-                    break;
-                case 'sqlite':
-                    $dbPath = env('DB_DATABASE', storage_path('database.sqlite'));
-                    if (!File::exists($dbPath)) {
-                        File::ensureDirectoryExists(dirname($dbPath));
-                        File::put($dbPath, '');
-                        chmod($dbPath, 0664);
-                    }
-                    Config::set('database.connections.sqlite.database', $dbPath);
-                    break;
-            }
-
-            switch ($connection) {
-                case 'mysql':
-                    $config = Config::get("database.connections.mysql");
-                    $tempConfig = $config;
-                    $tempConfig['database'] = null; // connect without specifying DB
-
-                    Config::set("database.connections.temp_mysql", $tempConfig);
-                    $temp = DB::connection('temp_mysql');
-
-                    $exists = $temp->select(
-                        "SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = ?",
-                        [$dbName]
-                    );
-                    if (empty($exists)) {
-                        $temp->statement("CREATE DATABASE `$dbName` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-                    }
-
-                    DB::purge('temp_mysql');
-                    break;
-
-                case 'pgsql':
-                    $config = Config::get("database.connections.pgsql");
-                    $tempConfig = $config;
-                    $tempConfig['database'] = 'postgres';
-
-                    Config::set("database.connections.temp_pgsql", $tempConfig);
-                    $temp = DB::connection('temp_pgsql');
-
-                    $exists = $temp->select(
-                        "SELECT 1 FROM pg_database WHERE datname = ?",
-                        [$dbName]
-                    );
-                    if (empty($exists)) {
-                        $temp->statement("CREATE DATABASE \"$dbName\"");
-                    }
-
-                    DB::purge('temp_pgsql');
-                    break;
-
-                case 'sqlite':
-                    /*
-                    $dbPath = $config['database'] ?? storage_path('database.sqlite');
-                    if (!file_exists($dbPath)) {
-                        touch($dbPath);
-                        chmod($dbPath, 0664);
-                    }
-                    */
-                    break;
-
-                default:
-                    throw new \Exception("Unsupported DB connection: $connection");
-            }
+            // The database itself must be provisioned by the hosting administrator.
+            // The installer verifies access only; Laravel migrations create the CMS tables.
+            // This avoids requiring CREATE DATABASE privileges from the web application.
+            DB::purge($connection);
+            DB::connection($connection)->getPdo();
 
             // Force Laravel to reconnect
             DB::purge($connection);
