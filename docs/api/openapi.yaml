@@ -572,6 +572,7 @@ paths:
                 status: { type: string, enum: [pending, in_progress, completed], default: pending }
       responses:
         '201': { description: Demo task created }
+        '503': { description: Demo API unavailable until database installation completes }
         '401': { description: Bearer token required }
         '403': { description: demo.tasks.write scope required }
         '422': { description: Validation error }
