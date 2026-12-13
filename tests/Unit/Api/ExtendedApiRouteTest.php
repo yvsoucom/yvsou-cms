@@ -67,7 +67,7 @@ class ExtendedApiRouteTest extends TestCase
             ['POST', '/api/v1/files', 'files.write'],
             ['DELETE', '/api/v1/files/1', 'files.write'],
             ['POST', '/api/v1/messages', 'messages.write'],
-            ['PATCH', '/api/v1/messages/1/read', 'messages.read'],
+            ['PATCH', '/api/v1/messages/1/read', 'messages.write'],
             ['POST', '/api/v1/domains/group-1/grants', 'domains.permissions'],
             ['POST', '/api/v1/domains/group-1/membership', 'domains.members'],
             ['GET', '/api/v1/domains/group-1/members', 'domains.members'],
