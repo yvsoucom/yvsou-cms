@@ -26,7 +26,8 @@ if (!config('websocket.ws_enabled', false)) {
 $wsConfig = config('websocket.swoole', []);
 $host = (string) ($wsConfig['host'] ?? '127.0.0.1');
 $port = (int) ($wsConfig['port'] ?? 9502);
-$workerCount = max(1, min(32, (int) ($wsConfig['worker_num'] ?? 4)));
+// One worker keeps the in-memory connection registry consistent. Scale only after adding a shared broker.
+$workerCount = 1;
 $maxConnections = max(1, min(10000, (int) ($wsConfig['max_conn'] ?? 1000)));
 
 $server = new Server($host, $port);
@@ -40,6 +41,7 @@ $server->set([
 ]);
 
 $authenticated = [];
+$messageWindows = [];
 $authenticator = app(WsTokenAuthenticator::class);
 
 $server->on('open', static function (Server $server, object $request) use (&$authenticated, $authenticator): void {
@@ -58,12 +60,23 @@ $server->on('open', static function (Server $server, object $request) use (&$aut
     $authenticated[$request->fd] = $identity;
 });
 
-$server->on('message', static function (Server $server, object $frame) use (&$authenticated): void {
+$server->on('message', static function (Server $server, object $frame) use (&$authenticated, &$messageWindows): void {
     $sender = $authenticated[$frame->fd] ?? null;
     if ($sender === null || !in_array('messages.write', $sender['scopes'], true)) {
         $server->disconnect($frame->fd, 1008, 'Forbidden');
         return;
     }
+
+    $now = time();
+    $window = $messageWindows[$frame->fd] ?? ['started_at' => $now, 'count' => 0];
+    if ($now - $window['started_at'] >= 60) {
+        $window = ['started_at' => $now, 'count' => 0];
+    }
+    if ($window['count'] >= 30) {
+        return;
+    }
+    $window['count']++;
+    $messageWindows[$frame->fd] = $window;
 
     $message = json_decode($frame->data, true);
     if (!is_array($message) || ($message['act'] ?? null) !== 'direct') {
@@ -97,8 +110,8 @@ $server->on('message', static function (Server $server, object $frame) use (&$au
     }
 });
 
-$server->on('close', static function (Server $server, int $fd) use (&$authenticated): void {
-    unset($authenticated[$fd]);
+$server->on('close', static function (Server $server, int $fd) use (&$authenticated, &$messageWindows): void {
+    unset($authenticated[$fd], $messageWindows[$fd]);
 });
 
 Timer::tick(30000, static function () use ($server, &$authenticated): void {
