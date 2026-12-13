@@ -91,30 +91,47 @@ foreach (getPhpFiles($appDir) as $file) {
 
     $code = file_get_contents($file);
 
+    if ($code === false) {
+        echo "Skipped (unable to read source)\n\n";
+        continue;
+    }
+
     $info = parseClass($code);
 
     if (!$info || !$info['class']) {
-        echo "Skipped (no class)\n\n";
+        echo "Skipped (no named class)\n\n";
         continue;
     }
 
     $class = $info['class'];
     $namespace = $info['namespace'];
-    $methods = $info['methods'];
+    $methods = array_values(array_unique($info['methods']));
 
-    $relative = str_replace($appDir . '/', '', $file);
-
-    $testFile = $testDir . '/' . preg_replace('/\.php$/', 'Test.php', $relative);
+    $relative = substr($file, strlen($appDir) + 1);
+    $testRelative = preg_replace('/\.php$/', 'Test.php', $relative);
+    $testFile = $testDir . DIRECTORY_SEPARATOR . $testRelative;
 
     echo "TEST  : $testFile\n";
 
-    $testNamespace = "Tests\\Unit\\" . dirname($relative);
-    $testNamespace = str_replace('/', '\\', $testNamespace);
+    // Never replace an existing test: it may contain hand-written coverage.
+    if (file_exists($testFile)) {
+        echo "Skipped (test already exists; existing test preserved)\n\n";
+        continue;
+    }
+
+    $relativeDirectory = dirname($relative);
+    $testNamespace = 'Tests\\Unit';
+
+    if ($relativeDirectory !== '.') {
+        $testNamespace .= '\\' . str_replace(
+            DIRECTORY_SEPARATOR,
+            '\\',
+            $relativeDirectory
+        );
+    }
 
     $testCode = "<?php\n\n";
-
     $testCode .= "namespace $testNamespace;\n\n";
-
     $testCode .= "use PHPUnit\\Framework\\TestCase;\n";
     $testCode .= "use PHPUnit\\Framework\\Attributes\\Test;\n";
 
@@ -124,34 +141,49 @@ foreach (getPhpFiles($appDir) as $file) {
 
     $testCode .= "\nclass {$class}Test extends TestCase\n{\n";
 
-    $testCode .= "    protected \${$class};\n\n";
-
-    $testCode .= "    protected function setUp(): void\n";
-    $testCode .= "    {\n";
-    $testCode .= "        parent::setUp();\n";
-    $testCode .= "        \$this->{$class} = new {$class}();\n";
-    $testCode .= "    }\n\n";
-
-    foreach ($methods as $method) {
-
+    if ($methods !== []) {
+        $testCode .= "\n";
+        foreach ($methods as $method) {
+            $testCode .= "    #[Test]\n";
+            $testCode .= "    public function test_$method(): void\n";
+            $testCode .= "    {\n";
+            $testCode .= "        \$this->markTestIncomplete('TODO: implement a meaningful test for {$class}::{$method}().');\n";
+            $testCode .= "    }\n\n";
+        }
+    } else {
         $testCode .= "    #[Test]\n";
-        $testCode .= "    public function test_$method()\n";
+        $testCode .= "    public function test_class_can_be_loaded(): void\n";
         $testCode .= "    {\n";
-        $testCode .= "        \$this->markTestIncomplete('Auto generated');\n";
-        $testCode .= "        // \$this->{$class}->$method();\n";
-        $testCode .= "    }\n\n";
-
+        $testCode .= "        \$this->assertTrue(class_exists({$class}::class));\n";
+        $testCode .= "    }\n";
     }
 
     $testCode .= "}\n";
 
-    if (!is_dir(dirname($testFile))) {
-        mkdir(dirname($testFile), 0755, true);
+    $directory = dirname($testFile);
+    if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
+        echo "Skipped (unable to create test directory)\n\n";
+        continue;
     }
 
-    file_put_contents($testFile, $testCode);
+    // Exclusive creation protects against overwriting a file created after the
+    // existence check (for example, by another generator process).
+    $handle = @fopen($testFile, 'x');
+
+    if ($handle === false) {
+        echo "Skipped (test file already exists or cannot be created)\n\n";
+        continue;
+    }
+
+    try {
+        if (fwrite($handle, $testCode) === false) {
+            throw new RuntimeException("Unable to write generated test: $testFile");
+        }
+    } finally {
+        fclose($handle);
+    }
 
     echo "Generated ✔\n\n";
 }
 
-echo "DONE.\n"; 
+echo "DONE. Existing tests were never overwritten.\n";
