@@ -33,10 +33,17 @@ final class AutoUpdaterPreservationTest extends TestCase
 
         file_put_contents($source . '/config/version.php', "<?php return ['app_version' => 'v4.0.0.0-alpha'];");
         file_put_contents($source . '/config/app.php', '<?php return [];');
+        file_put_contents($source . '/config/auth.php', "<?php return ['guards' => ['web' => ['driver' => 'session', 'provider' => 'users'], 'api' => ['driver' => 'api-token', 'provider' => 'users']]];");
+        file_put_contents($source . '/config/websocket.php', "<?php return ['ws_enabled' => env('WEBSOCKET_ENABLED', false), 'host' => env('WEBSOCKET_HOST', '127.0.0.1'), 'port' => env('WEBSOCKET_PORT', 8080), 'max_message_bytes' => env('WEBSOCKET_MAX_MESSAGE_BYTES', 65536), 'worker_count' => env('WEBSOCKET_WORKER_COUNT', 1), 'swoole' => ['host' => env('SWOOLE_HOST', '127.0.0.1'), 'worker_num' => env('SWOOLE_WORKER_NUM', 1)]];");
+        file_put_contents($source . '/config/remote_api.php', "<?php return ['allowed_hosts' => []];");
+        file_put_contents($source . '/config/services.php', "<?php return ['remote_api' => ['allowed_hosts' => []]];");
         file_put_contents($source . '/plugins/DefaultTheme/plugin.json', '{"name":"DefaultTheme","version":"new"}');
 
         file_put_contents($destination . '/config/version.php', "<?php return ['app_version' => 'v3.0.0'];");
         file_put_contents($destination . '/config/app.php', '<?php return ["site" => "local"];');
+        file_put_contents($destination . '/config/auth.php', "<?php return ['guards' => ['web' => ['driver' => 'session', 'provider' => 'users']], 'providers' => []];");
+        file_put_contents($destination . '/config/websocket.php', "<?php return ['ws_enabled' => env('WEBSOCKET_ENABLED', true), 'host' => env('WEBSOCKET_HOST', '0.0.0.0'), 'port' => env('WEBSOCKET_PORT', 8080), 'worker_count' => env('WEBSOCKET_WORKER_COUNT', 4), 'swoole' => ['host' => env('SWOOLE_HOST', '0.0.0.0'), 'worker_num' => env('SWOOLE_WORKER_NUM', 4)]];");
+        file_put_contents($destination . '/config/services.php', "<?php return ['site_service' => 'keep-local'];");
         file_put_contents($destination . '/plugins/DefaultTheme/plugin.json', '{"name":"DefaultTheme","version":"old"}');
         file_put_contents($destination . '/plugins/CustomPlugin/plugin.json', '{"name":"CustomPlugin"}');
         file_put_contents($destination . '/themes/PurityTheme/plugin.json', '{"name":"PurityTheme"}');
@@ -50,6 +57,12 @@ final class AutoUpdaterPreservationTest extends TestCase
 
             self::assertStringContainsString('v4.0.0.0-alpha', file_get_contents($destination . '/config/version.php'));
             self::assertStringContainsString('local', file_get_contents($destination . '/config/app.php'));
+            self::assertStringContainsString("'driver' => 'api-token'", file_get_contents($destination . '/config/auth.php'));
+            self::assertStringContainsString("env('WEBSOCKET_ENABLED', false)", file_get_contents($destination . '/config/websocket.php'));
+            self::assertStringContainsString("env('WEBSOCKET_HOST', '127.0.0.1')", file_get_contents($destination . '/config/websocket.php'));
+            self::assertStringContainsString("'max_message_bytes'", file_get_contents($destination . '/config/websocket.php'));
+            self::assertFileExists($destination . '/config/remote_api.php');
+            self::assertSame("<?php return ['site_service' => 'keep-local'];", file_get_contents($destination . '/config/services.php'));
             self::assertStringContainsString('new', file_get_contents($destination . '/plugins/DefaultTheme/plugin.json'));
             self::assertFileExists($destination . '/plugins/CustomPlugin/plugin.json');
             self::assertFileExists($destination . '/themes/PurityTheme/plugin.json');
