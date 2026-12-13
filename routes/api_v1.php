@@ -68,13 +68,6 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::get('/auth/me', [UserController::class, 'me']);
         Route::post('/auth/logout', [UserController::class, 'logout']);
 
-        Route::middleware(['scope:demo.tasks.write'])->group(function (): void {
-            Route::post('/demo/tasks', [DemoTaskController::class, 'store'])->middleware(EnsureDemoTasksTable::class);
-            Route::put('/demo/tasks/{id}', [DemoTaskController::class, 'update'])->whereNumber('id')->middleware(EnsureDemoTasksTable::class);
-            Route::patch('/demo/tasks/{id}', [DemoTaskController::class, 'update'])->whereNumber('id')->middleware(EnsureDemoTasksTable::class);
-            Route::delete('/demo/tasks/{id}', [DemoTaskController::class, 'destroy'])->whereNumber('id')->middleware(EnsureDemoTasksTable::class);
-        });
-
         // Only primary token-management credentials may mint or revoke scoped tokens.
         Route::middleware(['scope:tokens.manage'])->group(function (): void {
             Route::get('/tokens', [ApiTokenController::class, 'index']);
@@ -143,6 +136,18 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
             Route::delete('/users/{id}', [UserController::class, 'destroy'])->whereNumber('id');
         });
 
+    });
+
+    // Ensure the installer-created table exists before token middleware queries the database.
+    Route::middleware([
+        EnsureDemoTasksTable::class,
+        ApiTokenMiddleware::class,
+        'scope:demo.tasks.write',
+    ])->group(function (): void {
+        Route::post('/demo/tasks', [DemoTaskController::class, 'store']);
+        Route::put('/demo/tasks/{id}', [DemoTaskController::class, 'update'])->whereNumber('id');
+        Route::patch('/demo/tasks/{id}', [DemoTaskController::class, 'update'])->whereNumber('id');
+        Route::delete('/demo/tasks/{id}', [DemoTaskController::class, 'destroy'])->whereNumber('id');
     });
 
     foreach (glob(base_path('plugins/*/routes/api.php')) ?: [] as $file) {
