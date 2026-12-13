@@ -24,6 +24,7 @@ class PostController extends Controller
     public function index(): JsonResponse
     {
         try {
+            /** @var \\Illuminate\\Pagination\\Paginator $posts */
             $posts = DomainPost::query()->select(['id', 'post_title', 'post_content', 'post_date', 'updated_at', 'post_status'])->where('post_status', 0)->orderByDesc('post_date')->simplePaginate(20);
             $items = $posts->getCollection();
             $visibleItems = $items->filter(
