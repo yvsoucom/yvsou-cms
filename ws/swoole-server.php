@@ -28,7 +28,7 @@ $wsConfig = config('websocket.swoole', []);
 $host = (string) ($wsConfig['host'] ?? '127.0.0.1');
 $port = (int) ($wsConfig['port'] ?? 9502);
 if (!WsNetworkPolicy::isLoopback($host)) {
-    fwrite(STDERR, "WebSocket servers must bind to a loopback IP. Expose them through a TLS-terminating reverse proxy.\\n");
+    fwrite(STDERR, "WebSocket servers must bind to a loopback IP. Expose them through a TLS-terminating reverse proxy.\n");
     exit(1);
 }
 // One worker keeps the in-memory connection registry consistent. Scale only after adding a shared broker.
