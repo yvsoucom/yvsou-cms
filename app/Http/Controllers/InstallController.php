@@ -503,7 +503,7 @@ class InstallController extends Controller
     {
         abort_unless(
             Schema::hasTable('users')
-                && \\App\\Models\\User::query()->where('role', 'admin')->exists(),
+                && \App\Models\User::query()->where('role', 'admin')->exists(),
             403,
             'An administrator account must exist before installation can be completed.'
         );
