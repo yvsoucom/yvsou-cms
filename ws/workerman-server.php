@@ -26,7 +26,8 @@ if (!config('websocket.ws_enabled', false)) {
 $wsConfig = config('websocket.workerman', []);
 $host = (string) config('websocket.host', '127.0.0.1');
 $port = (int) config('websocket.port', 8080);
-$workerCount = max(1, min(32, (int) config('websocket.worker_count', 4)));
+// One worker keeps the in-memory connection registry consistent. Scale only after adding a shared broker.
+$workerCount = 1;
 $heartbeatInterval = max(5, min(120, (int) ($wsConfig['heartbeat_interval'] ?? 30)));
 
 $worker = new Worker("websocket://{$host}:{$port}");
@@ -34,6 +35,7 @@ $worker->count = $workerCount;
 
 $connections = [];
 $authenticated = [];
+$messageWindows = [];
 $authenticator = app(WsTokenAuthenticator::class);
 
 $worker->onConnect = static function (TcpConnection $connection) use (&$connections): void {
@@ -55,12 +57,23 @@ $worker->onWebSocketConnect = static function (TcpConnection $connection, string
     $authenticated[$connection->id] = $identity;
 };
 
-$worker->onMessage = static function (TcpConnection $connection, string $data) use (&$connections, &$authenticated): void {
+$worker->onMessage = static function (TcpConnection $connection, string $data) use (&$connections, &$authenticated, &$messageWindows): void {
     $sender = $authenticated[$connection->id] ?? null;
     if ($sender === null || !in_array('messages.write', $sender['scopes'], true)) {
         $connection->close();
         return;
     }
+
+    $now = time();
+    $window = $messageWindows[$connection->id] ?? ['started_at' => $now, 'count' => 0];
+    if ($now - $window['started_at'] >= 60) {
+        $window = ['started_at' => $now, 'count' => 0];
+    }
+    if ($window['count'] >= 30) {
+        return;
+    }
+    $window['count']++;
+    $messageWindows[$connection->id] = $window;
 
     $message = json_decode($data, true);
     if (!is_array($message) || ($message['act'] ?? null) !== 'direct') {
@@ -94,8 +107,8 @@ $worker->onMessage = static function (TcpConnection $connection, string $data) u
     }
 };
 
-$worker->onClose = static function (TcpConnection $connection) use (&$connections, &$authenticated): void {
-    unset($connections[$connection->id], $authenticated[$connection->id]);
+$worker->onClose = static function (TcpConnection $connection) use (&$connections, &$authenticated, &$messageWindows): void {
+    unset($connections[$connection->id], $authenticated[$connection->id], $messageWindows[$connection->id]);
 };
 
 Timer::add($heartbeatInterval, static function () use (&$connections, &$authenticated): void {
