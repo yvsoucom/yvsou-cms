@@ -491,7 +491,8 @@ class AutoUpdaterService
             if (File::exists($tempRoot)) {
                 File::deleteDirectory($tempRoot);
             }
-            File::makeDirectory($tempRoot, 0755, true);\n            $this->extractZipSafely((string) $zipPath, $tempRoot);
+            File::makeDirectory($tempRoot, 0755, true);
+            $this->extractZipSafely((string) $zipPath, $tempRoot);
             $directories = File::directories($tempRoot);
             if (count($directories) === 1 && File::files($tempRoot) === []) {
                 $sourceRoot = $directories[0];
