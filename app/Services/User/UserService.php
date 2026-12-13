@@ -36,6 +36,7 @@ class UserService
     {
         return User::create([
             'name' => $data['name'] ?? '',
+            'alias_name' => $data['alias_name'] ?? null,
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
         ]);
@@ -45,6 +46,10 @@ class UserService
     {
         if (isset($data['password'])) {
             $data['password'] = Hash::make($data['password']);
+        }
+
+        if (isset($data['email']) && $data['email'] !== $user->email) {
+            $data['email_verified_at'] = null;
         }
 
         $user->fill($data);
