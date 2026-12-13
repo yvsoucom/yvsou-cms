@@ -226,10 +226,19 @@ class PluginController extends Controller
             $this->replaceMigrationPrefix($pluginName);
 
             if (File::isDirectory($destination . '/database/migrations')) {
-                Artisan::call('migrate', [
+                $migrationExitCode = Artisan::call('migrate', [
                     '--path' => "plugins/{$pluginName}/database/migrations",
                     '--force' => true,
                 ]);
+
+                if ($migrationExitCode !== 0) {
+                    Log::error('Plugin migrations failed.', [
+                        'plugin' => $pluginName,
+                        'output' => Artisan::output(),
+                    ]);
+
+                    throw new \\RuntimeException('Plugin database migrations failed.');
+                }
             }
 
             Artisan::call('config:clear');
