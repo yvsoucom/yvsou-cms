@@ -20,6 +20,17 @@ class DemoTaskRestApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_demo_api_returns_service_unavailable_before_installation_creates_its_table(): void
+    {
+        Schema::shouldReceive('hasTable')
+            ->once()
+            ->with('demo_tasks')
+            ->andReturn(false);
+
+        $this->postJson('/api/v1/demo/tasks', ['title' => 'Before installation'])
+            ->assertStatus(503);
+    }
+
     public function test_demo_task_list_is_readable_without_a_token(): void
     {
         DemoTask::query()->create(['title' => 'Public example']);
