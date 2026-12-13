@@ -27,8 +27,8 @@ final class WebSocketSupervisor
         $base = base_path('ws');
         $confPath = storage_path("ws-{$driver}.conf");
         $template = $driver === 'swoole'
-            ? "[program:yvsou-ws]\ncommand=" . PHP_BINARY . " {$base}/swoole-server.php --daemon\ndirectory=" . base_path() . "\nautostart=true\nautorestart=true\nuser=www-data\nredirect_stderr=true\nstdout_logfile=" . storage_path('logs/websocket.log') . "\n"
-            : "[program:yvsou-ws]\ncommand=" . PHP_BINARY . " {$base}/workerman-server.php start -d\ndirectory=" . base_path() . "\nautostart=true\nautorestart=true\nuser=www-data\nredirect_stderr=true\nstdout_logfile=" . storage_path('logs/websocket.log') . "\n";
+            ? "[program:yvsou-ws]\ncommand=" . PHP_BINARY . " {$base}/swoole-server.php\ndirectory=" . base_path() . "\nautostart=true\nautorestart=true\nuser=www-data\nredirect_stderr=true\nstdout_logfile=" . storage_path('logs/websocket.log') . "\n"
+            : "[program:yvsou-ws]\ncommand=" . PHP_BINARY . " {$base}/workerman-server.php start\ndirectory=" . base_path() . "\nautostart=true\nautorestart=true\nuser=www-data\nredirect_stderr=true\nstdout_logfile=" . storage_path('logs/websocket.log') . "\n";
 
         File::ensureDirectoryExists(dirname($confPath));
         File::put($confPath, $template);
