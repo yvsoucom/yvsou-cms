@@ -81,7 +81,9 @@ Do not delete or recreate the production database during an update. Do not run `
 
 ### About one-click updates
 
-The current alpha includes an administrator-facing updater, but its backup and failure-recovery behavior must be strengthened and tested before it is relied on for production one-click updates. Until that work is complete, use the manual procedure above. Do not run the updater on a production site without a verified database and file backup.
+The administrator-facing updater now verifies release checksums, takes a database and application-file backup, enables maintenance mode, applies migrations, and attempts rollback if deployment fails. It is still an alpha feature and must be tested on a staging copy before production use.
+
+The administrator updater verifies the release SHA-256 checksum and creates a retained backup before deployment. SQLite backups use the configured file database. MySQL automatic rollback requires the server's `mysqldump` and `mysql` command-line clients; PostgreSQL requires `pg_dump` and `pg_restore`. If the required backup utility is unavailable or the backup cannot be verified, the updater refuses to modify application files. Backups are stored under `storage/app/update-backups/`; protect this directory because backups contain configuration and database data.
 
 ## 7. Check release integrity
 
