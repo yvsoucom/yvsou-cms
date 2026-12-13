@@ -297,27 +297,40 @@ class InstallController extends Controller
 
 
 
-    public function generateAppKey()
+    public function generateAppKey(): bool
     {
         try {
-            // Clear cached config to ensure .env changes are picked up
-            Artisan::call('config:clear');
-            Artisan::call('cache:clear');
+            $envPath = base_path('.env');
+            if (!File::exists($envPath)) {
+                return false;
+            }
 
-            // Generate the key
-            Artisan::call('key:generate', [
-                '--show' => false, // false to write to .env
-            ]);
+            $contents = File::get($envPath);
+            if (preg_match('/^\\s*APP_KEY\\s*=\\s*["\\']?([^"\\'\\r\\n#]+)["\\']?\\s*$/m', $contents, $matches) === 1
+                && trim($matches[1]) !== '') {
+                return true;
+            }
 
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Application key generated successfully.'
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Failed to generate APP_KEY: ' . $e->getMessage()
-            ]);
+            $key = 'base64:' . base64_encode(random_bytes(32));
+            if (preg_match('/^\\s*APP_KEY\\s*=.*$/m', $contents) === 1) {
+                $contents = preg_replace('/^\\s*APP_KEY\\s*=.*$/m', 'APP_KEY=' . $key, $contents, 1);
+            } else {
+                $contents = rtrim($contents) . PHP_EOL . 'APP_KEY=' . $key . PHP_EOL;
+            }
+
+            if (File::put($envPath, $contents, true) === false) {
+                return false;
+            }
+
+            putenv('APP_KEY=' . $key);
+            $_ENV['APP_KEY'] = $key;
+            $_SERVER['APP_KEY'] = $key;
+            Config::set('app.key', $key);
+
+            return true;
+        } catch (\\Throwable $e) {
+            Log::error('Failed to generate first-install APP_KEY: ' . $e->getMessage());
+            return false;
         }
     }
 
@@ -439,10 +452,17 @@ class InstallController extends Controller
 
         $this->updateEnvDatabaseEngine($validated['db_connection'], $envData);
         logger("After  updateEnvDatabaseEngine", [""]);
-        $this->generateAppKey();
-        logger("after generateAppKey", [""]);
-        $this->reloadDatabaseFromEnv();
-        logger("after reloadDatabaseFromEnv", [""]);
+        if (!$this->generateAppKey()) {
+            return back()->withErrors([
+                'configuration' => 'Unable to create or preserve the application encryption key. Check .env permissions.',
+            ])->withInput();
+        }
+
+        if (!$this->reloadDatabaseFromEnv()) {
+            return back()->withErrors([
+                'configuration' => 'Unable to connect to or prepare the selected database. Check the database settings and application log.',
+            ])->withInput();
+        }
 
         $this->ClearCache();
         logger("after ClearCache", [""]);
@@ -473,34 +493,46 @@ class InstallController extends Controller
     }
     public function runMigrate()
     {
-        logger("🔹 Starting database migration...");
+        logger("Starting database migration...");
 
         try {
             set_time_limit(0);
             ini_set('memory_limit', '512M');
 
-            $exitCode = \Artisan::call('migrate', [
+            $exitCode = Artisan::call('migrate', [
                 '--path' => 'database/migrations',
                 '--force' => true,
                 '--step' => true,
             ]);
 
-            $output = \Artisan::output();
-            logger("✅ Migration finished with exit code {$exitCode}:\n" . $output);
+            $output = Artisan::output();
+            logger("Migration command exited with code {$exitCode}:\\n" . $output);
+
+            if ($exitCode !== 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Database migration failed. Review the application log for details.',
+                    'output' => $output,
+                ], 500);
+            }
+
             Artisan::call('config:clear');
             Artisan::call('cache:clear');
-            // THIS IS IMPORTANT
+
             return response()->json([
                 'success' => true,
-                'redirect' => route('install.step3') // must be a valid route
+                'redirect' => route('install.step3'),
             ]);
+        } catch (\\Throwable $e) {
+            logger()->error("Database migration failed: " . $e->getMessage() . "\\n" . $e->getTraceAsString());
 
-        } catch (\Exception $e) {
-            logger("❌ Database migration failed: " . $e->getMessage() . "\n" . $e->getTraceAsString());
-            return response()->json(['success' => false, 'message' => $e->getMessage()]);
-
+            return response()->json([
+                'success' => false,
+                'message' => 'Database migration failed. ' . $e->getMessage(),
+            ], 500);
         }
     }
+
     public function ClearCache(): bool
     {
         try {
