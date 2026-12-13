@@ -48,24 +48,11 @@ function parseClass($code)
         return null;
     }
 
-    $className = null;
-    $namespace = null;
-    $methods = [];
+    $visitor = new class extends NodeVisitorAbstract {
 
-    $traverser = new NodeTraverser();
-
-    $traverser->addVisitor(new class($className, $namespace, $methods) extends NodeVisitorAbstract {
-
-        public $className;
-        public $namespace;
-        public $methods;
-
-        public function __construct(&$className, &$namespace, &$methods)
-        {
-            $this->className = &$className;
-            $this->namespace = &$namespace;
-            $this->methods = &$methods;
-        }
+        public $className = null;
+        public $namespace = null;
+        public $methods = [];
 
         public function enterNode(Node $node)
         {
@@ -77,24 +64,24 @@ function parseClass($code)
                 $this->className = $node->name->toString();
             }
 
-           if ($node instanceof ClassMethod) {
-
+            if ($node instanceof ClassMethod) {
                 $methodName = $node->name->toString();
 
                 if ($node->isPublic() && $methodName !== '__construct') {
                     $this->methods[] = $methodName;
                 }
-
             }
         }
-    });
+    };
 
+    $traverser = new NodeTraverser();
+    $traverser->addVisitor($visitor);
     $traverser->traverse($ast);
 
     return [
-        'class' => $className,
-        'namespace' => $namespace,
-        'methods' => $methods
+        'class' => $visitor->className,
+        'namespace' => $visitor->namespace,
+        'methods' => $visitor->methods,
     ];
 }
 
