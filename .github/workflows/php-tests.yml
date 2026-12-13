@@ -2,9 +2,9 @@ name: Application test suite
 
 on:
   push:
-    branches: [dev-4]
+    branches: [main, dev-4]
   pull_request:
-    branches: [dev-4]
+    branches: [main, dev-4]
   workflow_dispatch:
 
 permissions:
