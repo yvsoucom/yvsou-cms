@@ -116,7 +116,7 @@ class AutoUpdaterService
             return null;
         }
 
-        $fileName = 'update-' . $latestTag . '.zip';
+        $fileName = 'update-' . $latestTag . '-' . bin2hex(random_bytes(6)) . '.zip';
         $tempPath = storage_path("app/{$fileName}");
         File::ensureDirectoryExists(dirname($tempPath));
 
