@@ -51,9 +51,9 @@ if (!file_exists($envPath) && file_exists($installEnvPath)) {
 
 // Generate APP_KEY before Laravel's cookie/session middleware, but never rotate a configured key.
 if (!file_exists($installedFlag) && is_file($envPath)) {
-    if (!is_readable($envPath) || !is_writable($envPath)) {
+    if (!is_readable($envPath)) {
         http_response_code(500);
-        exit('The .env file is not writable. Check file permissions before installation.');
+        exit('The .env file is not readable. Check file permissions before installation.');
     }
 
     $envContents = file_get_contents($envPath);
@@ -61,6 +61,11 @@ if (!file_exists($installedFlag) && is_file($envPath)) {
         && trim($keyMatch[1], " \t\n\r\0\x0B\"'") !== '';
 
     if (!$hasAppKey) {
+        if (!is_writable($envPath)) {
+            http_response_code(500);
+            exit('The .env file is not writable and APP_KEY is missing. Check file permissions before installation.');
+        }
+
         $appKey = 'base64:' . base64_encode(random_bytes(32));
         if (preg_match('/^APP_KEY\s*=.*$/m', $envContents) === 1) {
             $envContents = preg_replace('/^APP_KEY\s*=.*$/m', 'APP_KEY=' . $appKey, $envContents, 1);
