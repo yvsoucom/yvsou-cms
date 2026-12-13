@@ -83,7 +83,11 @@ class AutoUpdaterService
         }
 
         $latestTag = $release['tag_name'] ?? null;
-        if (!is_string($latestTag) || $latestTag === '' || !version_compare($this->app_version, $latestTag, '<')) {
+        if (
+            !is_string($latestTag)
+            || preg_match('/\\Av[0-9A-Za-z][0-9A-Za-z._-]{0,63}\\z/D', $latestTag) !== 1
+            || !version_compare($this->app_version, $latestTag, '<')
+        ) {
             return null;
         }
 
@@ -182,6 +186,10 @@ class AutoUpdaterService
 
             $srcPath = $src . '/' . $item;
             $dstPath = $dst . '/' . $item;
+
+            if (is_link($srcPath)) {
+                continue;
+            }
 
             foreach ($exclude as $skip) {
                 if ($item === $skip)
