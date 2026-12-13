@@ -385,6 +385,8 @@ class AutoUpdaterService
                 '--clean',
                 '--if-exists',
                 '--no-owner',
+                '--exit-on-error',
+                '--single-transaction',
                 '--host=' . ($config['host'] ?? '127.0.0.1'),
                 '--port=' . ($config['port'] ?? 5432),
                 '--username=' . ($config['username'] ?? ''),
@@ -649,7 +651,7 @@ class AutoUpdaterService
         );
 
         foreach ($iterator as $file) {
-            $relativePath = str_replace($source . DIRECTORY_SEPARATOR, '', $file->getPathname());
+            $relativePath = str_replace(DIRECTORY_SEPARATOR, '/', str_replace($source . DIRECTORY_SEPARATOR, '', $file->getPathname()));
 
             foreach ($exclude as $skip) {
                 if ($relativePath === $skip || str_starts_with($relativePath, $skip . DIRECTORY_SEPARATOR)) {
