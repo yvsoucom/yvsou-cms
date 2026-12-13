@@ -238,7 +238,7 @@ class PluginController extends Controller
                         'output' => Artisan::output(),
                     ]);
 
-                    throw new \\RuntimeException('Plugin database migrations failed.');
+                    throw new \RuntimeException('Plugin database migrations failed.');
                 }
             }
 
