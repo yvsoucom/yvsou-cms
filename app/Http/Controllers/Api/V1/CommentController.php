@@ -50,10 +50,12 @@ class CommentController extends Controller
                 ->orderByDesc('comment_date')
                 ->paginate(20);
             $access = app(ApiPostAccessService::class);
-            $comments->setCollection($comments->getCollection()->filter(function (DomainComment $comment) use ($access): bool {
+            $items = $comments->getCollection();
+            $visibleItems = $items->filter(function (DomainComment $comment) use ($access): bool {
                 $post = DomainPost::query()->find($comment->postid);
                 return $post !== null && $access->canRead($post);
-            })->values());
+            })->values()->all();
+            $items->splice(0, $items->count(), $visibleItems);
             return ApiResponse::success($comments, 'Comments fetched');
         } catch (Throwable $e) {
             report($e);
