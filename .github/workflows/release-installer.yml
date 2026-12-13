@@ -26,9 +26,8 @@ jobs:
         npm --version
         php -m
 
-    # Keep the lock metadata synchronized without upgrading package versions.
-    - name: Refresh Composer lock metadata
-      run: composer update --lock --no-install --no-interaction --no-scripts
+    - name: Validate Composer lockfile
+      run: composer validate --no-check-publish
 
     # ✅ Install dependencies
     - name: Install Composer dependencies
