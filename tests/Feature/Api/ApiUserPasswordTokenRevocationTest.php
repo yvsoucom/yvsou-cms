@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\ApiTokenService;
 use App\Services\User\UserService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -41,6 +42,6 @@ final class ApiUserPasswordTokenRevocationTest extends TestCase
             'is_revoked' => true,
         ]);
 
-        self::assertSame(2, $user->apiTokens()->where('is_revoked', true)->count());
+        self::assertSame(2, DB::table('api_tokens')->where('user_id', $user->id)->where('is_revoked', true)->count());
     }
 }
