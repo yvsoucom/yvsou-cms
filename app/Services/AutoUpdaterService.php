@@ -433,7 +433,7 @@ class AutoUpdaterService
 
     public function updateFromZip($zipPath, $destination): bool
     {
-        $exclude = ['.env', 'storage', 'bootstrap/cache', 'plugins', 'themes'];
+        $exclude = ['.env', 'storage', 'bootstrap/cache', 'themes'];
         $tempRoot = storage_path('app/tmp_update');
         $backupDir = storage_path('app/update-backups/' . date('Ymd_His') . '-' . bin2hex(random_bytes(4)));
         $maintenanceEnabled = false;
@@ -468,7 +468,7 @@ class AutoUpdaterService
 
             // Database backup must succeed before application files are touched.
             $databaseBackup = $this->backupDatabase($backupDir);
-            $this->copyTree(base_path(), $backupDir, ['storage', 'vendor', 'node_modules']);
+            $this->copyTree(base_path(), $backupDir, ['storage', 'node_modules']);
             File::ensureDirectoryExists($backupDir . DIRECTORY_SEPARATOR . 'database');
             File::put($backupDir . DIRECTORY_SEPARATOR . 'backup-manifest.json', json_encode([
                 'created_at' => now()->toIso8601String(),
@@ -483,8 +483,8 @@ class AutoUpdaterService
             }
             $maintenanceEnabled = true;
 
-            $this->copyFiles($sourceRoot, $destination, $exclude);
             $filesChanged = true;
+            $this->copyFiles($sourceRoot, $destination, $exclude);
 
             if (!$this->runPostUpdate()) {
                 throw new RuntimeException('Post-update migrations or cache clearing failed.');
@@ -622,6 +622,16 @@ class AutoUpdaterService
                 if ($relativePath === $skip || str_starts_with($relativePath, $skip . DIRECTORY_SEPARATOR)) {
                     continue 2;
                 }
+            }
+
+            // DefaultTheme ships with the CMS core; all separately installed plugins remain untouched.
+            if (
+                ($relativePath === 'plugins' || str_starts_with($relativePath, 'plugins' . DIRECTORY_SEPARATOR))
+                && $relativePath !== 'plugins'
+                && $relativePath !== 'plugins/DefaultTheme'
+                && !str_starts_with($relativePath, 'plugins/DefaultTheme' . DIRECTORY_SEPARATOR)
+            ) {
+                continue;
             }
 
             // Preserve site-specific configuration, but keep the core release version current.
