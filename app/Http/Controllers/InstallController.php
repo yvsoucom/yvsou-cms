@@ -337,9 +337,29 @@ class InstallController extends Controller
     {
 
         $validated = $request->validate([
-            'app_name' => ['required', 'string', 'max:100', 'not_regex:/[\\r\\n]/'],
+            'app_name' => [
+                'required',
+                'string',
+                'max:100',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (!is_string($value) || preg_match('/[\r\n\0]/', $value) === 1) {
+                        $fail('The application name must not contain line breaks or null bytes.');
+                    }
+                },
+            ],
             'app_url' => ['required', 'url', 'max:255'],
-            'db_database' => ['required', 'string', 'max:64', 'regex:/\\A[A-Za-z0-9_.-]{1,64}\\z/D', 'not_in:.,..'],
+            'db_database' => [
+                'required',
+                'string',
+                'max:64',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (!is_string($value)
+                        || preg_match('/\A[A-Za-z0-9_.-]{1,64}\z/D', $value) !== 1
+                        || in_array($value, ['.', '..'], true)) {
+                        $fail('The database name contains unsupported characters.');
+                    }
+                },
+            ],
             'db_connection' => ['required', 'in:mysql,pgsql,sqlite'],
             'db_host' => ['nullable', 'string', 'max:255', 'regex:/\\A[A-Za-z0-9_.:-]{1,255}\\z/D'],
             'db_port' => ['nullable', 'integer', 'between:1,65535'],
