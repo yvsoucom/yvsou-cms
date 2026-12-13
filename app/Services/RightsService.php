@@ -293,12 +293,33 @@ class RightsService
 
     function getUploadOwnerId(string $filename): ?int
     {
-        $path = parse_url($filename, PHP_URL_PATH);  // e.g. "/storage/uploads/example.jpg"
-        $filenameWithoutExtension = pathinfo($path, PATHINFO_FILENAME); // "example"
+        $path = parse_url($filename, PHP_URL_PATH);
+        if (!is_string($path) || $path === '') {
+            return null;
+        }
 
-        $record = DomainUploadAttach::where('md5filename', $filenameWithoutExtension)->first();
+        $relativePath = ltrim(str_replace('\\\\', '/', $path), '/');
+        if (str_starts_with($relativePath, 'protected/')) {
+            $relativePath = substr($relativePath, strlen('protected/'));
+        }
 
-        return $record?->userid; // Returns user ID or null if not found
+        if (
+            $relativePath === ''
+            || str_contains($relativePath, "\\0")
+            || in_array('..', explode('/', $relativePath), true)
+            || in_array('.', explode('/', $relativePath), true)
+        ) {
+            return null;
+        }
+
+        // Authorize the exact stored attachment path, not just its basename/hash.
+        // This prevents another private file with the same filename from borrowing
+        // the registered attachment's ownership and access rights.
+        $record = DomainUploadAttach::query()
+            ->where('realfilename', $relativePath)
+            ->first();
+
+        return $record?->userid;
     }
 
     public function attachfileAccess(string $filename, string $groupid, string $pid): bool
