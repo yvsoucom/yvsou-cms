@@ -19,11 +19,15 @@ use Tests\TestCase;
 
 class ApiRequestAuditMiddlewareTest extends TestCase
 {
+    private bool $createdAuditTable = false;
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        Schema::create('api_request_logs', function (Blueprint $table): void {
+        if (!Schema::hasTable('api_request_logs')) {
+            $this->createdAuditTable = true;
+            Schema::create('api_request_logs', function (Blueprint $table): void {
             $table->bigIncrements('id');
             $table->uuid('request_id')->unique();
             $table->unsignedBigInteger('user_id')->nullable();
@@ -34,12 +38,15 @@ class ApiRequestAuditMiddlewareTest extends TestCase
             $table->string('user_agent', 255)->nullable();
             $table->unsignedInteger('duration_ms')->default(0);
             $table->timestamp('created_at')->nullable();
-        });
+            });
+        }
     }
 
     protected function tearDown(): void
     {
-        Schema::dropIfExists('api_request_logs');
+        if ($this->createdAuditTable) {
+            Schema::dropIfExists('api_request_logs');
+        }
         parent::tearDown();
     }
 
