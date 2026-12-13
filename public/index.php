@@ -84,8 +84,19 @@ if (!file_exists($installedFlag) && is_file($envPath)) {
         putenv('APP_KEY=' . $appKey);
         $_ENV['APP_KEY'] = $appKey;
         $_SERVER['APP_KEY'] = $appKey;
-        @unlink($basePath . '/bootstrap/cache/config.php');
+    } else {
+        // Dotenv's immutable loader does not replace an empty process-level APP_KEY.
+        $envKey = trim($keyMatch[1], " \\t\\n\\r\\0\\x0B\\\"'");
+        $runtimeKey = getenv('APP_KEY') ?: ($_ENV['APP_KEY'] ?? $_SERVER['APP_KEY'] ?? '');
+        if (!is_string($runtimeKey) || trim($runtimeKey) === '') {
+            putenv('APP_KEY=' . $envKey);
+            $_ENV['APP_KEY'] = $envKey;
+            $_SERVER['APP_KEY'] = $envKey;
+        }
     }
+
+    // A stale config cache must not mask the preserved or newly generated key.
+    @unlink($basePath . '/bootstrap/cache/config.php');
 }
 
 if (!file_exists($installedFlag) && !$inInstaller) {
