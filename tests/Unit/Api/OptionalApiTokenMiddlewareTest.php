@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Api;
 
-use App\Http\Controllers\Api\V1\Support\ApiTokenService;
+use App\Services\ApiTokenService;
 use App\Http\Middleware\OptionalApiTokenMiddleware;
 use App\Models\User;
 use Illuminate\Http\Request;

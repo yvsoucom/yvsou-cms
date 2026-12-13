@@ -227,15 +227,32 @@ class InstallController extends Controller
     public function generateAppKey(): bool
     {
         try {
+            $runtimeAppKey = getenv('APP_KEY');
+            if ($runtimeAppKey === false || trim((string) $runtimeAppKey) === '') {
+                $runtimeAppKey = $_ENV['APP_KEY'] ?? $_SERVER['APP_KEY'] ?? '';
+            }
+
+            if (is_string($runtimeAppKey) && trim($runtimeAppKey) !== '') {
+                Config::set('app.key', $runtimeAppKey);
+                return true;
+            }
+
             $envPath = base_path('.env');
             if (!File::exists($envPath)) {
                 return false;
             }
 
             $contents = File::get($envPath);
-            if (preg_match('/^APP_KEY\s*=\s*([^#\r\n]*?)(?:\s+#.*)?$/m', $contents, $matches) === 1
-                && trim($matches[1], " \t\n\r\0\x0B\"'") !== '') {
-                return true;
+            if (preg_match('/^APP_KEY\s*=\s*([^#\r\n]*?)(?:\s+#.*)?$/m', $contents, $matches) === 1) {
+                $existingKey = trim($matches[1], " \t\n\r\0\x0B\"'");
+                if ($existingKey !== '') {
+                    putenv('APP_KEY=' . $existingKey);
+                    $_ENV['APP_KEY'] = $existingKey;
+                    $_SERVER['APP_KEY'] = $existingKey;
+                    Config::set('app.key', $existingKey);
+
+                    return true;
+                }
             }
 
             $key = 'base64:' . base64_encode(random_bytes(32));
@@ -301,10 +318,10 @@ class InstallController extends Controller
                 },
             ],
             'db_connection' => ['required', 'in:mysql,pgsql,sqlite'],
-            'db_host' => ['nullable', 'string', 'max:255', 'regex:/\\A[A-Za-z0-9_.:-]{1,255}\\z/D'],
+            'db_host' => ['nullable', 'string', 'max:255', 'regex:/\A[A-Za-z0-9_.:-]{1,255}\z/D'],
             'db_port' => ['nullable', 'integer', 'between:1,65535'],
-            'db_username' => ['nullable', 'string', 'max:255', 'not_regex:/[\\r\n]/'],
-            'db_password' => ['nullable', 'string', 'max:4096', 'not_regex:/[\\r\n]/'],
+            'db_username' => ['nullable', 'string', 'max:255', 'not_regex:/[\r\n]/'],
+            'db_password' => ['nullable', 'string', 'max:4096', 'not_regex:/[\r\n]/'],
             'default_lang' => ['nullable', 'in:en,zh,ja,fr'],
             'lang_set' => ['nullable', 'array', 'min:1'],
             'lang_set.*' => ['string', 'in:en,zh,ja,fr'],

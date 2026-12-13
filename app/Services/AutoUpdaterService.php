@@ -248,7 +248,7 @@ class AutoUpdaterService
         $connection = DB::connection($connectionName);
         $driver = $connection->getDriverName();
         $config = $connection->getConfig();
-        $databaseBackup = $backupDirectory . DIRECTORY_SEPARATOR . 'database';
+        $databaseBackup = $backupDirectory . DIRECTORY_SEPARATOR . 'database-backup';
         File::ensureDirectoryExists($databaseBackup);
 
         if ($driver === 'sqlite') {
@@ -426,9 +426,9 @@ class AutoUpdaterService
         }
 
         File::ensureDirectoryExists($destination);
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($source, RecursiveDirectoryIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::SELF_FIRST
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($source, \RecursiveDirectoryIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST
         );
 
         foreach ($iterator as $item) {
@@ -457,7 +457,7 @@ class AutoUpdaterService
 
     private function restoreApplicationFiles(string $backupDirectory): void
     {
-        $this->copyTree($backupDirectory, base_path(), ['database', 'backup-manifest.json']);
+        $this->copyTree($backupDirectory, base_path(), ['database-backup', 'backup-manifest.json']);
     }
 
     public function updateFromZip($zipPath, $destination): bool
@@ -468,6 +468,7 @@ class AutoUpdaterService
         $maintenanceEnabled = false;
         $databaseBackup = null;
         $filesChanged = false;
+        $rollbackSucceeded = false;
         $lockHandle = null;
 
         try {
@@ -561,6 +562,7 @@ class AutoUpdaterService
                     Artisan::call('cache:clear');
                     Artisan::call('route:clear');
                     Artisan::call('view:clear');
+                    $rollbackSucceeded = true;
                     Log::warning('[Updater] Rollback completed from backup: ' . $backupDir);
                 } catch (Throwable $rollbackException) {
                     Log::critical('[Updater] Automatic rollback failed; manual recovery is required.', [
@@ -579,7 +581,9 @@ class AutoUpdaterService
             if (is_file($zipPath)) {
                 @unlink($zipPath);
             }
-            if ($maintenanceEnabled) {
+            // Keep the site in maintenance mode if rollback failed; exposing a
+            // partially restored application could cause further data damage.
+            if ($maintenanceEnabled && $rollbackSucceeded) {
                 try {
                     Artisan::call('up');
                 } catch (Throwable $exception) {
@@ -738,10 +742,10 @@ class AutoUpdaterService
 
             // DefaultTheme ships with the CMS core; separately installed extensions remain untouched.
             if (
-                ($relativePath === 'plugins' || str_starts_with($relativePath, 'plugins' . DIRECTORY_SEPARATOR))
+                ($relativePath === 'plugins' || str_starts_with($relativePath, 'plugins/'))
                 && $relativePath !== 'plugins'
                 && $relativePath !== 'plugins/DefaultTheme'
-                && !str_starts_with($relativePath, 'plugins/DefaultTheme' . DIRECTORY_SEPARATOR)
+                && !str_starts_with($relativePath, 'plugins/DefaultTheme/')
             ) {
                 continue;
             }
@@ -759,7 +763,13 @@ class AutoUpdaterService
 
             if (str_starts_with($relativePath, 'config/')) {
                 if ($relativePath === 'config/version.php') {
-                    // The application version is owned by the core release.
+                    // The application version is owned by the core release, unlike
+                    // site-specific configuration, so always install the release copy.
+                    File::ensureDirectoryExists(dirname($target));
+                    if (!copy($file->getPathname(), $target)) {
+                        throw new RuntimeException('Could not update the application version file.');
+                    }
+                    continue;
                 } elseif ($file->isDir()) {
                     if (!is_dir($target)) {
                         File::makeDirectory($target, 0755, true);

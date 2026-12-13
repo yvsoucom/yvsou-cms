@@ -32,7 +32,7 @@ namespace App\Providers;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Auth;
 use App\Auth\Guards\ApiTokenGuard;
-use App\Http\Controllers\Api\V1\Support\ApiTokenService;
+use App\Services\ApiTokenService;
 
 
 class AuthServiceProvider extends ServiceProvider
