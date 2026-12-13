@@ -27,7 +27,10 @@ use Illuminate\Support\Facades\Route;
 Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(function (): void {
     // Public OpenAPI document consumed by the static Swagger UI explorer.
     Route::get('/openapi.yaml', function () {
-        return response()->file(base_path('docs/api/openapi.yaml'), [
+        $document = base_path('docs/api/openapi.yaml');
+        abort_unless(is_file($document) && is_readable($document), 404);
+
+        return response(file_get_contents($document), 200, [
             'Content-Type' => 'application/vnd.oai.openapi; charset=UTF-8',
             'Cache-Control' => 'public, max-age=300',
         ]);
