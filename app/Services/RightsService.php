@@ -273,21 +273,22 @@ class RightsService
 
     }
 
-    public function fileAccess(string $groupid, string $pid): string
+    public function fileAccess(string $groupid, string $pid)
     {
-        $accesspermition = $this->checkFileAccess($groupid, $pid);
-        //    logger("accesspermition ", [$accesspermition]);
-
-        if ($accesspermition === false) {
-            if (!auth()->check()) {
-                return redirect()->guest(route('login', ['redirect' => request()->fullUrl()]));
-            } else {
-                $joinUrl = route('group.joingroup'  , ['groupid' => $groupid, 'redirect' => request()->fullUrl()]);
-                return response("Access denied. <a href=\"$joinUrl\">Join group</a>", 403);
-            }
+        if ($this->checkFileAccess($groupid, $pid)) {
+            return true;
         }
 
-        return true;
+        if (!auth()->check()) {
+            return redirect()->guest(route('login', ['redirect' => request()->fullUrl()]));
+        }
+
+        $joinUrl = route('group.joingroup', [
+            'groupid' => $groupid,
+            'redirect' => request()->fullUrl(),
+        ]);
+
+        return response("Access denied. <a href=\"{$joinUrl}\">Join group</a>", 403);
     }
 
 
@@ -336,28 +337,8 @@ class RightsService
             return true;
         }
 
-        $domain = DomainManager::query()->where('domainid', $groupid)->first();
-        if ($domain !== null && (bool) $domain->bHide) {
-            if ($user === null) {
-                return false;
-            }
-
-            $isMember = DomainName::query()
-                ->where('domainid', $groupid)
-                ->where('userid', (int) $user->id)
-                ->where('checked', 0)
-                ->exists();
-            $isGranted = $user->isGrantUser($groupid) || $user->withingrantgroup($groupid);
-            $isOwner = (int) $domain->userid === (int) $user->id;
-            $isAdmin = ConstantService::$adminHasAllRights && $user->isAdmin();
-
-            if (!$isMember && !$isGranted && !$isOwner && !$isAdmin) {
-                return false;
-            }
-        }
-
-        if ($user !== null && ConstantService::$adminHasAllRights && $user->isAdmin()) {
-            return true;
+        if (!$this->canAccessDomainVisibility($groupid, $pid)) {
+            return false;
         }
 
         return $this->checkFileAccess($groupid, $pid);
@@ -365,6 +346,11 @@ class RightsService
 
     public function checkFileAccess(string $groupid, string $pid): bool
     {
+        // Numeric rights cannot override private-domain membership or trash state.
+        if (!$this->canAccessDomainVisibility($groupid, $pid)) {
+            return false;
+        }
+
         // Only admins OR authors OR users with all 3 permissions can view
         $user = auth()->user();
 
@@ -397,6 +383,42 @@ class RightsService
         return true;
     }
 
+
+    private function canAccessDomainVisibility(string $groupid, string $pid): bool
+    {
+        $user = auth()->user();
+
+        // Preserve the established author/admin override semantics.
+        if ($user !== null && $user->isAuthorOfPost($pid)) {
+            return true;
+        }
+        if ($user !== null && ConstantService::$adminHasAllRights && $user->isAdmin()) {
+            return true;
+        }
+
+        $domain = DomainManager::query()->where('domainid', $groupid)->first();
+        if ($domain === null || (bool) $domain->bTrash) {
+            return false;
+        }
+
+        if (!(bool) $domain->bHide) {
+            return true;
+        }
+
+        if ($user === null) {
+            return false;
+        }
+
+        $isMember = DomainName::query()
+            ->where('domainid', $groupid)
+            ->where('userid', (int) $user->id)
+            ->where('checked', 0)
+            ->exists();
+        $isGranted = $user->isGrantUser($groupid) || $user->withingrantgroup($groupid);
+        $isOwner = (int) $domain->userid === (int) $user->id;
+
+        return $isMember || $isGranted || $isOwner;
+    }
 
     function unreadcheck(string $groupid): bool
     {
