@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   php-tests:
@@ -23,26 +23,14 @@ jobs:
       QUEUE_CONNECTION: sync
     steps:
       - uses: actions/checkout@v4
-      - name: Verify preinstalled PHP, Composer, Node.js, and npm
-        run: php --version && composer --version && node --version && npm --version
+      - name: Verify preinstalled PHP and Composer
+        run: php --version && composer --version
       - name: Refresh Composer lock metadata
         run: composer update --lock --no-install --no-interaction --no-scripts
-      - name: Refresh npm lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Commit synchronized dependency lockfiles
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev-4'
-        run: |
-          if git diff --quiet -- composer.lock package-lock.json; then
-            echo "Dependency lockfiles are already synchronized."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add composer.lock package-lock.json
-          git commit -m "chore: synchronize dependency lockfiles"
-          git push origin HEAD:dev-4
       - name: Validate Composer configuration
         run: composer validate --no-check-publish
+      - name: Verify preinstalled PHP, Composer, Node.js, and npm
+        run: php --version && composer --version && node --version && npm --version
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare test environment
@@ -76,7 +64,7 @@ jobs:
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare Laravel test environment
         run: |
-          printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://127.0.0.1:8000\nDB_CONNECTION=sqlite\nDB_DATABASE=:memory:\nCACHE_STORE=array\nSESSION_DRIVER=array\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\n' > .env
+          printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://127.0.0.1:8000\nDB_CONNECTION=sqlite\nDB_DATABASE=storage/testing.sqlite\nCACHE_STORE=array\nSESSION_DRIVER=array\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\n' > .env
           php artisan key:generate --force
           mkdir -p storage
           touch storage/testing.sqlite
