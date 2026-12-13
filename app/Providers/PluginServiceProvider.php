@@ -21,6 +21,11 @@ class PluginServiceProvider extends ServiceProvider
 
         foreach (glob($pluginPath . '/*/src/*ServiceProvider.php') ?: [] as $providerPath) {
             try {
+                $pluginRoot = dirname(dirname($providerPath));
+                if (!is_file($pluginRoot . '/enabled.flag')) {
+                    continue;
+                }
+
                 $providerClass = $this->getProviderClassFromFile($providerPath);
                 if ($providerClass === null) {
                     logger()->warning("Skipping plugin provider without a discoverable class: [{$providerPath}]");
