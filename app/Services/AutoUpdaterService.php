@@ -741,7 +741,7 @@ class AutoUpdaterService
                 ($relativePath === 'plugins' || str_starts_with($relativePath, 'plugins/'))
                 && $relativePath !== 'plugins'
                 && $relativePath !== 'plugins/DefaultTheme'
-                && !str_starts_with($relativePath, 'plugins/DefaultTheme' . DIRECTORY_SEPARATOR)
+                && !str_starts_with($relativePath, 'plugins/DefaultTheme/')
             ) {
                 continue;
             }
