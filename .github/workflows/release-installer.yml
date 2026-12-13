@@ -29,14 +29,17 @@ jobs:
         sudo apt-get install -y php8.3 php8.3-cli php8.3-bcmath php8.3-curl php8.3-gd php8.3-intl php8.3-mbstring php8.3-xml php8.3-mysql php8.3-sqlite3 php8.3-zip unzip curl git
         curl -sS https://getcomposer.org/installer | php
         sudo mv composer.phar /usr/local/bin/composer
-        sudo apt-get install -y npm
-        sudo npm install -g npm@latest
 
     # ✅ Install dependencies
     - name: Install Composer dependencies
       run: |
         set -eux
         composer install --no-dev --optimize-autoloader
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
 
     # ✅ Build frontend
     - name: Install & build frontend
