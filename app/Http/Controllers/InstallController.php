@@ -339,7 +339,7 @@ class InstallController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:12', 'max:255'],
         ]);
 
@@ -576,16 +576,27 @@ class InstallController extends Controller
     {
         abort_unless(
             Schema::hasTable('users')
-                && \App\Models\User::query()->where('role', 'admin')->exists(),
+                && \\App\\Models\\User::query()->where('role', 'admin')->exists(),
             403,
             'An administrator account must exist before installation can be completed.'
         );
 
-        File::put(storage_path('installed.lock'), now());
+        $migrationExitCode = Artisan::call('migrate', ['--force' => true]);
+        if ($migrationExitCode !== 0) {
+            Log::error('Installation completion blocked because migrations failed.', [
+                'output' => Artisan::output(),
+            ]);
+            abort(500, 'Database migrations must complete before installation can be finalized.');
+        }
+
+        abort_unless(
+            File::put(storage_path('installed.lock'), now()) !== false,
+            500,
+            'Unable to write the installation marker. Check storage permissions.'
+        );
 
         return view('install.done');
     }
-
 
 
 }
