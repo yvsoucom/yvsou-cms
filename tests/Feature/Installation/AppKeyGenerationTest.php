@@ -118,4 +118,62 @@ final class AppKeyGenerationTest extends TestCase
         }
     }
 
+
+    public function test_installer_generates_and_persists_a_key_when_none_exists(): void
+    {
+        $originalBasePath = base_path();
+        $temporaryBasePath = sys_get_temp_dir() . '/yvsou-generated-key-' . bin2hex(random_bytes(8));
+        mkdir($temporaryBasePath, 0755, true);
+        file_put_contents($temporaryBasePath . '/.env', "APP_KEY=\n");
+
+        $previousGetenv = getenv('APP_KEY');
+        $hadEnv = array_key_exists('APP_KEY', $_ENV);
+        $previousEnv = $_ENV['APP_KEY'] ?? null;
+        $hadServer = array_key_exists('APP_KEY', $_SERVER);
+        $previousServer = $_SERVER['APP_KEY'] ?? null;
+        $previousConfig = config('app.key');
+
+        try {
+            app()->setBasePath($temporaryBasePath);
+            putenv('APP_KEY');
+            unset($_ENV['APP_KEY'], $_SERVER['APP_KEY']);
+
+            self::assertTrue(app(InstallController::class)->generateAppKey());
+
+            $contents = file_get_contents($temporaryBasePath . '/.env');
+            self::assertIsString($contents);
+            self::assertMatchesRegularExpression('/^APP_KEY=base64:[A-Za-z0-9+\/=]+$/m', $contents);
+
+            preg_match('/^APP_KEY=(base64:[A-Za-z0-9+\/=]+)$/m', $contents, $matches);
+            self::assertArrayHasKey(1, $matches);
+            self::assertSame($matches[1], config('app.key'));
+            self::assertSame($matches[1], getenv('APP_KEY'));
+        } finally {
+            app()->setBasePath($originalBasePath);
+
+            if ($previousGetenv === false) {
+                putenv('APP_KEY');
+            } else {
+                putenv('APP_KEY=' . $previousGetenv);
+            }
+
+            if ($hadEnv) {
+                $_ENV['APP_KEY'] = $previousEnv;
+            } else {
+                unset($_ENV['APP_KEY']);
+            }
+
+            if ($hadServer) {
+                $_SERVER['APP_KEY'] = $previousServer;
+            } else {
+                unset($_SERVER['APP_KEY']);
+            }
+
+            config(['app.key' => $previousConfig]);
+
+            @unlink($temporaryBasePath . '/.env');
+            @rmdir($temporaryBasePath);
+        }
+    }
+
 }
