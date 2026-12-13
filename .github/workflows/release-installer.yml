@@ -59,11 +59,8 @@ jobs:
         cp composer.sh build_common/ || true
         cp vite.config.js tailwind.config.js postcss.config.js build_common/ || true
         
-        if [ -d plugins ]; then    
-          cp -r plugins build_common/
-        else
-          mkdir -p build_common/plugins
-        fi
+        # Plugins and themes are optional extensions installed separately by users.
+        # Keep the CMS core release independent of Git submodules.
 
         mkdir -p build_common/storage/app/{private,public,protected-files}
         mkdir -p build_common/storage/framework/{cache,sessions,testing,views}
