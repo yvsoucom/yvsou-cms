@@ -21,7 +21,7 @@ use App\Http\Controllers\Api\V1\DemoTaskController;
 use App\Http\Controllers\Api\V1\PostController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Middleware\ApiTokenMiddleware;
-use App\Http\Middleware\ApiRequestAuditMiddleware;
+use App\Http\Middleware\ApiRequestAuditMiddleware;\nuse App\Http\Middleware\EnsureDemoTasksTable;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -52,8 +52,8 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
     Route::get('/domains/{id}', [DomainController::class, 'show'])->middleware('optional-api:domains.read');
 
     // Demo resource: public reads; writes require a scoped API token.
-    Route::get('/demo/tasks', [DemoTaskController::class, 'index'])->middleware('optional-api:demo.tasks.read');
-    Route::get('/demo/tasks/{id}', [DemoTaskController::class, 'show'])->whereNumber('id')->middleware('optional-api:demo.tasks.read');
+    Route::get('/demo/tasks', [DemoTaskController::class, 'index'])->middleware([EnsureDemoTasksTable::class, 'optional-api:demo.tasks.read']);
+    Route::get('/demo/tasks/{id}', [DemoTaskController::class, 'show'])->whereNumber('id')->middleware([EnsureDemoTasksTable::class, 'optional-api:demo.tasks.read']);
 
     // Public search is restricted to published content.
     Route::get('/search', [SearchController::class, 'index'])->middleware('optional-api:search.read');
@@ -68,10 +68,10 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::post('/auth/logout', [UserController::class, 'logout']);
 
         Route::middleware(['scope:demo.tasks.write'])->group(function (): void {
-            Route::post('/demo/tasks', [DemoTaskController::class, 'store']);
-            Route::put('/demo/tasks/{id}', [DemoTaskController::class, 'update'])->whereNumber('id');
-            Route::patch('/demo/tasks/{id}', [DemoTaskController::class, 'update'])->whereNumber('id');
-            Route::delete('/demo/tasks/{id}', [DemoTaskController::class, 'destroy'])->whereNumber('id');
+            Route::post('/demo/tasks', [DemoTaskController::class, 'store'])->middleware(EnsureDemoTasksTable::class);
+            Route::put('/demo/tasks/{id}', [DemoTaskController::class, 'update'])->whereNumber('id')->middleware(EnsureDemoTasksTable::class);
+            Route::patch('/demo/tasks/{id}', [DemoTaskController::class, 'update'])->whereNumber('id')->middleware(EnsureDemoTasksTable::class);
+            Route::delete('/demo/tasks/{id}', [DemoTaskController::class, 'destroy'])->whereNumber('id')->middleware(EnsureDemoTasksTable::class);
         });
 
         // Only primary token-management credentials may mint or revoke scoped tokens.
