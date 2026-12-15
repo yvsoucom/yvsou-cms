@@ -183,7 +183,9 @@
 
         {{-- Join/Leave Group: render the action that matches the persisted membership state. --}}
         @if(auth()->check())
-            @php($joinStatus = \App\Models\DomainName::getJoinStatus($groupid))
+            @php
+                $joinStatus = \App\Models\DomainName::getJoinStatus($groupid);
+            @endphp
             @if($joinStatus === -1)
                 <form method="POST" action="{{ route('group.joingroup', $groupid) }}" class="mt-2">
                     @csrf
