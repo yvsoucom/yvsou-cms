@@ -28,7 +28,6 @@ namespace App\Models;
 use App\Services\DomainService;
 use App\Services\LocaleService;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Concerns\HasCompositePrimaryKey;
 
 /**
  * Class DomainTree
@@ -44,6 +43,8 @@ class DomainTree extends Model
 {
  
     protected $table = 'domain_trees';
+    // The database uses (id, lang) as a composite primary key. This model is
+    // currently used for reads; writes must use the query builder with both keys.
     protected $primaryKey = ['id', 'lang'];
     public $incrementing = false;
     protected $fillable = [
