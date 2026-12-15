@@ -474,3 +474,30 @@ CI evidence:
 - [Database installer compatibility run 49558734726](https://github.com/yvsoucom/yvsou-cms/actions/runs/49558734726)
 - [Database concurrency integration run 49558735124](https://github.com/yvsoucom/yvsou-cms/actions/runs/49558735124)
 - [SPDX header compliance run 49558734878](https://github.com/yvsoucom/yvsou-cms/actions/runs/49558734878)
+
+## Domain/group browser workflow — 15 December 2026
+
+Added `tests/e2e/domain-group-management.spec.js` to exercise the domain owner's group-visibility controls in Chromium:
+
+- Sign in through the actual login page.
+- Open the seeded domain's management page.
+- Change the group from public to private using the visible form.
+- Verify the page returns with the private-state confirmation and exposes the public action.
+- Change it back to public and verify the corresponding state/action in the rendered page.
+
+This adds a real browser journey for a Laravel web controller and its group-manager middleware, complementing the existing feature authorization tests.
+
+### Verified CI at commit `c81c640343f9aa2f029f780994f23e950b9b0f89`
+
+- PHPUnit: **543 passed, 1,870 assertions**.
+- Playwright: **12 passed** across five browser spec files.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 installer/migration checks passed.
+- MySQL and PostgreSQL independent-process concurrency suites passed.
+- SPDX header compliance passed.
+
+CI evidence:
+- [Application test suite run 49559599281](https://github.com/yvsoucom/yvsou-cms/actions/runs/49559599281)
+- [Database installer compatibility run 49559599174](https://github.com/yvsoucom/yvsou-cms/actions/runs/49559599174)
+- [Database concurrency integration run 49559599085](https://github.com/yvsoucom/yvsou-cms/actions/runs/49559599085)
+- [SPDX header compliance run 49559599369](https://github.com/yvsoucom/yvsou-cms/actions/runs/49559599369)
