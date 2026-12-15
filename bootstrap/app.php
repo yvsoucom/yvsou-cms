@@ -14,6 +14,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\PreventReinstall;
 use App\Http\Middleware\EnsureGroupManager;
+use App\Http\Middleware\ThrottleApiFileUploads;
 
 
 
