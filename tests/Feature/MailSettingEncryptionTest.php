@@ -66,6 +66,45 @@ final class MailSettingEncryptionTest extends TestCase
     }
 
     #[Test]
+    public function empty_database_mail_settings_preserve_environment_sender_and_smtp_defaults(): void
+    {
+        config([
+            'mail.from.address' => 'fallback@example.test',
+            'mail.from.name' => 'Fallback Sender',
+            'mail.mailers.smtp.host' => 'fallback.smtp.example.test',
+            'mail.mailers.smtp.port' => 2525,
+        ]);
+
+        MailSetting::query()->delete();
+        app(AppServiceProvider::class)->boot();
+
+        self::assertSame('fallback@example.test', config('mail.from.address'));
+        self::assertSame('Fallback Sender', config('mail.from.name'));
+        self::assertSame('fallback.smtp.example.test', config('mail.mailers.smtp.host'));
+        self::assertSame(2525, config('mail.mailers.smtp.port'));
+    }
+
+    #[Test]
+    public function non_empty_database_mail_settings_override_defaults_without_erasing_other_defaults(): void
+    {
+        config([
+            'mail.from.address' => 'fallback@example.test',
+            'mail.from.name' => 'Fallback Sender',
+            'mail.mailers.smtp.host' => 'fallback.smtp.example.test',
+        ]);
+
+        MailSetting::updateSettings([
+            'from_address' => 'configured@example.test',
+            'host' => 'smtp.configured.example.test',
+        ]);
+        app(AppServiceProvider::class)->boot();
+
+        self::assertSame('configured@example.test', config('mail.from.address'));
+        self::assertSame('Fallback Sender', config('mail.from.name'));
+        self::assertSame('smtp.configured.example.test', config('mail.mailers.smtp.host'));
+    }
+
+    #[Test]
     public function administrator_settings_page_never_renders_the_saved_smtp_password(): void
     {
         MailSetting::updateSettings(['password' => 'sensitive-smtp-password']);
