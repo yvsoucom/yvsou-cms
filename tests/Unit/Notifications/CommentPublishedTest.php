@@ -37,7 +37,7 @@ final class CommentPublishedTest extends TestCase
         self::assertInstanceOf(MailMessage::class, $mail);
         self::assertSame('Comment by: Comment recipient', $mail->subject);
         self::assertSame('Hello, Comment recipient!', $mail->greeting);
-        self::assertContains('Your comment “A newly published comment” has been published.', $mail->introLines);
+        self::assertContains('Your comment “A newly published comment” was submitted and is awaiting moderation.', $mail->introLines);
         self::assertSame('View Comment', $mail->actionText);
         self::assertSame('https://example.test/comments/42', $mail->actionUrl);
     }
