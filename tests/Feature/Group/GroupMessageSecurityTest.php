@@ -113,7 +113,7 @@ final class GroupMessageSecurityTest extends TestCase
         $owner = User::factory()->create();
         $this->createGroup($owner);
 
-        for ($i = 0; $i < 10; $i++) {
+        for ($i = 0; $i < 5; $i++) {
             $this->actingAs($owner)->post(route('group.castmessagestore'), [
                 'groupid' => 'group-message-1',
                 'message' => 'Broadcast '.$i,
@@ -127,7 +127,7 @@ final class GroupMessageSecurityTest extends TestCase
             ])
             ->assertTooManyRequests();
 
-        $this->assertDatabaseCount('domain_msg_centers', 10);
+        $this->assertDatabaseCount('domain_msg_centers', 5);
     }
 
     private function createGroup(User $owner): void
