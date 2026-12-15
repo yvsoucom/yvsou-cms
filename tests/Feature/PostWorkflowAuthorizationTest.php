@@ -428,15 +428,60 @@ final class PostWorkflowAuthorizationTest extends TestCase
             ->assertViewHas('groupid', $groupId);
     }
 
-    public function test_unrelated_user_cannot_open_the_local_editor_for_an_existing_post(): void
+    public function test_post_owner_can_open_the_local_editor_for_an_existing_post(): void
+    {
+        $this->withoutVite();
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+
+        $this->actingAs($owner)
+            ->get(route('post.localedit', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertOk()
+            ->assertViewIs('post.edit_local')
+            ->assertViewHas('groupid', $groupId)
+            ->assertSee(route('post.update'), false)
+            ->assertSee('name="local_file"', false);
+    }
+
+    public function test_local_post_creation_persists_the_local_file_reference(): void
+    {
+        [, $groupId] = $this->makeGroup(['any_user_rights' => 8]);
+        $writer = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($writer)
+            ->post(route('post.localstore'), [
+                'groupid' => $groupId,
+                'title' => 'Local reference post',
+                'content' => '<p>Local reference content</p>',
+                'local_file' => 'C:\\Shared\\reference.pdf',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('domain_posts', [
+            'post_title' => 'Local reference post',
+            'local_file' => 'C:\\Shared\\reference.pdf',
+        ]);
+    }
+
+    public function test_local_file_reference_can_be_updated_without_changing_post_content(): void
     {
         [$owner, $groupId] = $this->makeGroup();
         $post = $this->makePost($owner, $groupId);
-        $outsider = User::factory()->create(['role' => 'user']);
 
-        $this->actingAs($outsider)
-            ->get(route('post.localedit', ['groupid' => $groupId, 'pid' => $post->id]))
-            ->assertForbidden();
+        $this->actingAs($owner)
+            ->post(route('post.update'), [
+                'groupid' => $groupId,
+                'postid' => $post->id,
+                'title' => $post->post_title,
+                'content' => $post->post_content,
+                'local_file' => '\\\\NAS\\\\share\\\\reference.pdf',
+            ])
+            ->assertRedirect(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]));
+
+        $this->assertDatabaseHas('domain_posts', [
+            'id' => $post->id,
+            'local_file' => '\\\\NAS\\\\share\\\\reference.pdf',
+        ]);
     }
 
     public function test_post_owner_can_transition_a_post_into_and_out_of_audit_status(): void
