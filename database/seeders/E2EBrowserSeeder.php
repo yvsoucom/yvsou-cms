@@ -77,5 +77,42 @@ final class E2EBrowserSeeder extends Seeder
                 'isTrash' => false,
             ],
         );
+
+        // A second owner-managed destination domain supports copy/move journeys.
+        DomainManager::query()->updateOrCreate(
+            ['domainid' => 'root.987654322', 'm_type' => 'c'],
+            [
+                'userid' => $owner->id,
+                'any_user_rights' => 8,
+                'cDate' => now(),
+                'bHide' => false,
+                'bTrash' => false,
+            ],
+        );
+
+        $movableContent = '<p>Seeded post for the browser move workflow.</p>';
+        $movablePost = DomainPost::query()->firstOrCreate(
+            ['post_title' => 'E2E movable post', 'post_author' => $owner->id],
+            [
+                'post_content' => $movableContent,
+                'post_date' => now(),
+                'post_status' => 0,
+                'ip' => '127.0.0.1',
+                'md5code' => md5($movableContent),
+                'rights' => '44444',
+                'comment_rights' => '66666',
+            ],
+        );
+
+        DomainPostId::query()->firstOrCreate(
+            ['postid' => $movablePost->id, 'groupid' => $groupId],
+            [
+                'lang' => 30,
+                'guserid' => $owner->id,
+                'gDate' => now(),
+                'isTrash' => false,
+            ],
+        );
+
     }
 }
