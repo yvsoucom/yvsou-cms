@@ -53,8 +53,8 @@ test('owner creates, edits, comments, restores, copies, and moves posts through 
   await expect(page.locator('body')).toContainText('A browser-submitted comment.');
 
   // A second pending comment can be rejected and must remain hidden publicly.
-  await page.getByRole('button', { name: /Reply/i }).click();
-  const rejectedForm = page.locator('.comment-reply-form');
+  await page.getByRole('button', { name: /Reply/i }).first().click();
+  const rejectedForm = page.locator('.comment-reply-form').first();
   await rejectedForm.locator('textarea[name="comment_content"]').fill('A browser-rejected comment.');
   await rejectedForm.getByRole('button', { name: /submit/i }).click();
   await expect(page.locator('body')).not.toContainText('A browser-rejected comment.');
