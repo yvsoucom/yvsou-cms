@@ -78,7 +78,7 @@ class UploadController extends Controller
             $url = url("protected/" . $path);
             //return response()->json(['success' => true, 'url' => Storage::url($path)]);
              return response()->json(['success' => true, 'url' => $url]);
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             // Preserve a pre-existing content-addressed file if a duplicate upload
             // fails its unique metadata constraint.
             if (is_string($path) && $path !== '' && !$pathExistedBeforeUpload) {
