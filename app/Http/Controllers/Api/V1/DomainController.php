@@ -162,9 +162,8 @@ class DomainController extends Controller
                 return ApiResponse::error('Forbidden', null, 403);
             }
 
-            $domain->bTrash = true;
-            $domain->save();
-            return ApiResponse::success(['id' => $id], 'Domain moved to trash');
+            (new DomainService())->trashDomain($id, (int) auth()->id());
+            return ApiResponse::success(['id' => $id], 'Domain and active descendants moved to trash');
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to delete domain', null, 500);
