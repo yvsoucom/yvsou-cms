@@ -229,6 +229,18 @@ class ApiTokenSecurityIntegrationTest extends TestCase
         ]);
         $this->assertSame([], $service->getScopes($secondaryToken));
         $this->assertNull($service->resolveUser($secondaryToken));
+
+        // Retried revocation requests remain successful and cannot restore access.
+        $this->withToken($primaryToken)
+            ->deleteJson('/api/v1/tokens/'.$secondaryTokenId)
+            ->assertOk()
+            ->assertJsonPath('data.id', $secondaryTokenId);
+
+        $this->assertDatabaseHas('api_tokens', [
+            'id' => $secondaryTokenId,
+            'is_revoked' => true,
+        ]);
+        $this->assertSame([], $service->getScopes($secondaryToken));
     }
 
     private function makeUser(): User
