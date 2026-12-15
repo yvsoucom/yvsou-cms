@@ -167,11 +167,10 @@ class DomainName extends Model
 
 		];
 
-		self::where('domainid', $groupid)
+		return self::where('domainid', $groupid)
 			->where('userid', $userid)
-			->update($update);
-
-		return true;
+			->where('checked', 2)
+			->update($update) > 0;
 	}
 
 
