@@ -1,0 +1,186 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Api;
+
+use App\Models\DomainComment;
+use App\Models\DomainManager;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Models\User;
+use App\Services\ApiTokenService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+final class ApiAuthorizationBoundaryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_domain_grant_api_uses_the_domain_identifier_and_checks_owner_authority(): void
+    {
+        $owner = $this->makeUser();
+        $outsider = $this->makeUser();
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'group-api-1',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+
+        $ownerToken = app(ApiTokenService::class)->issue(
+            $owner,
+            'user',
+            ['domains.permissions'],
+            'domain-owner'
+        );
+        $outsiderToken = app(ApiTokenService::class)->issue(
+            $outsider,
+            'user',
+            ['domains.permissions'],
+            'domain-outsider'
+        );
+
+        $this->withToken($ownerToken)
+            ->getJson('/api/v1/domains/group-api-1/grants')
+            ->assertOk()
+            ->assertJsonPath('message', 'Domain grants fetched');
+
+        $this->withToken($outsiderToken)
+            ->getJson('/api/v1/domains/group-api-1/grants')
+            ->assertForbidden();
+    }
+
+    public function test_api_comment_creation_rejects_a_parent_from_another_post(): void
+    {
+        [$owner, $commenter, $firstPost, $secondPost] = $this->createPublicPosts();
+        $parent = $this->createComment($owner, $secondPost);
+
+        $token = app(ApiTokenService::class)->issue(
+            $commenter,
+            'user',
+            ['comments.write'],
+            'comment-writer'
+        );
+
+        $this->withToken($token)
+            ->postJson('/api/v1/comments', [
+                'postid' => $firstPost->id,
+                'comment_content' => 'Cross-post reply',
+                'comment_parent' => $parent->id,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Parent comment must belong to the same post');
+
+        self::assertDatabaseCount('domain_comments', 1);
+    }
+
+    public function test_api_comment_update_rejects_reparenting_to_another_post(): void
+    {
+        [$owner, $commenter, $firstPost, $secondPost] = $this->createPublicPosts();
+        $comment = $this->createComment($commenter, $firstPost);
+        $otherParent = $this->createComment($owner, $secondPost);
+
+        $token = app(ApiTokenService::class)->issue(
+            $commenter,
+            'user',
+            ['comments.write'],
+            'comment-owner'
+        );
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/comments/'.$comment->id, [
+                'comment_parent' => $otherParent->id,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Parent comment must belong to the same post');
+
+        self::assertDatabaseHas('domain_comments', [
+            'id' => $comment->id,
+            'postid' => $firstPost->id,
+            'comment_parent' => 0,
+        ]);
+    }
+
+    private function createPublicPosts(): array
+    {
+        $owner = $this->makeUser();
+        $commenter = $this->makeUser();
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'public-api-comments',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'any_user_rights' => 4,
+            'cDate' => now(),
+        ]);
+
+        $firstPost = $this->createPost($owner, 'First post');
+        $secondPost = $this->createPost($owner, 'Second post');
+
+        foreach ([$firstPost, $secondPost] as $post) {
+            DomainPostId::query()->create([
+                'postid' => $post->id,
+                'groupid' => 'public-api-comments',
+                'lang' => 1,
+                'guserid' => $owner->id,
+                'gDate' => now(),
+                'isTrash' => false,
+            ]);
+        }
+
+        return [$owner, $commenter, $firstPost, $secondPost];
+    }
+
+    private function createPost(User $author, string $title): DomainPost
+    {
+        return DomainPost::query()->create([
+            'post_title' => $title,
+            'post_author' => $author->id,
+            'revised_author' => $author->id,
+            'post_content' => '<p>'.$title.'</p>',
+            'post_date' => now(),
+            'updated_at' => now(),
+            'post_status' => 0,
+            'ip' => '127.0.0.1',
+            'md5code' => md5($title),
+            'rights' => '44444',
+            'comment_rights' => '66666',
+        ]);
+    }
+
+    private function createComment(User $author, DomainPost $post): DomainComment
+    {
+        return DomainComment::query()->create([
+            'postid' => $post->id,
+            'comment_ip' => '127.0.0.1',
+            'comment_date' => now(),
+            'comment_content' => 'Existing comment',
+            'comment_parent' => 0,
+            'userid' => $author->id,
+            'post_version' => 0,
+            'comment_approved' => 1,
+        ]);
+    }
+
+    private function makeUser(): User
+    {
+        return User::query()->create([
+            'name' => 'api-auth-'.uniqid(),
+            'alias_name' => 'api-auth-alias-'.uniqid(),
+            'email' => 'api-auth-'.uniqid().'@example.test',
+            'password' => Hash::make('test-password'),
+            'role' => 'user',
+        ]);
+    }
+}
