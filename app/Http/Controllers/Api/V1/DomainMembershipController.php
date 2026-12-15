@@ -22,8 +22,8 @@ class DomainMembershipController extends Controller
 {
     public function status(Request $request, string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->first();
-        if (!$domain || (bool) $domain->bTrash) {
+        $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
+        if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
 
@@ -46,8 +46,8 @@ class DomainMembershipController extends Controller
 
     public function join(Request $request, string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->first();
-        if (!$domain || (bool) $domain->bTrash) {
+        $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
+        if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
 
@@ -90,8 +90,6 @@ class DomainMembershipController extends Controller
             return ApiResponse::error('Membership not found', null, 404);
         }
 
-        // A member must not be able to erase an owner-imposed block and rejoin.
-        // Only the domain owner or an administrator may clear blocked membership.
         if ((int) $membership->checked === 1) {
             return ApiResponse::error('Blocked membership can only be cleared by the domain owner or an administrator', null, 403);
         }
@@ -103,7 +101,7 @@ class DomainMembershipController extends Controller
 
     public function members(string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->first();
+        $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
@@ -127,7 +125,7 @@ class DomainMembershipController extends Controller
 
     public function requests(string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->first();
+        $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
@@ -151,7 +149,7 @@ class DomainMembershipController extends Controller
 
     public function approve(string $domainId, int $userId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->first();
+        $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
@@ -170,7 +168,7 @@ class DomainMembershipController extends Controller
 
     public function remove(string $domainId, int $userId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->first();
+        $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
