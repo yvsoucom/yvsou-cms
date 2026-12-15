@@ -276,16 +276,11 @@ class DomainViewController extends Controller
         }
 
         $domainService = new DomainService();
-        $childIds = $domainService->get_children_by_groupid($groupid);
-        foreach ($childIds as $childId) {
-            $childDomainId = $groupid . '.' . $childId;
-            abort_unless(
-                (bool) DomainManager::query()->where('domainid', $childDomainId)
-                    ->where('m_type', 'c')->value('bTrash'),
-                409,
-                'All child domains must be moved to trash before deleting this domain.'
-            );
-        }
+        abort_unless(
+            $domainService->allDescendantsAreTrashed($groupid),
+            409,
+            'All descendant domains must be moved to trash before deleting this domain.'
+        );
 
         // Deletion remains disabled until the selected domain's dictionary,
         // memberships, grants, and shared-post associations can be cleaned up
