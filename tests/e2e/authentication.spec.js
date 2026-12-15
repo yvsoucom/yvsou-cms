@@ -28,4 +28,15 @@ test.describe('guest authentication page', () => {
         await expect(page).toHaveURL(/forgot-password$/);
         await expect(page.locator('input[type="email"]')).toBeVisible();
     });
+
+    test('rejects invalid credentials and returns the guest to login', async ({ page }) => {
+        await page.goto('/login');
+        await page.locator('#email').fill('missing-user@example.test');
+        await page.locator('#password').fill('not-a-valid-password');
+        await page.locator('form[method="POST"]').getByRole('button').click();
+
+        await expect(page).toHaveURL(/login$/);
+        await expect(page.locator('body')).toContainText(/credentials/i);
+        await expect(page.locator('#email')).toHaveValue('missing-user@example.test');
+    });
 });
