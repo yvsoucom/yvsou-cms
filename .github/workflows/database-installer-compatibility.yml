@@ -1,0 +1,127 @@
+name: Database installer compatibility
+
+on:
+  pull_request:
+    branches: [main, dev-4]
+  push:
+    branches: [main, dev-4]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  database-install:
+    name: Complete web install (${{ matrix.connection }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - connection: mysql
+            image: mysql:8.4
+            port: 3306
+            username: root
+            password: yvsou-ci-mysql-password
+            health: mysqladmin ping --silent
+          - connection: pgsql
+            image: postgres:17
+            port: 5432
+            username: postgres
+            password: yvsou-ci-pg-password
+            health: pg_isready -U postgres -d yvsou_ci
+
+    services:
+      database:
+        image: ${{ matrix.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: ${{ matrix.password }}
+          MYSQL_DATABASE: yvsou_ci
+          POSTGRES_PASSWORD: ${{ matrix.password }}
+          POSTGRES_DB: yvsou_ci
+        ports:
+          - ${{ matrix.port }}:${{ matrix.port }}
+        options: >-
+          --health-cmd "${{ matrix.health }}"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      APP_ENV: testing
+      APP_DEBUG: false
+      APP_URL: http://127.0.0.1:8000
+      DB_CONNECTION: ${{ matrix.connection }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: ${{ matrix.port }}
+      DB_DATABASE: yvsou_ci
+      DB_USERNAME: ${{ matrix.username }}
+      DB_PASSWORD: ${{ matrix.password }}
+      CI_INSTALLER_DB_CONNECTION: ${{ matrix.connection }}
+      CI_INSTALLER_DB_HOST: 127.0.0.1
+      CI_INSTALLER_DB_PASSWORD: ${{ matrix.password }}
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      BCRYPT_ROUNDS: 4
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP with both database drivers
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, pdo_pgsql, curl, fileinfo, openssl
+          coverage: none
+          tools: composer:v2
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare the disposable installer environment
+        run: |
+          cp env.example .env
+          php artisan key:generate --force
+          mkdir -p storage/framework/sessions storage/framework/views storage/framework/cache/data storage/logs
+
+      - name: Wait for the database service
+        run: |
+          for attempt in $(seq 1 60); do
+            if php -r '
+              $driver = getenv("DB_CONNECTION");
+              $host = getenv("DB_HOST");
+              $port = getenv("DB_PORT");
+              $db = getenv("DB_DATABASE");
+              $user = getenv("DB_USERNAME");
+              $password = getenv("DB_PASSWORD");
+              try {
+                if ($driver === "mysql") {
+                  new PDO("mysql:host=$host;port=$port;dbname=$db", $user, $password);
+                } else {
+                  new PDO("pgsql:host=$host;port=$port;dbname=$db", $user, $password);
+                }
+                exit(0);
+              } catch (Throwable $e) {
+                exit(1);
+              }
+            '; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Database service did not become ready."
+          exit 1
+
+      - name: Exercise the complete web installer against ${{ matrix.connection }}
+        run: php artisan test --filter=InstallerWizardTest
+
+      - name: Verify database-specific schema, keys, indexes, and ID constraints
+        run: php scripts/verify-db-compatibility.php
+
+      - name: Check migration and verifier PHP syntax
+        run: |
+          php -l database/migrations/2026_12_15_000002_standardize_user_id_columns_to_unsigned_bigint.php
+          php -l scripts/verify-db-compatibility.php
