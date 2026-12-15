@@ -308,19 +308,20 @@ class DomainService
 
 
 
-    public function updateDomainTree($title, $description, $id, $lang)
+    public function updateDomainTree(string $title, ?string $description, int $id, int $lang): bool
     {
-        $update = [
-            'domain_dict_name' => $title,
-            'description' => $description,
-        ];
-
         DB::table('domain_trees')
             ->where('id', $id)
             ->where('lang', $lang)
-            ->update($update);
+            ->update([
+                'domain_dict_name' => $title,
+                'description' => $description,
+            ]);
 
-        return true;
+        return DB::table('domain_trees')
+            ->where('id', $id)
+            ->where('lang', $lang)
+            ->exists();
     }
 
 
