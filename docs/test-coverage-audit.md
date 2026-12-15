@@ -112,3 +112,41 @@ Workflow evidence:
 - [Database installer compatibility run 49527056495](https://github.com/yvsoucom/yvsou-cms/actions/runs/49527056495)
 - [Database concurrency integration run 49527056297](https://github.com/yvsoucom/yvsou-cms/actions/runs/49527056297)
 - [SPDX compliance run 49527056252](https://github.com/yvsoucom/yvsou-cms/actions/runs/49527056252)
+
+## Web message-center controller and browser coverage — 15 December 2026
+
+### Findings and remediation
+
+Added `tests/Feature/MessageCenterControllerTest.php` with five HTTP-level behavior tests covering:
+
+- Guest access is limited to unhandled global broadcasts in the current language; guests do not receive direct or group messages.
+- Authenticated users receive only their own direct messages and group messages for active (`checked = 0`) domain memberships.
+- Pending and absent group memberships do not expose group messages.
+- Read-time state is read before the request advances the current user's timestamp for the active language.
+- Message-body HTML is escaped in the rendered page.
+
+The controller's direct inbox query previously filtered by recipient ID but did not require `cast_type = 0`. A group-cast row containing a recipient ID could consequently appear in the direct inbox without the corresponding active group membership. The query now explicitly restricts direct inbox records to direct-message type, with a regression test for this malformed/misrouted row.
+
+The Blade view already escaped message bodies, but rendered timestamps with raw Blade output. Both mobile and desktop timestamp renderings now use escaped interpolation, keeping the read-time highlight as a normal conditional span.
+
+Added `tests/e2e/message-center.spec.js`. Playwright opens the message-center route in Chromium and verifies the rendered table. This is a browser-rendering baseline; it does not yet simulate seeded message delivery or an authenticated user's complete message lifecycle.
+
+### Verified CI
+
+At commit `f31cbd9bc1dee3d2ff5b1330d32ce7bced9a73fe` on `dev-4`:
+
+- **505 PHPUnit tests passed, 1,677 assertions.**
+- Playwright browser tests: **7 passed**.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 installer compatibility passed.
+- MySQL 8.4 and PostgreSQL 17 independent-process concurrency integration passed.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49532726728](https://github.com/yvsoucom/yvsou-cms/actions/runs/49532726728)
+- [Database installer compatibility run 49532726693](https://github.com/yvsoucom/yvsou-cms/actions/runs/49532726693)
+- [Database concurrency integration run 49532726633](https://github.com/yvsoucom/yvsou-cms/actions/runs/49532726633)
+- [SPDX compliance run 49532726575](https://github.com/yvsoucom/yvsou-cms/actions/runs/49532726575)
+
+Remaining message-center work: seed realistic messages for browser tests; exercise authenticated navigation, responsive/mobile presentation, and message freshness after refresh; audit the administrator broadcast-message controller and group-message creation workflows.
+
