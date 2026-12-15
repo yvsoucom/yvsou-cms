@@ -32,10 +32,10 @@
       {{ __('post.Edit Post (Local File Reference)') }}
     </h1>
 
-    <form method="POST" action="{{ route('post.update.local', $post->id) }}" class="space-y-5">
+    <form method="POST" action="{{ route('post.update') }}" class="space-y-5">
       @csrf
-      @method('PUT')
-      <input type="hidden" name="groupid" value="{{ $post->groupid }}">
+      <input type="hidden" name="groupid" value="{{ $groupid }}">
+      <input type="hidden" name="postid" value="{{ $post->id }}">
 
       <!-- Title Input -->
       <div>
@@ -46,7 +46,7 @@
           class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-400 shadow-sm
                  focus:ring-blue-500 focus:border-blue-500 sm:text-sm
                  bg-white dark:bg-gray-100 text-gray-900 dark:text-gray-800 placeholder-gray-400"
-          value="{{ old('title', $post->title) }}" required>
+          value="{{ old('title', $post->post_title) }}" required>
       </div>
 
       <!-- Content Editor -->
@@ -58,7 +58,7 @@
           class="mt-1 block w-full h-48 rounded-md border-gray-300 dark:border-gray-400 shadow-sm
                  focus:ring-blue-500 focus:border-blue-500 sm:text-sm
                  bg-white dark:bg-gray-100 text-gray-900 dark:text-gray-800 placeholder-gray-400"
-          required>{{ old('content', $post->content) }}</textarea>
+          required>{{ old('content', $post_content) }}</textarea>
       </div>
 
       <!-- Local File Reference -->
@@ -66,30 +66,10 @@
         <label for="local_file" class="block text-sm font-medium text-gray-700 dark:text-gray-700">
           {{ __('post.localfile') }}
         </label>
-        <div class="flex gap-2 mt-1">
-          <input type="text" id="local_file" name="local_file"
-            placeholder="e.g. C:\Shared\doc.pdf or \\NAS\share\doc.pdf"
-            value="{{ old('local_file', $post->local_file) }}"
-            class="flex-1 block text-sm text-gray-700 dark:text-gray-700 border border-gray-300 rounded-md p-2
-                   bg-white dark:bg-gray-100 focus:ring-blue-500 focus:border-blue-500">
-          <button type="button" onclick="openLibraryModal()"
-                  class="px-3 py-1 bg-gray-200 dark:bg-gray-300 rounded hover:bg-gray-300 dark:hover:bg-gray-400 transition-colors">
-            {{ __('post.selectfromlib') }}
-          </button>
-        </div>
-      </div>
-
-      <!-- File Library Modal -->
-      <div id="fileLibraryModal"
-           class="hidden fixed top-[10%] left-[10%] w-4/5 h-4/5 overflow-auto bg-white dark:bg-gray-200 border border-gray-300 dark:border-gray-400 p-4 z-[10000] rounded-lg shadow-xl">
-        <button type="button" onclick="closeLibraryModal()"
-                class="float-right px-3 py-1 bg-gray-200 dark:bg-gray-300 rounded hover:bg-gray-300 dark:hover:bg-gray-400 transition-colors">
-          {{ __('post.close') }}
-        </button>
-        <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-800 mt-2">
-          {{ __('post.selectfilefromlib') }}
-        </h3>
-        <div id="fileLibraryList" class="mt-4"></div>
+        <input type="text" id="local_file" name="local_file"
+          placeholder="{{ __('post.localfile') }}"
+          value="{{ old('local_file', $post->local_file) }}"
+          class="mt-1 w-full block text-sm text-gray-700 dark:text-gray-700 border border-gray-300 rounded-md p-2 bg-white dark:bg-gray-100">
       </div>
 
       <!-- Submit Button -->
@@ -121,31 +101,6 @@
 <script>
   window.trumbowygSvgPath = "{{ asset('build/icons/vendor/trumbowyg/icons.svg') }}";
   window.shouldLoadEditor = true;
-
-  function openLibraryModal() {
-    document.getElementById('fileLibraryModal').classList.remove('hidden');
-    loadFileLibrary();
-  }
-
-  function closeLibraryModal() {
-    document.getElementById('fileLibraryModal').classList.add('hidden');
-  }
-
-  function loadFileLibrary() {
-    const list = document.getElementById('fileLibraryList');
-    list.innerHTML = '';
-    const files = ['\\NAS\\share\\doc1.pdf', '\\NAS\\share\\doc2.pdf']; // TODO: dynamic via AJAX
-    files.forEach(file => {
-      const div = document.createElement('div');
-      div.className = 'p-2 border-b border-gray-300 dark:border-gray-400 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-300';
-      div.textContent = file;
-      div.onclick = () => {
-        document.getElementById('local_file').value = file;
-        closeLibraryModal();
-      };
-      list.appendChild(div);
-    });
-  }
 </script>
 @vite('resources/js/editor.js')
 @endpush
