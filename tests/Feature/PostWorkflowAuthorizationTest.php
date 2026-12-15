@@ -45,7 +45,6 @@ final class PostWorkflowAuthorizationTest extends TestCase
         $this->actingAs($reader)
             ->post(route('post.store'), [
                 'groupid' => $groupId,
-                'groupid' => $groupId,
                 'title' => 'Unauthorized',
                 'content' => '<p>Not allowed</p>',
             ])->assertForbidden();
@@ -63,7 +62,10 @@ final class PostWorkflowAuthorizationTest extends TestCase
         $writer = User::factory()->create(['role' => 'user']);
 
         $this->actingAs($writer)
-            ->post(route('post.store'), [
+            ->get(route('post.create', ['groupid' => $groupId]))
+            ->assertOk();
+
+        $this->post(route('post.store'), [
                 'groupid' => $groupId,
                 'title' => '<script>alert(1)</script>Safe title',
                 'content' => '<p>Safe content</p><script>alert(1)</script>',
