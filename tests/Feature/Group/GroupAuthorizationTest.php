@@ -304,4 +304,42 @@ final class GroupAuthorizationTest extends TestCase
         }
     }
 
+    public function test_non_manager_cannot_open_group_management_pages_or_submit_group_actions(): void
+    {
+        $owner = User::factory()->create();
+        $outsider = User::factory()->create();
+        $this->createDomain($owner, '10');
+
+        $this->actingAs($outsider)
+            ->get(route('group.approvegroup', ['groupid' => '10']))
+            ->assertForbidden();
+
+        $this->get(route('group.groupmessage', ['groupid' => '10']))
+            ->assertForbidden();
+
+        $this->get(route('group.sendMessage2Users', ['groupid' => '10']))
+            ->assertForbidden();
+
+        $this->get(route('group.editmessage', [
+            'groupid' => '10',
+            'selected_users' => [$owner->id],
+        ]))->assertForbidden();
+
+        $this->post(route('group.storeapprove'), [
+            'groupid' => '10',
+            'selected_users' => [$owner->id],
+        ])->assertForbidden();
+
+        $this->post(route('group.castmessagestore'), [
+            'groupid' => '10',
+            'message' => 'Unauthorized broadcast',
+        ])->assertForbidden();
+
+        $this->post(route('group.messagestore'), [
+            'groupid' => '10',
+            'message' => 'Unauthorized direct message',
+            'userids' => [$owner->id],
+        ])->assertForbidden();
+    }
+
 }
