@@ -138,3 +138,19 @@ Workflow evidence:
 - [SPDX compliance run 49504708609](https://github.com/yvsoucom/yvsou-cms/actions/runs/49504708609)
 
 No change was made to `main`.
+
+### Additional messaging authorization and validation coverage
+
+A follow-up review found that the message deletion controller intentionally permits an administrator with `messages.write` to delete any direct message, while the OpenAPI summary described sender-only deletion. The API contract now documents the administrator moderation override, and tests explicitly distinguish non-administrator sender-only deletion from administrator moderation.
+
+Additional tests cover:
+- Administrator deletion of another user's direct message.
+- Rejection of self-directed messages.
+- Rejection of nonexistent recipients.
+- Rejection of message bodies exceeding 60,000 characters.
+
+The OpenAPI contract test now asserts the self-delivery validation response. The final code commit `efdaea29058630e0a69daae028866bc117f228c1` passed **477 PHPUnit tests (1,555 assertions)**, 3 Playwright tests, MySQL 8.4 and PostgreSQL 17 installer workflows, and SPDX compliance.
+
+- [Application test suite run 49505219687](https://github.com/yvsoucom/yvsou-cms/actions/runs/49505219687)
+- [Database installer compatibility run 49505220091](https://github.com/yvsoucom/yvsou-cms/actions/runs/49505220091)
+- [SPDX compliance run 49505219573](https://github.com/yvsoucom/yvsou-cms/actions/runs/49505219573)
