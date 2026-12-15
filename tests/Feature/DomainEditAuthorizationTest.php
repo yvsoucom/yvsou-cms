@@ -306,7 +306,11 @@ final class DomainEditAuthorizationTest extends TestCase
         config(['app.pro' => true]);
         $this->actingAs($owner)
             ->delete(route('domainview.destroy', ['groupid' => $domain->domainid]))
-            ->assertStatus(501);
+            ->assertRedirect(route('home'));
+
+        $this->assertDatabaseMissing('domain_managers', [
+            'domainid' => $domain->domainid,
+        ]);
 
         $active = DomainManager::query()->create([
             'userid' => $owner->id,
