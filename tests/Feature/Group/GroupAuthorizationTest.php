@@ -228,4 +228,80 @@ final class GroupAuthorizationTest extends TestCase
         ]);
     }
 
+    public function test_group_approval_rejects_a_non_array_selection(): void
+    {
+        $owner = User::factory()->create();
+        $this->createDomain($owner, 'approval-group');
+
+        $this->actingAs($owner)
+            ->post(route('group.storeapprove'), [
+                'groupid' => 'approval-group',
+                'selected_users' => 'not-an-array',
+            ])
+            ->assertSessionHasErrors('selected_users');
+    }
+
+    public function test_group_approval_rejects_duplicate_and_unknown_user_ids(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $this->createDomain($owner, 'approval-group');
+        DomainName::query()->create([
+            'domainid' => 'approval-group',
+            'userid' => $member->id,
+            'checked' => 2,
+            'name4group' => 'Pending',
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('group.storeapprove'), [
+                'groupid' => 'approval-group',
+                'selected_users' => [$member->id, $member->id],
+            ])
+            ->assertSessionHasErrors('selected_users.1');
+
+        $this->post(route('group.storeapprove'), [
+            'groupid' => 'approval-group',
+            'selected_users' => [999999999],
+        ])->assertSessionHasErrors('selected_users.0');
+
+        self::assertDatabaseHas('domain_names', [
+            'domainid' => 'approval-group',
+            'userid' => $member->id,
+            'checked' => 2,
+        ]);
+    }
+
+    public function test_group_approval_accepts_a_batch_of_pending_members(): void
+    {
+        $owner = User::factory()->create();
+        $first = User::factory()->create();
+        $second = User::factory()->create();
+        $this->createDomain($owner, 'approval-group');
+
+        foreach ([$first, $second] as $member) {
+            DomainName::query()->create([
+                'domainid' => 'approval-group',
+                'userid' => $member->id,
+                'checked' => 2,
+                'name4group' => $member->name,
+            ]);
+        }
+
+        $this->actingAs($owner)
+            ->post(route('group.storeapprove'), [
+                'groupid' => 'approval-group',
+                'selected_users' => [$first->id, $second->id],
+            ])
+            ->assertRedirect(route('domainview.index', 'approval-group'));
+
+        foreach ([$first, $second] as $member) {
+            self::assertDatabaseHas('domain_names', [
+                'domainid' => 'approval-group',
+                'userid' => $member->id,
+                'checked' => 0,
+            ]);
+        }
+    }
+
 }
