@@ -410,6 +410,77 @@ final class PostWorkflowAuthorizationTest extends TestCase
         ]);
     }
 
+    public function test_local_post_creation_editor_uses_the_authorized_domain_write_gate(): void
+    {
+        [, $groupId] = $this->makeGroup(['any_user_rights' => 8]);
+        $writer = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($writer)
+            ->get(route('post.localcreate', ['groupid' => $groupId]))
+            ->assertOk()
+            ->assertViewIs('post.create_local')
+            ->assertViewHas('groupid', $groupId);
+    }
+
+    public function test_post_owner_can_open_the_local_editor_for_an_existing_post(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+
+        $this->actingAs($owner)
+            ->get(route('post.localedit', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertOk()
+            ->assertViewIs('post.edit_local')
+            ->assertViewHas('post', fn (DomainPost $viewPost): bool => $viewPost->is($post));
+    }
+
+    public function test_post_owner_can_transition_a_post_into_and_out_of_audit_status(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+
+        $this->actingAs($owner)
+            ->patch(route('post.auditcheck', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertRedirect(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]));
+        self::assertSame(1, (int) $post->fresh()->post_status);
+
+        $this->patch(route('post.audituncheck', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertRedirect(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]));
+        self::assertSame(0, (int) $post->fresh()->post_status);
+    }
+
+    public function test_authorized_commenter_can_reply_to_a_comment_on_the_same_post(): void
+    {
+        Notification::fake();
+        [$owner, $groupId] = $this->makeGroup(['any_user_rights' => 4]);
+        $post = $this->makePost($owner, $groupId);
+        $parent = DomainComment::query()->create([
+            'postid' => $post->id,
+            'comment_ip' => '127.0.0.1',
+            'comment_date' => now(),
+            'comment_content' => 'Parent comment',
+            'comment_parent' => 0,
+            'userid' => $owner->id,
+            'post_version' => 0,
+        ]);
+        $commenter = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($commenter)
+            ->post(route('post.commentstore'), [
+                'groupid' => $groupId,
+                'comment_postid' => $post->id,
+                'comment_parent' => $parent->id,
+                'comment_content' => 'A valid reply',
+            ])
+            ->assertRedirect(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]));
+
+        $this->assertDatabaseHas('domain_comments', [
+            'postid' => $post->id,
+            'comment_parent' => $parent->id,
+            'userid' => $commenter->id,
+            'comment_content' => 'A valid reply',
+        ]);
+    }
     private function makeGroup(array $attributes = []): array
     {
         $owner = User::factory()->create(['role' => 'user']);
