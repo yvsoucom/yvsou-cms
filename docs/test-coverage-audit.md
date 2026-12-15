@@ -339,3 +339,33 @@ CI evidence:
 - [SPDX compliance run 49546336878](https://github.com/yvsoucom/yvsou-cms/actions/runs/49546336878)
 
 Remaining gaps: the application does not yet expose a moderator-facing comment approval/rejection workflow; local-file metadata editing still needs browser coverage; and race-focused duplicate copy/move tests remain separate from the existing contention suite. Booking browser coverage is not claimed because there is no browser-facing booking page.
+
+## Local-file reference browser coverage — 15 December 2026
+
+Added `tests/e2e/local-file-reference-workflow.spec.js` to exercise the local-file reference editor through Chromium as an authenticated domain owner:
+
+- Create a local-reference post through the local-create form.
+- Confirm the saved Windows-style path is prefilled when reopening the local editor.
+- Change the value to a UNC/network-share path and verify it persists after reopening.
+- Clear the optional reference and verify the empty value persists.
+
+This is reference metadata only. It does not upload or expose a file from the user's workstation to the server.
+
+### Verified CI
+
+At commit `0ddabc2ff1c54c7f014044000bd0e443fc4b005f` on `dev-4`:
+
+- PHPUnit: **538 passed, 1,833 assertions**.
+- Playwright: **11 passed** across two workers, including the new local-file reference create/edit/clear browser journey.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Independent-process API contention tests passed on MySQL and PostgreSQL (parallel membership join, grant creation, and token revocation).
+- SPDX header compliance passed.
+
+CI evidence:
+- [Application test suite run 49551588426](https://github.com/yvsoucom/yvsou-cms/actions/runs/49551588426)
+- [Database installer compatibility run 49551588476](https://github.com/yvsoucom/yvsou-cms/actions/runs/49551588476)
+- [Database concurrency integration run 49551588409](https://github.com/yvsoucom/yvsou-cms/actions/runs/49551588409)
+- [SPDX header compliance run 49551588447](https://github.com/yvsoucom/yvsou-cms/actions/runs/49551588447)
+
+Remaining post workflow gaps: race-focused duplicate copy/move behavior and the moderator-facing comment approval/rejection capability. Booking still has no browser-facing page, so no browser booking journey is claimed.
