@@ -527,3 +527,29 @@ CI evidence:
 - [Database installer compatibility run 49560315429](https://github.com/yvsoucom/yvsou-cms/actions/runs/49560315429)
 - [Database concurrency integration run 49560315147](https://github.com/yvsoucom/yvsou-cms/actions/runs/49560315147)
 - [SPDX header compliance run 49560315186](https://github.com/yvsoucom/yvsou-cms/actions/runs/49560315186)
+
+
+## Authenticated administration browser coverage — 15 December 2026
+
+Added a deterministic administrator account to the isolated Playwright seeder and a real-browser test for the User Center route:
+
+- The administrator signs in through the visible login form, follows the dashboard's User Center link, and loads the protected User Center page.
+- A separately isolated regular-member browser context signs in and verifies that the administrator-only link is absent and direct navigation to the same route returns HTTP 403.
+- Existing regular-user navigation assertions now match route-generated absolute URLs using suffix selectors. The first test attempt used exact relative-href selectors and failed to locate the legitimate absolute URL; this was a test-selector defect, not a missing dashboard link or application authorization defect.
+- The test uses the existing role-based route boundary; it does not weaken or change authorization.
+- Booking remains an authenticated file/API workflow with no booking page, so no booking browser journey is claimed.
+
+### Verified CI at commit `bf0cad18271c5459ac5370060667e6956a9e667b`
+
+- PHPUnit: **547 passed, 1,892 assertions**.
+- Playwright: **14 passed**, including the new administrator/regular-user User Center journey.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete installer checks passed on MySQL 8.4 and PostgreSQL 17.
+- SPDX header compliance passed.
+- Database concurrency workflow was queued behind the preceding run at the time this audit entry was written; its result must be checked before declaring the entire CI matrix green.
+
+CI evidence:
+- [Application test suite run 49606559763](https://github.com/yvsoucom/yvsou-cms/actions/runs/49606559763)
+- [Database installer compatibility run 49606559798](https://github.com/yvsoucom/yvsou-cms/actions/runs/49606559798)
+- [Database concurrency integration run 49606559897](https://github.com/yvsoucom/yvsou-cms/actions/runs/49606559897)
+- [SPDX header compliance run 49606560063](https://github.com/yvsoucom/yvsou-cms/actions/runs/49606560063)
