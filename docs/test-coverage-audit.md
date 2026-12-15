@@ -501,3 +501,29 @@ CI evidence:
 - [Database installer compatibility run 49559599174](https://github.com/yvsoucom/yvsou-cms/actions/runs/49559599174)
 - [Database concurrency integration run 49559599085](https://github.com/yvsoucom/yvsou-cms/actions/runs/49559599085)
 - [SPDX header compliance run 49559599369](https://github.com/yvsoucom/yvsou-cms/actions/runs/49559599369)
+
+## Profile browser workflow — 15 December 2026
+
+Added `tests/e2e/profile-management.spec.js` to exercise the authenticated profile page in Chromium:
+
+- Sign in through the actual login form.
+- Open the profile edit page.
+- Change the editable alias field and submit the real profile form.
+- Reload the page and verify the saved value persists.
+
+This extends human-style browser coverage beyond post/domain workflows to account profile management.
+
+### Verified CI at commit `0dbc71a7cc44f175f84e074c2eb35fffc0ca2a24`
+
+- PHPUnit: **543 passed, 1,870 assertions**.
+- Playwright: **13 passed** across seven browser spec files.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 installer/migration checks passed.
+- MySQL and PostgreSQL independent-process concurrency suites passed.
+- SPDX header compliance passed.
+
+CI evidence:
+- [Application test suite run 49560315307](https://github.com/yvsoucom/yvsou-cms/actions/runs/49560315307)
+- [Database installer compatibility run 49560315429](https://github.com/yvsoucom/yvsou-cms/actions/runs/49560315429)
+- [Database concurrency integration run 49560315147](https://github.com/yvsoucom/yvsou-cms/actions/runs/49560315147)
+- [SPDX header compliance run 49560315186](https://github.com/yvsoucom/yvsou-cms/actions/runs/49560315186)
