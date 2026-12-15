@@ -46,39 +46,49 @@ class DomainMembershipController extends Controller
 
     public function join(Request $request, string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
-        if (!$domain) {
-            return ApiResponse::error('Domain not found', null, 404);
-        }
+        return DB::transaction(function () use ($request, $domainId): JsonResponse {
+            // Serialize membership creation for this domain. The unique
+            // (domainid, userid) index remains the final duplicate safeguard.
+            $domain = DomainManager::query()
+                ->where('domainid', $domainId)
+                ->where('bTrash', false)
+                ->lockForUpdate()
+                ->first();
 
-        $userId = (int) $request->user()->id;
-        $existing = DomainName::query()->where('domainid', $domainId)
-            ->where('userid', $userId)->first();
-
-        if ($existing) {
-            if ((int) $existing->checked === 1) {
-                return ApiResponse::error('Membership is blocked', null, 403);
+            if (!$domain) {
+                return ApiResponse::error('Domain not found', null, 404);
             }
+
+            $userId = (int) $request->user()->id;
+            $existing = DomainName::query()->where('domainid', $domainId)
+                ->where('userid', $userId)->first();
+
+            if ($existing) {
+                if ((int) $existing->checked === 1) {
+                    return ApiResponse::error('Membership is blocked', null, 403);
+                }
+
+                return ApiResponse::success([
+                    'domain_id' => $domainId,
+                    'status' => (int) $existing->checked,
+                    'state' => (int) $existing->checked === 2 ? 'pending' : 'member',
+                ], 'Membership already exists');
+            }
+
+            $status = (bool) $domain->bHide ? 2 : 0;
+            DomainName::query()->create([
+                'domainid' => $domainId,
+                'userid' => $userId,
+                'checked' => $status,
+                'name4group' => (string) ($request->user()->alias_name ?? $request->user()->name),
+            ]);
+
             return ApiResponse::success([
                 'domain_id' => $domainId,
-                'status' => (int) $existing->checked,
-                'state' => (int) $existing->checked === 2 ? 'pending' : 'member',
-            ], 'Membership already exists');
-        }
-
-        $status = (bool) $domain->bHide ? 2 : 0;
-        DomainName::query()->create([
-            'domainid' => $domainId,
-            'userid' => $userId,
-            'checked' => $status,
-            'name4group' => (string) ($request->user()->alias_name ?? $request->user()->name),
-        ]);
-
-        return ApiResponse::success([
-            'domain_id' => $domainId,
-            'status' => $status,
-            'state' => $status === 2 ? 'pending' : 'member',
-        ], $status === 2 ? 'Membership request submitted' : 'Joined domain', $status === 2 ? 202 : 201);
+                'status' => $status,
+                'state' => $status === 2 ? 'pending' : 'member',
+            ], $status === 2 ? 'Membership request submitted' : 'Joined domain', $status === 2 ? 202 : 201);
+        });
     }
 
     public function leave(Request $request, string $domainId): JsonResponse
