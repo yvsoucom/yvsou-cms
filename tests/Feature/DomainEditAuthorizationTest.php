@@ -229,4 +229,63 @@ final class DomainEditAuthorizationTest extends TestCase
 
         self::assertFalse($user->canDomainRights('read-only-domain', 'WRITEDIR'));
     }
+
+    #[Test]
+    public function directory_write_permission_alone_cannot_create_a_child_domain(): void
+    {
+        $writer = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => User::factory()->create()->id,
+            'domainid' => 'parent-domain',
+            'm_type' => 'c',
+            'any_user_rights' => 8,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($writer)
+            ->post(route('domainview.storesub'), [
+                'groupid' => 'parent-domain',
+                'titles' => ['en' => 'Unauthorized child'],
+                'descriptions' => ['en' => 'Must not be created'],
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('domain_trees', [
+            'domain_dict_name' => 'Unauthorized child',
+        ]);
+    }
+
+    #[Test]
+    public function addsub_permission_allows_child_domain_creation(): void
+    {
+        $creator = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => User::factory()->create()->id,
+            'domainid' => 'parent-domain',
+            'm_type' => 'c',
+            'any_user_rights' => 2,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($creator)
+            ->post(route('domainview.storesub'), [
+                'groupid' => 'parent-domain',
+                'titles' => ['en' => 'Authorized child'],
+                'descriptions' => ['en' => 'Created with ADDSUB'],
+            ])
+            ->assertRedirect();
+
+        $child = DomainManager::query()
+            ->where('userid', $creator->id)
+            ->where('m_type', 'c')
+            ->where('domainid', 'like', 'parent-domain.%')
+            ->first();
+
+        $this->assertNotNull($child);
+        $this->assertDatabaseHas('domain_trees', [
+            'id' => (int) substr($child->domainid, strrpos($child->domainid, '.') + 1),
+            'domain_dict_name' => 'Authorized child',
+        ]);
+    }
+
 }
