@@ -23,7 +23,7 @@ class OpenApiDocumentTest extends TestCase
             '/comments' => ['requestBody:', 'comment_content:', 'maxLength: 60000'],
             '/domains' => ['requestBody:', 'domainid:', 'maxLength: 600'],
             '/users' => ['requestBody:', 'password:', 'minLength: 8', 'role is assigned by the server'],
-            '/messages' => ['requestBody:', 'to_userid:', 'message:', 'maxLength: 60000'],
+            '/messages' => ['requestBody:', 'to_userid:', 'message:', 'maxLength: 60000', 'self-delivery is rejected', "'422'"],
             '/files' => ['requestBody:', 'multipart/form-data', 'format: binary'],
         ];
 
