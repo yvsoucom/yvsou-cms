@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Http\Controllers\Post;
 
 use App\Models\DomainPost;
+use App\Models\DomainPostId;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -81,7 +82,7 @@ final class PostControllerTest extends TestCase
 
     private function makePost(User $author, string $commentRights): DomainPost
     {
-        return DomainPost::query()->create([
+        $post = DomainPost::query()->create([
             'post_title' => 'Comment permission test',
             'post_author' => $author->id,
             'revised_author' => $author->id,
@@ -92,5 +93,16 @@ final class PostControllerTest extends TestCase
             'rights' => '44444',
             'comment_rights' => $commentRights,
         ]);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => 'root.1',
+            'lang' => 1,
+            'guserid' => $author->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        return $post;
     }
 }
