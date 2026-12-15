@@ -27,6 +27,7 @@ namespace App\Livewire;
 
 use Livewire\Component;
 use App\Models\PostReversion;
+use App\Models\DomainPost;
 use App\Services\ReversionService;
 
 class PostReversionDiff extends Component
@@ -39,6 +40,8 @@ class PostReversionDiff extends Component
     {
         $this->reversionId = $reversionId;
         $this->reversion = PostReversion::findOrFail($reversionId);
+        $post = DomainPost::findOrFail($this->reversion->postid);
+        abort_unless(auth()->user() && auth()->user()->canManagePaper($post->id), 403);
 
         $service = new ReversionService();
 
