@@ -41,6 +41,17 @@ final class E2EBrowserSeeder extends Seeder
             ],
         );
 
+        User::query()->updateOrCreate(
+            ['email' => 'e2e-member@example.test'],
+            [
+                'name' => 'E2E Browser Member',
+                'alias_name' => 'E2E Member',
+                'password' => Hash::make('SecureE2EBrowserPass!2026'),
+                'role' => 'user',
+                'email_verified_at' => now(),
+            ],
+        );
+
         $groupId = 'root.987654321';
 
         DomainManager::query()->updateOrCreate(
