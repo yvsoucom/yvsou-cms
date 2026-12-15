@@ -607,3 +607,30 @@ The same browser journey was then extended to cover both manager messaging scree
 - The owner opens the active-member recipient list, selects the newly approved member, proceeds to the direct-message composer, submits a message, and verifies the post-submit confirmation.
 
 This closes the previously listed browser-coverage gap for the group broadcast and direct-message composition flows. Recipient eligibility and all-or-nothing delivery remain independently asserted by `GroupMessageSecurityTest`; the browser test focuses on the real UI navigation and form journey. The updated browser test is committed as `f69a6c8d36636fb418399b895bd4efac314bd29c`; CI must be checked for the latest branch head before marking it verified.
+
+## Group membership state presentation and browser coverage — 16 December 2026
+
+### Finding
+
+The domain page previously used `User::hasApplyJoinGroup()` as a binary check. Because that method intentionally matches any membership row, it treated pending (`checked = 2`), active (`checked = 0`), and blocked (`checked = 1`) members identically in the UI. The page therefore showed a normal “leave group” action to a blocked member even though `DomainName::quitGroup()` correctly refuses to delete a blocked membership. This was a UI-state defect, not an authorization bypass.
+
+### Remediation
+
+The domain page now uses the persisted membership status and renders four distinct states:
+
+- No membership: show the join action.
+- Pending: show a localized pending-approval message and a cancel-request action.
+- Active: show the normal leave action.
+- Blocked: show a localized blocked-membership explanation and no join/leave action.
+
+Added the three status/action strings to the English, Chinese, French, and Japanese domain translation files. The Playwright seeder now creates a dedicated blocked account and membership after creating the test domain.
+
+### Browser verification added
+
+The group-management browser journey now checks the pending state after a page reload and verifies that the cancel-request action is presented. A separate browser test signs in as the blocked account and verifies the blocked explanation is visible while both join and leave controls are absent. The earlier browser journey also covers private join approval, group broadcast composition, and direct group-message composition.
+
+Code commits on `dev-4`:
+- Membership-state rendering and translations: see the individual commits in the branch history.
+- E2E fixture and pending/blocked browser assertions: see the individual commits in the branch history.
+
+CI for the latest branch head must complete before this expanded browser coverage is marked verified.
