@@ -111,6 +111,45 @@ class DomainService
             ->update(['bTrash' => false]) === 1;
     }
 
+    /**
+     * Check every descendant reachable through explicit hierarchy links.
+     * Missing child records are treated as unsafe for parent deletion.
+     */
+    public function allDescendantsAreTrashed(string $groupId): bool
+    {
+        $visited = [];
+        $check = function (string $parentId) use (&$check, &$visited): bool {
+            if (isset($visited[$parentId])) {
+                return true;
+            }
+            $visited[$parentId] = true;
+
+            $childIds = DB::table('domain_tree_child_ids')
+                ->where('domainid', $parentId)
+                ->pluck('child_id');
+
+            foreach ($childIds as $childId) {
+                $childDomainId = $parentId . '.' . trim((string) $childId);
+                $child = DB::table('domain_managers')
+                    ->where('domainid', $childDomainId)
+                    ->where('m_type', 'c')
+                    ->first(['bTrash']);
+
+                if ($child === null || !(bool) $child->bTrash) {
+                    return false;
+                }
+
+                if (!$check($childDomainId)) {
+                    return false;
+                }
+            }
+
+            return true;
+        };
+
+        return $check($groupId);
+    }
+
     public function get_children_by_groupid(string $groupId): array
     {
         $groupId = trim($groupId);
