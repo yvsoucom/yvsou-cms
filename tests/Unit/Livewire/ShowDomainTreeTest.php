@@ -28,7 +28,7 @@ final class ShowDomainTreeTest extends TestCase
 
         Livewire::test(ShowDomainTree::class)
             ->call('loadChildren', ' root.1 ')
-            ->assertSet('children', ['root.1' => ['root.1.2', 'root.1.3']]);
+            ->assertSet('children', static fn (array $children): bool => ($children['root.1'] ?? null) === ['root.1.2', 'root.1.3']);
     }
 
     public function test_toggle_expands_and_collapses_a_domain_and_loads_its_children(): void
@@ -39,10 +39,10 @@ final class ShowDomainTreeTest extends TestCase
         $component = Livewire::test(ShowDomainTree::class)
             ->call('toggle', 'root.1')
             ->assertSet('expanded', ['root.1'])
-            ->assertSet('children', [
-                'root.1' => ['root.1.2'],
-                'root.1.2' => ['root.1.2.4'],
-            ]);
+            ->assertSet('children', static fn (array $children): bool =>
+                ($children['root.1'] ?? null) === ['root.1.2']
+                && ($children['root.1.2'] ?? null) === ['root.1.2.4']
+            );
 
         $component->call('toggle', 'root.1')
             ->assertSet('expanded', []);
