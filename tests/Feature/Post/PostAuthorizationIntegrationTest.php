@@ -12,6 +12,8 @@ namespace Tests\Feature\Post;
 use App\Models\DomainManager;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
+use App\Models\DomainComment;
+use App\Models\PostReversion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -171,4 +173,78 @@ final class PostAuthorizationIntegrationTest extends TestCase
             'isTrash' => 0,
         ]);
     }
+    public function test_unrelated_user_cannot_read_another_users_revision_diff(): void
+    {
+        $author = User::factory()->create();
+        $outsider = User::factory()->create();
+        $post = $this->createPost($author);
+        $reversion = PostReversion::query()->create([
+            'postid' => $post->id,
+            'userid' => $author->id,
+            'post_title' => 'Original title',
+            'version' => 1,
+            'base_content' => '<p>Original content</p>',
+            'ip' => '127.0.0.1',
+            'updated_at' => now(),
+            'md5code' => md5('Original content'),
+        ]);
+
+        $this->actingAs($outsider)
+            ->get(route('post.reversion-diff', ['reversionId' => $reversion->id]))
+            ->assertForbidden();
+    }
+
+    public function test_comment_cannot_use_an_unrelated_domain_to_bypass_post_comment_rights(): void
+    {
+        $author = User::factory()->create();
+        $commenter = User::factory()->create();
+        $post = $this->createPost($author, 'group-a');
+
+        DomainManager::query()->create([
+            'userid' => User::factory()->create()->id,
+            'domainid' => 'group-b',
+            'm_type' => 'c',
+            'any_user_rights' => 255,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($commenter)
+            ->post(route('post.commentstore'), [
+                'groupid' => 'group-b',
+                'comment_postid' => $post->id,
+                'comment_content' => 'Cross-domain comment attempt',
+            ])
+            ->assertNotFound();
+
+        self::assertDatabaseCount('domain_comments', 0);
+    }
+
+    public function test_comment_parent_must_belong_to_the_same_post(): void
+    {
+        $author = User::factory()->create();
+        $commenter = User::factory()->create();
+        $post = $this->createPost($author, 'group-a');
+        $otherPost = $this->createPost($author, 'group-a');
+        $parent = DomainComment::query()->create([
+            'postid' => $otherPost->id,
+            'comment_ip' => '127.0.0.1',
+            'comment_date' => now(),
+            'comment_content' => 'Parent on another post',
+            'comment_parent' => 0,
+            'userid' => $author->id,
+            'post_version' => 0,
+        ]);
+
+        $this->actingAs($commenter)
+            ->post(route('post.commentstore'), [
+                'groupid' => 'group-a',
+                'comment_postid' => $post->id,
+                'comment_parent' => $parent->id,
+                'comment_content' => 'Cross-post reply attempt',
+            ])
+            ->assertNotFound();
+
+        self::assertDatabaseCount('domain_comments', 1);
+    }
+
 }
