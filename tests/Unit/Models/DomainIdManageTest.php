@@ -10,28 +10,28 @@ declare(strict_types=1);
 namespace Tests\Unit\Models;
 
 use App\Models\DomainIdManage;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 final class DomainIdManageTest extends TestCase
 {
-    public function test_domain_id_manager_uses_the_legacy_management_table(): void
-    {
-        $model = new DomainIdManage();
-        self::assertSame('domain_id_manages', $model->getTable());
-        self::assertSame('id', $model->getKeyName());
-        self::assertTrue($model->getIncrementing());
-        self::assertFalse($model->usesTimestamps());
-    }
+    use RefreshDatabase;
 
-    public function test_dictionary_and_user_identifiers_are_cast_to_integers(): void
+    public function test_domain_id_management_record_persists_with_generated_id_and_casts(): void
     {
-        $model = new DomainIdManage();
-        $model->fill(['m_type' => 'owner', 'dictid' => '120', 'userid' => '42']);
+        $record = DomainIdManage::query()->create([
+            'userid' => '17',
+            'dictid' => '9001',
+            'm_type' => 'c',
+        ]);
 
-        self::assertSame('owner', $model->m_type);
-        self::assertSame(120, $model->dictid);
-        self::assertSame(42, $model->userid);
-        self::assertContains('dictid', $model->getFillable());
-        self::assertContains('userid', $model->getFillable());
+        $fresh = $record->fresh();
+
+        self::assertGreaterThan(0, $fresh->id);
+        self::assertIsInt($fresh->userid);
+        self::assertIsInt($fresh->dictid);
+        self::assertSame(17, $fresh->userid);
+        self::assertSame(9001, $fresh->dictid);
+        self::assertSame('c', $fresh->m_type);
     }
 }
