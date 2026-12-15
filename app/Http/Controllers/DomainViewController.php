@@ -181,14 +181,22 @@ class DomainViewController extends Controller
         }
 
 
-        // Store each language version
+        // Bind the submitted dictionary ID to the authorized group path so a
+        // user cannot edit an unrelated dictionary by tampering with hidden fields.
+        $domainService = new DomainService();
+        abort_unless(
+            (int) $domainService->get_id_from_groupid($validated['groupid']) === (int) $validated['id'],
+            403
+        );
 
-        (new DomainService())->updateDomainTree(
+        $updated = $domainService->updateDomainTree(
             $validated['title'],
             $validated['description'] ?? null,
             (int) $validated['id'],
             (int) $validated['lang']
         );
+
+        abort_unless($updated, 404, 'The requested localized domain entry does not exist.');
 
         return redirect()->route('domainview.index', ['groupid' => $validated['groupid']]);
 
