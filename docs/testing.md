@@ -49,7 +49,7 @@ Remediation on `dev-4`:
 - Added a 60,000-character limit to comment updates, matching creation.
 - HTMLPurifier now sanitizes comment content on both create and update.
 - A comment cannot be assigned as its own parent; parent comments must belong to the same post.
-- Server continues to control author ID, moderation state, timestamp, and source IP on creation.
+- Server explicitly sets the author ID, pending moderation state (`comment_approved=0`), timestamp, and source IP on creation. This is explicit because the legacy schema default is permissive (`1`), not pending.
 
 Coverage:
 - `tests/Feature/Api/CommentApiMassAssignmentSecurityTest.php` verifies sanitized create/update, server-controlled author/moderation metadata, ignored `post_version` input, and self-parent rejection.
