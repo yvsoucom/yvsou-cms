@@ -102,7 +102,7 @@ jobs:
           MYSQL_ROOT_PASSWORD: yvsou-ci-mysql-password
           MYSQL_DATABASE: yvsou_ci
         ports:
-          - 3306:3306
+          - '3306:3306'
         options: >-
           --health-cmd="mysqladmin ping --silent"
           --health-interval=10s
@@ -110,11 +110,11 @@ jobs:
           --health-retries=12
     env:
       APP_ENV: testing
-      APP_DEBUG: false
+      APP_DEBUG: 'false'
       APP_URL: http://127.0.0.1:8000
       DB_CONNECTION: mysql
       DB_HOST: 127.0.0.1
-      DB_PORT: 3306
+      DB_PORT: '3306'
       DB_DATABASE: yvsou_ci
       DB_USERNAME: root
       DB_PASSWORD: yvsou-ci-mysql-password
@@ -125,7 +125,7 @@ jobs:
       SESSION_DRIVER: array
       QUEUE_CONNECTION: sync
       MAIL_MAILER: array
-      BCRYPT_ROUNDS: 4
+      BCRYPT_ROUNDS: '4'
     steps:
       - uses: actions/checkout@v4
       - name: Set up PHP with MySQL driver
@@ -158,7 +158,7 @@ jobs:
           POSTGRES_PASSWORD: yvsou-ci-pg-password
           POSTGRES_DB: yvsou_ci
         ports:
-          - 5432:5432
+          - '5432:5432'
         options: >-
           --health-cmd="pg_isready -U postgres -d yvsou_ci"
           --health-interval=10s
@@ -166,11 +166,11 @@ jobs:
           --health-retries=12
     env:
       APP_ENV: testing
-      APP_DEBUG: false
+      APP_DEBUG: 'false'
       APP_URL: http://127.0.0.1:8000
       DB_CONNECTION: pgsql
       DB_HOST: 127.0.0.1
-      DB_PORT: 5432
+      DB_PORT: '5432'
       DB_DATABASE: yvsou_ci
       DB_USERNAME: postgres
       DB_PASSWORD: yvsou-ci-pg-password
@@ -181,7 +181,7 @@ jobs:
       SESSION_DRIVER: array
       QUEUE_CONNECTION: sync
       MAIL_MAILER: array
-      BCRYPT_ROUNDS: 4
+      BCRYPT_ROUNDS: '4'
     steps:
       - uses: actions/checkout@v4
       - name: Set up PHP with PostgreSQL driver
