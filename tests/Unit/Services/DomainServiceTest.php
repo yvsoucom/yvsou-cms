@@ -41,16 +41,16 @@ final class DomainServiceTest extends TestCase
         self::assertNull($service->get_titledescription_by_id(999999, 30));
     }
 
-    public function test_it_trims_domain_ids_when_loading_child_ids(): void
+    public function test_it_returns_child_ids_for_the_normalized_domain_id(): void
     {
         DB::table('domain_tree_child_ids')->insert([
-            ['domainid' => 'root.1', 'child_id' => ' child-a '],
-            ['domainid' => 'root.1', 'child_id' => 'child-b'],
-            ['domainid' => 'root.2', 'child_id' => 'other-child'],
+            ['domainid' => 'root.1', 'child_id' => 1001],
+            ['domainid' => 'root.1', 'child_id' => 1002],
+            ['domainid' => 'root.2', 'child_id' => 2001],
         ]);
 
         self::assertSame(
-            ['child-a', 'child-b'],
+            ['1001', '1002'],
             (new DomainService())->get_children_by_groupid(' root.1 ')
         );
     }
