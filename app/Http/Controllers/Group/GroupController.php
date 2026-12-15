@@ -48,9 +48,18 @@ class GroupController extends Controller
 
     public function joingroup($groupid)
     {
-        DomainName::joinGroup($groupid);
+        if (!DomainName::joinGroup((string) $groupid)) {
+            return back()->withErrors([
+                'group' => 'You already have a membership or join request, or this group is unavailable.',
+            ]);
+        }
 
-        return back()->with('message', 'You have left the group.');
+        $status = DomainName::getJoinStatus((string) $groupid);
+        $message = $status === 2
+            ? 'Your request to join the group has been submitted.'
+            : 'You have joined the group.';
+
+        return back()->with('message', $message);
     }
 
     public function quitgroup($groupid)
