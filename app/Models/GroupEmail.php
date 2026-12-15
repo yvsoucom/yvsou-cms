@@ -48,7 +48,7 @@ class GroupEmail extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'sDate' => 'datetime'
+		'sDate' => 'date'
 	];
 
 	protected $fillable = [
