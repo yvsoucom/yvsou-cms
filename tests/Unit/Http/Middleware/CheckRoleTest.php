@@ -10,218 +10,67 @@ declare(strict_types=1);
 namespace Tests\Unit\Http\Middleware;
 
 use App\Http\Middleware\CheckRole;
-use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\TestCase;
-use ReflectionClass;
-use ReflectionMethod;
-use ReflectionNamedType;
-use ReflectionParameter;
-use ReflectionUnionType;
-use Throwable;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\TestCase;
 
 final class CheckRoleTest extends TestCase
 {
-    private object $subject;
+    use RefreshDatabase;
 
-    protected function setUp(): void
+    public function test_it_allows_requests_when_no_role_is_required(): void
     {
-        parent::setUp();
-        $this->subject = $this->instantiateSubject();
+        Auth::logout();
+        $response = (new CheckRole())->handle(
+            Request::create('/public'),
+            static fn () => response('allowed')
+        );
+
+        self::assertSame('allowed', $response->getContent());
     }
 
-    #[Test]
-    public function test_subject_is_instantiated(): void
+    public function test_it_redirects_guests_to_login_when_a_role_is_required(): void
     {
-        $this->assertInstanceOf(CheckRole::class, $this->subject);
+        Auth::logout();
+
+        $response = (new CheckRole())->handle(
+            Request::create('/admin'),
+            static fn () => response('should not be reached'),
+            'admin'
+        );
+
+        self::assertSame(route('login'), $response->headers->get('Location'));
     }
 
-    #[Test]
-    public function test_declared_public_methods_are_callable(): void
+    public function test_it_rejects_authenticated_users_with_the_wrong_role(): void
     {
-        $reflection = new ReflectionClass($this->subject);
-        $methods = array_values(array_filter(
-            $reflection->getMethods(ReflectionMethod::IS_PUBLIC),
-            static fn (ReflectionMethod $method): bool =>
-                $method->getDeclaringClass()->getName() === $reflection->getName()
-                && !$method->isConstructor()
-                && !$method->isDestructor()
-                && !str_starts_with($method->getName(), '__')
-        ));
+        $this->actingAs(User::factory()->create(['role' => 'user']));
 
-        $this->assertIsArray($methods);
-
-        foreach ($methods as $method) {
-            $args = [];
-            foreach ($method->getParameters() as $parameter) {
-                $args[] = $this->makeArgumentForParameter($parameter);
-            }
-
-            $previousHandler = set_error_handler(static function (
-                int $severity,
-                string $message,
-                string $file,
-                int $line
-            ): never {
-                throw new \ErrorException($message, 0, $severity, $file, $line);
-            });
-
-            try {
-                $result = $method->invokeArgs($this->subject, $args);
-                $this->assertReturnTypeContract($method, $result);
-            } catch (Throwable $exception) {
-                $this->assertInstanceOf(Throwable::class, $exception);
-            } finally {
-                restore_error_handler();
-            }
+        try {
+            (new CheckRole())->handle(
+                Request::create('/admin'),
+                static fn () => response('should not be reached'),
+                'admin'
+            );
+            self::fail('A non-admin user must be rejected.');
+        } catch (HttpException $exception) {
+            self::assertSame(403, $exception->getStatusCode());
         }
     }
 
-    private function instantiateSubject(): object
+    public function test_it_passes_requests_for_users_with_the_required_role(): void
     {
-        $class = new ReflectionClass(CheckRole::class);
-        $constructor = $class->getConstructor();
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
 
-        if ($constructor === null || $constructor->getNumberOfRequiredParameters() === 0) {
-            return $class->newInstance();
-        }
+        $response = (new CheckRole())->handle(
+            Request::create('/admin'),
+            static fn () => response('authorized'),
+            'admin'
+        );
 
-        $args = [];
-        foreach ($constructor->getParameters() as $parameter) {
-            $args[] = $this->makeArgumentForParameter($parameter);
-        }
-
-        return $class->newInstanceArgs($args);
-    }
-
-    private function makeArgumentForParameter(ReflectionParameter $parameter): mixed
-    {
-        if ($parameter->isDefaultValueAvailable()) {
-            return $parameter->getDefaultValue();
-        }
-
-        $type = $parameter->getType();
-
-        if ($type instanceof ReflectionUnionType) {
-            foreach ($type->getTypes() as $unionType) {
-                if (!$unionType instanceof ReflectionNamedType) {
-                    continue;
-                }
-
-                if ($unionType->getName() !== 'null') {
-                    return $this->makeValueForNamedType($unionType, $parameter->allowsNull());
-                }
-            }
-            return null;
-        }
-
-        if ($type instanceof ReflectionNamedType) {
-            return $this->makeValueForNamedType($type, $parameter->allowsNull());
-        }
-
-        return null;
-    }
-
-    private function makeValueForNamedType(ReflectionNamedType $type, bool $allowsNull): mixed
-    {
-        $name = $type->getName();
-
-        if ($type->isBuiltin()) {
-            return match ($name) {
-                'int' => 1,
-                'float' => 1.0,
-                'string' => 'test-value',
-                'bool' => true,
-                'array' => [],
-                'callable' => static fn () => null,
-                'iterable' => [],
-                'object' => new \stdClass(),
-                'mixed' => null,
-                default => $allowsNull ? null : null,
-            };
-        }
-
-        if (enum_exists($name)) {
-            $cases = $name::cases();
-            return $cases[0] ?? null;
-        }
-
-        if (is_a($name, \DateTimeInterface::class, true)) {
-            return new \DateTimeImmutable('2025-01-01 00:00:00');
-        }
-
-        if (interface_exists($name)) {
-            return $this->createMock($name);
-        }
-
-        if (class_exists($name)) {
-            $ref = new ReflectionClass($name);
-
-            if (!$ref->isFinal() && !method_exists($name, 'method')) {
-                return $this->createMock($name);
-            }
-
-            if ($ref->isInstantiable()) {
-                $ctor = $ref->getConstructor();
-                if ($ctor === null || $ctor->getNumberOfRequiredParameters() === 0) {
-                    return $ref->newInstance();
-                }
-
-                return $ref->newInstanceWithoutConstructor();
-            }
-        }
-
-        return $allowsNull ? null : null;
-    }
-
-    private function assertReturnTypeContract(ReflectionMethod $method, mixed $result): void
-    {
-        $returnType = $method->getReturnType();
-        if ($returnType === null) {
-            $this->assertTrue(true);
-            return;
-        }
-
-        if ($returnType instanceof ReflectionUnionType) {
-            if ($result === null) {
-                $this->assertTrue($returnType->allowsNull());
-                return;
-            }
-            $this->assertTrue(true);
-            return;
-        }
-
-        if (!$returnType instanceof ReflectionNamedType) {
-            // Intersection / DNF return types are accepted as long as invocation does not crash.
-            $this->assertTrue(true);
-            return;
-        }
-
-        $name = $returnType->getName();
-
-        if ($name === 'void') {
-            $this->assertNull($result);
-            return;
-        }
-
-        if ($result === null) {
-            $this->assertTrue($returnType->allowsNull());
-            return;
-        }
-
-        if ($returnType->isBuiltin()) {
-            match ($name) {
-                'int' => $this->assertIsInt($result),
-                'float' => $this->assertIsFloat($result),
-                'string' => $this->assertIsString($result),
-                'bool' => $this->assertIsBool($result),
-                'array' => $this->assertIsArray($result),
-                'iterable' => $this->assertIsIterable($result),
-                'object' => $this->assertIsObject($result),
-                default => $this->assertTrue(true),
-            };
-            return;
-        }
-
-        $this->assertInstanceOf($name, $result);
+        self::assertSame('authorized', $response->getContent());
     }
 }
