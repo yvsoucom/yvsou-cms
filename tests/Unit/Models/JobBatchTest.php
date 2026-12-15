@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Models;
+namespace Tests\Unit\Models;
 
-use App\\Models\\JobBatch;
-use Tests\\TestCase;
+use App\Models\JobBatch;
+use Tests\TestCase;
 
 final class JobBatchTest extends TestCase
 {
