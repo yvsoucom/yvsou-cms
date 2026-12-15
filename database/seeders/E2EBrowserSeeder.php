@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-namespace Database\\Seeders;
+namespace Database\Seeders;
 
-use App\\Models\\DomainManager;
-use App\\Models\\DomainPost;
-use App\\Models\\DomainPostId;
-use App\\Models\\User;
-use Illuminate\\Database\\Seeder;
-use Illuminate\\Support\\Facades\\Hash;
+use App\Models\DomainManager;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * Creates deterministic fixtures for the isolated Playwright browser database.
@@ -27,7 +27,7 @@ final class E2EBrowserSeeder extends Seeder
     public function run(): void
     {
         if (! app()->environment('testing')) {
-            throw new \\RuntimeException('E2E browser fixtures may only be seeded in the testing environment.');
+            throw new \RuntimeException('E2E browser fixtures may only be seeded in the testing environment.');
         }
 
         $owner = User::query()->updateOrCreate(
