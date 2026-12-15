@@ -67,11 +67,12 @@ final class DomainEditAuthorizationTest extends TestCase
     }
 
     #[Test]
-    public function a_user_with_write_permission_can_update_the_authorized_localized_domain_entry(): void
+    public function a_user_with_directory_write_permission_cannot_update_domain_metadata(): void
     {
-        $user = User::factory()->create(['role' => 'user']);
+        $owner = User::factory()->create(['role' => 'user']);
+        $writer = User::factory()->create(['role' => 'user']);
         DomainManager::query()->create([
-            'userid' => $user->id,
+            'userid' => $owner->id,
             'domainid' => 'root.123',
             'm_type' => 'c',
             'any_user_rights' => 8,
@@ -85,7 +86,46 @@ final class DomainEditAuthorizationTest extends TestCase
             'description' => 'Original description',
         ]);
 
-        $this->actingAs($user)
+        self::assertTrue($writer->canDomainRights('root.123', 'WRITEDIR'));
+        self::assertFalse($writer->canDomainRights('root.123', 'WRITE'));
+
+        $this->actingAs($writer)
+            ->post(route('domainview.updatedomain'), [
+                'groupid' => 'root.123',
+                'id' => 123,
+                'lang' => 1,
+                'title' => 'Unauthorized title',
+                'description' => 'Unauthorized description',
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('domain_trees', [
+            'id' => 123,
+            'lang' => 1,
+            'domain_dict_name' => 'Original title',
+            'description' => 'Original description',
+        ]);
+    }
+
+    #[Test]
+    public function only_the_domain_owner_can_update_domain_metadata(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.123',
+            'm_type' => 'c',
+            'cDate' => now(),
+        ]);
+
+        DB::table('domain_trees')->insert([
+            'id' => 123,
+            'lang' => 1,
+            'domain_dict_name' => 'Original title',
+            'description' => 'Original description',
+        ]);
+
+        $this->actingAs($owner)
             ->post(route('domainview.updatedomain'), [
                 'groupid' => 'root.123',
                 'id' => 123,
@@ -158,7 +198,7 @@ final class DomainEditAuthorizationTest extends TestCase
     }
 
     #[Test]
-    public function a_user_with_the_domain_write_bit_is_granted_the_legacy_write_permission_name(): void
+    public function directory_write_bit_grants_writedir_but_not_domain_metadata_write(): void
     {
         $user = User::factory()->create(['role' => 'user']);
 
@@ -170,11 +210,12 @@ final class DomainEditAuthorizationTest extends TestCase
             'cDate' => now(),
         ]);
 
-        self::assertTrue($user->canDomainRights('writable-domain', 'WRITE'));
+        self::assertTrue($user->canDomainRights('writable-domain', 'WRITEDIR'));
+        self::assertFalse($user->canDomainRights('writable-domain', 'WRITE'));
     }
 
     #[Test]
-    public function a_user_without_the_domain_write_bit_is_not_granted_write_permission(): void
+    public function read_only_rights_do_not_grant_directory_write(): void
     {
         $user = User::factory()->create(['role' => 'user']);
 
@@ -186,6 +227,6 @@ final class DomainEditAuthorizationTest extends TestCase
             'cDate' => now(),
         ]);
 
-        self::assertFalse($user->canDomainRights('read-only-domain', 'WRITE'));
+        self::assertFalse($user->canDomainRights('read-only-domain', 'WRITEDIR'));
     }
 }
