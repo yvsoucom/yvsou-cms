@@ -76,11 +76,16 @@ Database-backed tests now exercise these persistence and key behaviors.
 
 ## CI verification status
 
-The last fully verified baseline before this expanded audit was commit 673e96286b1bd18dcabf024e1255f2892ad79ead:
+The expanded audit is now verified on dev-4 at commit `f938d98eecece516b7475e96183954124aae05e5` (15 December 2026):
 
-- PHP syntax, route registration, installer wizard, and full PHPUnit suite — 434 tests passed, 1,267 assertions;
-- 3 frontend unit tests, production build, and 3 Playwright browser tests passed;
-- MySQL 8.4 and PostgreSQL 17 installer/schema compatibility passed;
-- SPDX header compliance passed.
+- Application test suite: passed. PHP syntax check, generated-test quality guard, route registration, and installation wizard checks all passed; PHPUnit completed with **390 tests passed and 1,122 assertions**.
+- Frontend job: passed. Frontend unit tests, production asset build, and **3 Playwright browser tests** passed.
+- Database installer compatibility: passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance: passed.
 
-The expanded audit has changed PHP tests, model mappings, and the CI quality guard since that baseline. The new workflow run must complete before the latest changes can be reported as verified. The browser suite previously exposed an HTTP 419 caused by the in-memory session driver; the CI browser job now uses file-backed sessions and retains the invalid-login test.
+Workflow evidence:
+- [Application test suite run 49482025998](https://github.com/yvsoucom/yvsou-cms/actions/runs/49482025998)
+- [Database compatibility run 49482025634](https://github.com/yvsoucom/yvsou-cms/actions/runs/49482025634)
+- [SPDX compliance run 49482025655](https://github.com/yvsoucom/yvsou-cms/actions/runs/49482025655)
+
+The expanded suite is therefore verified at this commit. This is a test-suite and compatibility verification result; it does not imply that every product feature has exhaustive coverage. The browser suite uses file-backed sessions in CI so Laravel CSRF tokens survive browser login-form requests.
