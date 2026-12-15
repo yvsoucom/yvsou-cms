@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,7 +35,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('domain_msg_reads')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'domain_msg_reads', function (): void {
             Schema::create('domain_msg_reads', function (Blueprint $table) {
                 $table->timestamp('readtime')->useCurrent();   // Default current timestamp
                 $table->integer('lang');                       // Language code
@@ -43,7 +44,7 @@ return new class extends Migration {
                 // Optional: Composite primary key for uniqueness (userid + lang + readtime)
                 $table->primary(['userid', 'lang', 'readtime']);
             });
-        }
+        });
     }
 
     /**
@@ -51,6 +52,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('domain_msg_reads');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'domain_msg_reads');
     }
 };
