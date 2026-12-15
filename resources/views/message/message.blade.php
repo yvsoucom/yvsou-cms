@@ -46,9 +46,11 @@
                             <div>
                                 <span class="text-xs uppercase text-gray-500">{{ __('message.msg_time') }}</span>
                                 <div class="text-gray-600 dark:text-gray-400">
-                                    {!! ($lastReadTime && $msg->dtime > $lastReadTime)
-                    ? '<span class="text-red-600 dark:text-red-400 font-semibold">' . $msg->dtime . '</span>'
-                    : $msg->dtime !!}
+                                    @if ($lastReadTime && $msg->dtime > $lastReadTime)
+                                        <span class="text-red-600 dark:text-red-400 font-semibold">{{ $msg->dtime }}</span>
+                                    @else
+                                        <span>{{ $msg->dtime }}</span>
+                                    @endif
                                 </div>
                             </div>
                         </div>
@@ -87,9 +89,11 @@
                                                 {{ $msg->to_domainid ?? '' }}
                                             </td>
                                             <td class="px-4 py-2">
-                                                {!! ($lastReadTime && $msg->dtime > $lastReadTime)
-                            ? '<span class="text-red-600 dark:text-red-400 font-semibold">' . $msg->dtime . '</span>'
-                            : '<span class="text-gray-600 dark:text-gray-400">' . $msg->dtime . '</span>' !!}
+                                                @if ($lastReadTime && $msg->dtime > $lastReadTime)
+                                                    <span class="text-red-600 dark:text-red-400 font-semibold">{{ $msg->dtime }}</span>
+                                                @else
+                                                    <span class="text-gray-600 dark:text-gray-400">{{ $msg->dtime }}</span>
+                                                @endif
                                             </td>
                                         </tr>
                         @endforeach
