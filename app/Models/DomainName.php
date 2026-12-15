@@ -139,7 +139,7 @@ class DomainName extends Model
 			['domainid' => $groupid, 'userid' => $user->id],
 			[
 				'checked' => (int) $bHide === 1 ? 2 : 0,
-				'name4group' => $user->alias_name,
+				'name4group' => $user->alias_name ?: $user->name,
 			]
 		);
 
