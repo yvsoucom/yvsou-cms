@@ -1,0 +1,371 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\DomainManager;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Models\DomainComment;
+use App\Models\PostReversion;
+use App\Models\User;
+use App\Services\LocaleService;
+use App\Services\ReversionService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+final class PostWorkflowAuthorizationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        app()->setLocale('en');
+    }
+
+    public function test_only_users_with_domain_write_permission_can_open_or_create_posts(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $writer = User::factory()->create(['role' => 'user']);
+        $reader = User::factory()->create(['role' => 'user']);
+
+        DomainManager::query()->where('domainid', $groupId)->update(['any_user_rights' => 12]);
+
+        $this->actingAs($reader)
+            ->get(route('post.create', ['groupid' => $groupId]))
+            ->assertOk();
+
+        $this->actingAs($reader)
+            ->post(route('post.store'), [
+                'groupid' => $groupId,
+                'title' => 'Unauthorized',
+                'content' => '<p>Not allowed</p>',
+            ])->assertForbidden();
+
+        DomainManager::query()->where('domainid', $groupId)->update(['any_user_rights' => 4]);
+
+        $this->actingAs($writer)
+            ->get(route('post.create', ['groupid' => $groupId]))
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('domain_posts', 0);
+    }
+
+    public function test_domain_writer_can_create_a_sanitized_post_and_domain_mapping(): void
+    {
+        [, $groupId] = $this->makeGroup(['any_user_rights' => 8]);
+        $writer = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($writer)
+            ->post(route('post.store'), [
+                'groupid' => $groupId,
+                'title' => '<script>alert(1)</script>Safe title',
+                'content' => '<p>Safe content</p><script>alert(1)</script>',
+            ])
+            ->assertRedirect();
+
+        $post = DomainPost::query()->firstOrFail();
+        self::assertStringNotContainsString('<script', $post->post_title);
+        self::assertStringNotContainsString('<script', $post->post_content);
+        $this->assertDatabaseHas('domain_post_ids', [
+            'postid' => $post->id,
+            'groupid' => $groupId,
+            'guserid' => $writer->id,
+            'lang' => app(LocaleService::class)->getcurlang(),
+            'isTrash' => 0,
+        ]);
+    }
+
+    public function test_non_owner_cannot_edit_a_post_or_change_its_lifecycle(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        $other = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($other)
+            ->get(route('post.edit', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertForbidden();
+
+        $this->post(route('post.update'), [
+            'groupid' => $groupId,
+            'postid' => $post->id,
+            'title' => 'Tampered',
+            'content' => '<p>Tampered</p>',
+        ])->assertForbidden();
+
+        $this->patch(route('post.trash', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertForbidden();
+
+        self::assertSame('Original title', $post->fresh()->post_title);
+        self::assertFalse(DomainPostId::isTrashedFor($post->id, $groupId));
+    }
+
+    public function test_no_change_edit_returns_without_leaving_a_database_transaction_open(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId, '<p>Original body</p>');
+
+        $this->actingAs($owner)
+            ->from(route('post.edit', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->post(route('post.update'), [
+                'groupid' => $groupId,
+                'postid' => $post->id,
+                'title' => $post->post_title,
+                'content' => $post->post_content,
+            ])
+            ->assertRedirect(route('post.edit', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertSessionHas('info', 'No changes detected.');
+
+        self::assertSame(0, DB::transactionLevel());
+        $this->assertDatabaseCount('post_reversions', 0);
+    }
+
+    public function test_title_only_edit_is_saved_and_can_be_reconstructed_from_revision_history(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId, '<p>Original body</p>');
+
+        $this->actingAs($owner)
+            ->post(route('post.update'), [
+                'groupid' => $groupId,
+                'postid' => $post->id,
+                'title' => 'New title only',
+                'content' => '<p>Original body</p>',
+            ])
+            ->assertRedirect(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]));
+
+        $this->assertDatabaseHas('post_reversions', [
+            'postid' => $post->id,
+            'version' => 0,
+            'base_content' => '<p>Original body</p>',
+        ]);
+        $this->assertDatabaseHas('post_reversions', [
+            'postid' => $post->id,
+            'version' => 1,
+            'base_content' => '<p>Original body</p>',
+            'diff' => null,
+        ]);
+
+        self::assertSame(
+            '<p>Original body</p>',
+            app(ReversionService::class)->reconstructHtmlPostVersion($post->id, 1)
+        );
+        self::assertSame('New title only', $post->fresh()->post_title);
+    }
+
+    public function test_restoring_an_older_revision_appends_a_new_version_without_reusing_version_numbers(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId, '<p>Version zero</p>');
+
+        $this->actingAs($owner)->post(route('post.update'), [
+            'groupid' => $groupId,
+            'postid' => $post->id,
+            'title' => 'Title one',
+            'content' => '<p>Version zero</p>',
+        ]);
+        $versionOne = PostReversion::query()
+            ->where('postid', $post->id)
+            ->where('version', 1)
+            ->firstOrFail();
+
+        $this->post(route('post.update'), [
+            'groupid' => $groupId,
+            'postid' => $post->id,
+            'title' => 'Title two',
+            'content' => '<p>Version two</p>',
+        ]);
+
+        $this->post('/post/restore/' . $versionOne->id)
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        self::assertSame(3, (int) PostReversion::query()->where('postid', $post->id)->max('version'));
+        self::assertSame('Title one', $post->fresh()->post_title);
+        self::assertSame('<p>Version zero</p>', $post->fresh()->post_content);
+    }
+
+    public function test_comment_submission_requires_a_real_post_group_mapping_and_same_post_parent(): void
+    {
+        Notification::fake();
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        $otherPost = $this->makePost($owner, $groupId, '<p>Other post</p>');
+        $parent = DomainComment::query()->create([
+            'postid' => $otherPost->id,
+            'comment_ip' => '127.0.0.1',
+            'comment_date' => now(),
+            'comment_content' => 'Parent on another post',
+            'comment_parent' => 0,
+            'userid' => $owner->id,
+            'post_version' => 0,
+        ]);
+        $commenter = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($commenter)
+            ->post(route('post.commentstore'), [
+                'groupid' => 'unrelated-group',
+                'comment_postid' => $post->id,
+                'comment_content' => 'Cross-domain comment',
+            ])->assertNotFound();
+
+        $this->post(route('post.commentstore'), [
+            'groupid' => $groupId,
+            'comment_postid' => $post->id,
+            'comment_parent' => $parent->id,
+            'comment_content' => 'Cross-post reply',
+        ])->assertNotFound();
+
+        $this->assertDatabaseCount('domain_comments', 1);
+    }
+
+    public function test_authorized_user_can_comment_but_comment_html_is_escaped_when_rendered(): void
+    {
+        Notification::fake();
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        $commenter = User::factory()->create(['role' => 'user']);
+        $payload = '<script>alert(1)</script>hello';
+
+        $this->actingAs($commenter)
+            ->post(route('post.commentstore'), [
+                'groupid' => $groupId,
+                'comment_postid' => $post->id,
+                'comment_content' => $payload,
+            ])
+            ->assertRedirect(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]));
+
+        $comment = DomainComment::query()->firstOrFail();
+        self::assertSame($payload, $comment->comment_content);
+
+        $this->get(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertOk()
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;hello', false)
+            ->assertDontSee('<script>alert(1)</script>', false);
+    }
+
+    public function test_trash_restore_and_permanent_delete_require_the_exact_post_group_mapping(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+
+        $this->actingAs($owner)
+            ->patch(route('post.trash', ['groupid' => 'wrong-group', 'pid' => $post->id]))
+            ->assertNotFound();
+
+        $this->patch(route('post.trash', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertRedirect(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]));
+        self::assertTrue(DomainPostId::isTrashedFor($post->id, $groupId));
+        self::assertSame(2, (int) $post->fresh()->post_status);
+
+        $this->patch(route('post.untrash', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertRedirect();
+        self::assertFalse(DomainPostId::isTrashedFor($post->id, $groupId));
+        self::assertSame(0, (int) $post->fresh()->post_status);
+
+        $this->delete(route('post.destroy', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertStatus(409);
+
+        $this->patch(route('post.trash', ['groupid' => $groupId, 'pid' => $post->id]));
+        $this->delete(route('post.destroy', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertRedirect(route('home'));
+
+        $this->assertDatabaseMissing('domain_posts', ['id' => $post->id]);
+        $this->assertDatabaseMissing('domain_post_ids', ['postid' => $post->id]);
+    }
+
+    public function test_copy_and_move_require_destination_write_permission_and_reject_duplicate_associations(): void
+    {
+        [$owner, $sourceGroup] = $this->makeGroup();
+        [, $targetGroup] = $this->makeGroup(['any_user_rights' => 8]);
+        $post = $this->makePost($owner, $sourceGroup);
+
+        $this->actingAs($owner)
+            ->patch(route('post.copygroupupdate', ['groupid' => $sourceGroup, 'pid' => $post->id]), [
+                'groupid' => $sourceGroup,
+                'pid' => $post->id,
+                'desgroupid' => $targetGroup,
+            ])
+            ->assertRedirect(route('post.index', ['groupid' => $targetGroup, 'pid' => $post->id]));
+
+        $this->patch(route('post.copygroupupdate', ['groupid' => $sourceGroup, 'pid' => $post->id]), [
+            'groupid' => $sourceGroup,
+            'pid' => $post->id,
+            'desgroupid' => $targetGroup,
+        ])->assertStatus(409);
+
+        self::assertSame(2, DomainPostId::query()->where('postid', $post->id)->count());
+
+        $this->patch(route('post.movegroupupdate', ['groupid' => $sourceGroup, 'pid' => $post->id]), [
+            'groupid' => $sourceGroup,
+            'pid' => $post->id,
+            'desgroupid' => $targetGroup,
+        ])->assertStatus(409);
+    }
+
+    public function test_post_language_move_rejects_unconfigured_language_ids(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+
+        $this->actingAs($owner)
+            ->patch(route('post.movelangupdate', ['groupid' => $groupId, 'pid' => $post->id]), [
+                'groupid' => $groupId,
+                'pid' => $post->id,
+                'language' => 999999,
+            ])->assertStatus(422);
+
+        self::assertSame(30, (int) DomainPostId::query()->where('postid', $post->id)->value('lang'));
+    }
+
+    private function makeGroup(array $attributes = []): array
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        $groupId = 'root.' . fake()->unique()->numberBetween(10000, 999999);
+
+        DomainManager::query()->create(array_merge([
+            'userid' => $owner->id,
+            'domainid' => $groupId,
+            'm_type' => 'c',
+            'any_user_rights' => 0,
+            'cDate' => now(),
+        ], $attributes));
+
+        return [$owner, $groupId];
+    }
+
+    private function makePost(User $owner, string $groupId, string $content = '<p>Original body</p>'): DomainPost
+    {
+        $post = DomainPost::query()->create([
+            'post_title' => 'Original title',
+            'post_author' => $owner->id,
+            'post_content' => $content,
+            'post_date' => now(),
+            'post_status' => 0,
+            'ip' => '127.0.0.1',
+            'md5code' => md5($content),
+            'rights' => '44444',
+            'comment_rights' => '66666',
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => $groupId,
+            'lang' => 30,
+            'guserid' => $owner->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        return $post;
+    }
+}
