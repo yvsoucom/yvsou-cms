@@ -162,7 +162,10 @@ class DomainController extends Controller
                 return ApiResponse::error('Forbidden', null, 403);
             }
 
-            (new DomainService())->trashDomain($id);
+            if (!(new DomainService())->trashDomain($id)) {
+                return ApiResponse::error('Domain could not be moved to trash', ['id' => $id], 409);
+            }
+
             return ApiResponse::success(['id' => $id], 'Domain moved to trash');
         } catch (Throwable $e) {
             report($e);
