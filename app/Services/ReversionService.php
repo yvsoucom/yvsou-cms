@@ -53,10 +53,20 @@ class ReversionService
         $content = $basereversion->base_content;
         // Apply diffs in order from version 1 up to targetVersion
         foreach ($reversions->skip(1) as $reversion) {
-            if (empty($reversion->diff)) {
-                throw new \Exception("Invalid or missing diff for version {$reversion->version}.");
+            // Title-only revisions store a full content snapshot because there
+            // is no diff to apply. Content-changing revisions store a diff.
+            if ($reversion->base_content !== null) {
+                $content = $reversion->base_content;
+                continue;
             }
-            $rawDiff = $reversion->diff ?? '';
+
+            if (empty($reversion->diff)) {
+                throw new \\Exception("Invalid or missing diff for version {$reversion->version}.");
+            }
+
+            $rawDiff = is_array($reversion->diff)
+                ? json_encode($reversion->diff, JSON_UNESCAPED_UNICODE)
+                : (string) $reversion->diff;
             $content = $this->reconstructFromDiffRanges($content, $rawDiff);
         }
         return $content;
