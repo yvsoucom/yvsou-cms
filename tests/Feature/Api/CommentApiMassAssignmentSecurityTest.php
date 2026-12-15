@@ -1,0 +1,145 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Api;
+
+use App\Models\DomainComment;
+use App\Models\User;
+use App\Services\ApiPostAccessService;
+use App\Services\ApiTokenService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+final class CommentApiMassAssignmentSecurityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        DB::table('domain_posts')->insert([
+            'id' => 1,
+            'post_title' => 'Comment security post',
+            'post_author' => 1,
+            'post_content' => 'Post content',
+            'post_date' => now(),
+            'ip' => '127.0.0.1',
+            'md5code' => md5('post-content'),
+        ]);
+    }
+
+    public function test_comment_creation_sanitizes_html_and_uses_server_controlled_identity_and_moderation(): void
+    {
+        $actor = $this->makeUser('comment-actor');
+        $attacker = $this->makeUser('comment-attacker');
+
+        $this->mock(ApiPostAccessService::class)
+            ->shouldReceive('canComment')
+            ->once()
+            ->andReturn(true);
+
+        $response = $this->withToken($this->token($actor))
+            ->postJson('/api/v1/comments', [
+                'postid' => 1,
+                'comment_content' => '<p>Safe</p><script>alert(1)</script>',
+                'userid' => $attacker->id,
+                'comment_approved' => 1,
+            ])
+            ->assertCreated();
+
+        $commentId = (int) $response->json('data.id');
+        $comment = DomainComment::query()->findOrFail($commentId);
+
+        $this->assertSame($actor->id, (int) $comment->userid);
+        $this->assertSame(0, (int) $comment->comment_approved);
+        $this->assertStringNotContainsString('<script', $comment->comment_content);
+        $this->assertStringContainsString('<p>Safe</p>', $comment->comment_content);
+    }
+
+    public function test_comment_update_sanitizes_html_and_ignores_post_version_mass_assignment(): void
+    {
+        $actor = $this->makeUser('comment-owner');
+        $comment = DomainComment::query()->create([
+            'postid' => 1,
+            'userid' => $actor->id,
+            'comment_content' => 'Original',
+            'comment_date' => now(),
+            'comment_approved' => 0,
+            'comment_parent' => 0,
+            'post_version' => 7,
+            'comment_ip' => '127.0.0.1',
+        ]);
+
+        $this->withToken($this->token($actor))
+            ->patchJson('/api/v1/comments/'.$comment->id, [
+                'comment_content' => '<p>Updated</p><script>alert(2)</script>',
+                'post_version' => 99,
+                'userid' => 999999,
+                'comment_approved' => 1,
+            ])
+            ->assertOk();
+
+        $comment->refresh();
+        $this->assertSame(7, (int) $comment->post_version);
+        $this->assertSame($actor->id, (int) $comment->userid);
+        $this->assertSame(0, (int) $comment->comment_approved);
+        $this->assertStringNotContainsString('<script', $comment->comment_content);
+        $this->assertStringContainsString('<p>Updated</p>', $comment->comment_content);
+    }
+
+    public function test_comment_cannot_be_assigned_as_its_own_parent(): void
+    {
+        $actor = $this->makeUser('comment-cycle-owner');
+        $comment = DomainComment::query()->create([
+            'postid' => 1,
+            'userid' => $actor->id,
+            'comment_content' => 'No cycle',
+            'comment_date' => now(),
+            'comment_approved' => 0,
+            'comment_parent' => 0,
+            'post_version' => 1,
+            'comment_ip' => '127.0.0.1',
+        ]);
+
+        $this->withToken($this->token($actor))
+            ->patchJson('/api/v1/comments/'.$comment->id, [
+                'comment_parent' => $comment->id,
+            ])
+            ->assertUnprocessable();
+
+        $this->assertDatabaseHas('domain_comments', [
+            'id' => $comment->id,
+            'comment_parent' => 0,
+        ]);
+    }
+
+    private function makeUser(string $prefix): User
+    {
+        return User::query()->create([
+            'name' => $prefix.'-'.uniqid(),
+            'alias_name' => $prefix.'-alias-'.uniqid(),
+            'email' => $prefix.'-'.uniqid().'@example.test',
+            'password' => Hash::make('test-password'),
+            'role' => 'user',
+        ]);
+    }
+
+    private function token(User $user): string
+    {
+        return app(ApiTokenService::class)->issue(
+            $user,
+            'user',
+            ['comments.write'],
+            'comment-mass-assignment-test'
+        );
+    }
+}
