@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Http\\Controllers;
+namespace Tests\Unit\Http\Controllers;
 
-use App\\Http\\Controllers\\InstallController;
-use Illuminate\\Support\\Facades\\Config;
-use PHPUnit\\Framework\\Attributes\\Test;
-use Tests\\TestCase;
+use App\Http\Controllers\InstallController;
+use Illuminate\Support\Facades\Config;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
 
 final class InstallControllerDatabaseConfigTest extends TestCase
 {
@@ -82,7 +82,7 @@ final class InstallControllerDatabaseConfigTest extends TestCase
 
     private function invokeRefresh(string $connection): void
     {
-        $method = new \\ReflectionMethod(InstallController::class, 'refreshDatabaseConnectionConfig');
+        $method = new \ReflectionMethod(InstallController::class, 'refreshDatabaseConnectionConfig');
         $method->invoke(app(InstallController::class), $connection);
     }
 
