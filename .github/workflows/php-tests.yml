@@ -80,3 +80,75 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run browser tests
         run: npm run test:e2e
+
+  mysql-migrations:
+    name: MySQL 8 migration compatibility
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: yvsou_test
+      DB_USERNAME: root
+      DB_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start MySQL 8
+        run: |
+          docker run -d --name yvsou-mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=yvsou_test mysql:8.0
+          for attempt in $(seq 1 60); do docker exec yvsou-mysql mysqladmin ping -h 127.0.0.1 -uroot -proot --silent && exit 0; sleep 2; done
+          docker logs yvsou-mysql
+          exit 1
+      - name: Set up PHP with MySQL PDO
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql
+          coverage: none
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare Laravel environment
+        run: |
+          printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://127.0.0.1:8000\nDB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_DATABASE=yvsou_test\nDB_USERNAME=root\nDB_PASSWORD=root\nCACHE_STORE=array\nSESSION_DRIVER=array\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\n' > .env
+          php artisan key:generate --force
+      - name: Run all migrations on MySQL
+        run: php artisan migrate --force
+      - name: Verify MySQL schema and index compatibility
+        run: php scripts/verify-db-compatibility.php
+
+  postgres-migrations:
+    name: PostgreSQL 16 migration compatibility
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: yvsou_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start PostgreSQL 16
+        run: |
+          docker run -d --name yvsou-postgres -p 5432:5432 -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=yvsou_test postgres:16
+          for attempt in $(seq 1 60); do docker exec yvsou-postgres pg_isready -U postgres -d yvsou_test && exit 0; sleep 2; done
+          docker logs yvsou-postgres
+          exit 1
+      - name: Set up PHP with PostgreSQL PDO
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_pgsql
+          coverage: none
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare Laravel environment
+        run: |
+          printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://127.0.0.1:8000\nDB_CONNECTION=pgsql\nDB_HOST=127.0.0.1\nDB_PORT=5432\nDB_DATABASE=yvsou_test\nDB_USERNAME=postgres\nDB_PASSWORD=postgres\nCACHE_STORE=array\nSESSION_DRIVER=array\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\n' > .env
+          php artisan key:generate --force
+      - name: Run all migrations on PostgreSQL
+        run: php artisan migrate --force
+      - name: Verify PostgreSQL schema and index compatibility
+        run: php scripts/verify-db-compatibility.php
