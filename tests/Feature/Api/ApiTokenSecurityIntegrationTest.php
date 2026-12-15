@@ -120,6 +120,7 @@ class ApiTokenSecurityIntegrationTest extends TestCase
 
         $invalidPayloads = [
             ['name' => 'unknown-scope', 'scopes' => ['admin.superuser']],
+            ['name' => 'wildcard-scope', 'scopes' => ['*']],
             ['name' => 'duplicate-scope', 'scopes' => ['posts.read', 'posts.read']],
             ['name' => 'empty-scopes', 'scopes' => []],
             ['name' => 'zero-expiry', 'scopes' => ['posts.read'], 'expires_in_days' => 0],
