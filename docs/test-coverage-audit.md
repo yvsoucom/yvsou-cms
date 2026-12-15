@@ -557,3 +557,28 @@ CI evidence:
 - [Database installer compatibility run 49606559798](https://github.com/yvsoucom/yvsou-cms/actions/runs/49606559798)
 - [Database concurrency integration run 49606559897](https://github.com/yvsoucom/yvsou-cms/actions/runs/49606559897)
 - [SPDX header compliance run 49606560063](https://github.com/yvsoucom/yvsou-cms/actions/runs/49606560063)
+
+
+## Group membership approval validation — 16 December 2026
+
+### Findings and remediation
+
+The group manager's `storeapprove` endpoint previously required `selected_users` but did not validate its structure or member identifiers. It then invoked the model approval operation in a per-user loop. This left malformed scalar input insufficiently constrained and made batch behavior harder to reason about.
+
+The endpoint now:
+
+- Requires a string group ID (maximum 255 characters).
+- Requires `selected_users` to be an array containing 1–100 distinct integer IDs that exist in `users`.
+- Locks matching pending membership rows and approves them in one database transaction.
+- Updates only rows whose membership state is pending (`checked = 2)); blocked (`1`) and already-active (`0`) memberships remain unchanged.
+- Preserves the existing group-manager middleware authorization boundary and redirect behavior.
+
+Added feature coverage for scalar input rejection, duplicate IDs, nonexistent users, and successful multi-member approval. The existing blocked-member regression case remains in place to ensure a batch containing a blocked member does not unblock that account while a valid pending request is approved.
+
+### Verification
+
+Implementation commits on `dev-4`:
+- Controller: `6eb2f5819c1b532a4109755e49e68f379f37b4eb`
+- Feature tests: `ce32494b9ef096b559888df3d52c675c5aba4546`
+
+CI results for these commits are pending and must be recorded after the GitHub Actions workflows complete.
