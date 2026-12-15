@@ -16,6 +16,20 @@ final class FooterTest extends TestCase
 {
     public function test_it_renders_the_footer_component_view(): void
     {
-        self::assertSame('components.footer', (new Footer())->render()->getName());
+        $view = (new Footer())->render();
+
+        self::assertSame('components.footer', $view->getName());
+    }
+
+    public function test_rendered_footer_contains_the_site_navigation_and_branding(): void
+    {
+        $html = (new Footer())->render()->render();
+
+        self::assertStringContainsString(route('about'), $html);
+        self::assertStringContainsString(route('contact'), $html);
+        self::assertStringContainsString(route('terms'), $html);
+        self::assertStringContainsString(route('privacy'), $html);
+        self::assertStringContainsString('Powered by', $html);
+        self::assertStringContainsString('yvsou-cms', $html);
     }
 }
