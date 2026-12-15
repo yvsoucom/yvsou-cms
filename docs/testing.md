@@ -81,17 +81,17 @@ Database-backed tests now exercise these persistence and key behaviors.
 
 ## CI verification status
 
-The broad test audit, API token/file security coverage, installer recovery, and authorization-boundary remediation are verified on dev-4 (15 December 2026). Latest application verification is at commit `5370b2c7e96c9904d0f46d5edbd603c49a2ebee5`:
+The broad test audit, API token/file security coverage, installer recovery, and authorization-boundary remediation are verified on dev-4 (15 December 2026). Latest application verification is at commit `6c70715852c14bd06033676475b8c9c11f48975c`:
 
-- Application test suite: passed. PHP syntax check, generated-test quality guard, route registration, and installer wizard checks passed; PHPUnit completed with **419 tests passed and 1,250 assertions**.
+- Application test suite: passed. PHP syntax check, generated-test quality guard, route registration, and installer wizard checks passed; PHPUnit completed with **422 tests passed and 1,259 assertions**.
 - Frontend job: passed. Frontend unit tests, production asset build, and **3 Playwright browser tests** passed.
 - Database installer compatibility: passed on **MySQL 8.4** and **PostgreSQL 17**.
 - SPDX header compliance: passed on the immediately preceding source-code commit; the final subsequent change only corrected a test fixture.
 
 Workflow evidence:
-- [Application test suite run 49488333994](https://github.com/yvsoucom/yvsou-cms/actions/runs/49488333994)
-- [Database compatibility run 49488333960](https://github.com/yvsoucom/yvsou-cms/actions/runs/49488333960)
-- [SPDX compliance run 49488123141](https://github.com/yvsoucom/yvsou-cms/actions/runs/49488123141)
+- [Application test suite run 49488869364](https://github.com/yvsoucom/yvsou-cms/actions/runs/49488333994)
+- [Database compatibility run 49488869295](https://github.com/yvsoucom/yvsou-cms/actions/runs/49488333960)
+- [SPDX compliance run 49488869416](https://github.com/yvsoucom/yvsou-cms/actions/runs/49488123141)
 
 This verification confirms the tests and compatibility checks executed by these workflows; it does not imply that every product feature has exhaustive coverage. The browser suite uses file-backed sessions in CI so Laravel CSRF tokens survive browser login-form requests.
 
@@ -114,10 +114,13 @@ The audit found several authenticated web routes that did not consistently enfor
 - Permanent deletion now removes a post only after all of its domain associations are trashed; an active association in another domain preserves the post and its history.
 - Web comment submission now verifies that the post is actually associated with the supplied domain and that a reply's parent comment belongs to the same post.
 - The Livewire revision-diff component independently checks post-management authorization, rather than relying only on the authenticated route.
+- API comment creation and updates now reject parent comments belonging to another post.
+- The API domain-grants controller now resolves a domain by its public `domainId` identifier rather than incorrectly treating that value as the model's numeric primary key.
 
 Behavior-driven coverage:
 - `tests/Feature/Group/GroupAuthorizationTest.php`: outsider denial, owner access, administrator access with the configured admin-rights flag enabled, pending-only approval, and blocked-member leave denial.
 - `tests/Feature/Post/PostAuthorizationIntegrationTest.php`: post editor/update/trash owner boundaries, domain write permission for creation, preservation of posts with active associations, revision-diff privacy, cross-domain comment rejection, and same-post reply-parent validation.
+- `tests/Feature/Api/ApiAuthorizationBoundaryTest.php`: domain-grant owner isolation and API comment parent validation on both create and update.
 - `tests/Unit/Http/Controllers/Post/PostControllerTest.php` fixtures now create the corresponding post/domain association, matching the real schema relationship.
 
 The application suite completed with **419 passing tests and 1,250 assertions**. MySQL 8.4, PostgreSQL 17, frontend tests/build, 3 Playwright tests, and SPDX compliance all passed as recorded above.
