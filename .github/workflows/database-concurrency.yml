@@ -93,5 +93,7 @@ jobs:
           php artisan key:generate --force
       - name: Verify schema migrations on the selected database
         run: php artisan migrate:fresh --force
+      - name: Mark the migrated test application as installed
+        run: touch storage/installed.lock
       - name: Run independent-process API contention checks
         run: php scripts/test-db-concurrency.php
