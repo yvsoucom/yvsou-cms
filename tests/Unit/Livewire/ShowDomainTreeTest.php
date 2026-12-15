@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Livewire;
 
 use App\Livewire\ShowDomainTree;
+use App\Models\DomainManager;
 use App\Models\DomainTreeChildId;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -21,6 +22,7 @@ final class ShowDomainTreeTest extends TestCase
 
     public function test_loading_children_builds_full_group_ids_from_child_ids(): void
     {
+        $this->createRootDomain();
         DomainTreeChildId::query()->create(['domainid' => 'root.1', 'child_id' => 2]);
         DomainTreeChildId::query()->create(['domainid' => 'root.1', 'child_id' => 3]);
 
@@ -42,5 +44,15 @@ final class ShowDomainTreeTest extends TestCase
 
         $component->call('toggle', 'root.1')
             ->assertSet('expanded', []);
+    }
+
+    private function createRootDomain(): void
+    {
+        DomainManager::query()->create([
+            'domainid' => 'root.1',
+            'userid' => 1,
+            'm_type' => 'c',
+            'cDate' => now(),
+        ]);
     }
 }
