@@ -13,7 +13,8 @@ use Tests\TestCase;
 class InstallerWizardTest extends TestCase
 {
     private ?string $originalEnv = null;
-    private string $databasePath;
+    private ?string $databasePath = null;
+    private string $databaseDriver = 'sqlite';
     private array $originalProcessEnvironment = [];
     private array $originalEnvSuperglobal = [];
     private array $originalServerSuperglobal = [];
@@ -42,16 +43,23 @@ class InstallerWizardTest extends TestCase
         $installerEnvironment = str_replace('BCRYPT_ROUNDS=12', 'BCRYPT_ROUNDS=4', $installerEnvironment);
         File::put(base_path('.env'), $installerEnvironment);
 
-        $this->databasePath = storage_path('sqlite/yvsou_ci.sqlite');
+        $this->databaseDriver = (string) env('CI_INSTALLER_DB_CONNECTION', 'sqlite');
+        if (!in_array($this->databaseDriver, ['sqlite', 'mysql', 'pgsql'], true)) {
+            throw new \\RuntimeException('Unsupported CI installer database driver.');
+        }
 
-        File::ensureDirectoryExists(dirname($this->databasePath));
+        if ($this->databaseDriver === 'sqlite') {
+            $this->databasePath = storage_path('sqlite/yvsou_ci.sqlite');
+            File::ensureDirectoryExists(dirname($this->databasePath));
+            if ($this->databasePath !== null) {\n            File::delete($this->databasePath);\n        }
+        }
+
         File::delete(storage_path('installed.lock'));
-        File::delete($this->databasePath);
     }
 
     protected function tearDown(): void
     {
-        DB::disconnect('sqlite');
+        DB::disconnect($this->databaseDriver);
         if ($this->originalEnv !== null) {
             File::put(base_path('.env'), $this->originalEnv);
         }
@@ -90,8 +98,12 @@ class InstallerWizardTest extends TestCase
         $this->post('/install/saveEnv', [
             'app_name' => 'YVSOU CI Installer',
             'app_url' => 'http://127.0.0.1:8000',
-            'db_connection' => 'sqlite',
-            'db_database' => 'yvsou_ci.sqlite',
+            'db_connection' => $this->databaseDriver,
+            'db_database' => $this->databaseDriver === 'sqlite' ? 'yvsou_ci.sqlite' : 'yvsou_ci',
+            'db_host' => $this->databaseDriver === 'sqlite' ? '' : (string) env('CI_INSTALLER_DB_HOST', '127.0.0.1'),
+            'db_port' => $this->databaseDriver === 'mysql' ? '3306' : ($this->databaseDriver === 'pgsql' ? '5432' : ''),
+            'db_username' => $this->databaseDriver === 'mysql' ? 'root' : ($this->databaseDriver === 'pgsql' ? 'postgres' : ''),
+            'db_password' => (string) env('CI_INSTALLER_DB_PASSWORD', ''),
             'default_lang' => 'en',
             'lang_set' => ['en', 'zh', 'ja', 'fr'],
             'is_adminsp' => '1',
@@ -99,9 +111,14 @@ class InstallerWizardTest extends TestCase
             'websocket_enabled' => '0',
         ])->assertOk()->assertViewIs('install.step2');
 
-        $this->assertSame('sqlite', config('database.default'));
-        $this->assertSame($this->databasePath, config('database.connections.sqlite.database'));
-        $this->assertFileExists($this->databasePath);
+        $this->assertSame($this->databaseDriver, config('database.default'));
+        if ($this->databaseDriver === 'sqlite') {
+            $this->assertSame($this->databasePath, config('database.connections.sqlite.database'));
+            $this->assertFileExists($this->databasePath);
+        } else {
+            $this->assertSame('yvsou_ci', config("database.connections.{$this->databaseDriver}.database"));
+            $this->assertSame((string) env('CI_INSTALLER_DB_HOST', '127.0.0.1'), config("database.connections.{$this->databaseDriver}.host"));
+        }
         $this->assertNotEmpty(config('app.key'));
 
         $this->get('/install/migrate')->assertOk();
