@@ -578,7 +578,7 @@ paths:
       responses:
         '200': { description: Paginated messages }
     post:
-      summary: Send a direct user-to-user message (messages.write)
+      summary: Send a direct user-to-user message (messages.write); self-delivery is rejected
       requestBody:
         required: true
         content:
@@ -592,6 +592,7 @@ paths:
                 lang: { type: integer, minimum: 0 }
       responses:
         '201': { description: Message sent }
+        '422': { description: Invalid recipient, message, or self-delivery attempt }
   /messages/{id}:
     get:
       summary: Retrieve a direct message for a participant (messages.read)
@@ -604,7 +605,7 @@ paths:
         '200': { description: Message }
         '404': { description: Not found }
     delete:
-      summary: Delete a message sent by the current user (messages.write)
+      summary: Delete a message sent by its sender, or any direct message as an administrator (messages.write)
       parameters:
         - in: path
           name: id
