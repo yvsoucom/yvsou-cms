@@ -24,12 +24,12 @@ The current repository already has meaningful test coverage, but coverage is une
 | Area | Existing test evidence | Initial gap assessment |
 |---|---|---|
 | Authentication and accounts | Feature tests for authentication, registration, password reset/update, verification, profile security; browser tests for login form, recovery navigation and invalid credentials | Add complete browser registration/login/logout journeys, account settings and recovery interaction, mobile and keyboard checks |
-| Booking | `BookingWorkflowTest`, `BookingTest` | Original feature tests did not prove ordinary-user read permission; missing requester/provider download success, guest, private/unpublished post denial, invalid/oversized upload, pending/missing/misplaced file and repeated fulfillment coverage. Expanded tests are being added |
+| Booking | `BookingWorkflowTest` (14 feature tests), `BookingTest` | Backend request/upload/download and permission boundaries are covered. No dedicated booking Blade page or booking-specific browser UI route currently exists |
 | Domains and memberships | Domain edit authorization, membership status, group authorization, API lifecycle/security and transaction tests | Expand web-controller journeys for create/edit/trash/restore/rights changes, member join/approval/block/leave, invalid transitions and rendered UI states |
 | Posts, comments and revisions | Post authorization integration, API post/comment tests, service tests, private-domain and file-access security tests | Expand web-controller coverage for create/edit/publish/trash/restore/delete/copy/move, revision restore/diff, comments/moderation and user-visible validation |
 | Files and attachments | Protected-file, file-library and API file security tests | Cover browser upload/process-upload/library selection, size/type errors, failed storage, association and download journeys |
 | Groups | Group authorization and group-message security tests | Add complete join/invite/approval/visibility/leave and browser workflows, including pending/blocked states |
-| Messaging and notifications | API message/notification authorization, group-message tests, message service tests | Web message-center controller and browser read/unread, reply, delete, notification navigation and empty states need direct coverage |
+| Messaging and notifications | API message/notification authorization, group-message tests, message service tests, `MessageCenterControllerTest` (5 feature tests), message-center Playwright page-render test | Seeded browser message lifecycle, authenticated read/unread refresh behavior, reply/delete UI, notification navigation, and admin broadcast/group-message workflows remain to be tested |
 | Administration | Custom configuration security and mail-setting encryption tests; updater service tests; plugin-related service tests | Add controller/route and browser coverage for user center, mail/config forms, plugin upload/toggle/delete, cast messages and updater outcomes |
 | Search | Search service and URL service unit tests | Add route/controller feature tests for validation, empty results, pagination, access filtering and browser search behavior |
 | Locale, help, CAPTCHA and toggles | Locale security test | Help routes/views, CAPTCHA verification and public toggle behavior need direct tests |
@@ -53,7 +53,7 @@ New browser scenarios have been added for:
 - Login form usability at a narrow mobile viewport.
 - Keyboard traversal through the login controls.
 
-These additions are being verified in CI. They are an initial improvement, not yet adequate browser coverage for the CMS as a whole.
+These additions passed CI on the December 15, 2026 application-wide coverage commits. They are an initial improvement, not yet adequate browser coverage for the CMS as a whole.
 
 ## Priority order for the remaining audit
 
