@@ -35,8 +35,8 @@ class DomainService
 {
 
     /**
-     * A domain path is active only when every node in its dotted hierarchy exists
-     * as a primary domain and is not trashed.
+     * The requested primary domain must be active. Any ancestor represented by
+     * an explicit domain_tree_child_ids relationship must also be active.
      */
     public function isActiveDomainPath(string $groupId): bool
     {
