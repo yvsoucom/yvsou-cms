@@ -88,6 +88,7 @@ class CommentController extends Controller
             $purifier = new \HTMLPurifier(\HTMLPurifier_Config::createDefault());
             $payload['comment_content'] = $purifier->purify($payload['comment_content']);
             $payload['userid'] = (int) auth()->id();
+            $payload['comment_approved'] = 0;
             $payload['comment_date'] = now();
             $payload['comment_ip'] = request()->ip() ?? '0.0.0.0';
 
