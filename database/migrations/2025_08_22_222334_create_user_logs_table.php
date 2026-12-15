@@ -28,6 +28,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -35,7 +36,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('user_logs')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'user_logs', function (): void {
             Schema::create('user_logs', function (Blueprint $table) {
                 $table->bigIncrements('id'); // auto-increment primary key
                 $table->integer('userid');
@@ -51,7 +52,7 @@ return new class extends Migration {
                 // Composite index for quick lookups
                 $table->index(['userid', 'log_type', 'ip'], 'user_type_ip');
             });
-        }
+        });
     }
 
     /**
@@ -59,6 +60,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('user_logs');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'user_logs');
     }
 };
