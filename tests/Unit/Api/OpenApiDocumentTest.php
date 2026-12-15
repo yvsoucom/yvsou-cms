@@ -13,6 +13,42 @@ use Tests\TestCase;
 
 class OpenApiDocumentTest extends TestCase
 {
+    public function test_openapi_documents_request_contracts_for_validated_write_endpoints(): void
+    {
+        $document = file_get_contents(base_path('docs/api/openapi.yaml'));
+        self::assertIsString($document);
+
+        $contracts = [
+            '/auth/register' => ['requestBody:', 'format: email', 'minLength: 8', 'server-controlled'],
+            '/comments' => ['requestBody:', 'comment_content:', 'maxLength: 60000'],
+            '/domains' => ['requestBody:', 'domainid:', 'maxLength: 600'],
+            '/users' => ['requestBody:', 'password:', 'minLength: 8', 'role is assigned by the server'],
+            '/messages' => ['requestBody:', 'to_userid:', 'message:', 'maxLength: 60000'],
+            '/files' => ['requestBody:', 'multipart/form-data', 'format: binary'],
+        ];
+
+        foreach ($contracts as $path => $expectedFragments) {
+            $start = strpos($document, '  '.$path.":\n");
+            self::assertNotFalse($start, 'OpenAPI path is missing: '.$path);
+
+            $nextPath = strpos($document, "\n  /", $start + 1);
+            $section = substr($document, $start, $nextPath === false ? null : $nextPath - $start);
+
+            foreach ($expectedFragments as $fragment) {
+                self::assertStringContainsString(
+                    $fragment,
+                    $section,
+                    'OpenAPI contract for '.$path.' is missing '.$fragment
+                );
+            }
+        }
+
+        $registerStart = strpos($document, "  /auth/register:\n");
+        $registerEnd = strpos($document, "\n  /", $registerStart + 1);
+        $registerSection = substr($document, $registerStart, $registerEnd - $registerStart);
+        self::assertStringNotContainsString('role:', $registerSection);
+    }
+
     public function test_openapi_document_is_available_from_the_versioned_api(): void
     {
         $response = $this->get('/api/v1/openapi.yaml');
