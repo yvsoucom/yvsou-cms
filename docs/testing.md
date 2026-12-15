@@ -59,6 +59,7 @@ A CI guard, scripts/check-test-quality.php, now rejects reintroduction of the kn
 - Registration feature tests verify successful persistence, hashed credentials, initially unverified email, authentication, duplicate-email rejection, and mismatched-password rejection.
 - API token security integration tests verify allowed/denied scope creation, duplicate and empty scopes, invalid expiry limits, accepted expiry boundaries, per-user token-list isolation, secret-field non-disclosure, and cross-user revocation denial.
 - API file integration tests verify required-file handling, allowed file type and 20 MiB size limits, private storage paths, owner-only file listing, download authorization, cross-user deletion denial, and file-content removal on owner deletion.
+- Installer recovery integration tests verify that command failures and thrown exceptions return generic errors without exposing raw diagnostics, failed migrations cannot write the installation marker, and a subsequent successful migration attempt can proceed.
 - Post, domain, and search service tests cover persisted metadata, localized values, child IDs, title/content matching, and author-scoped results.
 - Rights, comments, and locale tests cover permission-bit semantics, comment counts/ownership, reply counts, supported language IDs, and locale mapping.
 - Cache, WebSocket supervisor, and updater tests cover file removal boundaries, invalid/disabled drivers, supervisor configuration, release lookup, outdated-version decisions, and malformed release metadata.
@@ -80,16 +81,16 @@ Database-backed tests now exercise these persistence and key behaviors.
 
 ## CI verification status
 
-The expanded audit, registration improvements, API token security coverage, and API file-security tests are verified on dev-4 at commit `80153ea34c5c7e0074ba5112f04038050350ec95` (15 December 2026):
+The expanded audit, registration improvements, API token and file-security coverage, and installer recovery tests are verified on dev-4 at commit `52b4c9484e0f7465ea23cb909af5bf32fd07016d` (15 December 2026):
 
-- Application test suite: passed. PHP syntax check, generated-test quality guard, route registration, and installation wizard checks all passed; PHPUnit completed with **401 tests passed and 1,193 assertions**.
+- Application test suite: passed. PHP syntax check, generated-test quality guard, route registration, and installation wizard checks all passed; PHPUnit completed with **405 tests passed and 1,219 assertions**.
 - Frontend job: passed. Frontend unit tests, production asset build, and **3 Playwright browser tests** passed.
 - Database installer compatibility: passed on **MySQL 8.4** and **PostgreSQL 17**.
 - SPDX header compliance: passed.
 
 Workflow evidence:
-- [Application test suite run 49485036393](https://github.com/yvsoucom/yvsou-cms/actions/runs/49485036393)
-- [Database compatibility run 49485036418](https://github.com/yvsoucom/yvsou-cms/actions/runs/49485036418)
-- [SPDX compliance run 49485036443](https://github.com/yvsoucom/yvsou-cms/actions/runs/49485036443)
+- [Application test suite run 49485624626](https://github.com/yvsoucom/yvsou-cms/actions/runs/49485624626)
+- [Database compatibility run 49485624539](https://github.com/yvsoucom/yvsou-cms/actions/runs/49485624539)
+- [SPDX compliance run 49485624515](https://github.com/yvsoucom/yvsou-cms/actions/runs/49485624515)
 
 This verification confirms the tests and compatibility checks executed by these workflows; it does not imply that every product feature has exhaustive coverage. The browser suite uses file-backed sessions in CI so Laravel CSRF tokens survive browser login-form requests.
