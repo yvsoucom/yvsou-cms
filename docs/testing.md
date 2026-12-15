@@ -308,3 +308,46 @@ Workflow evidence:
 - [SPDX compliance run 49496011241](https://github.com/yvsoucom/yvsou-cms/actions/runs/49496011241)
 
 The application run's logs explicitly show the upload rate-limit integration test passing, along with the domain identifier and lifecycle boundary tests. These results verify the tested paths; they do not imply that every API endpoint has a global rate limit or exhaustive authorization coverage.
+
+## API resource ownership, post/domain association, and account lifecycle audit — 15 December 2026
+
+### DemoTask resource policy
+
+The DemoTask API is intentionally a shared demo resource:
+- Reads are public.
+- Writes require a bearer token with `demo.tasks.write`.
+- The table's nullable `created_by` field is attribution metadata, not a private-resource ownership boundary. Its migration uses `nullOnDelete()`, consistent with retaining shared demo records when their creator account is removed.
+
+This pass preserves the shared-resource contract. It does not introduce creator-only update/delete restrictions without an explicit product-policy change.
+
+### Post creation and domain association
+
+The API post-creation path previously created only a `domain_posts` row. Unlike the CMS web flow, it did not create the required `domain_post_ids` association. Since normal post visibility and group navigation depend on that association, API-created posts could be orphaned from the domain content model.
+
+Remediation on dev-4:
+- `groupid` is now required and must identify an existing domain.
+- A post can be created only in an active primary domain where the authenticated user has `WRITEDIR`; private-domain membership/grant visibility is checked independently so a permissive numeric right cannot bypass a private-domain boundary.
+- The post row and `domain_post_ids` association are written in one database transaction.
+- Author, revised author, client IP, date, checksum, and initial published state are server-controlled.
+- HTML is purified on create and update; content checksum is recalculated on update.
+- API post update no longer accepts `post_status`, preventing the generic `posts.write` scope from bypassing moderation/trash lifecycle controls.
+- Rights fields, when supplied, must use the five hexadecimal permission digits consumed by the rights service.
+
+Coverage:
+- `tests/Feature/Api/PostApiDomainAssociationIntegrationTest.php`: authorized creation and association, private-domain outsider denial, missing/insufficient domain write permission, server-controlled author/status, and HTML sanitization/checksum behavior.
+
+### Account lifecycle and ownership integrity
+
+Findings and remediation:
+- API token rows have a user foreign key with cascade deletion; DemoTask creator attribution is nulled on user deletion; booking requester rows cascade on deletion.
+- Legacy `domain_names` membership and `domain_grant_users` direct-grant tables do not declare user foreign keys. User deletion now removes those access relationships in the same transaction, explicitly revokes API tokens, then deletes the account.
+- Deleting an account that owns any `domain_managers` row is rejected with HTTP 409. Ownership must be transferred or the owned domain removed first; the API does not silently orphan domain ownership.
+- The last administrator cannot demote their own account through the API (HTTP 409).
+- Authored posts, comments, revisions, and other historical content are not deleted as a side effect of account deletion. This preserves content and attribution records; broader anonymization/retention policy remains a separate product decision.
+
+Coverage:
+- `tests/Feature/Api/UserAccountLifecycleIntegrationTest.php`: credential revocation and access-row cleanup, domain-owner deletion denial, and last-administrator demotion protection.
+
+### Verification
+
+These changes are committed on `dev-4`. CI for the complete combined code/test/documentation state is pending; record test counts and workflow evidence only after all jobs and relevant logs have been inspected.
