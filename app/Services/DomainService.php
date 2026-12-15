@@ -30,7 +30,6 @@ use App\Models\DomainTree;
 use App\Models\DomainTreeChildId;
 use App\Models\DomainDict;
 use Illuminate\Support\Facades\DB;
-use function PHPUnit\Framework\isNull;
 
 class DomainService
 {
