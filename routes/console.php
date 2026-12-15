@@ -19,3 +19,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+
+// Register scheduled maintenance tasks with Laravel's application scheduler.
+\Illuminate\Support\Facades\Schedule::command('tmp:cleanup')->dailyAt('02:00');
+\Illuminate\Support\Facades\Schedule::command('tokens:prune')->daily();
