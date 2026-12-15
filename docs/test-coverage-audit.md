@@ -638,3 +638,7 @@ CI for the latest branch head must complete before this expanded browser coverag
 ### Group-manager route authorization regression coverage
 
 Added a consolidated feature test that verifies a non-manager receives HTTP 403 when opening the approval queue, broadcast composer, direct-recipient list, or direct-message composer, and when submitting approval, broadcast, or direct-message actions. This guards the shared `group.manager` middleware boundary across both GET pages and POST mutations, rather than testing only the visibility toggle route.
+
+### Browser-test feedback and correction
+
+The first browser run caught a Blade compilation error in the new membership-state view. The nested-call inline `@php(...)` expression did not compile correctly in this template and caused the domain page to return HTTP 500, which in turn made both browser assertions fail. Replaced it with Laravel's explicit `@php ... @endphp` block. The PHP syntax/PHPUnit suite had passed because Blade templates are compiled at request time; the browser test correctly exposed this missing view-rendering check. The corrected template is committed as `06bb354bf5c76d658a57326b741536bb107661ff`; rerun browser CI is required to confirm the fix.
