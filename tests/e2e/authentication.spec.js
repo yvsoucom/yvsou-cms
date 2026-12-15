@@ -79,6 +79,10 @@ test.describe('registered user browser journey', () => {
         await page.goto('/post/edit/root.123/999999');
         await expect(page).toHaveURL(/login/);
         await expect(page.locator('#password')).toBeVisible();
+
+        await page.goto('/post/localcreate/root.123');
+        await expect(page).toHaveURL(/login/);
+        await expect(page.locator('#email')).toBeVisible();
     });
 
     test('keeps the login form usable at a narrow mobile viewport', async ({ page }) => {
