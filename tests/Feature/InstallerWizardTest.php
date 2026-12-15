@@ -97,29 +97,43 @@ class InstallerWizardTest extends TestCase
 
         $this->get('/install/envForm')->assertOk();
 
-        $this->post('/install/saveEnv', [
+        $databaseName = $this->databaseDriver === 'sqlite' ? 'yvsou_ci.sqlite' : 'yvsou_ci';
+        $host = (string) env('CI_INSTALLER_DB_HOST', '127.0.0.1');
+        $username = $this->databaseDriver === 'mysql' ? 'root' : 'postgres';
+        $port = $this->databaseDriver === 'mysql' ? '3306' : '5432';
+        $settings = [
             'app_name' => 'YVSOU CI Installer',
             'app_url' => 'http://127.0.0.1:8000',
             'db_connection' => $this->databaseDriver,
-            'db_database' => $this->databaseDriver === 'sqlite' ? 'yvsou_ci.sqlite' : 'yvsou_ci',
-            'db_host' => $this->databaseDriver === 'sqlite' ? '' : (string) env('CI_INSTALLER_DB_HOST', '127.0.0.1'),
-            'db_port' => $this->databaseDriver === 'mysql' ? '3306' : ($this->databaseDriver === 'pgsql' ? '5432' : ''),
-            'db_username' => $this->databaseDriver === 'mysql' ? 'root' : ($this->databaseDriver === 'pgsql' ? 'postgres' : ''),
-            'db_password' => (string) env('CI_INSTALLER_DB_PASSWORD', ''),
+            'db_database' => $databaseName,
             'default_lang' => 'en',
             'lang_set' => ['en', 'zh', 'ja', 'fr'],
             'is_adminsp' => '1',
             'is_blockbot' => '0',
             'websocket_enabled' => '0',
-        ])->assertOk()->assertViewIs('install.step2');
+        ];
+        if ($this->databaseDriver !== 'sqlite') {
+            $settings += [
+                'db_host' => $host,
+                'db_port' => $port,
+                'db_username' => $username,
+                'db_password' => (string) env('CI_INSTALLER_DB_PASSWORD', ''),
+            ];
+        }
+
+        $this->post('/install/saveEnv', $settings)
+            ->assertOk()
+            ->assertViewIs('install.step2');
 
         $this->assertSame($this->databaseDriver, config('database.default'));
         if ($this->databaseDriver === 'sqlite') {
             $this->assertSame($this->databasePath, config('database.connections.sqlite.database'));
             $this->assertFileExists($this->databasePath);
         } else {
-            $this->assertSame('yvsou_ci', config("database.connections.{$this->databaseDriver}.database"));
-            $this->assertSame((string) env('CI_INSTALLER_DB_HOST', '127.0.0.1'), config("database.connections.{$this->databaseDriver}.host"));
+            $this->assertSame($databaseName, config("database.connections.{$this->databaseDriver}.database"));
+            $this->assertSame($host, config("database.connections.{$this->databaseDriver}.host"));
+            $this->assertSame($username, config("database.connections.{$this->databaseDriver}.username"));
+            $this->assertSame((string) env('CI_INSTALLER_DB_PASSWORD', ''), config("database.connections.{$this->databaseDriver}.password"));
         }
         $this->assertNotEmpty(config('app.key'));
 
