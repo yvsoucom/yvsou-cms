@@ -21,7 +21,7 @@ test('authenticated owner uploads a file and inserts it from the file library', 
   await uploadDialog.locator('input[type="file"]').setInputFiles({
     name: 'e2e-browser-image.png',
     mimeType: 'image/png',
-    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jJr8AAAAASUVORK5CYII=', 'base64'),
+    buffer: Buffer.concat([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jJr8AAAAASUVORK5CYII=', 'base64'), Buffer.from(String(Date.now()))]),
   });
 
   const [uploadResponse] = await Promise.all([
@@ -43,9 +43,12 @@ test('authenticated owner uploads a file and inserts it from the file library', 
   const libraryFile = page.locator('#fileLibraryList').getByText('e2e-browser-image.png').first();
   await expect(libraryFile).toBeVisible();
   await libraryFile.click();
-  await expect(page.locator('.trumbowyg-editor img[src*="/protected/"]')).toBeVisible();
+  await expect(page.locator('.trumbowyg-editor img[src*="/protected/"]').first()).toBeVisible();
 
   await page.locator('#title').fill('Browser file-library post');
   await page.locator('form[action$="/post/store"] button[type="submit"]').click();
   await expect(page.locator('body')).toContainText('Browser file-library post');
+  const renderedImage = page.locator('.prose img[src*="/protected/"]').first();
+  await expect(renderedImage).toBeVisible();
+  await expect.poll(() => renderedImage.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
 });
