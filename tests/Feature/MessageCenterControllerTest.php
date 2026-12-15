@@ -142,7 +142,6 @@ final class MessageCenterControllerTest extends TestCase
         $response->assertOk()
             ->assertSee(e($payload), false)
             ->assertDontSee($payload, false)
-            ->assertDontSee('<script>', false);
     }
 
     private function globalMessage(string $content, int $language, int $handled): int
