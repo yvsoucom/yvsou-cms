@@ -15,6 +15,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -240,6 +241,34 @@ final class BookingWorkflowTest extends TestCase
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('file');
+
+        self::assertSame('pending', $booking->fresh()->status);
+        self::assertNull($booking->fresh()->tmp_file);
+        self::assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    #[Test]
+    public function uploaded_file_is_removed_when_booking_state_persistence_fails(): void
+    {
+        Storage::fake('local');
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makePost($provider);
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'pending',
+        ]);
+
+        DB::shouldReceive('transaction')
+            ->once()
+            ->andThrow(new \\RuntimeException('Simulated booking persistence failure.'));
+
+        $this->actingAs($provider)
+            ->postJson("/book/bookings/{$booking->id}/upload", [
+                'file' => UploadedFile::fake()->create('document.pdf', 32, 'application/pdf'),
+            ])
+            ->assertServerError();
 
         self::assertSame('pending', $booking->fresh()->status);
         self::assertNull($booking->fresh()->tmp_file);
