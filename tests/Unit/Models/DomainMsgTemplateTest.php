@@ -10,26 +10,26 @@ declare(strict_types=1);
 namespace Tests\Unit\Models;
 
 use App\Models\DomainMsgTemplate;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 final class DomainMsgTemplateTest extends TestCase
 {
-    public function test_template_model_maps_its_legacy_table_and_primary_key(): void
-    {
-        $model = new DomainMsgTemplate();
-        self::assertSame('domain_msg_templates', $model->getTable());
-        self::assertSame('t_id', $model->getKeyName());
-        self::assertTrue($model->getIncrementing());
-        self::assertFalse($model->usesTimestamps());
-    }
+    use RefreshDatabase;
 
-    public function test_template_content_fields_are_mass_assignable(): void
+    public function test_message_template_uses_t_id_and_persists_optional_user_and_group_content(): void
     {
-        $model = new DomainMsgTemplate();
-        $model->fill(['user' => 'alice', 'groupid' => 'root.1', 'msgText' => 'Welcome']);
-        self::assertSame('alice', $model->user);
-        self::assertSame('root.1', $model->groupid);
-        self::assertSame('Welcome', $model->msgText);
-        self::assertSame(['user', 'groupid', 'msgText'], $model->getFillable());
+        $template = DomainMsgTemplate::query()->create([
+            'user' => null,
+            'groupid' => 'root.1',
+            'msgText' => 'A reusable group announcement',
+        ]);
+
+        $fresh = DomainMsgTemplate::query()->findOrFail($template->t_id);
+
+        self::assertSame('t_id', $fresh->getKeyName());
+        self::assertSame('root.1', $fresh->groupid);
+        self::assertSame('A reusable group announcement', $fresh->msgText);
+        self::assertNull($fresh->user);
     }
 }
