@@ -63,8 +63,9 @@ class RightsService
             if (($right >> 2) & 1)
                 return true;
         }
-        if ($type === 'WRITEDIR') {
-
+        // WRITE is the legacy spelling used by domain controllers;
+        // WRITEDIR is the explicit directory-rights spelling.
+        if ($type === 'WRITE' || $type === 'WRITEDIR') {
             if (($right >> 3) & 1)
                 return true;
         }
