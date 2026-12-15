@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,7 +35,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('job_batches')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'job_batches', function (): void {
             Schema::create('job_batches', function (Blueprint $table) {
                 $table->bigIncrements('id'); // Auto-increment integer primary key
                 $table->string('name', 191);
@@ -47,7 +48,7 @@ return new class extends Migration {
                 $table->integer('created_at');
                 $table->integer('finished_at')->nullable();
             });
-        }
+        });
     }
 
     /**
@@ -55,6 +56,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('job_batches');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'job_batches');
     }
 };
