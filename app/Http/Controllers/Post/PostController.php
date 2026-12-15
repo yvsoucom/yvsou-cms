@@ -366,7 +366,7 @@ class PostController extends Controller
 
         $request->validate([
             'groupid' => 'required|string',
-            'comment_content' => 'required|string',
+            'comment_content' => 'required|string|max:10000',
             'comment_postid' => 'required|integer|exists:domain_posts,id', // ✅ fixed here
             'comment_parent' => 'nullable|integer|exists:domain_comments,id',
         ]);
