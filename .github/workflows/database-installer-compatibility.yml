@@ -33,13 +33,13 @@ jobs:
       APP_DEBUG: 'false'
       APP_URL: http://127.0.0.1:8000
       DB_CONNECTION: mysql
-      DB_HOST: 127.0.0.1
+      DB_HOST: mysql
       DB_PORT: '3306'
       DB_DATABASE: yvsou_ci
       DB_USERNAME: root
       DB_PASSWORD: yvsou-ci-mysql-password
       CI_INSTALLER_DB_CONNECTION: mysql
-      CI_INSTALLER_DB_HOST: 127.0.0.1
+      CI_INSTALLER_DB_HOST: mysql
       CI_INSTALLER_DB_PASSWORD: yvsou-ci-mysql-password
       CACHE_STORE: array
       SESSION_DRIVER: array
@@ -92,13 +92,13 @@ jobs:
       APP_DEBUG: 'false'
       APP_URL: http://127.0.0.1:8000
       DB_CONNECTION: pgsql
-      DB_HOST: 127.0.0.1
+      DB_HOST: postgres
       DB_PORT: '5432'
       DB_DATABASE: yvsou_ci
       DB_USERNAME: postgres
       DB_PASSWORD: yvsou-ci-pg-password
       CI_INSTALLER_DB_CONNECTION: pgsql
-      CI_INSTALLER_DB_HOST: 127.0.0.1
+      CI_INSTALLER_DB_HOST: postgres
       CI_INSTALLER_DB_PASSWORD: yvsou-ci-pg-password
       CACHE_STORE: array
       SESSION_DRIVER: array
