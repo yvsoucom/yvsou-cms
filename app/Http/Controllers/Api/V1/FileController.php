@@ -104,7 +104,7 @@ class FileController extends Controller
      */
     private function safeDownloadName(string $name): string
     {
-        $name = basename(str_replace('\\\\', '/', $name));
+        $name = basename(str_replace('\\', '/', $name));
         $name = preg_replace('/[\\x00-\\x1F\\x7F]/', '', $name) ?? '';
 
         return trim($name) !== '' ? trim($name) : 'download';
