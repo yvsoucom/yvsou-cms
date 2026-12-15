@@ -110,7 +110,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
             Route::get('/files/{id}', [FileController::class, 'download'])->whereNumber('id');
         });
         Route::middleware(['scope:files.write'])->group(function (): void {
-            Route::post('/files', [FileController::class, 'store']);
+            Route::post('/files', [FileController::class, 'store'])->middleware('throttle:5,1');
             Route::delete('/files/{id}', [FileController::class, 'destroy'])->whereNumber('id');
         });
         Route::middleware(['scope:messages.read'])->group(function (): void {
