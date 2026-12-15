@@ -104,6 +104,39 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
         ]);
     }
 
+    public function test_child_domain_under_trashed_parent_is_hidden_from_api_and_permission_routes(): void
+    {
+        $owner = User::factory()->create();
+        $parent = $this->makeDomain($owner, 'trashed-parent');
+        $child = $this->makeDomain($owner, 'trashed-parent.child');
+        $parent->bTrash = true;
+        $parent->save();
+
+        DB::table('domain_tree_child_ids')->insert([
+            'domainid' => 'trashed-parent',
+            'child_id' => 'child',
+        ]);
+
+        $token = $this->token($owner);
+        $this->withToken($token)
+            ->getJson('/api/v1/domains/'.$child->domainid)
+            ->assertNotFound();
+        $this->withToken($token)
+            ->getJson('/api/v1/domains/'.$child->domainid.'/grants')
+            ->assertNotFound();
+        $this->withToken($token)
+            ->postJson('/api/v1/domains/'.$child->domainid.'/grants', [
+                'type' => 'user',
+                'user_id' => $owner->id,
+            ])->assertNotFound();
+
+        $response = $this->withToken($token)->getJson('/api/v1/domains');
+        $response->assertOk();
+        self::assertFalse(collect($response->json('data.data'))->contains(
+            fn (array $domain): bool => $domain['domainid'] === $child->domainid
+        ));
+    }
+
     public function test_group_grants_cannot_target_trashed_or_non_primary_domains(): void
     {
         $owner = User::factory()->create();
