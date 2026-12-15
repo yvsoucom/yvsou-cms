@@ -134,8 +134,8 @@ class GroupController extends Controller
     public function castmessagestore(Request $request)
     {
         $validated = $request->validate([
-            'groupid' => 'required',
-            'message' => 'required',
+            'groupid' => ['required', 'string', 'max:255'],
+            'message' => ['required', 'string', 'max:60000'],
         ]);
 
         $groupid = $validated['groupid'];
@@ -160,14 +160,31 @@ class GroupController extends Controller
     public function messagestore(Request $request)
     {
         $validated = $request->validate([
-            'groupid' => 'required',
-            'message' => 'required',
-            'userids' => 'required',
+            'groupid' => ['required', 'string', 'max:255'],
+            'message' => ['required', 'string', 'max:60000'],
+            'userids' => ['required', 'array', 'min:1', 'max:100'],
+            'userids.*' => ['required', 'integer', 'distinct', 'exists:users,id'],
         ]);
 
-        $userids = $request->userids;
-
         $groupid = $validated['groupid'];
+        $userids = array_map('intval', $validated['userids']);
+
+        // Group-originated direct messages may only target active members of
+        // the same group. Pending, blocked, and unrelated users are excluded.
+        $activeMemberIds = DomainName::query()
+            ->where('domainid', $groupid)
+            ->where('checked', 0)
+            ->whereIn('userid', $userids)
+            ->pluck('userid')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+
+        if (count($activeMemberIds) !== count($userids)) {
+            return back()->withErrors([
+                'userids' => 'Every recipient must be an active member of this group.',
+            ]);
+        }
+
         $msg = $validated['message'];
         $lang = (new LocaleService())->getcurlang();
 
