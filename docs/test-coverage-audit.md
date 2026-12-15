@@ -298,3 +298,24 @@ Workflow evidence:
 - Browser tests for local-file metadata editing.
 - Race-focused duplicate copy/move and mapping uniqueness tests.
 - Booking browser workflow only after a real browser-facing booking page exists.
+
+
+
+### Latest verification update — 15 December 2026
+
+The expanded authenticated browser suite and all CI workflows were rerun successfully at `0e349ed8b36954116fc75548c40b76b16c64df06` on `dev-4`:
+
+- PHPUnit: **538 passed, 1,833 assertions**.
+- Playwright: **10 passed** (2 workers), including authenticated post creation/edit/comment, revision restoration, cross-domain copy/move, and editor upload/file-library insertion with protected image rendering.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 complete web installation passed.
+- MySQL 8.4 and PostgreSQL 17 independent-process contention checks passed.
+- SPDX header compliance passed.
+
+Latest CI evidence:
+- [Application test suite run 49545705527](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545705527)
+- [Database installer compatibility run 49545705526](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545705526)
+- [Database concurrency integration run 49545705555](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545705555)
+- [SPDX compliance run 49545705506](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545705506)
+
+The earlier 4005310... verification entry is superseded by this run. Remaining gaps are product/coverage work, not failed checks: a real comment moderation capability does not yet exist; local-file metadata editing and race-focused duplicate copy/move cases remain to be added. Booking has no browser-facing page, so no browser booking journey is claimed.
