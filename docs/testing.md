@@ -54,7 +54,7 @@ The following weak smoke-test classes were replaced with behavior assertions:
 - `WebSocketSupervisorTest`: disabled/invalid-driver rejection and Workerman/Swoole config generation;
 - `AutoUpdaterServiceTest`: successful/failed release lookup, outdated-version calculation, and malformed release handling.
 
-Frontend behavior tests now also cover jQuery global setup and application bootstrap. The Playwright authentication suite now checks invalid credentials as well as login-page rendering and password-recovery navigation.
+Frontend behavior tests now also cover jQuery global setup and application bootstrap. The Playwright authentication suite checks invalid credentials as well as login-page rendering and password-recovery navigation.
 
 ## Known test-quality debt
 
@@ -64,9 +64,13 @@ The service suite originally had 21 concrete classes inheriting from `ServiceCon
 
 ## CI verification
 
-The application workflow passed both jobs at commit `92b5b05fee6c179a00a05d9396894f89fe9d7f0e`:
+The latest full application and database compatibility workflows passed at code commit `673e96286b1bd18dcabf024e1255f2892ad79ead`:
 
-- PHP syntax, route registration, installer wizard, and the complete PHPUnit suite;
-- frontend unit tests, production build, and all Playwright browser tests.
+- **PHP:** syntax lint, route registration, installer wizard, and complete PHPUnit suite — 434 tests passed, 1,267 assertions;
+- **Frontend:** 3 Vitest tests passed, production build succeeded, and 3 Playwright browser tests passed;
+- **Database compatibility:** complete installer and schema verification passed on MySQL 8.4 and PostgreSQL 17;
+- **SPDX header compliance:** passed.
 
-The first browser run exposed an HTTP 419 caused by the in-memory session driver. The CI browser job was corrected to use file-backed sessions; the subsequent full application workflow passed. Additional PostService, SearchService, and DomainService behavior tests were added after that passing run, and their latest workflow execution is pending. Always use the latest Actions run status before claiming those newest changes passed.
+The browser suite initially exposed HTTP 419 because the in-memory session driver does not persist CSRF session state across HTTP requests. The CI browser job now uses file-backed sessions; the login rejection test remains enabled and passes. Verified runs: [Application test suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/49455705938) · [Database compatibility](https://github.com/yvsoucom/yvsou-cms/actions/runs/49455705906).
+
+The repository-wide reflection-smoke-test migration is not complete; the counts above describe the current verified suite, not complete behavioral coverage of every feature.
