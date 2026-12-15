@@ -176,6 +176,38 @@ class InstallController extends Controller
     }
 
 
+    /**
+     * Rebuild the selected connection configuration after the installer updates .env.
+     *
+     * Laravel loads database.connections during application bootstrap; reloading dotenv
+     * alone does not refresh those already-resolved configuration values.
+     */
+    protected function refreshDatabaseConnectionConfig(string $connection): void
+    {
+        if (!in_array($connection, ['mysql', 'pgsql', 'sqlite'], true)) {
+            throw new \\InvalidArgumentException('Unsupported installer database connection.');
+        }
+
+        $connectionConfig = Config::get("database.connections.{$connection}", []);
+        if (!is_array($connectionConfig)) {
+            throw new \\RuntimeException("Missing database configuration for {$connection}.");
+        }
+
+        // The installer writes explicit host/database credentials, so discard any
+        // previously loaded URL that could override these values.
+        $connectionConfig['url'] = null;
+        $connectionConfig['database'] = (string) env('DB_DATABASE');
+
+        if ($connection === 'mysql' || $connection === 'pgsql') {
+            $connectionConfig['host'] = (string) env('DB_HOST', '127.0.0.1');
+            $connectionConfig['port'] = (string) env('DB_PORT', $connection === 'mysql' ? '3306' : '5432');
+            $connectionConfig['username'] = (string) env('DB_USERNAME', $connection === 'mysql' ? 'root' : 'postgres');
+            $connectionConfig['password'] = (string) env('DB_PASSWORD', '');
+        }
+
+        Config::set("database.connections.{$connection}", $connectionConfig);
+    }
+
     function reloadDatabaseFromEnv(): bool
     {
         try {
@@ -187,8 +219,8 @@ class InstallController extends Controller
             logger("Reloading database from .env - updating config", [""]);
             $connection = env('DB_CONNECTION', 'mysql');
             logger("Database connection type", [$connection]);
-            Config::set("database.default", $connection);
-            // Force update config from env
+            Config::set('database.default', $connection);
+            $this->refreshDatabaseConnectionConfig($connection);
 
             $dbName = env('DB_DATABASE');
             logger("Reloading DB connection: $connection, DB: $dbName");
@@ -361,7 +393,12 @@ class InstallController extends Controller
 
 
         logger("commaLanguages", [$commaLanguages]);
-        $env = str_replace("LANGUAGESET=en,zh,ja", "LANGUAGESET=$commaLanguages", $env);
+        $env = preg_replace(
+            '/^LANGUAGESET=.*$/m',
+            'LANGUAGESET=' . $commaLanguages,
+            $env,
+            1
+        );
 
         // logger('env', [$env]);
 
