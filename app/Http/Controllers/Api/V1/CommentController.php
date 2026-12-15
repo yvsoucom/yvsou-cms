@@ -95,6 +95,13 @@ class CommentController extends Controller
             if (!$post || !app(ApiPostAccessService::class)->canComment($post)) {
                 return ApiResponse::error('You do not have permission to comment on this post', null, 403);
             }
+            $parentId = (int) ($payload['comment_parent'] ?? 0);
+            if ($parentId > 0 && !DomainComment::query()
+                ->where('id', $parentId)
+                ->where('postid', $post->id)
+                ->exists()) {
+                return ApiResponse::error('Parent comment must belong to the same post', null, 422);
+            }
             $payload['userid'] = (int) auth()->id();
             unset($payload['comment_approved']);
             $payload['comment_date'] = now();
@@ -122,7 +129,16 @@ class CommentController extends Controller
                 return ApiResponse::error('Forbidden', null, 403);
             }
 
-            $comment->fill($request->validated());
+            $payload = $request->validated();
+            $parentId = (int) ($payload['comment_parent'] ?? 0);
+            if ($parentId > 0 && !DomainComment::query()
+                ->where('id', $parentId)
+                ->where('postid', $comment->postid)
+                ->exists()) {
+                return ApiResponse::error('Parent comment must belong to the same post', null, 422);
+            }
+
+            $comment->fill($payload);
             $comment->save();
             $updatedComment = $comment->fresh();
             $updatedComment->makeHidden(['userid', 'comment_ip', 'comment_approved']);
