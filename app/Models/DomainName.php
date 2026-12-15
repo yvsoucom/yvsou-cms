@@ -151,10 +151,17 @@ class DomainName extends Model
 		if (!$userid) {
 			return false; // Not logged in
 		}
-		// Find membership(s) and delete
-		self::where('domainid', $groupid)
+		// A blocked membership is an owner-imposed restriction. Letting the
+		// member delete it would allow them to clear the block and rejoin.
+		$membership = self::where('domainid', $groupid)
 			->where('userid', $userid)
-			->delete();
+			->first();
+
+		if (!$membership || (int) $membership->checked === 1) {
+			return false;
+		}
+
+		$membership->delete();
 
 		return true;
 	}
