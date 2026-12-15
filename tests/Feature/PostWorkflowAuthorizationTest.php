@@ -251,11 +251,122 @@ final class PostWorkflowAuthorizationTest extends TestCase
 
         $comment = DomainComment::query()->firstOrFail();
         self::assertSame($payload, $comment->comment_content);
+        self::assertSame(DomainComment::STATUS_PENDING, $comment->comment_approved);
+
+        $this->get(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertOk()
+            ->assertDontSee('&lt;script&gt;alert(1)&lt;/script&gt;hello', false)
+            ->assertDontSee('<script>alert(1)</script>', false);
+
+        $this->actingAs($owner)
+            ->get(route('post.comments.moderation', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertOk()
+            ->assertSee('hello');
+
+        $this->patch(route('post.comments.approve', [
+            'groupid' => $groupId,
+            'pid' => $post->id,
+            'commentid' => $comment->id,
+        ]))->assertRedirect(route('post.comments.moderation', ['groupid' => $groupId, 'pid' => $post->id]));
 
         $this->get(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]))
             ->assertOk()
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;hello', false)
             ->assertDontSee('<script>alert(1)</script>', false);
+    }
+
+    public function test_post_owner_can_approve_and_reject_pending_comments(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        $commenter = User::factory()->create(['role' => 'user']);
+
+        $approvedComment = DomainComment::query()->create([
+            'postid' => $post->id,
+            'comment_ip' => '127.0.0.1',
+            'comment_date' => now(),
+            'comment_content' => 'Approve this comment',
+            'comment_parent' => 0,
+            'userid' => $commenter->id,
+            'comment_approved' => DomainComment::STATUS_PENDING,
+        ]);
+        $rejectedComment = DomainComment::query()->create([
+            'postid' => $post->id,
+            'comment_ip' => '127.0.0.1',
+            'comment_date' => now(),
+            'comment_content' => 'Reject this comment',
+            'comment_parent' => 0,
+            'userid' => $commenter->id,
+            'comment_approved' => DomainComment::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('post.comments.moderation', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertOk()
+            ->assertSee('Approve this comment')
+            ->assertSee('Reject this comment');
+
+        $this->patch(route('post.comments.approve', [
+            'groupid' => $groupId,
+            'pid' => $post->id,
+            'commentid' => $approvedComment->id,
+        ]))->assertRedirect();
+
+        $this->patch(route('post.comments.reject', [
+            'groupid' => $groupId,
+            'pid' => $post->id,
+            'commentid' => $rejectedComment->id,
+        ]))->assertRedirect();
+
+        self::assertSame(DomainComment::STATUS_APPROVED, (int) $approvedComment->fresh()->comment_approved);
+        self::assertSame(DomainComment::STATUS_REJECTED, (int) $rejectedComment->fresh()->comment_approved);
+
+        $this->get(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertOk()
+            ->assertSee('Approve this comment')
+            ->assertDontSee('Reject this comment');
+
+        $this->get(route('post.comments.moderation', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertOk()
+            ->assertSee('There are no comments awaiting moderation.');
+    }
+
+    public function test_only_post_managers_can_moderate_comments_and_comments_must_match_the_post(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        $otherUser = User::factory()->create(['role' => 'user']);
+        $comment = DomainComment::query()->create([
+            'postid' => $post->id,
+            'comment_ip' => '127.0.0.1',
+            'comment_date' => now(),
+            'comment_content' => 'Pending comment',
+            'comment_parent' => 0,
+            'userid' => $otherUser->id,
+            'comment_approved' => DomainComment::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($otherUser)
+            ->get(route('post.comments.moderation', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertForbidden();
+
+        $this->patch(route('post.comments.approve', [
+            'groupid' => $groupId,
+            'pid' => $post->id,
+            'commentid' => $comment->id,
+        ]))->assertForbidden();
+
+        $this->actingAs($owner)
+            ->get(route('post.comments.moderation', ['groupid' => 'wrong-group', 'pid' => $post->id]))
+            ->assertNotFound();
+
+        $this->patch(route('post.comments.reject', [
+            'groupid' => $groupId,
+            'pid' => $post->id,
+            'commentid' => $comment->id + 1000,
+        ]))->assertNotFound();
+
+        self::assertSame(DomainComment::STATUS_PENDING, (int) $comment->fresh()->comment_approved);
     }
 
     public function test_trash_restore_and_permanent_delete_require_the_exact_post_group_mapping(): void
