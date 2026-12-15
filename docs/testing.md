@@ -508,3 +508,22 @@ CI:
 - [SPDX compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545226110)
 
 Remaining browser/product gaps: implement an actual comment moderation interface before adding approve/reject browser tests; add local-file metadata editor interactions; add race-focused duplicate copy/move tests; and add a booking browser journey only if a browser-facing booking page is introduced.
+
+
+
+## Latest CI verification — 15 December 2026
+
+The current `dev-4` head `0e349ed8b36954116fc75548c40b76b16c64df06` passed the full CI matrix:
+
+- PHPUnit: **538 passed, 1,833 assertions**.
+- Playwright: **10 passed**, including authenticated post/revision/copy/move and file-library upload/insertion journeys.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 installer compatibility passed.
+- MySQL 8.4 and PostgreSQL 17 independent-process contention tests passed.
+- SPDX header compliance passed.
+
+Evidence: [application suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545705527), [installer compatibility](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545705526), [database concurrency](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545705555), and [SPDX compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545705506).
+
+The first CI attempts on intermediate commits were superseded by later commits while fixes were being pushed. The results above are from the final current head, not those cancelled or failed intermediate runs.
+
+Outstanding items: comment moderation requires implementation of an actual authorized moderator workflow; local-file metadata editing and race-focused copy/move duplicate tests remain. Booking is still an API workflow rather than a browser-facing page.
