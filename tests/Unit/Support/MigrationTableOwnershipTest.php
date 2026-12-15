@@ -103,4 +103,30 @@ final class MigrationTableOwnershipTest extends TestCase
         self::assertFalse(MigrationTableOwnership::dropIfOwned($migration, 'ownership_failed_test'));
         self::assertFalse(Schema::hasTable('ownership_failed_test'));
     }
+
+    #[Test]
+    public function it_preserves_a_table_with_only_a_pending_creation_record(): void
+    {
+        $migration = '2026_12_15_100005_create_pending_test_table.php';
+        $table = 'ownership_pending_test';
+        $key = hash('sha256', $migration . "\\0" . $table);
+
+        Schema::create($table, function (Blueprint $blueprint): void {
+            $blueprint->id();
+        });
+
+        DB::table('yvsou_migration_table_ownership')->insert([
+            'ownership_key' => $key,
+            'migration' => $migration,
+            'table_name' => $table,
+            'status' => 'pending',
+        ]);
+
+        self::assertFalse(MigrationTableOwnership::dropIfOwned('/database/migrations/' . $migration, $table));
+        self::assertTrue(Schema::hasTable($table));
+
+        Schema::dropIfExists($table);
+        DB::table('yvsou_migration_table_ownership')->where('ownership_key', $key)->delete();
+    }
+
 }
