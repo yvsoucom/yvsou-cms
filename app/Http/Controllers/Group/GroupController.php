@@ -29,6 +29,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DomainName;
 use App\Services\LocaleService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use App\Services\PagelineService;
 use App\Services\PostService;
 use App\Services\RightsService;
@@ -188,7 +189,7 @@ class GroupController extends Controller
         $msg = $validated['message'];
         $lang = (new LocaleService())->getcurlang();
 
-        $allRecipientsAreActive = \\Illuminate\\Support\\Facades\\DB::transaction(function () use ($groupid, $userids, $msg, $lang): bool {
+        $allRecipientsAreActive = DB::transaction(function () use ($groupid, $userids, $msg, $lang): bool {
             $activeMemberIds = DomainName::query()
                 ->where('domainid', $groupid)
                 ->where('checked', 0)
