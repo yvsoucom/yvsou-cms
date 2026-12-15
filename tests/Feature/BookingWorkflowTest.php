@@ -5,22 +5,24 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature;
+namespace Tests\\Feature;
 
-use App\Models\Booking;
-use App\Models\DomainPost;
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
-use PHPUnit\Framework\Attributes\Test;
-use Tests\TestCase;
+use App\\Models\\Booking;
+use App\\Models\\DomainManager;
+use App\\Models\\DomainPost;
+use App\\Models\\DomainPostId;
+use App\\Models\\User;
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Illuminate\\Http\\UploadedFile;
+use Illuminate\\Support\\Facades\\Storage;
+use PHPUnit\\Framework\\Attributes\\Test;
+use Tests\\TestCase;
 
 final class BookingWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function makePost(User $provider): DomainPost
+    private function makePost(User $provider, int $status = 0): DomainPost
     {
         return DomainPost::query()->create([
             'post_title' => 'Private document request',
@@ -29,7 +31,7 @@ final class BookingWorkflowTest extends TestCase
             'post_content' => 'A document is available by request.',
             'post_date' => now(),
             'updated_at' => now(),
-            'post_status' => 0,
+            'post_status' => $status,
             'ip' => '127.0.0.1',
             'md5code' => md5('booking-test'),
             'rights' => '44444',
@@ -37,30 +39,260 @@ final class BookingWorkflowTest extends TestCase
         ]);
     }
 
+    private function makeReadablePost(User $provider, string $domainId = 'booking-public.example', bool $private = false, int $status = 0): DomainPost
+    {
+        $post = $this->makePost($provider, $status);
+
+        DomainManager::query()->create([
+            'userid' => $provider->id,
+            'domainid' => $domainId,
+            'm_type' => 'c',
+            'bHide' => $private,
+            'bTrash' => false,
+            'any_user_rights' => 4,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => $domainId,
+            'lang' => 1,
+            'guserid' => $provider->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        return $post;
+    }
+
     #[Test]
-    public function authenticated_reader_can_request_a_file_and_only_post_owner_can_upload_it(): void
+    public function ordinary_reader_can_request_a_readable_file_and_post_owner_can_upload_it(): void
     {
         Storage::fake('local');
         $provider = User::factory()->create(['role' => 'user']);
-        $requester = User::factory()->create(['role' => 'admin']);
-        $post = $this->makePost($provider);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider);
 
         $this->actingAs($requester)
             ->postJson("/book/posts/{$post->id}/book")
             ->assertCreated()
-            ->assertJsonPath('booking.status', 'pending');
+            ->assertJsonPath('booking.status', 'pending')
+            ->assertJsonMissingPath('booking.tmp_file');
 
         $booking = Booking::query()->firstOrFail();
 
         $this->actingAs($provider)
-            ->post("/book/bookings/{$booking->id}/upload", [
+            ->postJson("/book/bookings/{$booking->id}/upload", [
                 'file' => UploadedFile::fake()->create('document.pdf', 32, 'application/pdf'),
             ])
             ->assertOk()
-            ->assertJsonPath('booking.status', 'relay');
+            ->assertJsonPath('booking.status', 'relay')
+            ->assertJsonMissingPath('booking.tmp_file');
 
         self::assertNotEmpty($booking->fresh()->tmp_file);
         Storage::disk('local')->assertExists($booking->fresh()->tmp_file);
+    }
+
+    #[Test]
+    public function guest_cannot_request_a_file(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider);
+
+        $this->postJson("/book/posts/{$post->id}/book")->assertUnauthorized();
+
+        self::assertDatabaseCount('bookings', 0);
+    }
+
+    #[Test]
+    public function ordinary_user_cannot_request_a_file_from_a_private_domain_without_membership(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $reader = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider, 'booking-private.example', true);
+
+        $this->actingAs($reader)
+            ->postJson("/book/posts/{$post->id}/book")
+            ->assertNotFound();
+
+        self::assertDatabaseCount('bookings', 0);
+    }
+
+    #[Test]
+    public function ordinary_user_cannot_request_a_file_from_an_unpublished_post(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $reader = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider, 'booking-unpublished.example', false, 1);
+
+        $this->actingAs($reader)
+            ->postJson("/book/posts/{$post->id}/book")
+            ->assertNotFound();
+
+        self::assertDatabaseCount('bookings', 0);
+    }
+
+    #[Test]
+    public function requester_and_provider_can_download_a_relayed_booking_file(): void
+    {
+        Storage::fake('local');
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makePost($provider);
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'relay',
+            'tmp_file' => 'bookings/1/document.pdf',
+        ]);
+        Storage::disk('local')->put($booking->tmp_file, 'private document');
+
+        $this->actingAs($requester)
+            ->get("/book/bookings/{$booking->id}/download")
+            ->assertDownload('document.pdf');
+
+        $this->actingAs($provider)
+            ->get("/book/bookings/{$booking->id}/download")
+            ->assertDownload('document.pdf');
+    }
+
+    #[Test]
+    public function pending_booking_cannot_be_downloaded(): void
+    {
+        Storage::fake('local');
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makePost($provider);
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($requester)
+            ->get("/book/bookings/{$booking->id}/download")
+            ->assertNotFound();
+    }
+
+    #[Test]
+    public function download_rejects_a_file_path_outside_the_booking_directory(): void
+    {
+        Storage::fake('local');
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makePost($provider);
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'relay',
+            'tmp_file' => 'bookings/another-booking/secret.pdf',
+        ]);
+        Storage::disk('local')->put($booking->tmp_file, 'private document');
+
+        $this->actingAs($requester)
+            ->get("/book/bookings/{$booking->id}/download")
+            ->assertNotFound();
+    }
+
+    #[Test]
+    public function download_returns_not_found_when_the_relay_file_is_missing(): void
+    {
+        Storage::fake('local');
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makePost($provider);
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'relay',
+            'tmp_file' => 'bookings/1/missing.pdf',
+        ]);
+
+        $this->actingAs($requester)
+            ->get("/book/bookings/{$booking->id}/download")
+            ->assertNotFound();
+    }
+
+    #[Test]
+    public function upload_rejects_unsupported_file_types_and_oversized_files(): void
+    {
+        Storage::fake('local');
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makePost($provider);
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($provider)
+            ->postJson("/book/bookings/{$booking->id}/upload", [
+                'file' => UploadedFile::fake()->create('payload.exe', 32, 'application/octet-stream'),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('file');
+
+        $this->actingAs($provider)
+            ->postJson("/book/bookings/{$booking->id}/upload", [
+                'file' => UploadedFile::fake()->create('oversized.pdf', 20481, 'application/pdf'),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('file');
+
+        self::assertSame('pending', $booking->fresh()->status);
+        self::assertNull($booking->fresh()->tmp_file);
+        self::assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    #[Test]
+    public function fulfilled_booking_cannot_be_uploaded_again(): void
+    {
+        Storage::fake('local');
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makePost($provider);
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'relay',
+            'tmp_file' => 'bookings/1/existing.pdf',
+        ]);
+        Storage::disk('local')->put($booking->tmp_file, 'existing');
+
+        $this->actingAs($provider)
+            ->postJson("/book/bookings/{$booking->id}/upload", [
+                'file' => UploadedFile::fake()->create('replacement.pdf', 32, 'application/pdf'),
+            ])
+            ->assertStatus(409);
+
+        self::assertSame('relay', $booking->fresh()->status);
+        self::assertSame('bookings/1/existing.pdf', $booking->fresh()->tmp_file);
+        self::assertSame(['bookings/1/existing.pdf'], Storage::disk('local')->allFiles());
+    }
+
+    #[Test]
+    public function requester_cannot_upload_a_file_to_their_own_booking(): void
+    {
+        Storage::fake('local');
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makePost($provider);
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($requester)
+            ->postJson("/book/bookings/{$booking->id}/upload", [
+                'file' => UploadedFile::fake()->create('document.pdf', 32, 'application/pdf'),
+            ])
+            ->assertForbidden();
+
+        self::assertSame('pending', $booking->fresh()->status);
+        self::assertSame([], Storage::disk('local')->allFiles());
     }
 
     #[Test]
@@ -68,7 +300,7 @@ final class BookingWorkflowTest extends TestCase
     {
         Storage::fake('local');
         $provider = User::factory()->create(['role' => 'user']);
-        $requester = User::factory()->create(['role' => 'admin']);
+        $requester = User::factory()->create(['role' => 'user']);
         $other = User::factory()->create(['role' => 'user']);
         $post = $this->makePost($provider);
 
@@ -90,7 +322,7 @@ final class BookingWorkflowTest extends TestCase
     {
         Storage::fake('local');
         $provider = User::factory()->create(['role' => 'user']);
-        $requester = User::factory()->create(['role' => 'admin']);
+        $requester = User::factory()->create(['role' => 'user']);
         $other = User::factory()->create(['role' => 'user']);
         $post = $this->makePost($provider);
 
@@ -101,16 +333,19 @@ final class BookingWorkflowTest extends TestCase
         ]);
 
         $this->actingAs($other)
-            ->post("/book/bookings/{$booking->id}/upload", [
+            ->postJson("/book/bookings/{$booking->id}/upload", [
                 'file' => UploadedFile::fake()->create('document.pdf', 32, 'application/pdf'),
             ])
             ->assertForbidden();
+
+        self::assertSame('pending', $booking->fresh()->status);
+        self::assertSame([], Storage::disk('local')->allFiles());
     }
 
     #[Test]
     public function post_owner_cannot_request_their_own_file(): void
     {
-        $owner = User::factory()->create(['role' => 'admin']);
+        $owner = User::factory()->create(['role' => 'user']);
         $post = $this->makePost($owner);
 
         $this->actingAs($owner)
