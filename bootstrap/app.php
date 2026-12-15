@@ -41,7 +41,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'prevent.reinstall' => PreventReinstall::class,
             'scope' => \App\Http\Middleware\CheckScope::class,
             'optional-api' => \App\Http\Middleware\OptionalApiTokenMiddleware::class,
-            'group.manager' => EnsureGroupManager::class,\n            'api.file-uploads' => ThrottleApiFileUploads::class,
+            'group.manager' => EnsureGroupManager::class,
+            'api.file-uploads' => ThrottleApiFileUploads::class,
         ]);
 
     })
