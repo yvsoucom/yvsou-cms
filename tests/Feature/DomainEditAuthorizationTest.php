@@ -234,6 +234,32 @@ final class DomainEditAuthorizationTest extends TestCase
     }
 
     #[Test]
+    public function an_owner_opening_rights_for_a_missing_domain_receives_not_found(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($owner)
+            ->get(route('domainview.rights.show', ['groupid' => 'missing-domain']))
+            ->assertNotFound();
+    }
+
+    #[Test]
+    public function updating_rights_for_a_missing_domain_returns_not_found_instead_of_success(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($owner)
+            ->post(route('domainview.rights.update', ['groupid' => 'missing-domain']), [
+                'role_key' => 'owner_rights',
+                'write' => 1,
+                'read' => 1,
+                'addchild' => 0,
+                'showdir' => 1,
+            ])
+            ->assertNotFound();
+    }
+
+    #[Test]
     public function an_owner_can_update_an_allowed_domain_rights_field(): void
     {
         $owner = User::factory()->create(['role' => 'user']);
