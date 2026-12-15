@@ -28,6 +28,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -35,7 +36,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('domain_tree_child_ids')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'domain_tree_child_ids', function (): void {
             Schema::create('domain_tree_child_ids', function (Blueprint $table) {
  
                 $table->bigIncrements('id'); // primary key, auto-increment
@@ -43,7 +44,7 @@ return new class extends Migration {
                 $table->unsignedBigInteger('child_id');
                 $table->string('domainid', 600);
             });
-        }
+        });
     }
 
     /**
@@ -51,6 +52,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('domain_tree_child_ids');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'domain_tree_child_ids');
     }
 };
