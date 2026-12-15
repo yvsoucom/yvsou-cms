@@ -40,7 +40,7 @@ use Illuminate\Database\Eloquent\Model;
 class DomainUserSearchKey extends Model
 {
 	protected $table = 'domain_user_search_keys';
-	public $incrementing = false;
+	public $incrementing = true;
 	public $timestamps = false;
 
 	protected $casts = [
