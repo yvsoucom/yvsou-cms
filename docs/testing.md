@@ -28,7 +28,7 @@ Use a disposable test environment. Never run RefreshDatabase tests against a pro
 
 ## Current inventory
 
-The dev-4 tree currently contains 159 files under tests/, including 155 PHP test files. The suite includes database-backed and HTTP-level tests for:
+The dev-4 tree currently contains 161 files under tests/, including 157 PHP test files. The suite includes database-backed and HTTP-level tests for:
 
 - private/public post visibility, domain membership, grants, and authorization;
 - API token scope escalation prevention, scope and expiry validation, token-list secret isolation, owner-only revocation, request audit records, request IDs, and usage review;
@@ -150,3 +150,51 @@ Behavior-driven coverage:
 Latest verified result: **431 PHPUnit tests passed with 1,289 assertions**, plus frontend unit/build/browser tests, MySQL 8.4, PostgreSQL 17, and SPDX compliance (workflow links above).
 
 Scope note: this audit validates the protected-download post/domain context and ownership boundaries. It does not yet implement or prove a persistent attachment-to-post-content relationship; that would require an explicit data-model decision because the current upload metadata table stores uploader/path metadata, not a post association.
+
+
+## Profile and messaging authorization audit — 15 December 2026
+
+The next authorization pass reviewed profile updates and the API direct-message/notification endpoints.
+
+### Profile update validation
+
+The profile controller previously assigned `alias_name` directly from unvalidated request input, while `ProfileUpdateRequest` validated only the name and email. This allowed malformed or overlong alias values to bypass request validation, and an omitted alias field could silently clear the stored alias.
+
+Remediation on dev-4:
+- Added required string validation for `alias_name`, with a 255-character maximum matching the profile field's supported length.
+- The controller now persists only `$request->validated()` fields; it no longer assigns the raw request value separately.
+- Unvalidated privilege fields such as `role` are not included in the validated update payload.
+- Existing email-change behavior is preserved: changing the email clears the email-verification timestamp.
+- Removed an unnecessary controller debug log.
+
+Coverage:
+- `tests/Feature/ProfileUpdateSecurityTest.php`: valid alias updates, rejection of non-string and overlong values, required alias behavior, and protection against a crafted role change.
+- `tests/Unit/Http/Requests/ProfileUpdateRequestTest.php`: updated valid fixtures and explicit alias validation cases.
+
+### API message ownership and metadata
+
+The direct-message controller was reviewed together with the notification controller and API scope routes. Its existing sender/recipient filters and scope separation are now covered by integration tests:
+- Message list and detail access is restricted to the sender or recipient.
+- Only the recipient can mark a direct message as read.
+- Only the sender can delete a direct message; recipient and unrelated-user attempts return not found.
+- Sender identity, handled state, message type, and destination-domain metadata are assigned server-side and cannot be forged through extra request fields.
+- Read and write routes continue to require their respective `messages.read` and `messages.write` scopes.
+
+Coverage:
+- `tests/Feature/Api/MessageAuthorizationIntegrationTest.php`: four end-to-end ownership and metadata-boundary tests.
+
+### Verified CI
+
+Latest code/test commit: `36f40f21ead121c53be7a2ebbbb65e639e15ef1a`.
+
+- Application test suite: **440 PHPUnit tests passed, 1,329 assertions**; PHP syntax, generated-test quality guard, route registration, and installer wizard checks passed.
+- Frontend: unit tests, production asset build, and **3 Playwright browser tests** passed.
+- Database installer compatibility: complete installation/schema checks passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49492060822](https://github.com/yvsoucom/yvsou-cms/actions/runs/49492060822)
+- [Database compatibility run 49492060797](https://github.com/yvsoucom/yvsou-cms/actions/runs/49492060797)
+- [SPDX compliance run 49492060877](https://github.com/yvsoucom/yvsou-cms/actions/runs/49492060877)
+
+This pass improves validation and verifies API message ownership boundaries. It does not claim that every profile display surface, notification producer, or messaging policy (such as user blocking/preferences) has been exhaustively audited.
