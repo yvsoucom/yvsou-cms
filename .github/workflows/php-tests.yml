@@ -95,19 +95,6 @@ jobs:
     name: Complete web installation (MySQL 8.4)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: yvsou-ci-mysql-password
-          MYSQL_DATABASE: yvsou_ci
-        ports:
-          - '3306:3306'
-        options: >-
-          --health-cmd="mysqladmin ping --silent"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=12
     env:
       APP_ENV: testing
       APP_DEBUG: 'false'
@@ -142,6 +129,15 @@ jobs:
           cp env.example .env
           php artisan key:generate --force
           mkdir -p storage/framework/sessions storage/framework/views storage/framework/cache/data storage/logs
+      - name: Start disposable MySQL service
+        run: |
+          docker run -d --name yvsou-ci-mysql -e MYSQL_ROOT_PASSWORD="$DB_PASSWORD" -e MYSQL_DATABASE="$DB_DATABASE" -p 3306:3306 mysql:8.4
+          for attempt in $(seq 1 60); do
+            if docker exec yvsou-ci-mysql mysqladmin ping -uroot -p"$DB_PASSWORD" --silent; then exit 0; fi
+            sleep 2
+          done
+          docker logs yvsou-ci-mysql
+          exit 1
       - name: Exercise complete installer against MySQL
         run: php artisan test --filter=InstallerWizardTest
       - name: Verify MySQL schema, indexes, keys, and user-ID types
@@ -151,19 +147,6 @@ jobs:
     name: Complete web installation (PostgreSQL 17)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: yvsou-ci-pg-password
-          POSTGRES_DB: yvsou_ci
-        ports:
-          - '5432:5432'
-        options: >-
-          --health-cmd="pg_isready -U postgres -d yvsou_ci"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=12
     env:
       APP_ENV: testing
       APP_DEBUG: 'false'
@@ -198,6 +181,15 @@ jobs:
           cp env.example .env
           php artisan key:generate --force
           mkdir -p storage/framework/sessions storage/framework/views storage/framework/cache/data storage/logs
+      - name: Start disposable PostgreSQL service
+        run: |
+          docker run -d --name yvsou-ci-postgres -e POSTGRES_PASSWORD="$DB_PASSWORD" -e POSTGRES_DB="$DB_DATABASE" -p 5432:5432 postgres:17
+          for attempt in $(seq 1 60); do
+            if docker exec yvsou-ci-postgres pg_isready -U postgres -d yvsou_ci; then exit 0; fi
+            sleep 2
+          done
+          docker logs yvsou-ci-postgres
+          exit 1
       - name: Exercise complete installer against PostgreSQL
         run: php artisan test --filter=InstallerWizardTest
       - name: Verify PostgreSQL schema, indexes, keys, and user-ID constraints
