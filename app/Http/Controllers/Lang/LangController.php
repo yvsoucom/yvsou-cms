@@ -41,21 +41,18 @@ use App\Services\ConstantService;
 
 class LangController extends Controller
 {
-    public function setLang($locale)
+    public function setLang(string $locale)
     {
-        $availableLocales = config('yvsou_config.LANGUAGESET');
-        logger('availableLocales', $availableLocales); // Temporarily check this
-        logger('localebefore', [$locale]); // Temporarily check this
-        if (in_array($locale, $availableLocales)) {
+        $availableLocales = config('yvsou_config.LANGUAGESET', []);
 
+        if (is_array($availableLocales) && in_array($locale, $availableLocales, true)) {
             app()->setLocale($locale);
-            logger('set locale cookie after', [app()->getLocale()]); // Temporarily check this 
-             
-            setcookie('locale', $locale, time() + (60 * 60 * 24 * 30), '/'); // expires in 30 days, available site-wide
 
-           // return redirect()->back()->withCookie(cookie('locale', $locale, 60 * 24 * 30)); // valid locale
+            // Queue the cookie so Laravel's EncryptCookies middleware and the
+            // SetLocale middleware agree on the persisted locale value.
+            return redirect()->back()->withCookie(cookie('locale', $locale, 60 * 24 * 30));
         }
 
-        return redirect()->back(); // don't set cookie for invalid locale
+        return redirect()->back();
     }
 }
