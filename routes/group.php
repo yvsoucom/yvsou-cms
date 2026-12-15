@@ -28,33 +28,33 @@ Route::prefix('group')->name('group.')->group(function () {
 
 Route::middleware(['auth'])->prefix('group')->name('group.')->group(function () {
 
-    Route::post('/setpublic', [GroupController::class, 'setpublic'])->name('setpublic');
-    Route::post('/setprivate', [GroupController::class, 'setprivate'])->name('setprivate');
+    Route::post('/setpublic', [GroupController::class, 'setpublic'])->name('setpublic')->middleware('group.manager');
+    Route::post('/setprivate', [GroupController::class, 'setprivate'])->name('setprivate')->middleware('group.manager');
 
     Route::patch('/{groupid}/joingroup', [GroupController::class, 'joingroup'])->name('joingroup');
     Route::patch('/{groupid}/quitgroup', [GroupController::class, 'quitgroup'])->name('quitgroup');
 
-    Route::patch('/{groupid}/invitegroup', [GroupController::class, 'invitegroup'])->name('invitegroup');
-    Route::patch('/{groupid}/auditcheckgroup', [GroupController::class, 'auditcheckgroup'])->name('auditcheckgroup');
-    Route::patch('/{groupid}/unauditcheckgroup', [GroupController::class, 'unauditcheckgroup'])->name('unauditcheckgroup');
+    Route::patch('/{groupid}/invitegroup', [GroupController::class, 'invitegroup'])->name('invitegroup')->middleware('group.manager');
+    Route::patch('/{groupid}/auditcheckgroup', [GroupController::class, 'auditcheckgroup'])->name('auditcheckgroup')->middleware('group.manager');
+    Route::patch('/{groupid}/unauditcheckgroup', [GroupController::class, 'unauditcheckgroup'])->name('unauditcheckgroup')->middleware('group.manager');
 
 
-    Route::get('/groupmessage', [GroupController::class, 'groupmessage'])->name('groupmessage');
+    Route::get('/groupmessage', [GroupController::class, 'groupmessage'])->name('groupmessage')->middleware('group.manager');
 
-    Route::get('/sendMessage2Users', [GroupController::class, 'sendMessage2Users'])->name('sendMessage2Users');
+    Route::get('/sendMessage2Users', [GroupController::class, 'sendMessage2Users'])->name('sendMessage2Users')->middleware('group.manager');
 
-    Route::post('/editcastmessage', [GroupController::class, 'editcastmessage'])->name('editcastmessage');
+    Route::post('/editcastmessage', [GroupController::class, 'editcastmessage'])->name('editcastmessage')->middleware('group.manager');
 
-    Route::get('/editmessage', [GroupController::class, 'editmessage'])->name('editmessage');
+    Route::get('/editmessage', [GroupController::class, 'editmessage'])->name('editmessage')->middleware('group.manager');
 
 
-    Route::post('/castmessagestore', [GroupController::class, 'castmessagestore'])->name('castmessagestore');
+    Route::post('/castmessagestore', [GroupController::class, 'castmessagestore'])->name('castmessagestore')->middleware('group.manager');
 
-    Route::post('/messagestore', [GroupController::class, 'messagestore'])->name('messagestore');
+    Route::post('/messagestore', [GroupController::class, 'messagestore'])->name('messagestore')->middleware('group.manager');
 
-    Route::get('/approvegroup', [GroupController::class, 'approvegroup'])->name('approvegroup');
+    Route::get('/approvegroup', [GroupController::class, 'approvegroup'])->name('approvegroup')->middleware('group.manager');
 
-    Route::post('/storeapprove', [GroupController::class, 'storeapprove'])->name('storeapprove');
+    Route::post('/storeapprove', [GroupController::class, 'storeapprove'])->name('storeapprove')->middleware('group.manager');
 
 });
 
