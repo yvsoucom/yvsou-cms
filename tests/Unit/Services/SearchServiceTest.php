@@ -51,6 +51,19 @@ final class SearchServiceTest extends TestCase
         self::assertSame($author->id, (int) $results->first()->post_author);
     }
 
+    public function test_directory_keyword_search_uses_portable_sql_and_respects_language(): void
+    {
+        DB::table('domain_trees')->insert([
+            ['id' => 81001, 'domain_dict_name' => 'My Test Directory', 'lang' => 1, 'description' => null],
+            ['id' => 81002, 'domain_dict_name' => 'My Test Directory', 'lang' => 2, 'description' => null],
+            ['id' => 81003, 'domain_dict_name' => 'Another Directory', 'lang' => 1, 'description' => null],
+        ]);
+
+        $results = (new SearchService())->getDomainIdsFromDirkey('my test', 1);
+
+        self::assertSame([81001], array_map('intval', $results));
+    }
+
     private function insertPost(string $title, string $content, int $authorId): int
     {
         return (int) DB::table('domain_posts')->insertGetId([
