@@ -39,7 +39,9 @@ final class InputTest extends TestCase
 
     public function test_it_uses_old_input_before_the_configured_default(): void
     {
-        $this->withSession(['_old_input' => ['admin_name' => 'Restored Admin']]);
+        $session = $this->app['session.store'];
+        $session->put('_old_input', ['admin_name' => 'Restored Admin']);
+        $this->app['request']->setLaravelSession($session);
 
         $html = view('components.install.input', [
                 'label' => 'Administrator',
