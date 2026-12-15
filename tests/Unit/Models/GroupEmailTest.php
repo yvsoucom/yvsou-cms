@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Models;
 
 use App\Models\GroupEmail;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -35,7 +36,7 @@ final class GroupEmailTest extends TestCase
         self::assertSame(42, $fresh->userid_send);
         self::assertSame('Group update', $fresh->title);
         self::assertSame('The group will meet tomorrow.', $fresh->content);
-        self::assertInstanceOf(\\Carbon\\Carbon::class, $fresh->sDate);
+        self::assertInstanceOf(Carbon::class, $fresh->sDate);
         self::assertSame('2026-01-02', $fresh->sDate->format('Y-m-d'));
     }
 }
