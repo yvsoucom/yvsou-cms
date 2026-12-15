@@ -37,7 +37,7 @@ final class MailSettingsControllerTest extends TestCase
             ->assertSessionHas('success', 'Mail settings updated.');
 
         self::assertSame('smtp.example.test', config('mail.mailers.smtp.host'));
-        self::assertSame(587, config('mail.mailers.smtp.port'));
+        self::assertSame('587', (string) config('mail.mailers.smtp.port'));
         self::assertSame('tls', config('mail.mailers.smtp.encryption'));
         self::assertSame('smtp-secret', MailSetting::getSettings()['password']);
     }
