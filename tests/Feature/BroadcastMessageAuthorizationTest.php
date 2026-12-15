@@ -61,7 +61,7 @@ final class BroadcastMessageAuthorizationTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.castmsg.edit'))
             ->assertOk()
-            ->assertSee('admin.castmsg.update', false);
+            ->assertSee(route('admin.castmsg.update'), false);
 
         $this->post(route('admin.castmsg.update'), ['message' => $message])
             ->assertRedirect(route('home'))
@@ -100,7 +100,7 @@ final class BroadcastMessageAuthorizationTest extends TestCase
         $this->actingAs($owner)
             ->get(route('group.groupmessage', ['groupid' => $groupId]))
             ->assertOk()
-            ->assertSee('group.castmessagestore', false);
+            ->assertSee(route('group.castmessagestore'), false);
 
         $this->post(route('group.castmessagestore'), [
             'groupid' => $groupId,
@@ -247,7 +247,7 @@ final class BroadcastMessageAuthorizationTest extends TestCase
                 'selected_users' => [$active->id],
             ]))
             ->assertOk()
-            ->assertSee('group.messagestore', false);
+            ->assertSee(route('group.messagestore'), false);
 
         $this->get(route('group.editmessage', [
             'groupid' => $groupId,
