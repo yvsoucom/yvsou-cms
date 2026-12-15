@@ -88,5 +88,25 @@ jobs:
         run: npm run build
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
+      - name: Start Laravel server for browser tests
+        run: |
+          php artisan serve --host=127.0.0.1 --port=8000 > storage/logs/playwright-server.log 2>&1 &
+          echo $! > storage/playwright-server.pid
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8000/login > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat storage/logs/playwright-server.log
+          exit 1
       - name: Run browser tests
+        env:
+          BASE_URL: http://127.0.0.1:8000
         run: npm run test:e2e
+      - name: Stop Laravel browser-test server
+        if: always()
+        run: |
+          if [ -f storage/playwright-server.pid ]; then
+            kill "$(cat storage/playwright-server.pid)" 2>/dev/null || true
+          fi
