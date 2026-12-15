@@ -73,7 +73,7 @@ class HelpController extends Controller
     public function search(Request $request)
     {
         $validated = $request->validate([
-            'q' => ['required', 'string', 'max:100', 'regex:/\\\\S/'],
+            'q' => ['required', 'string', 'max:100', 'regex:/\\S/'],
         ]);
         $query = trim($validated['q']);
         $locale = (new LocaleService())->getcurlangcode();
@@ -91,7 +91,7 @@ class HelpController extends Controller
                     continue;
                 }
 
-                $matchingLine = collect(preg_split('/\\\\R/u', $contents) ?: [])
+                $matchingLine = collect(preg_split('/\\R/u', $contents) ?: [])
                     ->first(fn (string $line): bool => Str::contains(Str::lower($line), Str::lower($query)));
 
                 $results[] = [
