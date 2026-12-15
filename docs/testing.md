@@ -94,3 +94,26 @@ Workflow evidence:
 - [SPDX compliance run 49485624515](https://github.com/yvsoucom/yvsou-cms/actions/runs/49485624515)
 
 This verification confirms the tests and compatibility checks executed by these workflows; it does not imply that every product feature has exhaustive coverage. The browser suite uses file-backed sessions in CI so Laravel CSRF tokens survive browser login-form requests.
+
+## Authorization boundary audit — group management (15 December 2026)
+
+A focused authorization audit identified group-management routes that required authentication but did not verify ownership or management authority for the requested group. The following protections are now in place on dev-4:
+
+- A dedicated group-manager middleware protects group visibility changes, membership approval screens/actions, group broadcasts and direct group messaging, and the related invite/audit actions.
+- Authorization follows the existing `canUpdateDomainRights()` policy, preserving the configured `adminHasAllRights` behavior and the domain-owner check.
+- Membership approval updates only pending (`checked = 2`) records; a crafted approval request cannot clear a blocked (`checked = 1`) membership.
+- The web leave-group path now preserves blocked membership records instead of allowing a blocked user to delete the restriction and rejoin.
+
+`tests/Feature/Group/GroupAuthorizationTest.php` covers outsider denial, owner access, administrator access under the enabled admin-rights configuration, pending-only approval, and blocked-member leave denial.
+
+Verification for commit `b804004425711e7cc09506b978e193a3a304b059`:
+
+- Application test suite: passed, **410 tests and 1,231 assertions**. PHP syntax, generated-test quality guard, route registration, and installer wizard checks passed.
+- Frontend unit tests and production build: passed; **3 Playwright browser tests** passed.
+- SPDX header compliance: passed.
+- Database installer compatibility (MySQL 8.4 / PostgreSQL 17): workflow run was still pending at the time this section was written; no compatibility result is claimed here.
+
+Workflow evidence:
+- [Application test suite run 49487027125](https://github.com/yvsoucom/yvsou-cms/actions/runs/49487027125)
+- [Database compatibility run 49487027061](https://github.com/yvsoucom/yvsou-cms/actions/runs/49487027061)
+- [SPDX compliance run 49487027092](https://github.com/yvsoucom/yvsou-cms/actions/runs/49487027092)
