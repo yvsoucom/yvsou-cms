@@ -191,3 +191,49 @@ Workflow evidence:
 - [Application test suite run 49510861348](https://github.com/yvsoucom/yvsou-cms/actions/runs/49510861348)
 - [SPDX compliance run 49510861224](https://github.com/yvsoucom/yvsou-cms/actions/runs/49510861224)
 - [Database installer compatibility run 49510861235](https://github.com/yvsoucom/yvsou-cms/actions/runs/49510861235)
+
+
+## Domain transaction integrity and concurrency audit — 15 December 2026
+
+### Findings and remediation
+
+The transaction review identified two domain write paths using check-then-insert without serialization:
+
+- Membership join first checked for an existing `domain_names` row and then inserted. The table already has a unique `(domainid, userid)` index, so concurrent requests could surface an avoidable unique-key exception rather than returning the existing membership state.
+- Domain user/group grant creation checked for an existing grant and then inserted, while the grant tables have no composite unique index. Concurrent requests could therefore create duplicate grant rows.
+
+Changes on `dev-4`:
+
+- Membership join now runs inside a database transaction and locks the active parent domain row with `lockForUpdate()` before checking or creating the membership. The existing unique membership index remains the final integrity safeguard.
+- Grant creation now validates the payload and then runs inside a transaction, locks the active primary domain row, rechecks ownership, and uses `firstOrCreate` while holding that parent-row lock. This serializes grant creation for the same domain without requiring a potentially disruptive uniqueness migration over legacy data.
+- Domain ownership and active/trash state are checked under the same transaction lock used for grant creation, avoiding a check/write gap if the domain is concurrently trashed.
+
+Coverage added in `tests/Feature/Api/DomainTransactionIntegrityTest.php`:
+
+- Repeated public-domain join returns the existing membership and preserves exactly one membership row.
+- Repeated private-domain join returns the existing pending request and preserves exactly one pending row.
+- Repeated user-grant creation is idempotent and preserves exactly one grant.
+- A simulated persistence failure after the grant insert executes causes the transaction to roll back; no grant row remains.
+
+Code commits:
+- `a209290c474d2d942f85ccaf583ad61f52e111e5` — serialize domain membership joins.
+- `cfa07b4764bb674bc12ba8554c5b2535172fbadf` — serialize domain grant creation.
+- `f104156d41b78c729534b261cb21b7503f983171` — transaction integrity and idempotency tests.
+
+### Verified CI
+
+At commit `f104156d41b78c729534b261cb21b7503f983171`:
+
+- **483 PHPUnit tests passed, 1,600 assertions.**
+- PHP syntax scan, generated-test quality guard, Laravel route registration, and installer wizard passed.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Playwright browser tests: **3 passed**.
+- Complete installer and schema compatibility passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49517543585](https://github.com/yvsoucom/yvsou-cms/actions/runs/49517543585)
+- [Database installer compatibility run 49517543612](https://github.com/yvsoucom/yvsou-cms/actions/runs/49517543612)
+- [SPDX compliance run 49517544060](https://github.com/yvsoucom/yvsou-cms/actions/runs/49517544060)
+
+Concurrency semantics were strengthened at the application transaction boundary and tested for idempotency and rollback. The CI suite does not currently launch simultaneous independent database sessions, so this pass does not claim to be a stress test of true parallel contention.
