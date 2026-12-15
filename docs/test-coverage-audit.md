@@ -26,7 +26,7 @@ The current repository already has meaningful test coverage, but coverage is une
 | Authentication and accounts | Feature tests for authentication, registration, password reset/update, verification, profile security; browser tests for login form, recovery navigation and invalid credentials | Add complete browser registration/login/logout journeys, account settings and recovery interaction, mobile and keyboard checks |
 | Booking | `BookingWorkflowTest` (14 feature tests), `BookingTest` | Backend request/upload/download and permission boundaries are covered. No dedicated booking Blade page or booking-specific browser UI route currently exists |
 | Domains and memberships | Domain edit authorization, membership status, group authorization, API lifecycle/security and transaction tests | Expand web-controller journeys for create/edit/trash/restore/rights changes, member join/approval/block/leave, invalid transitions and rendered UI states |
-| Posts, comments and revisions | Post authorization integration, API post/comment tests, service tests, private-domain and file-access security tests | Expand web-controller coverage for create/edit/publish/trash/restore/delete/copy/move, revision restore/diff, comments/moderation and user-visible validation |
+| Posts, comments and revisions | `PostWorkflowAuthorizationTest` (23 feature tests), API post/comment tests, revision service tests, private-domain and file-access security tests; Playwright guest-route checks | Backend creation/editing, revisions, comments/replies, audit status, trash/restore/delete, copy/move, language changes and local-file metadata are covered. Seeded authenticated browser journeys and comment moderation remain outstanding |
 | Files and attachments | Protected-file, file-library and API file security tests | Cover browser upload/process-upload/library selection, size/type errors, failed storage, association and download journeys |
 | Groups | Group authorization and group-message security tests | Add complete join/invite/approval/visibility/leave and browser workflows, including pending/blocked states |
 | Messaging and notifications | API message/notification authorization, group-message tests, message service tests, `MessageCenterControllerTest` (5 feature tests), message-center Playwright page-render test | Seeded browser message lifecycle, authenticated read/unread refresh behavior, reply/delete UI, notification navigation, and admin broadcast/group-message workflows remain to be tested |
@@ -53,7 +53,7 @@ New browser scenarios have been added for:
 - Login form usability at a narrow mobile viewport.
 - Keyboard traversal through the login controls.
 
-These additions passed CI on the December 15, 2026 application-wide coverage commits. They are an initial improvement, not yet adequate browser coverage for the CMS as a whole.
+These additions passed CI on the December 15, 2026 application-wide coverage commits. The current suite has eight browser tests, including guest denial for post creation/editing. It remains an initial improvement, not adequate browser coverage for the CMS as a whole.
 
 ## Priority order for the remaining audit
 
@@ -102,7 +102,7 @@ The browser suite now has six tests, but it is still an initial human-journey ba
 
 - Web message center: direct messages, group broadcasts, system broadcasts, locale filtering, read-time state and message rendering.
 - Domain/group workflows: creation, membership lifecycle, rights editing, trash/restore and seeded browser navigation. Group broadcast and member-message creation are now covered.
-- Post workflows: create/edit, revisions, comments/moderation, copy/move and trash/restore.
+- Post workflows: core create/edit, revision, comment/reply, audit, copy/move and trash/restore backend coverage has been added; continue with comment moderation and seeded authenticated browser journeys.
 - Admin controllers: plugins, updater, user center, mail/configuration; platform broadcast creation is now covered.
 - Search, CAPTCHA, help, locale and public toggle controllers.
 - Browser journeys for the CMS workflows that have actual UI entry points.
@@ -193,4 +193,55 @@ Workflow evidence:
 - [SPDX compliance run 49534575735](https://github.com/yvsoucom/yvsou-cms/actions/runs/49534575735)
 
 Remaining work: add seeded browser workflows for an administrator creating a platform broadcast and a group owner sending group broadcasts/direct messages; then continue with post moderation, domain membership administration, and the remaining admin controllers.
+
+## Post, comment, revision and local-file workflows — 15 December 2026
+
+### Coverage added
+
+Added and expanded `tests/Feature/PostWorkflowAuthorizationTest.php` to 23 HTTP feature tests. Coverage now includes:
+
+- Domain write permission checks for standard and local-editor post creation.
+- HTML sanitization and creation of the post-to-domain association.
+- Post-owner authorization for edit, revision, restore and lifecycle operations.
+- No-op edit transaction safety and title-only revision snapshots.
+- Revision reconstruction and restoration using monotonically increasing version numbers, including restoring an older revision after later edits.
+- Comment submission bound to an actual post/domain association; replies must reference a comment on the same post.
+- Stored comment HTML is escaped when rendered.
+- Guest denial, non-owner denial, audit status transitions, exact mapping checks for trash/restore/permanent deletion, destination write permission, duplicate copy prevention and configured-language validation.
+- Local-file reference metadata creation and update.
+
+### Defects found and fixed
+
+1. **Post creation route parameter handling:** `create/{groupid}` and `localcreate/{groupid}` originally validated `groupid` as request input even though it is a route parameter. Authorized users received a validation redirect rather than the creation page. Both actions now use the route parameter and enforce the domain write gate.
+2. **Revision no-op transaction leak:** an unchanged edit returned after `DB::beginTransaction()` without closing the transaction. The no-change comparison now occurs before opening the transaction.
+3. **Title-only edits:** the controller treated the absence of a content diff as an error. Title-only revisions now store a content snapshot; `ReversionService` recognizes snapshots during reconstruction.
+4. **Revision number collision on restore:** restoring an older revision used the selected revision's version number as the base for the new revision. Restore now appends after the current maximum version.
+5. **Revision restore response handling:** the route now propagates a failed restore result instead of always returning JSON success.
+6. **Group association boundaries:** trash, restore, audit and permanent deletion now require the exact post/domain mapping. Permanent deletion requires the mapping to be trashed first.
+7. **Copy/move and language boundaries:** duplicate post associations and same-group copy/move are rejected; destination group write permission is required; language moves reject IDs not present in the configured language set.
+8. **Local-file editor was incomplete:** the route referenced a nonexistent `localstore` action, the local editor submitted to a nonexistent `post.update.local` route, and the view referenced properties absent from `DomainPost`. Added nullable `domain_posts.local_file` metadata with an idempotent migration, implemented the localstore alias through the common authorized create workflow, and repaired the local editor to use the shared update route and real model fields. The path is stored as reference metadata; this does not make the client machine's local file accessible to the server.
+
+### Verified CI
+
+At code/test commit `fa1fc6a9f3d18dfc5fb323f61c131fcfe5298606` on `dev-4`:
+
+- **538 PHPUnit tests passed, 1,833 assertions.**
+- Playwright browser tests: **8 passed** (including guest denial for post create/edit routes).
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 installer compatibility passed, including the new local-file column migration.
+- MySQL 8.4 and PostgreSQL 17 independent-process concurrency integration passed.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49538320108](https://github.com/yvsoucom/yvsou-cms/actions/runs/49538320108)
+- [Database installer compatibility run 49538320127](https://github.com/yvsoucom/yvsou-cms/actions/runs/49538320127)
+- [Database concurrency integration run 49538320105](https://github.com/yvsoucom/yvsou-cms/actions/runs/49538320105)
+- [SPDX compliance run 49538320112](https://github.com/yvsoucom/yvsou-cms/actions/runs/49538320112)
+
+### Remaining post-workflow gaps
+
+- Comment moderation and approval/rejection workflow, if supported by the product's current UI.
+- Seeded authenticated Playwright journeys for creating, editing, commenting, revising, copying/moving and restoring posts.
+- Browser-level file-library and local-file metadata interactions.
+- Explicit tests for concurrent duplicate copy/move requests and race-safe mapping uniqueness; current database concurrency workflows test other application contention paths.
 
