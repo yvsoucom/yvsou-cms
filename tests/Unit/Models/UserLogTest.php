@@ -10,35 +10,37 @@ declare(strict_types=1);
 namespace Tests\Unit\Models;
 
 use App\Models\UserLog;
-use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 final class UserLogTest extends TestCase
 {
-    public function test_user_log_uses_a_non_incrementing_legacy_record(): void
-    {
-        $model = new UserLog();
-        self::assertSame('user_logs', $model->getTable());
-        self::assertSame('id', $model->getKeyName());
-        self::assertFalse($model->getIncrementing());
-        self::assertFalse($model->usesTimestamps());
-    }
+    use RefreshDatabase;
 
-    public function test_user_log_casts_date_and_login_counters(): void
+    public function test_user_log_persists_language_and_numeric_audit_counters(): void
     {
-        $model = new UserLog();
-        $model->fill([
-            'userid' => 'user-17',
+        $log = UserLog::query()->create([
+            'userid' => '42',
             'log_type' => 'login',
-            'log_date' => '2026-02-03 04:05:06',
+            'log_date' => '2026-01-02 03:04:05',
+            'ip' => '192.0.2.1',
+            'lang' => '30',
             'blog_id' => '9',
-            'loginfailnum' => '2',
-            'floginsum' => '7',
+            'content' => 'Successful login',
+            'where' => 'web',
+            'loginfailnum' => '0',
+            'floginsum' => '1',
         ]);
-        self::assertInstanceOf(Carbon::class, $model->log_date);
-        self::assertSame('2026-02-03 04:05:06', $model->log_date->format('Y-m-d H:i:s'));
-        self::assertSame(9, $model->blog_id);
-        self::assertSame(2, $model->loginfailnum);
-        self::assertSame(7, $model->floginsum);
+
+        $fresh = $log->fresh();
+
+        self::assertGreaterThan(0, $fresh->id);
+        self::assertIsInt($fresh->userid);
+        self::assertIsInt($fresh->lang);
+        self::assertIsInt($fresh->blog_id);
+        self::assertIsInt($fresh->floginsum);
+        self::assertSame(30, $fresh->lang);
+        self::assertSame('Successful login', $fresh->content);
+        self::assertSame('2026-01-02 03:04:05', $fresh->log_date->format('Y-m-d H:i:s'));
     }
 }
