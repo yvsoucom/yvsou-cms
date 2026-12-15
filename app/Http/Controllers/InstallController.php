@@ -83,7 +83,7 @@ class InstallController extends Controller
     protected function formatEnvValue(string $value): string
     {
         if (str_contains($value, "\r") || str_contains($value, "\n") || str_contains($value, "\0")) {
-            throw \\Illuminate\\Validation\\ValidationException::withMessages([
+            throw \Illuminate\Validation\ValidationException::withMessages([
                 'configuration' => 'Environment values cannot contain line breaks or null bytes.',
             ]);
         }
