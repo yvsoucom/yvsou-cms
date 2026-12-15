@@ -9,10 +9,49 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
-final class DomainServiceTest extends ServiceContractTestCase
+use App\Services\DomainService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+final class DomainServiceTest extends TestCase
 {
-    protected function serviceClass(): string
+    use RefreshDatabase;
+
+    public function test_it_returns_the_title_for_the_requested_language(): void
     {
-        return \App\Services\DomainService::class;
+        DB::table('domain_trees')->insert([
+            'id' => 81001,
+            'domain_dict_name' => 'English domain title',
+            'lang' => 30,
+            'description' => 'English description',
+        ]);
+
+        $service = new DomainService();
+
+        self::assertSame('English domain title', $service->get_title_by_id(81001, 30));
+        self::assertSame('English description', $service->get_titledescription_by_id(81001, 30));
+    }
+
+    public function test_it_returns_null_when_no_localized_domain_entry_exists(): void
+    {
+        $service = new DomainService();
+
+        self::assertNull($service->get_title_by_id(999999, 30));
+        self::assertNull($service->get_titledescription_by_id(999999, 30));
+    }
+
+    public function test_it_trims_domain_ids_when_loading_child_ids(): void
+    {
+        DB::table('domain_tree_child_ids')->insert([
+            ['domainid' => 'root.1', 'child_id' => ' child-a '],
+            ['domainid' => 'root.1', 'child_id' => 'child-b'],
+            ['domainid' => 'root.2', 'child_id' => 'other-child'],
+        ]);
+
+        self::assertSame(
+            ['child-a', 'child-b'],
+            (new DomainService())->get_children_by_groupid(' root.1 ')
+        );
     }
 }
