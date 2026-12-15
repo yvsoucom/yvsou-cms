@@ -753,6 +753,7 @@ class PostController extends Controller
     {
         $post = DomainPost::findOrFail($pid);
         $this->authorizePostManagement($post);
+        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
 
         DB::table('domain_post_ids')
             ->where('postid', $pid)
@@ -778,6 +779,7 @@ class PostController extends Controller
     {
         $post = DomainPost::findOrFail($pid);
         $this->authorizePostManagement($post);
+        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
 
         DB::table('domain_post_ids')
             ->where('postid', $pid)
@@ -804,6 +806,11 @@ class PostController extends Controller
     {
         $post = DomainPost::findOrFail($pid);
         $this->authorizePostManagement($post);
+        $mapping = DomainPostId::query()
+            ->where('postid', $pid)
+            ->where('groupid', $groupid)
+            ->firstOrFail();
+        abort_if(!$mapping->isTrash, 409, 'A post must be trashed before permanent deletion.');
 
         $hasActiveMapping = DB::table('domain_post_ids')
             ->where('postid', $pid)
@@ -829,7 +836,7 @@ class PostController extends Controller
     {
         $post = DomainPost::findOrFail($pid);
         $this->authorizePostManagement($post);
-
+        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
 
         DB::table('domain_posts')
             ->where('id', $pid)
@@ -843,6 +850,7 @@ class PostController extends Controller
     {
         $post = DomainPost::findOrFail($pid);
         $this->authorizePostManagement($post);
+        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
 
         DB::table('domain_posts')
             ->where('id', $pid)
