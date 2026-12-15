@@ -170,9 +170,11 @@ paths:
       responses:
         '200': { description: Paginated approved comments }
     post:
-      summary: Create a comment (comments.write)
+      summary: Create a comment (comments.write); HTML is sanitized and author/moderation metadata is server-controlled
       responses:
         '201': { description: Comment created }
+        '403': { description: Caller cannot comment on this post }
+        '422': { description: Invalid post or parent comment }
   /comments/{id}:
     get:
       security:
@@ -188,7 +190,7 @@ paths:
         '200': { description: Comment }
         '404': { description: Not found or not visible }
     put:
-      summary: Replace editable fields of an owned comment (comments.write)
+      summary: Replace editable fields of an owned comment (comments.write); content is sanitized, and post_version/author/moderation fields are not writable
       parameters:
         - in: path
           name: id
@@ -196,8 +198,14 @@ paths:
           schema: { type: integer }
       responses:
         '200': { description: Comment updated }
+        '403': { description: Comment is not owned by caller }
+        '404': { description: Comment not found }
+        '422': { description: Invalid fields or parent comment }
+        '403': { description: Comment is not owned by caller }
+        '404': { description: Comment not found }
+        '422': { description: Invalid fields or parent comment }
     patch:
-      summary: Partially update an owned comment (comments.write)
+      summary: Partially update an owned comment (comments.write); content is sanitized, and post_version/author/moderation fields are not writable
       parameters:
         - in: path
           name: id
