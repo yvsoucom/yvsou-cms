@@ -33,8 +33,30 @@ final class HelpControllerTest extends TestCase
         $response->assertSee('<main', false);
     }
 
-    public function test_help_search_route_is_registered(): void
+    public function test_help_search_returns_matching_documents_for_the_current_locale(): void
     {
-        $this->assertSame('help.search', app('router')->getRoutes()->getByName('help.search')?->getName());
+        $this->get(route('help.search', ['q' => 'Top Header Menu']))
+            ->assertOk()
+            ->assertViewIs('help.search')
+            ->assertViewHas('query', 'Top Header Menu')
+            ->assertViewHas('results', function ($results): bool {
+                return collect($results)->contains(fn (array $result): bool => $result['title'] === 'Menu');
+            })
+            ->assertSee('Top Header Menu');
+    }
+
+    public function test_help_search_validates_missing_or_blank_queries(): void
+    {
+        $this->from('/help/menu')
+            ->get(route('help.search', ['q' => '   ']))
+            ->assertRedirect('/help/menu')
+            ->assertSessionHasErrors('q');
+    }
+
+    public function test_help_search_returns_an_empty_result_set_for_unknown_terms(): void
+    {
+        $this->get(route('help.search', ['q' => 'no-such-help-content-9f31']))
+            ->assertOk()
+            ->assertViewHas('results', []);
     }
 }
