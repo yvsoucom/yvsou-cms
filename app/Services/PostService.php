@@ -177,7 +177,13 @@ class PostService
             if (trim($title) === '') {
                 continue;
             }
-            if ((new RightsService())->checkFileAccess($groupid, $postId)) {
+            // In aggregate listings, authorize each post against the domain
+            // association that will be opened, not merely the requested parent.
+            if (!(new DomainService())->isActiveDomainPath($groupId)) {
+                continue;
+            }
+
+            if ((new RightsService())->checkFileAccess($groupId, (string) $postId)) {
                 $url = route('post.index', ['groupid' => $groupId, 'pid' => $postId]);
                 $postauthor = $this->getPostAuthor($postId);
                 $postaliasname = (new User())->getAliasNameByID($postauthor);
