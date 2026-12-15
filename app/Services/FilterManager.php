@@ -45,7 +45,7 @@ class FilterManager
      *
      * @throws InvalidArgumentException if callback is invalid.
      */
-    public static function addFilter(string $tag, callable $callback, int $priority = 10, int $accepted_args = 1): void
+    public static function addFilter(string $tag, callable|string|array $callback, int $priority = 10, int $accepted_args = 1): void
     {
         // Validate callback
         if (is_array($callback)) {
