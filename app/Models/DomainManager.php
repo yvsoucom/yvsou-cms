@@ -55,7 +55,8 @@ use Illuminate\Support\Facades\Auth;
 class DomainManager extends Model
 {
 	protected $table = 'domain_managers';
-	protected $primaryKey = 'domainid';
+	protected $primaryKey = 'id';
+	protected $keyType = 'int';
 	protected $keyType = 'string'; // because it's not an integer
 	public $incrementing = false;
 	public $timestamps = false;
