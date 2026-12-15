@@ -369,3 +369,38 @@ CI evidence:
 - [SPDX header compliance run 49551588447](https://github.com/yvsoucom/yvsou-cms/actions/runs/49551588447)
 
 Remaining post workflow gaps: race-focused duplicate copy/move behavior and the moderator-facing comment approval/rejection capability. Booking still has no browser-facing page, so no browser booking journey is claimed.
+
+## Post copy/move concurrency hardening — 15 December 2026
+
+The post-to-domain association workflow is now protected at both the application and database layers:
+
+- Added `PostDomainAssociationService` to execute copy and move inside transactions.
+- The service locks the source `domain_post_ids` row with `SELECT ... FOR UPDATE` before checking the destination. Competing operations on the same source are serialized.
+- Added migration `2026_12_15_000004_add_unique_post_domain_association.php` with a unique constraint on `(postid, groupid)`. It checks for existing duplicates and refuses to proceed with a descriptive error rather than silently deleting or merging user data.
+- Updated the Laravel controller actions to use the transactional service while retaining post-management and destination-write authorization.
+- Extended `scripts/test-db-concurrency.php` with independent PHP worker processes for duplicate copy, duplicate move, and two conflicting moves to different destinations.
+- Added a PHPUnit assertion that the database itself rejects a duplicate post/domain association.
+
+### Race outcomes verified on both databases
+
+- Two simultaneous copies to the same destination: one succeeds, one receives HTTP 409; exactly one destination association remains.
+- Two simultaneous moves of the same source to the same destination: one succeeds, the other receives HTTP 404 because the source association has already moved; exactly one association remains.
+- Two simultaneous moves from the same source to different destinations: exactly one succeeds, the other receives HTTP 404; the post ends up associated with exactly one of the competing destinations.
+
+### Verified CI at commit `3f311139f6e1287bd796c21cc33213d79fecb803`
+
+- PHPUnit: **539 passed, 1,834 assertions**, including the database uniqueness test.
+- Playwright: **11 passed**; frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 complete web installer/migration checks passed.
+- MySQL and PostgreSQL independent-process concurrency suites passed, including all three new post association races.
+- SPDX header compliance passed.
+
+CI evidence:
+- [Application test suite run 49554637231](https://github.com/yvsoucom/yvsou-cms/actions/runs/49554637231)
+- [Database installer compatibility run 49554637259](https://github.com/yvsoucom/yvsou-cms/actions/runs/49554637259)
+- [Database concurrency integration run 49554637209](https://github.com/yvsoucom/yvsou-cms/actions/runs/49554637209)
+- [SPDX header compliance run 49554637189](https://github.com/yvsoucom/yvsou-cms/actions/runs/49554637189)
+
+The unique-index migration intentionally does not auto-repair pre-existing duplicate associations. If a live installation contains duplicates, the migration will stop and report one conflicting `postid/groupid` pair for explicit review. This avoids silently choosing which historical association metadata to retain.
+
+Next gaps remain: moderator-facing comment approval/rejection capability, broader browser/controller audits, and booking coverage only if a user-facing booking interface is introduced.
