@@ -1,0 +1,67 @@
+name: Complete web installer
+on:
+  pull_request:
+    branches: [main, dev-4]
+  push:
+    branches: [main, dev-4]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sqlite-web-install:
+    name: Complete installation wizard (SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_sqlite, sqlite3, curl, fileinfo, openssl
+          coverage: none
+          tools: composer:v2
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare disposable installer environment
+        run: |
+          cp env.example .env
+          export CI_BOOTSTRAP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          path = Path('.env')
+          content = path.read_text()
+          replacements = {
+              'APP_ENV=local': 'APP_ENV=testing',
+              'APP_KEY=': f"APP_KEY={os.environ['CI_BOOTSTRAP_KEY']}",
+              'APP_DEBUG=true': 'APP_DEBUG=false',
+              'QUEUE_CONNECTION=database': 'QUEUE_CONNECTION=sync',
+              'BCRYPT_ROUNDS=12': 'BCRYPT_ROUNDS=4',
+              'LOG_LEVEL=debug': 'LOG_LEVEL=warning',
+          }
+          for old, new in replacements.items():
+              if old not in content:
+                  raise SystemExit(f'Missing expected setting: {old}')
+              content = content.replace(old, new, 1)
+          path.write_text(content)
+          PY
+          mkdir -p storage/framework/sessions storage/framework/views storage/framework/cache/data storage/logs storage/sqlite
+          php artisan config:clear
+          test ! -e storage/installed.lock
+      - name: Start the application
+        run: |
+          nohup php artisan serve --host=127.0.0.1 --port=8000 > storage/logs/ci-web-server.log 2>&1 &
+          echo $! > storage/logs/ci-web-server.pid
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8000/up > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat storage/logs/ci-web-server.log
+          exit 1
+      - name: Exercise the complete web installation wizard
+        run: python3 scripts/ci-installation-wizard.py
+      - name: Verify persisted installation state
+        run: php scripts/verify-ci-installation.php
+      - name: Show server log on failure
+        if: failure()
+        run: cat storage/logs/ci-web-server.log || true
