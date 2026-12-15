@@ -79,6 +79,31 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
         ]);
     }
 
+    public function test_members_cannot_leave_a_trashed_domain_through_the_api(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $domain = $this->makeDomain($owner, 'trashed-leave.example', true);
+
+        DomainName::query()->create([
+            'userid' => $member->id,
+            'domainid' => $domain->domainid,
+            'checked' => 0,
+            'rights' => false,
+            'name4group' => 'Member',
+        ]);
+
+        $this->withToken($this->token($member))
+            ->deleteJson('/api/v1/domains/'.$domain->domainid.'/membership')
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('domain_names', [
+            'userid' => $member->id,
+            'domainid' => $domain->domainid,
+            'checked' => 0,
+        ]);
+    }
+
     public function test_group_grants_cannot_target_trashed_or_non_primary_domains(): void
     {
         $owner = User::factory()->create();
