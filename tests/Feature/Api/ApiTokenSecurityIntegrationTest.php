@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature\\Api;
+namespace Tests\Feature\Api;
 
-use App\\Services\\ApiTokenService;
-use App\\Models\\ApiToken;
-use App\\Models\\User;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\Hash;
-use Tests\\TestCase;
+use App\Services\ApiTokenService;
+use App\Models\ApiToken;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
 
 class ApiTokenSecurityIntegrationTest extends TestCase
 {
