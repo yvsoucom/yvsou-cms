@@ -33,6 +33,7 @@ The dev-4 tree currently contains 159 files under tests/, including 155 PHP test
 - private/public post visibility, domain membership, grants, and authorization;
 - API token scope escalation prevention, scope and expiry validation, token-list secret isolation, owner-only revocation, request audit records, request IDs, and usage review;
 - booking ownership, protected uploads, private file downloads, API upload validation, per-user file listing, download authorization, and deletion ownership;
+- web file-library owner isolation, latest-upload ownership, private upload failure cleanup, and API upload metadata-failure cleanup;
 - WebSocket authentication, event dispatch, disabled-by-default behavior, and network policy;
 - SMTP password encryption, blank-password preservation, and admin form redaction;
 - remote API endpoint authorization and HTTPS host allowlisting;
@@ -81,17 +82,17 @@ Database-backed tests now exercise these persistence and key behaviors.
 
 ## CI verification status
 
-The broad test audit, API token/file security coverage, installer recovery, and authorization-boundary remediation are verified on dev-4 (15 December 2026). Latest application verification is at commit `6c70715852c14bd06033676475b8c9c11f48975c`:
+The broad test audit, API token/file security coverage, installer recovery, group/post authorization remediation, and file-library authorization work are verified on dev-4 (15 December 2026). Latest application verification is at commit `24c7038d9d38e2454870f759a503d15ce0807a9a`:
 
-- Application test suite: passed. PHP syntax check, generated-test quality guard, route registration, and installer wizard checks passed; PHPUnit completed with **422 tests passed and 1,259 assertions**.
+- Application suite: passed. PHP syntax, generated-test quality guard, route registration, and installer wizard checks passed; PHPUnit completed with **431 tests passed and 1,289 assertions**.
 - Frontend job: passed. Frontend unit tests, production asset build, and **3 Playwright browser tests** passed.
 - Database installer compatibility: passed on **MySQL 8.4** and **PostgreSQL 17**.
-- SPDX header compliance: passed on the immediately preceding source-code commit; the final subsequent change only corrected a test fixture.
+- SPDX header compliance: passed.
 
 Workflow evidence:
-- [Application test suite run 49488869364](https://github.com/yvsoucom/yvsou-cms/actions/runs/49488333994)
-- [Database compatibility run 49488869295](https://github.com/yvsoucom/yvsou-cms/actions/runs/49488333960)
-- [SPDX compliance run 49488869416](https://github.com/yvsoucom/yvsou-cms/actions/runs/49488123141)
+- [Application test suite run 49490377748](https://github.com/yvsoucom/yvsou-cms/actions/runs/49490377748)
+- [Database compatibility run 49490377783](https://github.com/yvsoucom/yvsou-cms/actions/runs/49490377783)
+- [SPDX compliance run 49490377774](https://github.com/yvsoucom/yvsou-cms/actions/runs/49490377774)
 
 This verification confirms the tests and compatibility checks executed by these workflows; it does not imply that every product feature has exhaustive coverage. The browser suite uses file-backed sessions in CI so Laravel CSRF tokens survive browser login-form requests.
 
@@ -126,3 +127,26 @@ Behavior-driven coverage:
 The application suite completed with **419 passing tests and 1,250 assertions**. MySQL 8.4, PostgreSQL 17, frontend tests/build, 3 Playwright tests, and SPDX compliance all passed as recorded above.
 
 This is a focused authorization-boundary remediation, not a claim that every controller or every authorization path in the application has been exhaustively verified. The next audit pass should continue through remaining domain, file-library, and API edge cases.
+
+
+## File and attachment authorization audit — 15 December 2026
+
+The file-access audit found that protected downloads accepted a caller-supplied post ID and domain ID but did not first verify that the post had an active association with that domain. This allowed an authorized post author (or another user with suitable rights) to pair a real attachment with an unrelated domain/post context.
+
+Remediation on dev-4:
+- `RightsService::checkFileAccess()` now requires a numeric post ID and an active `domain_post_ids` association matching both the post and requested domain before applying author, administrator, membership, or numeric-right overrides.
+- Trashed post/domain associations cannot authorize protected downloads.
+- Existing exact-path attachment registration checks and private-storage root/traversal checks remain in place.
+- Upload metadata persistence failures now clean up newly created private files for both web and API upload flows.
+- Web upload cleanup preserves an already-existing content-addressed file when a duplicate upload fails the unique metadata constraint.
+- API upload cleanup removes the newly generated UUID file when its metadata row cannot be persisted.
+- File-library listing and latest-upload processing remain scoped to the authenticated user.
+
+Behavior-driven coverage:
+- `tests/Feature/ProtectedFileAccessSecurityTest.php`: unregistered files, owner access, basename/path confusion, traversal rejection, unrelated post/domain denial, active association access, and trashed association denial.
+- `tests/Feature/FileLibrarySecurityIntegrationTest.php`: authentication requirements, owner-only file listing, per-user latest-upload isolation, web/API upload cleanup after metadata failure, and preservation of existing content-addressed files after duplicate-upload failure.
+- `tests/Feature/Api/FileApiSecurityIntegrationTest.php`: API upload validation, private storage metadata, per-user listing, owner/admin download boundary, and owner-only deletion behavior.
+
+Latest verified result: **431 PHPUnit tests passed with 1,289 assertions**, plus frontend unit/build/browser tests, MySQL 8.4, PostgreSQL 17, and SPDX compliance (workflow links above).
+
+Scope note: this audit validates the protected-download post/domain context and ownership boundaries. It does not yet implement or prove a persistent attachment-to-post-content relationship; that would require an explicit data-model decision because the current upload metadata table stores uploader/path metadata, not a post association.
