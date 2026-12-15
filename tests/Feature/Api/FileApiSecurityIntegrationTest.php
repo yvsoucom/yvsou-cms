@@ -34,12 +34,14 @@ final class FileApiSecurityIntegrationTest extends TestCase
             ->assertUnprocessable();
 
         $this->withToken($token)
+            ->withHeader('Accept', 'application/json')
             ->post('/api/v1/files', [
                 'file' => UploadedFile::fake()->create('payload.exe', 10, 'application/x-msdownload'),
             ])
             ->assertUnprocessable();
 
         $this->withToken($token)
+            ->withHeader('Accept', 'application/json')
             ->post('/api/v1/files', [
                 'file' => UploadedFile::fake()->create('oversized.txt', 20481, 'text/plain'),
             ])
