@@ -181,9 +181,10 @@
             <span class="flex items-center">🚫 {{ __('domain.blocked') }}: {{ $joincounts['blockedUsers'] ?? 0 }}</span>
         </p>
 
-        {{-- Join/Leave Group --}}
+        {{-- Join/Leave Group: render the action that matches the persisted membership state. --}}
         @if(auth()->check())
-            @if(!auth()->user()->hasApplyJoinGroup($groupid))
+            @php($joinStatus = \\App\\Models\\DomainName::getJoinStatus($groupid))
+            @if($joinStatus === -1)
                 <form method="POST" action="{{ route('group.joingroup', $groupid) }}" class="mt-2">
                     @csrf
                     @method('PATCH')
@@ -191,7 +192,18 @@
                         {{ __("domain.joingroup") }}
                     </button>
                 </form>
-            @else
+            @elseif($joinStatus === 2)
+                <p class="mt-2 text-sm text-amber-700 dark:text-amber-300">{{ __('domain.join_pending') }}</p>
+                <form method="POST" action="{{ route('group.quitgroup', $groupid) }}" class="mt-2">
+                    @csrf
+                    @method('PATCH')
+                    <button type="submit" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded transition-colors">
+                        {{ __('domain.cancel_join_request') }}
+                    </button>
+                </form>
+            @elseif($joinStatus === 1)
+                <p class="mt-2 text-sm text-red-700 dark:text-red-300">{{ __('domain.join_blocked') }}</p>
+            @elseif($joinStatus === 0)
                 <form method="POST" action="{{ route('group.quitgroup', $groupid) }}" class="mt-2">
                     @csrf
                     @method('PATCH')
