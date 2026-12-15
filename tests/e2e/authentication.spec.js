@@ -51,7 +51,7 @@ test.describe('registered user browser journey', () => {
         await page.locator('#email').fill(email);
         await page.locator('#password').fill('SecureBrowserPass!2026');
         await page.locator('#password_confirmation').fill('SecureBrowserPass!2026');
-        await page.locator('form[action="/register"] button[type="submit"]').click();
+        await page.locator('form[action*="/register"] button[type="submit"]').click();
 
         await expect(page).toHaveURL(/dashboard$/);
         await expect(page.getByRole('heading', { level: 2 })).toBeVisible();
