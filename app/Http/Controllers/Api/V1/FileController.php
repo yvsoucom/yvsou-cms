@@ -45,7 +45,7 @@ class FileController extends Controller
                 'realfilename' => $relativePath,
                 'extention' => $extension,
             ]);
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             // Do not leave an unregistered private file behind if metadata persistence fails.
             Storage::disk('local')->delete($relativePath);
             report($exception);
