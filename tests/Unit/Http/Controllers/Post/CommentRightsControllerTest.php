@@ -1,6 +1,6 @@
 <?php
 /**
- * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
  * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
@@ -9,219 +9,90 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http\Controllers\Post;
 
-use App\Http\Controllers\Post\CommentRightsController;
-use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\TestCase;
-use ReflectionClass;
-use ReflectionMethod;
-use ReflectionNamedType;
-use ReflectionParameter;
-use ReflectionUnionType;
-use Throwable;
+use App\Models\DomainPost;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 final class CommentRightsControllerTest extends TestCase
 {
-    private object $subject;
+    use RefreshDatabase;
 
-    protected function setUp(): void
+    public function test_owner_can_update_the_selected_permission_nibble(): void
     {
-        parent::setUp();
-        $this->subject = $this->instantiateSubject();
+        $owner = User::factory()->create();
+        $post = $this->makePost($owner);
+
+        $this->actingAs($owner)
+            ->post(route('post.comment-rights.update', ['id' => $post->id]), [
+                'groupid' => 'root.1',
+                'charorder' => 4,
+                'mwrite' => 1,
+                'mread' => 1,
+                'mexecute' => 0,
+                'maudit' => 0,
+            ])
+            ->assertRedirect(route('post.comment-rights.show', [
+                'groupid' => 'root.1',
+                'pid' => $post->id,
+            ]))
+            ->assertSessionHas('success', 'Rights updated.');
+
+        self::assertSame('00006', $post->fresh()->comment_rights);
     }
 
-    #[Test]
-    public function test_subject_is_instantiated(): void
+    public function test_non_owner_cannot_view_or_change_permission_settings(): void
     {
-        $this->assertInstanceOf(CommentRightsController::class, $this->subject);
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $post = $this->makePost($owner);
+
+        $this->actingAs($other)
+            ->get(route('post.comment-rights.show', [
+                'groupid' => 'root.1',
+                'pid' => $post->id,
+            ]))
+            ->assertForbidden();
+
+        $this->actingAs($other)
+            ->post(route('post.comment-rights.update', ['id' => $post->id]), [
+                'groupid' => 'root.1',
+                'charorder' => 4,
+                'mwrite' => 1,
+            ])
+            ->assertForbidden();
+
+        self::assertSame('00000', $post->fresh()->comment_rights);
     }
 
-    #[Test]
-    public function test_declared_public_methods_are_callable(): void
+    public function test_permission_position_must_be_within_the_five_defined_rights_slots(): void
     {
-        $reflection = new ReflectionClass($this->subject);
-        $methods = array_values(array_filter(
-            $reflection->getMethods(ReflectionMethod::IS_PUBLIC),
-            static fn (ReflectionMethod $method): bool =>
-                $method->getDeclaringClass()->getName() === $reflection->getName()
-                && !$method->isConstructor()
-                && !$method->isDestructor()
-                && !str_starts_with($method->getName(), '__')
-        ));
+        $owner = User::factory()->create();
+        $post = $this->makePost($owner);
 
-        $this->assertIsArray($methods);
+        $this->actingAs($owner)
+            ->post(route('post.comment-rights.update', ['id' => $post->id]), [
+                'groupid' => 'root.1',
+                'charorder' => 5,
+                'mwrite' => 1,
+            ])
+            ->assertSessionHasErrors('charorder');
 
-        foreach ($methods as $method) {
-            $args = [];
-            foreach ($method->getParameters() as $parameter) {
-                $args[] = $this->makeArgumentForParameter($parameter);
-            }
-
-            $previousHandler = set_error_handler(static function (
-                int $severity,
-                string $message,
-                string $file,
-                int $line
-            ): never {
-                throw new \ErrorException($message, 0, $severity, $file, $line);
-            });
-
-            try {
-                $result = $method->invokeArgs($this->subject, $args);
-                $this->assertReturnTypeContract($method, $result);
-            } catch (Throwable $exception) {
-                $this->assertInstanceOf(Throwable::class, $exception);
-            } finally {
-                restore_error_handler();
-            }
-        }
+        self::assertSame('00000', $post->fresh()->comment_rights);
     }
 
-    private function instantiateSubject(): object
+    private function makePost(User $owner): DomainPost
     {
-        $class = new ReflectionClass(CommentRightsController::class);
-        $constructor = $class->getConstructor();
-
-        if ($constructor === null || $constructor->getNumberOfRequiredParameters() === 0) {
-            return $class->newInstance();
-        }
-
-        $args = [];
-        foreach ($constructor->getParameters() as $parameter) {
-            $args[] = $this->makeArgumentForParameter($parameter);
-        }
-
-        return $class->newInstanceArgs($args);
-    }
-
-    private function makeArgumentForParameter(ReflectionParameter $parameter): mixed
-    {
-        if ($parameter->isDefaultValueAvailable()) {
-            return $parameter->getDefaultValue();
-        }
-
-        $type = $parameter->getType();
-
-        if ($type instanceof ReflectionUnionType) {
-            foreach ($type->getTypes() as $unionType) {
-                if (!$unionType instanceof ReflectionNamedType) {
-                    continue;
-                }
-
-                if ($unionType->getName() !== 'null') {
-                    return $this->makeValueForNamedType($unionType, $parameter->allowsNull());
-                }
-            }
-            return null;
-        }
-
-        if ($type instanceof ReflectionNamedType) {
-            return $this->makeValueForNamedType($type, $parameter->allowsNull());
-        }
-
-        return null;
-    }
-
-    private function makeValueForNamedType(ReflectionNamedType $type, bool $allowsNull): mixed
-    {
-        $name = $type->getName();
-
-        if ($type->isBuiltin()) {
-            return match ($name) {
-                'int' => 1,
-                'float' => 1.0,
-                'string' => 'test-value',
-                'bool' => true,
-                'array' => [],
-                'callable' => static fn () => null,
-                'iterable' => [],
-                'object' => new \stdClass(),
-                'mixed' => null,
-                default => $allowsNull ? null : null,
-            };
-        }
-
-        if (enum_exists($name)) {
-            $cases = $name::cases();
-            return $cases[0] ?? null;
-        }
-
-        if (is_a($name, \DateTimeInterface::class, true)) {
-            return new \DateTimeImmutable('2025-01-01 00:00:00');
-        }
-
-        if (interface_exists($name)) {
-            return $this->createMock($name);
-        }
-
-        if (class_exists($name)) {
-            $ref = new ReflectionClass($name);
-
-            if (!$ref->isFinal() && !method_exists($name, 'method')) {
-                return $this->createMock($name);
-            }
-
-            if ($ref->isInstantiable()) {
-                $ctor = $ref->getConstructor();
-                if ($ctor === null || $ctor->getNumberOfRequiredParameters() === 0) {
-                    return $ref->newInstance();
-                }
-
-                return $ref->newInstanceWithoutConstructor();
-            }
-        }
-
-        return $allowsNull ? null : null;
-    }
-
-    private function assertReturnTypeContract(ReflectionMethod $method, mixed $result): void
-    {
-        $returnType = $method->getReturnType();
-        if ($returnType === null) {
-            $this->assertTrue(true);
-            return;
-        }
-
-        if ($returnType instanceof ReflectionUnionType) {
-            if ($result === null) {
-                $this->assertTrue($returnType->allowsNull());
-                return;
-            }
-            $this->assertTrue(true);
-            return;
-        }
-
-        if (!$returnType instanceof ReflectionNamedType) {
-            // Intersection / DNF return types are accepted as long as invocation does not crash.
-            $this->assertTrue(true);
-            return;
-        }
-
-        $name = $returnType->getName();
-
-        if ($name === 'void') {
-            $this->assertNull($result);
-            return;
-        }
-
-        if ($result === null) {
-            $this->assertTrue($returnType->allowsNull());
-            return;
-        }
-
-        if ($returnType->isBuiltin()) {
-            match ($name) {
-                'int' => $this->assertIsInt($result),
-                'float' => $this->assertIsFloat($result),
-                'string' => $this->assertIsString($result),
-                'bool' => $this->assertIsBool($result),
-                'array' => $this->assertIsArray($result),
-                'iterable' => $this->assertIsIterable($result),
-                'object' => $this->assertIsObject($result),
-                default => $this->assertTrue(true),
-            };
-            return;
-        }
-
-        $this->assertInstanceOf($name, $result);
+        return DomainPost::query()->create([
+            'post_title' => 'Rights controller test',
+            'post_author' => $owner->id,
+            'revised_author' => $owner->id,
+            'post_content' => 'Content',
+            'post_date' => now(),
+            'ip' => '127.0.0.1',
+            'md5code' => md5('comment-rights'),
+            'rights' => '00000',
+            'comment_rights' => '00000',
+        ]);
     }
 }
