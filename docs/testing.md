@@ -36,3 +36,25 @@ Workflow evidence:
 - [SPDX compliance run 49500253797](https://github.com/yvsoucom/yvsou-cms/actions/runs/49500253797)
 
 The earlier workflow attempt on the isolated code/test commit was cancelled when the documentation commit superseded it; the successful runs above tested the final combined branch head.
+
+
+## API comment mass-assignment and content-sanitization audit — 15 December 2026
+
+### Findings and remediation
+
+The API comment request rules accepted `post_version` during updates even though this is revision metadata, and the `DomainComment` model marks that field mass assignable. The API also persisted comment HTML without applying the HTMLPurifier policy already used for API posts. The Blade comment partial escapes comment content, but API clients may consume the returned content in HTML contexts; sanitization at the API write boundary is therefore required.
+
+Remediation on `dev-4`:
+- Removed `post_version`, author identity, and moderation state from the writable comment request contracts.
+- Added a 60,000-character limit to comment updates, matching creation.
+- HTMLPurifier now sanitizes comment content on both create and update.
+- A comment cannot be assigned as its own parent; parent comments must belong to the same post.
+- Server continues to control author ID, moderation state, timestamp, and source IP on creation.
+
+Coverage:
+- `tests/Feature/Api/CommentApiMassAssignmentSecurityTest.php` verifies sanitized create/update, server-controlled author/moderation metadata, ignored `post_version` input, and self-parent rejection.
+
+Code/test commit: `b20fc7f7dd013306743fd75538672f54d5f1faf4`.
+OpenAPI contract update: `f08354628e5e81459eff5fe84240d554d929b4a3`.
+
+CI for the code/test commit began before the OpenAPI documentation update. Final combined-branch CI evidence will be recorded after the application, database compatibility, and SPDX workflows complete.
