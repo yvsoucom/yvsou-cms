@@ -634,3 +634,7 @@ Code commits on `dev-4`:
 - E2E fixture and pending/blocked browser assertions: see the individual commits in the branch history.
 
 CI for the latest branch head must complete before this expanded browser coverage is marked verified.
+
+### Group-manager route authorization regression coverage
+
+Added a consolidated feature test that verifies a non-manager receives HTTP 403 when opening the approval queue, broadcast composer, direct-recipient list, or direct-message composer, and when submitting approval, broadcast, or direct-message actions. This guards the shared `group.manager` middleware boundary across both GET pages and POST mutations, rather than testing only the visibility toggle route.
