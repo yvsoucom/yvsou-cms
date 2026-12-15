@@ -62,7 +62,7 @@ jobs:
       DB_CONNECTION: sqlite
       DB_DATABASE: storage/testing.sqlite
       CACHE_STORE: array
-      SESSION_DRIVER: array
+      SESSION_DRIVER: file
       QUEUE_CONNECTION: sync
       MAIL_MAILER: array
       MAIL_FROM_ADDRESS: hello@example.com
@@ -74,7 +74,7 @@ jobs:
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare Laravel test environment
         run: |
-          printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://127.0.0.1:8000\nDB_CONNECTION=sqlite\nDB_DATABASE=storage/testing.sqlite\nCACHE_STORE=array\nSESSION_DRIVER=array\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\n' > .env
+          printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://127.0.0.1:8000\nDB_CONNECTION=sqlite\nDB_DATABASE=storage/testing.sqlite\nCACHE_STORE=array\nSESSION_DRIVER=file\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\n' > .env
           php artisan key:generate --force
           mkdir -p storage
           touch storage/testing.sqlite
