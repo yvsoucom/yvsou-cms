@@ -77,11 +77,6 @@ final class E2EBrowserSeeder extends Seeder
             ],
         );
 
-        DomainName::query()->updateOrCreate(
-            ['domainid' => $groupId, 'userid' => $blockedMember->id],
-            ['checked' => 1, 'name4group' => $blockedMember->alias_name],
-        );
-
         DomainManager::query()->updateOrCreate(
             ['domainid' => $groupId, 'm_type' => 'c'],
             [
@@ -91,6 +86,11 @@ final class E2EBrowserSeeder extends Seeder
                 'bHide' => false,
                 'bTrash' => false,
             ],
+        );
+
+        DomainName::query()->updateOrCreate(
+            ['domainid' => $groupId, 'userid' => $blockedMember->id],
+            ['checked' => 1, 'name4group' => $blockedMember->alias_name],
         );
 
         $content = '<p>Seeded browser-test content.</p>';
