@@ -130,9 +130,10 @@ class DomainViewController extends Controller
 
         // Optionally check if user is allowed
 
-        if (!$user || !$user->canDomainRights($request->groupid, 'WRITE')) {
-
-            return abort(403, 'Unauthorized: only admin or editor can create domains.');
+        // Creating a child domain is governed by ADDSUB, not by the
+        // directory's file-write permission (WRITEDIR).
+        if (!$user || !$user->canDomainRights($request->groupid, 'ADDSUB')) {
+            abort(403, 'Unauthorized: only users with child-domain permission can create domains.');
         }
 
 
@@ -175,9 +176,10 @@ class DomainViewController extends Controller
 
         // Optionally check if user is allowed
 
-        if (!$user || !$user->canDomainRights($request->groupid, 'WRITE')) {
-
-            return abort(403, 'Unauthorized: only admin or editor can create domains.');
+        // Changing domain metadata is an owner operation. Directory
+        // WRITEDIR permission only applies to files/posts inside the domain.
+        if (!$user || !$user->canUpdateDomainRights($validated['groupid'])) {
+            abort(403, 'Unauthorized: only the domain owner or an authorized administrator can edit domain metadata.');
         }
 
 
