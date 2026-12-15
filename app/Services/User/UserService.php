@@ -28,7 +28,10 @@ declare(strict_types=1);
 namespace App\Services\User;
 
 use App\Models\User;
+use App\Models\DomainName;
+use App\Models\DomainGrantUser;
 use App\Services\ApiTokenService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class UserService
@@ -66,7 +69,16 @@ class UserService
 
     public function delete(User $user): void
     {
-        $user->delete();
+        DB::transaction(function () use ($user): void {
+            // Remove stale access relationships while preserving authored CMS
+            // content and historical attribution records.
+            DomainName::query()->where('userid', (int) $user->id)->delete();
+            DomainGrantUser::query()->where('userid', (int) $user->id)->delete();
+
+            // Explicitly revoke credentials before the user row is removed.
+            app(ApiTokenService::class)->revokeAll($user);
+            $user->delete();
+        });
     }
 
     public function find(int $id): ?User
