@@ -502,6 +502,14 @@ class DomainService
 
     function insertDomainTree($groupid, $titles, $descriptions)
     {
+        // A new child must never be created below a trashed or inaccessible
+        // parent path. Root creation remains governed by the controller's
+        // explicit administrator check for groupid "0".
+        abort_unless(
+            (string) $groupid === '0' || $this->isActiveDomainPath((string) $groupid),
+            404,
+            'The parent domain is not active.'
+        );
 
         $userid = auth()->user()->id;
         $newGroupId = $groupid;
