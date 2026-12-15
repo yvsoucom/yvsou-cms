@@ -44,7 +44,8 @@ class InstallerWizardTest extends TestCase
     {
         $this->get('/install/')->assertOk();
 
-        $this->post('/install/set-locale', ['locale' => 'en'])
+        $this->from('/install/')
+            ->post('/install/set-locale', ['locale' => 'en'])
             ->assertRedirect('/install/');
 
         $this->get('/install/envForm')->assertOk();
