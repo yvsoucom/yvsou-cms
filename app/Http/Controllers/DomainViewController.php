@@ -232,10 +232,10 @@ class DomainViewController extends Controller
         abort_unless(Auth::user()?->canUpdateDomainRights($groupid), 403, 'Unauthorized');
         abort_if((bool) $domain->bTrash, 409, 'The domain is already in the trash.');
 
-        (new DomainService())->trashDomain($groupid, Auth::id());
+        abort_unless((new DomainService())->trashDomain($groupid), 409, 'The domain could not be moved to trash.');
 
         return redirect()->route('domainview.index', ['groupid' => $groupid])
-            ->with('success', 'Domain and active descendants moved to trash.');
+            ->with('success', 'Domain moved to trash. Child domains were not changed.');
     }
 
 
@@ -253,10 +253,10 @@ class DomainViewController extends Controller
         abort_unless(Auth::user()?->canUpdateDomainRights($groupid), 403, 'Unauthorized');
         abort_unless((bool) $domain->bTrash, 409, 'The domain is not in the trash.');
 
-        abort_unless((new DomainService())->restoreDomain($groupid), 409, 'No reversible trash operation exists for this domain.');
+        abort_unless((new DomainService())->restoreDomain($groupid), 409, 'The domain could not be restored.');
 
         return redirect()->route('domainview.index', ['groupid' => $groupid])
-            ->with('success', 'Domain and descendants from this trash operation restored.');
+            ->with('success', 'Domain restored. Child domains were not changed.');
     }
 
 
@@ -275,10 +275,22 @@ class DomainViewController extends Controller
             return redirect('/upgrade')->with('error', 'Your company does not have Pro access.');
         }
 
-        // Do not delete a domain until descendant lifecycle, memberships,
-        // grants, dictionary ownership, and shared-post references are handled
-        // transactionally. A 501 is safer than partial or destructive cleanup.
-        abort(501, 'Permanent domain deletion is not yet safely implemented.');
+        $domainService = new DomainService();
+        $childIds = $domainService->get_children_by_groupid($groupid);
+        foreach ($childIds as $childId) {
+            $childDomainId = $groupid . '.' . $childId;
+            abort_unless(
+                (bool) DomainManager::query()->where('domainid', $childDomainId)
+                    ->where('m_type', 'c')->value('bTrash'),
+                409,
+                'All child domains must be moved to trash before deleting this domain.'
+            );
+        }
+
+        // Deletion remains disabled until the selected domain's dictionary,
+        // memberships, grants, and shared-post associations can be cleaned up
+        // safely without touching child-domain data.
+        abort(501, 'Permanent domain deletion cleanup is not yet implemented.');
     }
 
 
