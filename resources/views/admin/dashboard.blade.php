@@ -21,11 +21,11 @@
         <div class="w-64 p-6 bg-white dark:bg-gray-800 shadow rounded-lg text-center transition-colors duration-200">
             <h2 class="text-xl font-bold mb-4 text-gray-800 dark:text-gray-200">{{ __('dashboard.dashboard') }}</h2>
             <nav class="space-y-3">
-                <a href="{{ route('admin.usercenter.index') }}"
-                    class="block text-gray-800 dark:text-gray-300 hover:font-semibold hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-150">
-                    {{ __('dashboard.usercenter') }}
-                </a>
                 @can('admin')
+                    <a href="{{ route('admin.usercenter.index') }}"
+                        class="block text-gray-800 dark:text-gray-300 hover:font-semibold hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-150">
+                        {{ __('dashboard.usercenter') }}
+                    </a>
                      
                     <a href="{{ route('admin.plugins.index') }}"
                         class="block text-gray-800 dark:text-gray-300 hover:font-semibold hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-150">
