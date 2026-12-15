@@ -30,7 +30,7 @@ class CastMsgController extends Controller
 
         $validated = $request->validate([
 
-            'message' => 'required',
+            'message' => ['required', 'string', 'max:60000'],
 
         ]);
 
@@ -41,7 +41,6 @@ class CastMsgController extends Controller
         DomainMsgCast::create([
             'msg_content' => $msg,
             'lang' => $lang,
-            'cast_type' => 0,
             'dtime' => now(),
         ]);
 
