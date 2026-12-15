@@ -43,6 +43,15 @@ final class DomainServiceTest extends TestCase
 
     public function test_it_returns_child_ids_for_the_normalized_domain_id(): void
     {
+        DB::table('domain_managers')->insert([
+            ['userid' => 1, 'domainid' => 'root', 'm_type' => 'c', 'bTrash' => false, 'cDate' => now()],
+            ['userid' => 1, 'domainid' => 'root.1', 'm_type' => 'c', 'bTrash' => false, 'cDate' => now()],
+            ['userid' => 1, 'domainid' => 'root.1.1001', 'm_type' => 'c', 'bTrash' => false, 'cDate' => now()],
+            ['userid' => 1, 'domainid' => 'root.1.1002', 'm_type' => 'c', 'bTrash' => false, 'cDate' => now()],
+            ['userid' => 1, 'domainid' => 'root.2', 'm_type' => 'c', 'bTrash' => false, 'cDate' => now()],
+            ['userid' => 1, 'domainid' => 'root.2.2001', 'm_type' => 'c', 'bTrash' => false, 'cDate' => now()],
+        ]);
+
         DB::table('domain_tree_child_ids')->insert([
             ['domainid' => 'root.1', 'child_id' => 1001],
             ['domainid' => 'root.1', 'child_id' => 1002],
