@@ -321,6 +321,7 @@ paths:
                 file: { type: string, format: binary }
       responses:
         '201': { description: File uploaded }
+        '429': { description: Upload rate limit exceeded (5 requests per minute per authenticated user) }
   /files/{id}:
     get:
       summary: Download an owned file (files.read)
