@@ -36,7 +36,7 @@ class FileController extends Controller
             return ApiResponse::error('File could not be stored', null, 500);
         }
 
-        $originalName = basename($file->getClientOriginalName());
+        $originalName = $this->safeDownloadName($file->getClientOriginalName());
         try {
             $record = DomainUploadAttach::query()->create([
                 'userid' => $userId,
@@ -92,8 +92,22 @@ class FileController extends Controller
 
         return Storage::disk('local')->download(
             $file->realfilename,
-            basename($file->filedownloadname)
+            $this->safeDownloadName((string) $file->filedownloadname)
         );
+    }
+
+
+    /**
+     * Normalize untrusted client filenames for metadata and Content-Disposition.
+     * Treat both POSIX and Windows separators as path boundaries and remove
+     * control bytes before a filename reaches a response header.
+     */
+    private function safeDownloadName(string $name): string
+    {
+        $name = basename(str_replace('\\\\', '/', $name));
+        $name = preg_replace('/[\\x00-\\x1F\\x7F]/', '', $name) ?? '';
+
+        return trim($name) !== '' ? trim($name) : 'download';
     }
 
     public function destroy(Request $request, int $id): JsonResponse
