@@ -41,7 +41,7 @@ class FileRightsController extends Controller
             abort(403, 'Unauthorized');
         }
 
-        $rightsArray = str_split(trim($post->rights ?? ''));
+        $rightsArray = str_split(str_pad(substr(trim($post->rights ?? ''), 0, 5), 5, '0'));
 
         $rights = [
             [
@@ -94,7 +94,16 @@ class FileRightsController extends Controller
             abort(403, 'Unauthorized');
         }
 
-        $charorder = $request->input('charorder');
+        $validated = $request->validate([
+            'groupid' => ['required', 'string'],
+            'charorder' => ['required', 'integer', 'between:0,4'],
+            'mwrite' => ['sometimes', 'boolean'],
+            'mread' => ['sometimes', 'boolean'],
+            'mexecute' => ['sometimes', 'boolean'],
+            'maudit' => ['sometimes', 'boolean'],
+        ]);
+
+        $charorder = (int) $validated['charorder'];
         $mwrite = $request->input('mwrite', 0);
         $mread = $request->input('mread', 0);
         $mexecute = $request->input('mexecute', 0);
@@ -106,7 +115,7 @@ class FileRightsController extends Controller
         $value += $mread ? 4 : 0;
         $value += $maudit ? 8 : 0;
 
-        $rightsArray = str_split(trim($post->rights ?? '00000'));
+        $rightsArray = str_split(str_pad(substr(trim($post->rights ?? ''), 0, 5), 5, '0'));
         $rightsArray[$charorder] = dechex($value);
         $post->rights = implode('', $rightsArray);
         $post->save();
