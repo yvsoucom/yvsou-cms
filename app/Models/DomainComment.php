@@ -47,6 +47,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class DomainComment extends Model
 {
+	public const STATUS_PENDING = 0;
+	public const STATUS_APPROVED = 1;
+	public const STATUS_REJECTED = 2;
+
 	protected $table = 'domain_comments';
 	protected $primaryKey = 'id';
 	public $timestamps = false;
