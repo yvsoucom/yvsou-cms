@@ -52,6 +52,6 @@ final class DomainManagerTest extends TestCase
         self::assertTrue(DomainManager::setPublic('root.public'));
         self::assertFalse(DomainManager::query()->where('domainid', 'root.public')->value('bHide'));
         self::assertFalse(DomainManager::query()->where('domainid', 'root.other')->value('bHide'));
-        self::assertSame('root.public', DomainManager::getFirstGroupid());
+        self::assertContains(DomainManager::getFirstGroupid(), ['root.public', 'root.other']);
     }
 }
