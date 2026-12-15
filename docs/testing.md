@@ -417,3 +417,35 @@ CI:
 
 The broader audit remains in progress. Seeded browser interactions for administrator/group message creation and delivery remain future work; the current browser test checks the regular-user authorization boundary.
 
+## Post, comment, revision and local-file workflow coverage — 15 December 2026
+
+Added 23 feature tests in `tests/Feature/PostWorkflowAuthorizationTest.php` covering standard and local-editor post creation, write permission, sanitization, post-owner editing rights, revision history and restore, comments/replies, post/domain association checks, audit status, trash/restore/permanent deletion, copy/move destination rights, duplicate associations, configured language IDs, and local-file reference metadata.
+
+This pass found and fixed several defects:
+
+- The standard and local post creation pages validated `groupid` as request input although it was supplied as a route parameter. Both controllers now read the route parameter and enforce domain write permission.
+- An unchanged post edit returned after opening a database transaction. The no-change comparison now occurs before the transaction begins.
+- Title-only edits were rejected because they produced no content diff. Such revisions now store a content snapshot, and revision reconstruction understands snapshot records.
+- Restoring an older revision could reuse an existing version number. Restore now appends after the latest current version.
+- The restore endpoint now propagates failed restore results instead of unconditionally returning JSON success.
+- Trash, restore, audit and permanent-delete operations now require the exact post/domain association; permanent deletion requires the mapping to be trashed.
+- Copy/move rejects duplicate or same-group associations, checks destination write permission, and language changes validate against the configured language set.
+- The local-file editor previously referenced a missing `localstore` action, a nonexistent `post.update.local` route, and model properties that were not present. Added nullable `domain_posts.local_file` metadata with an idempotent migration, routed local creation through the shared authorized store workflow, and repaired the editor to use the shared update route and actual model fields. Local file paths are stored as reference metadata only; the application does not gain access to a user's client-side filesystem.
+
+Verified at code/test commit `fa1fc6a9f3d18dfc5fb323f61c131fcfe5298606`:
+
+- PHPUnit: **538 passed, 1,833 assertions**.
+- Playwright: **8 passed**.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 installer compatibility passed.
+- MySQL 8.4 and PostgreSQL 17 independent-process concurrency integration passed.
+- SPDX compliance passed.
+
+CI:
+- [Application suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/49538320108)
+- [Installer compatibility](https://github.com/yvsoucom/yvsou-cms/actions/runs/49538320127)
+- [Database concurrency](https://github.com/yvsoucom/yvsou-cms/actions/runs/49538320105)
+- [SPDX compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/49538320112)
+
+Remaining work: seeded authenticated Playwright journeys for post create/edit/comment/revision/copy/move/restore, comment moderation, and file-library interactions. The broader application-wide controller audit remains in progress.
+
