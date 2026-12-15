@@ -50,7 +50,7 @@ return new class extends Migration {
                 $table->boolean('bChange')->default(true);
                 $table->boolean('bAddchild')->default(true);
                 $table->boolean('dDelchild')->default(true);
-                $table->boolean('bHide')->default(false)->comment('0, public, 1, private, 2, hide');
+                $table->boolean('bHide')->default(false)->comment('0 = public, 1 = private; membership state is stored in domain_names.checked');
                 $table->boolean('bTrash')->default(false);
                 $table->string('IP', 45)->default('0.0.0.0'); // IPv6 safe
                 $table->dateTime('cDate')->index();
