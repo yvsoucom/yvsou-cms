@@ -20,10 +20,10 @@ test.describe('authenticated post and comment browser workflow', () => {
 
         // Exercise the real create form and persistence through the browser.
         await page.goto(`/post/create/${groupId}`);
-        await expect(page.locator('form[action="/post/store"]')).toBeVisible();
+        await expect(page.locator('form[action$="/post/store"]')).toBeVisible();
         await page.locator('#title').fill('Browser-created post');
         await page.locator('#ys_editor').fill('<p>Created through a real browser interaction.</p>');
-        await page.locator('form[action="/post/store"] button[type="submit"]').click();
+        await page.locator('form[action$="/post/store"] button[type="submit"]').click();
         await expect(page.locator('body')).toContainText('Created through a real browser interaction.');
 
         // The owner opens the action menu, edits the post, and verifies the saved content.
@@ -32,7 +32,7 @@ test.describe('authenticated post and comment browser workflow', () => {
         await expect(page.locator('#title')).toHaveValue('Browser-created post');
         await page.locator('#title').fill('Browser-edited post');
         await page.locator('#ys_editor').fill('<p>Updated through the browser editor.</p>');
-        await page.locator('form[action="/post/update"] button[type="submit"]').click();
+        await page.locator('form[action$="/post/update"] button[type="submit"]').click();
         await expect(page.locator('body')).toContainText('Updated through the browser editor.');
 
         // Open the comment form and submit a top-level comment as the authenticated owner.
