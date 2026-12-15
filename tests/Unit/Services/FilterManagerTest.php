@@ -45,7 +45,7 @@ final class FilterManagerTest extends TestCase
         self::assertSame(['id' => 7], FilterManager::applyFilters('missing', ['id' => 7]));
     }
 
-    public function test_non_callable_callback_is_rejected_by_php_type_validation(): void
+    public function test_nonexistent_global_callback_is_rejected_with_a_clear_exception(): void
     {
         $this->expectException(\TypeError::class);
 
