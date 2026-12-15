@@ -57,7 +57,7 @@ Coverage:
 Code/test commit: `b20fc7f7dd013306743fd75538672f54d5f1faf4`.
 OpenAPI contract update: `f08354628e5e81459eff5fe84240d554d929b4a3`.
 
-CI for the code/test commit began before the OpenAPI documentation update. Final combined-branch CI evidence will be recorded after the application, database compatibility, and SPDX workflows complete.
+CI evidence is recorded in the verified section below.
 
 
 ### Verified CI for comment API security changes
