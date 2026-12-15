@@ -434,3 +434,43 @@ CI evidence:
 - [SPDX header compliance run 49557295341](https://github.com/yvsoucom/yvsou-cms/actions/runs/49557295341)
 
 The queue currently treats the post owner (plus administrators where the existing `canManagePaper` policy grants access) as the moderator. It does not introduce a separate site-wide moderator role or new permission bit.
+
+## Laravel controller, route, and booking coverage audit — 15 December 2026
+
+Reviewed the `app/Http/Controllers` inventory against the `routes` files and existing `tests/Feature`, `tests/Unit`, and Playwright suites.
+
+### Coverage map
+
+- **API v1 controllers:** covered by API middleware/scope tests and feature integration suites for tokens, domains, memberships, permissions, posts, comments, files, messages, notifications, users, and demo tasks.
+- **Authentication controllers:** covered by feature workflows for registration, login, password reset/update/confirmation, and email verification.
+- **Admin controllers:** dedicated controller tests exist for cast messages, custom configuration, mail settings, plugins, updater, and user center; additional feature tests cover custom-config security and mail-setting encryption.
+- **Domain/group controllers:** unit and feature coverage exists for domain view, group authorization, membership, group messaging, domain edit, and profile update.
+- **Post/file controllers:** unit and feature coverage exists for post authorization/lifecycle, comment rights, file rights, file library, uploads, private-domain access, and protected-file delivery. Browser journeys cover post editing, comments/moderation, revisions, copy/move, local-file metadata, and file-library upload/insertion.
+- **WebSocket and remote endpoint controllers:** covered by WebSocket authentication/disabled-by-default tests, network-policy and event-bus unit tests, and remote API allowlist/endpoint-security feature tests.
+- **Booking controller:** its authenticated HTTP actions are covered by `tests/Feature/BookingWorkflowTest.php`; a dedicated unit controller test is not required for the HTTP behavior already exercised by that feature suite.
+
+### Booking audit
+
+The booking workflow now has **15 feature scenarios**, including request authorization, private/unpublished post rejection, provider-only upload, requester/provider download access, pending-download denial, file path confinement, missing-file handling, file type/size validation, repeat-upload denial, and cleanup when persistence fails after a file is stored.
+
+There is currently **no booking Blade view or booking UI** in `resources/views`, and no view references the booking routes. The three booking routes are authenticated JSON/file endpoints. Therefore a human-style browser UI journey cannot honestly be claimed for booking yet; the existing authenticated HTTP feature tests are the correct coverage for the current API surface. A Playwright booking journey should be added only after a real booking interface is implemented.
+
+### Current browser coverage and remaining gaps
+
+The Playwright suite has five spec files and **11 passing browser tests**. It currently exercises authentication, post create/edit, comments and moderation, revision restore, copy/move, file-library upload/insertion, local-file reference editing, and the message center.
+
+The audit did not find a major controller area with no test coverage at all. However, browser-level coverage is intentionally narrower than controller/feature coverage: domain/group management, profile editing, and several administrative screens still rely on feature/unit tests rather than human-style browser journeys. These are candidates for the next Playwright expansion.
+
+### Verified CI at commit `d4e14228475c7192e1aeb9db74c20b03fce3e9be`
+
+- PHPUnit: **543 passed, 1,870 assertions**.
+- Playwright: **11 passed**; frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 installer/migration checks passed.
+- MySQL and PostgreSQL independent-process concurrency suites passed.
+- SPDX header compliance passed.
+
+CI evidence:
+- [Application test suite run 49558734742](https://github.com/yvsoucom/yvsou-cms/actions/runs/49558734742)
+- [Database installer compatibility run 49558734726](https://github.com/yvsoucom/yvsou-cms/actions/runs/49558734726)
+- [Database concurrency integration run 49558735124](https://github.com/yvsoucom/yvsou-cms/actions/runs/49558735124)
+- [SPDX header compliance run 49558734878](https://github.com/yvsoucom/yvsou-cms/actions/runs/49558734878)
