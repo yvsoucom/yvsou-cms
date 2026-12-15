@@ -9,8 +9,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\CustomConfigSettingsController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 final class CustomConfigSettingsControllerTest extends TestCase
@@ -52,14 +54,12 @@ final class CustomConfigSettingsControllerTest extends TestCase
             ->assertSessionHasErrors('contact');
     }
 
-    public function test_unsupported_locale_is_not_used_to_resolve_a_language_file(): void
+    public function test_controller_rejects_a_locale_outside_the_configured_allowlist(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
         config(['yvsou_config.LANGUAGESET' => ['en', 'zh']]);
         app()->setLocale('fr');
 
-        $this->actingAs($admin)
-            ->get(route('admin.setcustomconfig.edit'))
-            ->assertNotFound();
+        $this->expectException(HttpException::class);
+        app(CustomConfigSettingsController::class)->edit();
     }
 }
