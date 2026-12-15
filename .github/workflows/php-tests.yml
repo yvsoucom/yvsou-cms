@@ -86,6 +86,8 @@ jobs:
           touch storage/testing.sqlite
           php artisan migrate --force
           touch storage/installed.lock
+      - name: Seed deterministic authenticated browser fixtures
+        run: php artisan db:seed --class=E2EBrowserSeeder --force
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
       - name: Run frontend unit tests
