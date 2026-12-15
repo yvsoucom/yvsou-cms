@@ -71,6 +71,16 @@ test.describe('registered user browser journey', () => {
         expect(broadcastResponse.status()).toBe(403);
     });
 
+    test('redirects guests away from post creation and editing routes', async ({ page }) => {
+        await page.goto('/post/create/root.123');
+        await expect(page).toHaveURL(/login/);
+        await expect(page.locator('#email')).toBeVisible();
+
+        await page.goto('/post/edit/root.123/999999');
+        await expect(page).toHaveURL(/login/);
+        await expect(page.locator('#password')).toBeVisible();
+    });
+
     test('keeps the login form usable at a narrow mobile viewport', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto('/login');
