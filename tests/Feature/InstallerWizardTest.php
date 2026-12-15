@@ -45,13 +45,13 @@ class InstallerWizardTest extends TestCase
 
         $this->databaseDriver = (string) env('CI_INSTALLER_DB_CONNECTION', 'sqlite');
         if (!in_array($this->databaseDriver, ['sqlite', 'mysql', 'pgsql'], true)) {
-            throw new \\RuntimeException('Unsupported CI installer database driver.');
+            throw new \RuntimeException('Unsupported CI installer database driver.');
         }
 
         if ($this->databaseDriver === 'sqlite') {
             $this->databasePath = storage_path('sqlite/yvsou_ci.sqlite');
             File::ensureDirectoryExists(dirname($this->databasePath));
-            if ($this->databasePath !== null) {\n            File::delete($this->databasePath);\n        }
+            File::delete($this->databasePath);
         }
 
         File::delete(storage_path('installed.lock'));
@@ -65,7 +65,9 @@ class InstallerWizardTest extends TestCase
         }
 
         File::delete(storage_path('installed.lock'));
-        File::delete($this->databasePath);
+        if ($this->databasePath !== null) {
+            File::delete($this->databasePath);
+        }
         File::delete(base_path('bootstrap/cache/config.php'));
         File::delete(base_path('bootstrap/cache/routes-v7.php'));
 
