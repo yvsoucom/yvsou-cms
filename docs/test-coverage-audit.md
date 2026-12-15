@@ -259,3 +259,42 @@ At commit 0cbfe3f26f714191a66a4a200146a5c565426325:
 - SPDX compliance passed.
 
 The browser workflow does not yet cover revision history/restore, copy/move, comment moderation, or file-library upload/download. Those remain separate coverage gaps.
+
+
+## Authenticated browser expansion: revisions, copy/move, and file library — 15 December 2026
+
+At commit 4005310d908dd5ff7d4dd4fb832f0e823305ffe7, the seeded Playwright suite now covers the following end-to-end workflows through the rendered application:
+
+- Post creation, editing, and comment submission by an authenticated owner.
+- Revision history retrieval and restoration of an earlier version.
+- Copying a post into a second owner-managed domain.
+- Moving a separate post into the destination domain, with source/destination listing assertions.
+- Uploading an image through the editor's upload dialog, inserting it from the file-library modal, saving the post, and verifying the protected image renders from private storage.
+
+The E2E seeder creates both domains and the movable post in the disposable CI database only. It is guarded by APP_ENV=testing. The upload test uses unique content per attempt to remain retry-safe with content-addressed upload storage.
+
+### Comment moderation audit result
+
+Comment moderation is not currently a browser-testable workflow. The web route set has comment submission and comment-rights configuration, but no moderator-facing approve/reject route or page. The API update request permits content and parent changes but not the comment approval flag. Although the data model has a comment_approved field and the API read endpoints filter for approved comments, there is no current UI or authorized approval transition to exercise. Do not treat this as tested moderation; it is a product capability gap.
+
+### Verified CI at code/test commit 4005310d908dd5ff7d4dd4fb832f0e823305ffe7
+
+- **538 PHPUnit tests passed, 1,833 assertions.**
+- **10 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 complete web installer compatibility passed.
+- MySQL 8.4 and PostgreSQL 17 independent-process concurrency integration passed.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49545226097](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545226097)
+- [Database installer compatibility run 49545226124](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545226124)
+- [Database concurrency integration run 49545226156](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545226156)
+- [SPDX compliance run 49545226110](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545226110)
+
+### Remaining gaps
+
+- Implement an actual comment moderation workflow before adding approve/reject UI tests.
+- Browser tests for local-file metadata editing.
+- Race-focused duplicate copy/move and mapping uniqueness tests.
+- Booking browser workflow only after a real browser-facing booking page exists.
