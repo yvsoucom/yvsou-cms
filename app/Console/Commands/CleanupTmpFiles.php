@@ -48,7 +48,7 @@ class CleanupTmpFiles extends Command
             $files = $disk->files($dir);
 
             foreach ($files as $file) {
-                $fullPath = storage_path("app/{$file}");
+                $fullPath = $disk->path($file);
                 if (!file_exists($fullPath)) {
                     continue;
                 }
