@@ -43,11 +43,12 @@ test.describe('guest authentication page', () => {
 
 test.describe('registered user browser journey', () => {
     test('registers a user, opens the dashboard, and hides administrator-only navigation', async ({ page }) => {
-        const email = `browser-${Date.now()}-${Math.floor(Math.random() * 100000)}@example.test`;
+        const uniqueSuffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+        const email = `browser-${uniqueSuffix}@example.test`;
 
         await page.goto('/register');
         await expect(page.locator('#name')).toBeVisible();
-        await page.locator('#name').fill('Browser Test User');
+        await page.locator('#name').fill(`Browser Test User ${uniqueSuffix}`);
         await page.locator('#email').fill(email);
         await page.locator('#password').fill('SecureBrowserPass!2026');
         await page.locator('#password_confirmation').fill('SecureBrowserPass!2026');
@@ -57,11 +58,7 @@ test.describe('registered user browser journey', () => {
             ),
             page.locator('form[action*="/register"] button[type="submit"]').click(),
         ]);
-        await page.waitForLoadState('networkidle');
-        console.log('Registration POST status:', registrationResponse.status());
-        console.log('Registration response URL:', registrationResponse.url());
-        console.log('Registration page text:', (await page.locator('body').innerText()).replace(/\\s+/g, ' ').slice(0, 1200));
-
+        expect(registrationResponse.status()).toBe(302);
         await expect(page).toHaveURL(/dashboard$/);
         await expect(page.getByRole('heading', { level: 2 })).toBeVisible();
         await expect(page.locator('a[href="/admin/usercenter"]')).toHaveCount(0);
