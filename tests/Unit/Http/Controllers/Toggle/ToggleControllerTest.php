@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http\Controllers\Toggle;
 
+use Illuminate\Support\Facades\Crypt;
 use Tests\TestCase;
 
 final class ToggleControllerTest extends TestCase
@@ -18,7 +19,7 @@ final class ToggleControllerTest extends TestCase
         $response = $this->from('/about')->post(route('toggle.alist'));
 
         $response->assertRedirect('/about');
-        self::assertSame('true', $response->headers->getCookies()[0]->getValue());
+        self::assertSame('true', Crypt::decryptString($response->headers->getCookies()[0]->getValue()));
     }
 
     public function test_true_cookie_toggles_the_alist_preference_off(): void
@@ -28,7 +29,7 @@ final class ToggleControllerTest extends TestCase
             ->post(route('toggle.alist'));
 
         $response->assertRedirect('/about');
-        self::assertSame('false', $response->headers->getCookies()[0]->getValue());
+        self::assertSame('false', Crypt::decryptString($response->headers->getCookies()[0]->getValue()));
     }
 
     public function test_malformed_cookie_falls_back_to_the_enabled_state(): void
