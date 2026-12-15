@@ -185,7 +185,7 @@ At commit `83354fa875e59c5e0e0733297c38e04b6681538f`:
 - Frontend unit tests and production asset build passed.
 - Playwright browser tests: **3 passed**.
 - SPDX header compliance passed.
-- Database installer compatibility on MySQL 8.4 and PostgreSQL 17 was queued at the time this entry was written.
+- Database installer compatibility subsequently completed successfully on **MySQL 8.4** and **PostgreSQL 17** ([run 49511249608](https://github.com/yvsoucom/yvsou-cms/actions/runs/49511249608)).
 
 Workflow evidence:
 - [Application test suite run 49510861348](https://github.com/yvsoucom/yvsou-cms/actions/runs/49510861348)
