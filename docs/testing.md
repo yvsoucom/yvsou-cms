@@ -348,6 +348,22 @@ Findings and remediation:
 Coverage:
 - `tests/Feature/Api/UserAccountLifecycleIntegrationTest.php`: credential revocation and access-row cleanup, domain-owner deletion denial, and last-administrator demotion protection.
 
-### Verification
+### Verified CI
 
-These changes are committed on `dev-4`. CI for the complete combined code/test/documentation state is pending; record test counts and workflow evidence only after all jobs and relevant logs have been inspected.
+Code/test commit: `b4eea4a6a5d241393e180bb2a153fa1569c24407` on `dev-4`.
+
+- **462 PHPUnit tests passed, 1,442 assertions**.
+- PHP syntax scan, generated-test quality guard, and Laravel route registration passed.
+- Frontend unit tests: **3 passed**.
+- Production asset build passed.
+- Playwright browser tests: **3 passed**.
+- Complete installer and schema compatibility passed on **MySQL 8.4**.
+- Complete installer and schema compatibility passed on **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+Workflow evidence for the code/test commit:
+- [Application test suite run 49498716000](https://github.com/yvsoucom/yvsou-cms/actions/runs/49498716000)
+- [Database installer compatibility run 49498715974](https://github.com/yvsoucom/yvsou-cms/actions/runs/49498715974)
+- [SPDX compliance run 49498715979](https://github.com/yvsoucom/yvsou-cms/actions/runs/49498715979)
+
+The initial application run on the preceding commit exposed an incorrect test fixture assumption: domain permission columns default to 255, so the owner retained write permission in the intended negative test. The fixture was corrected to explicitly set all permission columns to zero except the tested right. The rerun above passed all 462 tests, including the new domain-association and account-lifecycle integration tests.
