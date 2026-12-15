@@ -51,6 +51,8 @@ jobs:
 
       - name: Check PHP syntax across the repository
         run: find . -type f -name '*.php' -not -path './vendor/*' -not -path './public/vendor/*' -print0 | xargs -0 -n1 php -l
+      - name: Guard against generated reflection smoke tests
+        run: php scripts/check-test-quality.php
       - name: Verify route registration
         run: php artisan route:list
       - name: Run the complete PHPUnit suite
