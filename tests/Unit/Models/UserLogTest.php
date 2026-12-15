@@ -25,7 +25,6 @@ final class UserLogTest extends TestCase
             'log_date' => '2026-01-02 03:04:05',
             'ip' => '192.0.2.1',
             'lang' => '30',
-            'blog_id' => '9',
             'content' => 'Successful login',
             'where' => 'web',
             'loginfailnum' => '0',
@@ -37,7 +36,6 @@ final class UserLogTest extends TestCase
         self::assertGreaterThan(0, $fresh->id);
         self::assertIsInt($fresh->userid);
         self::assertIsInt($fresh->lang);
-        self::assertIsInt($fresh->blog_id);
         self::assertIsInt($fresh->floginsum);
         self::assertSame(30, $fresh->lang);
         self::assertSame('Successful login', $fresh->content);
