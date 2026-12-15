@@ -73,7 +73,7 @@ final class MessageAuthorizationIntegrationTest extends TestCase
         ]);
     }
 
-    public function test_only_the_sender_can_delete_a_direct_message(): void
+    public function test_non_administrators_can_delete_only_their_own_direct_messages(): void
     {
         $sender = User::factory()->create();
         $recipient = User::factory()->create();
