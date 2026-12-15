@@ -41,6 +41,7 @@ class PostApiTest extends TestCase
         $validator = Validator::make([], $rules);
 
         $this->assertTrue($validator->fails());
+        $this->assertArrayHasKey('groupid', $validator->errors()->toArray());
         $this->assertArrayHasKey('post_title', $validator->errors()->toArray());
         $this->assertArrayHasKey('post_content', $validator->errors()->toArray());
     }
@@ -48,10 +49,15 @@ class PostApiTest extends TestCase
     public function test_store_post_validation_success_case(): void
     {
         $rules = (new StorePostRequest())->rules();
+        $this->assertArrayHasKey('groupid', $rules);
+        $this->assertArrayNotHasKey('post_status', $rules);
+
+        // Validate the content fields independently; group existence is covered
+        // by the feature-level domain-association integration tests.
+        unset($rules['groupid']);
         $validator = Validator::make([
             'post_title' => 'API Post',
             'post_content' => 'Post body',
-            'post_status' => 1,
         ], $rules);
 
         $this->assertFalse($validator->fails());
