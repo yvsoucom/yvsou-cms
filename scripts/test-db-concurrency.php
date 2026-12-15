@@ -65,7 +65,7 @@ if (($argv[1] ?? null) === 'worker') {
                 );
             }
             echo json_encode(['status' => 200], JSON_THROW_ON_ERROR);
-        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface $exception) {
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception) {
             echo json_encode(['status' => $exception->getStatusCode()], JSON_THROW_ON_ERROR);
         }
         exit(0);
