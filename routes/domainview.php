@@ -29,8 +29,8 @@ Route::middleware(['auth'])->prefix('domainview')->name('domainview.')->group(fu
   Route::get('/editdomain/{groupid}', [DomainViewController::class, 'editdomain'])->name('editdomain');
   Route::post('updatedomain', [DomainViewController::class, 'updatedomain'])
     ->name('updatedomain');
-  // Permanent deletion is a DELETE operation and is intentionally guarded
-  // by the controller until safe descendant/reference cleanup is implemented.
+  // Permanent deletion is guarded by descendant-trash validation and
+  // transactional subtree/reference cleanup in DomainService.
   Route::delete('/{groupid}', [DomainViewController::class, 'destroy'])->name('destroy');
   Route::patch('/trash/{groupid}', [DomainViewController::class, 'trash'])->name('trash');
   Route::patch('/{groupid}/untrash', [DomainViewController::class, 'untrash'])->name('untrash');
