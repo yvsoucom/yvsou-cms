@@ -51,7 +51,7 @@ final class ApiTokenScopeMatrixTest extends TestCase
             ]);
 
             $response->assertForbidden();
-            $response->assertJsonPath('data.required_scope', $requiredScope);
+            $response->assertJsonPath('error.required_scope', $requiredScope);
         }
 
         $this->assertDatabaseCount('api_tokens', 1);
