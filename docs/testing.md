@@ -477,3 +477,34 @@ CI:
 - [SPDX compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/49541307997)
 
 Remaining browser coverage: comment moderation/approval if supported by the current UI, revision history and restore, copy/move, file-library upload/download, and end-to-end booking once a booking UI exists. The current booking feature is exposed through authenticated HTTP endpoints, so it remains covered by feature tests rather than a fictitious browser page.
+
+
+## Authenticated post, revision, copy/move, and file-library browser expansion — 15 December 2026
+
+At commit 4005310d908dd5ff7d4dd4fb832f0e823305ffe7 on dev-4, the authenticated Playwright journeys now cover:
+
+- Login as a seeded owner and create, edit, and comment on a post through rendered forms.
+- Open the revision-history modal, retrieve the revision list, and restore an earlier saved revision.
+- Copy the restored post into a second owner-managed domain using the copy form.
+- Move a different post into that destination domain and verify it disappears from the source listing and appears in the destination listing.
+- Upload an image using the editor's upload dialog, retrieve it through the file-library picker, insert it into the editor, save the post, and verify the protected image renders from storage in the resulting post.
+
+The browser fixture seeder now creates two isolated owner-managed domains and a separate movable post. It still refuses to run unless APP_ENV=testing. Upload content is made unique per browser attempt so Playwright retries do not collide with the content-addressed attachment metadata constraint.
+
+Comment moderation was specifically audited rather than assumed. The web routes expose comment submission and comment-rights settings, but no web action or page to approve/reject comments. The API comment update request currently accepts comment content and parent only; it does not expose the approval state. The comment_approved field and approved-only API listing therefore do not constitute a usable moderation workflow. No fake browser moderation journey was added. This remains a product feature gap until a real moderator interface and authorized state transition are implemented.
+
+Verified at commit 4005310d908dd5ff7d4dd4fb832f0e823305ffe7:
+- PHPUnit: **538 passed, 1,833 assertions**.
+- Playwright: **10 passed**, including the authenticated post/revision/copy/move and file-library journeys.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installer compatibility passed on **MySQL 8.4** and **PostgreSQL 17**.
+- Independent-process database concurrency checks passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+CI:
+- [Application test suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545226097)
+- [Database installer compatibility](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545226124)
+- [Database concurrency integration](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545226156)
+- [SPDX compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545226110)
+
+Remaining browser/product gaps: implement an actual comment moderation interface before adding approve/reject browser tests; add local-file metadata editor interactions; add race-focused duplicate copy/move tests; and add a booking browser journey only if a browser-facing booking page is introduced.
