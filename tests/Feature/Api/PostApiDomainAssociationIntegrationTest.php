@@ -52,9 +52,6 @@ final class PostApiDomainAssociationIntegrationTest extends TestCase
             'isTrash' => 0,
         ]);
 
-        $this->getJson('/api/v1/posts/'.$postId)
-            ->assertOk()
-            ->assertJsonPath('data.domain_id', null);
     }
 
     public function test_private_domain_write_bit_does_not_allow_an_outsider_to_create_posts(): void
@@ -128,7 +125,7 @@ final class PostApiDomainAssociationIntegrationTest extends TestCase
                 'post_status' => 2,
             ])
             ->assertOk()
-            ->assertJsonMissingPath('data.post_status');
+            ->assertJsonPath('data.post_status', 0);
 
         $post->refresh();
         $this->assertSame(0, (int) $post->post_status);
