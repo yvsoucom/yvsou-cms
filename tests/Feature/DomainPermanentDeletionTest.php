@@ -26,9 +26,9 @@ final class DomainPermanentDeletionTest extends TestCase
         $this->createDomain('901', $owner, true);
         $this->createDomain('901.902', $owner, true);
         $this->createDomain('901.902.903', $owner, true);
-        $this->createDictionary(901);
-        $this->createDictionary(902);
-        $this->createDictionary(903);
+        $this->createDictionary(901, $owner->id);
+        $this->createDictionary(902, $owner->id);
+        $this->createDictionary(903, $owner->id);
 
         DB::table('domain_tree_child_ids')->insert([
             ['domainid' => '901', 'child_id' => 902],
@@ -91,6 +91,7 @@ final class DomainPermanentDeletionTest extends TestCase
         $this->assertDatabaseMissing('domain_tree_child_ids', ['domainid' => '901']);
         $this->assertDatabaseMissing('domain_trees', ['id' => 901]);
         $this->assertDatabaseMissing('domain_dicts', ['id' => 902]);
+        $this->assertDatabaseMissing('domain_id_manages', ['dictid' => 903]);
         $this->assertDatabaseMissing('domain_post_ids', ['groupid' => '901.902']);
         $this->assertDatabaseMissing('domain_posts', ['id' => 1001]);
         $this->assertDatabaseMissing('domain_comments', ['postid' => 1001]);
@@ -130,7 +131,7 @@ final class DomainPermanentDeletionTest extends TestCase
         ]);
     }
 
-    private function createDictionary(int $id): void
+    private function createDictionary(int $id, int $userId): void
     {
         DB::table('domain_dicts')->insert(['id' => $id]);
         DB::table('domain_trees')->insert([
@@ -141,7 +142,7 @@ final class DomainPermanentDeletionTest extends TestCase
         DB::table('domain_id_manages')->insert([
             'dictid' => $id,
             'm_type' => 'c',
-            'userid' => 1,
+            'userid' => $userId,
         ]);
     }
 }
