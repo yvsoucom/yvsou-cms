@@ -41,7 +41,11 @@ class DomainViewController extends Controller
 
     public function showSubDomains(string $groupid)
     {
-        $children = (new DomainService())->get_children_by_groupid($groupid); // adapt this to a Laravel service or model
+        $domainService = new DomainService();
+        if (!$domainService->isActiveDomainPath($groupid)) {
+            return [];
+        }
+        $children = $domainService->get_children_by_groupid($groupid);
         $crumbs = [];
         foreach ($children as $child) {
             $childGroupId = $groupid . '.' . $child;
@@ -84,7 +88,9 @@ class DomainViewController extends Controller
             }
             $groupid = (new DomainService())->get_topid_from_groupid($groupid);
         }
-        $domainlinks = (new DomainService())->get_joinGroupLink_by_uniqid($groupid);
+        $domainService = new DomainService();
+        abort_unless($domainService->isActiveDomainPath((string) $groupid), 404, 'Domain not found.');
+        $domainlinks = $domainService->get_joinGroupLink_by_uniqid($groupid);
         $subdomain = $this->showSubDomains($groupid);
         $joincounts = [
             'joinnumbers' => DomainName::countJoinGroup($groupid),
