@@ -262,9 +262,12 @@ class DomainViewController extends Controller
         }
 
 
-        $manager = DomainManager::where('domainid', $groupid)
+        $manager = DomainManager::query()
+            ->whereRaw('TRIM(domainid) = ?', [(string) $groupid])
             ->where('m_type', 'c')
             ->first();
+
+        abort_if($manager === null, 404, 'The requested domain does not exist.');
 
         return view('domainview.rights', [
             'groupid' => $groupid,
@@ -323,9 +326,11 @@ class DomainViewController extends Controller
             | ((int) $validated['addchild'] << 1)
             | (int) $validated['showdir'];
 
-        DomainManager::whereRaw('TRIM(domainid) = ?', [$groupid])
+        $updated = DomainManager::whereRaw('TRIM(domainid) = ?', [(string) $groupid])
             ->where('m_type', 'c')
             ->update([$validated['role_key'] => $rights]);
+
+        abort_unless($updated > 0, 404, 'The requested domain does not exist.');
 
         return redirect()->route('domainview.rights.show', ['groupid' => $groupid])
             ->with('success', 'Rights updated!');
