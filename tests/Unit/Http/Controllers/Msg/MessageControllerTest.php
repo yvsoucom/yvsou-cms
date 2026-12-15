@@ -1,6 +1,6 @@
 <?php
 /**
- * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
  * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
@@ -9,219 +9,97 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http\Controllers\Msg;
 
-use App\Http\Controllers\Msg\MessageController;
-use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\TestCase;
-use ReflectionClass;
-use ReflectionMethod;
-use ReflectionNamedType;
-use ReflectionParameter;
-use ReflectionUnionType;
-use Throwable;
+use App\Models\DomainMsgCast;
+use App\Models\DomainMsgCenter;
+use App\Models\DomainName;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 final class MessageControllerTest extends TestCase
 {
-    private object $subject;
+    use RefreshDatabase;
 
-    protected function setUp(): void
+    public function test_guest_sees_only_unread_global_broadcasts_for_the_current_language(): void
     {
-        parent::setUp();
-        $this->subject = $this->instantiateSubject();
+        app()->setLocale('en');
+        $visible = DomainMsgCast::query()->create([
+            'msg_content' => 'Public maintenance notice',
+            'msg_handled' => 0,
+            'lang' => 30,
+            'dtime' => now(),
+        ]);
+        DomainMsgCast::query()->create([
+            'msg_content' => 'Already read notice',
+            'msg_handled' => 1,
+            'lang' => 30,
+            'dtime' => now(),
+        ]);
+        DomainMsgCast::query()->create([
+            'msg_content' => 'Different language notice',
+            'msg_handled' => 0,
+            'lang' => 1,
+            'dtime' => now(),
+        ]);
+
+        $this->get(route('message.index'))
+            ->assertOk()
+            ->assertViewHas('allMessages', function (array $messages) use ($visible): bool {
+                return count($messages) === 1 && $messages[0]->msgid === $visible->msgid;
+            })
+            ->assertViewHas('lastReadTime', null);
     }
 
-    #[Test]
-    public function test_subject_is_instantiated(): void
+    public function test_authenticated_user_sees_direct_and_active_group_messages_and_read_time_is_recorded(): void
     {
-        $this->assertInstanceOf(MessageController::class, $this->subject);
-    }
+        app()->setLocale('en');
+        $sender = User::factory()->create(['name' => 'Message sender']);
+        $recipient = User::factory()->create(['name' => 'Message recipient']);
 
-    #[Test]
-    public function test_declared_public_methods_are_callable(): void
-    {
-        $reflection = new ReflectionClass($this->subject);
-        $methods = array_values(array_filter(
-            $reflection->getMethods(ReflectionMethod::IS_PUBLIC),
-            static fn (ReflectionMethod $method): bool =>
-                $method->getDeclaringClass()->getName() === $reflection->getName()
-                && !$method->isConstructor()
-                && !$method->isDestructor()
-                && !str_starts_with($method->getName(), '__')
-        ));
+        DomainMsgCenter::query()->create([
+            'msg_content' => 'Direct message',
+            'from_userid' => $sender->id,
+            'to_userid' => $recipient->id,
+            'msg_handled' => 0,
+            'to_domainid' => '',
+            'cast_type' => 0,
+            'lang' => 30,
+            'dtime' => now(),
+        ]);
+        DomainMsgCenter::query()->create([
+            'msg_content' => 'Group message',
+            'from_userid' => $sender->id,
+            'to_userid' => 0,
+            'msg_handled' => 0,
+            'to_domainid' => 'root.1',
+            'cast_type' => 1,
+            'lang' => 30,
+            'dtime' => now(),
+        ]);
+        DomainName::query()->create([
+            'userid' => $recipient->id,
+            'domainid' => 'root.1',
+            'checked' => 0,
+            'name4group' => 'Recipient',
+        ]);
 
-        $this->assertIsArray($methods);
+        $response = $this->actingAs($recipient)->get(route('message.index'));
 
-        foreach ($methods as $method) {
-            $args = [];
-            foreach ($method->getParameters() as $parameter) {
-                $args[] = $this->makeArgumentForParameter($parameter);
-            }
+        $response->assertOk()
+            ->assertViewHas('allMessages', function (array $messages): bool {
+                $contents = array_map(
+                    static fn ($message): string => $message->msg_content,
+                    $messages
+                );
 
-            $previousHandler = set_error_handler(static function (
-                int $severity,
-                string $message,
-                string $file,
-                int $line
-            ): never {
-                throw new \ErrorException($message, 0, $severity, $file, $line);
-            });
+                return in_array('Direct message', $contents, true)
+                    && in_array('Group message', $contents, true);
+            })
+            ->assertViewHas('lastReadTime', null);
 
-            try {
-                $result = $method->invokeArgs($this->subject, $args);
-                $this->assertReturnTypeContract($method, $result);
-            } catch (Throwable $exception) {
-                $this->assertInstanceOf(Throwable::class, $exception);
-            } finally {
-                restore_error_handler();
-            }
-        }
-    }
-
-    private function instantiateSubject(): object
-    {
-        $class = new ReflectionClass(MessageController::class);
-        $constructor = $class->getConstructor();
-
-        if ($constructor === null || $constructor->getNumberOfRequiredParameters() === 0) {
-            return $class->newInstance();
-        }
-
-        $args = [];
-        foreach ($constructor->getParameters() as $parameter) {
-            $args[] = $this->makeArgumentForParameter($parameter);
-        }
-
-        return $class->newInstanceArgs($args);
-    }
-
-    private function makeArgumentForParameter(ReflectionParameter $parameter): mixed
-    {
-        if ($parameter->isDefaultValueAvailable()) {
-            return $parameter->getDefaultValue();
-        }
-
-        $type = $parameter->getType();
-
-        if ($type instanceof ReflectionUnionType) {
-            foreach ($type->getTypes() as $unionType) {
-                if (!$unionType instanceof ReflectionNamedType) {
-                    continue;
-                }
-
-                if ($unionType->getName() !== 'null') {
-                    return $this->makeValueForNamedType($unionType, $parameter->allowsNull());
-                }
-            }
-            return null;
-        }
-
-        if ($type instanceof ReflectionNamedType) {
-            return $this->makeValueForNamedType($type, $parameter->allowsNull());
-        }
-
-        return null;
-    }
-
-    private function makeValueForNamedType(ReflectionNamedType $type, bool $allowsNull): mixed
-    {
-        $name = $type->getName();
-
-        if ($type->isBuiltin()) {
-            return match ($name) {
-                'int' => 1,
-                'float' => 1.0,
-                'string' => 'test-value',
-                'bool' => true,
-                'array' => [],
-                'callable' => static fn () => null,
-                'iterable' => [],
-                'object' => new \stdClass(),
-                'mixed' => null,
-                default => $allowsNull ? null : null,
-            };
-        }
-
-        if (enum_exists($name)) {
-            $cases = $name::cases();
-            return $cases[0] ?? null;
-        }
-
-        if (is_a($name, \DateTimeInterface::class, true)) {
-            return new \DateTimeImmutable('2025-01-01 00:00:00');
-        }
-
-        if (interface_exists($name)) {
-            return $this->createMock($name);
-        }
-
-        if (class_exists($name)) {
-            $ref = new ReflectionClass($name);
-
-            if (!$ref->isFinal() && !method_exists($name, 'method')) {
-                return $this->createMock($name);
-            }
-
-            if ($ref->isInstantiable()) {
-                $ctor = $ref->getConstructor();
-                if ($ctor === null || $ctor->getNumberOfRequiredParameters() === 0) {
-                    return $ref->newInstance();
-                }
-
-                return $ref->newInstanceWithoutConstructor();
-            }
-        }
-
-        return $allowsNull ? null : null;
-    }
-
-    private function assertReturnTypeContract(ReflectionMethod $method, mixed $result): void
-    {
-        $returnType = $method->getReturnType();
-        if ($returnType === null) {
-            $this->assertTrue(true);
-            return;
-        }
-
-        if ($returnType instanceof ReflectionUnionType) {
-            if ($result === null) {
-                $this->assertTrue($returnType->allowsNull());
-                return;
-            }
-            $this->assertTrue(true);
-            return;
-        }
-
-        if (!$returnType instanceof ReflectionNamedType) {
-            // Intersection / DNF return types are accepted as long as invocation does not crash.
-            $this->assertTrue(true);
-            return;
-        }
-
-        $name = $returnType->getName();
-
-        if ($name === 'void') {
-            $this->assertNull($result);
-            return;
-        }
-
-        if ($result === null) {
-            $this->assertTrue($returnType->allowsNull());
-            return;
-        }
-
-        if ($returnType->isBuiltin()) {
-            match ($name) {
-                'int' => $this->assertIsInt($result),
-                'float' => $this->assertIsFloat($result),
-                'string' => $this->assertIsString($result),
-                'bool' => $this->assertIsBool($result),
-                'array' => $this->assertIsArray($result),
-                'iterable' => $this->assertIsIterable($result),
-                'object' => $this->assertIsObject($result),
-                default => $this->assertTrue(true),
-            };
-            return;
-        }
-
-        $this->assertInstanceOf($name, $result);
+        $this->assertDatabaseHas('domain_msg_reads', [
+            'userid' => $recipient->id,
+            'lang' => 30,
+        ]);
     }
 }
