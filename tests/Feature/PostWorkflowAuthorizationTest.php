@@ -531,6 +531,49 @@ final class PostWorkflowAuthorizationTest extends TestCase
             'comment_content' => 'A valid reply',
         ]);
     }
+    public function test_local_post_creation_persists_the_optional_file_reference(): void
+    {
+        [, $groupId] = $this->makeGroup(['any_user_rights' => 8]);
+        $writer = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($writer)
+            ->post(route('post.localstore'), [
+                'groupid' => $groupId,
+                'title' => 'Local reference post',
+                'content' => '<p>Local reference content</p>',
+                'local_file' => 'C:\\Shared\\report.pdf',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('domain_posts', [
+            'post_title' => 'Local reference post',
+            'local_file' => 'C:\\Shared\\report.pdf',
+        ]);
+    }
+
+    public function test_local_post_editor_updates_the_file_reference_without_losing_post_content(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        $post->update(['local_file' => 'C:\\Shared\\old.pdf']);
+
+        $this->actingAs($owner)
+            ->get(route('post.localedit', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertOk()
+            ->assertViewIs('post.edit_local');
+
+        $this->post(route('post.update'), [
+            'groupid' => $groupId,
+            'postid' => $post->id,
+            'title' => $post->post_title,
+            'content' => $post->post_content,
+            'local_file' => 'C:\\Shared\\new.pdf',
+        ])->assertRedirect();
+
+        self::assertSame('C:\\Shared\\new.pdf', $post->fresh()->local_file);
+        self::assertSame('<p>Original body</p>', $post->fresh()->post_content);
+    }
+
     private function makeGroup(array $attributes = []): array
     {
         $owner = User::factory()->create(['role' => 'user']);
