@@ -30,6 +30,7 @@ use App\Services\LocaleService;
 use Illuminate\Http\Request;
 use App\Services\PagelineService;
 use App\Services\PostService;
+use App\Services\PostDomainAssociationService;
 use App\Services\RightsService;
 use App\Services\UserService;
 use App\Services\DomainService;
@@ -895,83 +896,54 @@ class PostController extends Controller
     public function movegroupupdate(Request $request)
     {
         $validated = $request->validate([
-            'desgroupid' => 'required|string',
-            'pid' => 'required|int',
-            'groupid' => 'required|string',
-        ]);
-        /*
-                $request->validate([
-                    'desgroupid' => ['required', 'regex:/^\d+(\.\d+)*$/'],
-                ]);
-        */
-        $request->validate([
-            'desgroupid' => ['required', 'exists:domain_managers,domainid'],
+            'desgroupid' => ['required', 'string', 'exists:domain_managers,domainid'],
+            'pid' => ['required', 'integer'],
+            'groupid' => ['required', 'string'],
         ]);
 
-        $groupid = $validated['groupid'];
-        $pid = (int) $validated['pid'];
-        $desgroupid = $validated['desgroupid'];
-        $post = DomainPost::findOrFail($pid);
+        $post = DomainPost::findOrFail((int) $validated['pid']);
         $this->authorizePostManagement($post);
-        abort_unless(Auth::user()->canDomainRights($desgroupid, 'WRITEDIR'), 403);
-        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
-        abort_unless($desgroupid !== $groupid, 409, 'The destination group must differ from the source group.');
-        abort_if(DomainPostId::query()->where('postid', $pid)->where('groupid', $desgroupid)->exists(), 409, 'The post already exists in the destination group.');
+        $this->authorizeDomainWrite($validated['desgroupid']);
 
-        // Update the group association only after both source and destination
-        // permissions and duplicate checks have succeeded.
-        DomainPostId::where('postid', $pid)
-            ->where('groupid', $groupid)
-            ->update(['groupid' => $desgroupid]);
-        $groupid = $desgroupid;
+        app(PostDomainAssociationService::class)->move(
+            (int) $validated['pid'],
+            $validated['groupid'],
+            $validated['desgroupid'],
+        );
+
+        $groupid = $validated['desgroupid'];
+        $pid = (int) $validated['pid'];
+
         return redirect()->route('post.index', compact('groupid', 'pid'));
-
-
     }
-
-
 
     public function copygroupupdate(Request $request)
     {
         $validated = $request->validate([
-            'desgroupid' => 'required|string',
-            'pid' => 'required|int',
-            'groupid' => 'required|string',
+            'desgroupid' => ['required', 'string', 'exists:domain_managers,domainid'],
+            'pid' => ['required', 'integer'],
+            'groupid' => ['required', 'string'],
         ]);
-        /*
-                $request->validate([
-                    'desgroupid' => ['required', 'regex:/^\d+(\.\d+)*$/'],
-                ]);
-        */
-        $request->validate([
-            'desgroupid' => ['required', 'exists:domain_managers,domainid'],
-        ]);
-        logger("resquest", [$request]);
-        $groupid = $validated['groupid'];
-        $pid = (int) $validated['pid'];
-        $desgroupid = $validated['desgroupid'];
-        $post = DomainPost::findOrFail($pid);
+
+        $post = DomainPost::findOrFail((int) $validated['pid']);
         $this->authorizePostManagement($post);
-        abort_unless(Auth::user()->canDomainRights($desgroupid, 'WRITEDIR'), 403);
-        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
-        abort_unless($desgroupid !== $groupid, 409, 'The destination group must differ from the source group.');
-        abort_if(DomainPostId::query()->where('postid', $pid)->where('groupid', $desgroupid)->exists(), 409, 'The post already exists in the destination group.');
-        logger("pid", [$pid]);
-        logger("desgroupid", [$desgroupid]);
-        // copy  to the groupid
-        $userid = Auth::user()->id;
-        $lang = (new LocaleService())->getcurlang();
-        DomainPostId::create([
-            'postid' => $pid,
-            'groupid' => $desgroupid,
-            'guserid' => $userid,
-            'lang' => $lang,
-        ]);
+        $this->authorizeDomainWrite($validated['desgroupid']);
 
-        $groupid = $desgroupid;
+        $userId = (int) Auth::id();
+        $language = (new LocaleService())->getcurlang();
+
+        app(PostDomainAssociationService::class)->copy(
+            (int) $validated['pid'],
+            $validated['groupid'],
+            $validated['desgroupid'],
+            $userId,
+            (int) $language,
+        );
+
+        $groupid = $validated['desgroupid'];
+        $pid = (int) $validated['pid'];
+
         return redirect()->route('post.index', compact('groupid', 'pid'));
-
-
     }
 
     public function movelangupdate(Request $request)
