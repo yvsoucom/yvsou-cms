@@ -166,7 +166,7 @@ $server = new Process([
     '--host=127.0.0.1',
     '--port='.$port,
     '--no-reload',
-], dirname(__DIR__));
+], dirname(__DIR__), ['PHP_CLI_SERVER_WORKERS' => '4']);
 $server->start();
 
 try {
