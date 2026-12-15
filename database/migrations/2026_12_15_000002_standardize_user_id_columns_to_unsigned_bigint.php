@@ -34,13 +34,21 @@ return new class extends Migration
 
     public function up(): void
     {
+        // Validate every target before altering any table. This avoids a partially
+        // converted schema on database engines where DDL is not transactional.
         foreach (self::USER_ID_COLUMNS as $table => $columns) {
             foreach ($columns as $column => $definition) {
-                if (!Schema::hasTable($table) || !Schema::hasColumn($table, $column)) {
+                if ($this->columnExists($table, $column)) {
+                    $this->assertNoNegativeUserIds($table, $column);
+                }
+            }
+        }
+
+        foreach (self::USER_ID_COLUMNS as $table => $columns) {
+            foreach ($columns as $column => $definition) {
+                if (!$this->columnExists($table, $column)) {
                     continue;
                 }
-
-                $this->assertNoNegativeUserIds($table, $column);
 
                 Schema::table($table, function (Blueprint $blueprint) use ($column, $definition): void {
                     $blueprint->unsignedBigInteger($column)
@@ -53,13 +61,20 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Check all rollback ranges first so a rollback cannot stop halfway through.
         foreach (self::USER_ID_COLUMNS as $table => $columns) {
             foreach ($columns as $column => $definition) {
-                if (!Schema::hasTable($table) || !Schema::hasColumn($table, $column)) {
+                if ($this->columnExists($table, $column)) {
+                    $this->assertFitsLegacyType($table, $column, $definition['legacy']);
+                }
+            }
+        }
+
+        foreach (self::USER_ID_COLUMNS as $table => $columns) {
+            foreach ($columns as $column => $definition) {
+                if (!$this->columnExists($table, $column)) {
                     continue;
                 }
-
-                $this->assertFitsLegacyType($table, $column, $definition['legacy']);
 
                 Schema::table($table, function (Blueprint $blueprint) use ($column, $definition): void {
                     $blueprint->{$definition['legacy']}($column)
@@ -68,6 +83,11 @@ return new class extends Migration
                 });
             }
         }
+    }
+
+    private function columnExists(string $table, string $column): bool
+    {
+        return Schema::hasTable($table) && Schema::hasColumn($table, $column);
     }
 
     private function assertNoNegativeUserIds(string $table, string $column): void
