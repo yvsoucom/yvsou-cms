@@ -9,10 +9,21 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
-final class PluginFilterManagerTest extends ServiceContractTestCase
+use App\Services\FilterManager;
+use App\Services\PluginFilterManager;
+use PHPUnit\Framework\TestCase;
+
+final class PluginFilterManagerTest extends TestCase
 {
-    protected function serviceClass(): string
+    public function test_each_plugin_gets_a_stable_but_isolated_manager_instance(): void
     {
-        return \App\Services\PluginFilterManager::class;
+        $registry = new PluginFilterManager();
+
+        $alpha = $registry->getManager('alpha');
+        $beta = $registry->getManager('beta');
+
+        self::assertInstanceOf(FilterManager::class, $alpha);
+        self::assertSame($alpha, $registry->getManager('alpha'));
+        self::assertNotSame($alpha, $beta);
     }
 }
