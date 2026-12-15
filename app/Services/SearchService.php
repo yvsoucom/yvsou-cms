@@ -128,7 +128,7 @@ class SearchService
         $results = DB::table('domain_trees')
             ->select('id')
             ->where('lang', $lang)
-            ->whereRaw('REPLACE(UPPER(TRIM(domain_dict_name)), " ", "") LIKE ?', ["%$domainName%"])
+            ->whereRaw("REPLACE(UPPER(TRIM(domain_dict_name)), ' ', '') LIKE ?", ["%{$domainName}%"])
             ->limit(200)
             ->pluck('id');
 
