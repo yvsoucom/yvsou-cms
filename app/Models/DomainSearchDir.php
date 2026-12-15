@@ -39,7 +39,7 @@ use Illuminate\Database\Eloquent\Model;
 class DomainSearchDir extends Model
 {
 	protected $table = 'domain_search_dirs';
-	public $incrementing = false;
+	public $incrementing = true;
 	public $timestamps = false;
 
 	protected $casts = [
