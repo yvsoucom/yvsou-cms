@@ -7,16 +7,16 @@
 
 declare(strict_types=1);
 
-namespace App\\Http\\Controllers\\Api\\V1;
+namespace App\Http\Controllers\Api\V1;
 
-use App\\Support\\Api\\ApiResponse;
-use App\\Http\\Requests\\Api\\V1\\StoreDomainRequest;
-use App\\Http\\Requests\\Api\\V1\\UpdateDomainRequest;
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\DomainManager;
-use App\\Models\\DomainName;
-use App\\Models\\DomainGrantUser;
-use Illuminate\\Http\\JsonResponse;
+use App\Support\Api\ApiResponse;
+use App\Http\Requests\Api\V1\StoreDomainRequest;
+use App\Http\Requests\Api\V1\UpdateDomainRequest;
+use App\Http\Controllers\Controller;
+use App\Models\DomainManager;
+use App\Models\DomainName;
+use App\Models\DomainGrantUser;
+use Illuminate\Http\JsonResponse;
 use Throwable;
 
 class DomainController extends Controller
