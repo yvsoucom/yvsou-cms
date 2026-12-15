@@ -77,7 +77,7 @@ final class MailSettingEncryptionTest extends TestCase
         ]);
 
         MailSetting::query()->delete();
-        app(AppServiceProvider::class)->boot();
+        (new AppServiceProvider($this->app))->boot();
 
         self::assertSame('fallback@example.test', config('mail.from.address'));
         self::assertSame('Fallback Sender', config('mail.from.name'));
@@ -98,7 +98,7 @@ final class MailSettingEncryptionTest extends TestCase
             'from_address' => 'configured@example.test',
             'host' => 'smtp.configured.example.test',
         ]);
-        app(AppServiceProvider::class)->boot();
+        (new AppServiceProvider($this->app))->boot();
 
         self::assertSame('configured@example.test', config('mail.from.address'));
         self::assertSame('Fallback Sender', config('mail.from.name'));
