@@ -147,6 +147,33 @@ final class FileApiSecurityIntegrationTest extends TestCase
         self::assertFalse(Storage::disk('local')->exists($attachment->realfilename));
     }
 
+    public function test_file_uploads_are_limited_to_five_requests_per_minute_per_token_owner(): void
+    {
+        Storage::fake('local');
+
+        $user = $this->makeUser();
+        $token = app(ApiTokenService::class)->issue($user, 'user', ['files.write'], 'upload-rate-limit');
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->withToken($token)
+                ->post('/api/v1/files', [
+                    'file' => UploadedFile::fake()->createWithContent(
+                        'upload-'.$attempt.'.txt',
+                        'small test payload'
+                    ),
+                ])
+                ->assertCreated();
+        }
+
+        $this->withToken($token)
+            ->post('/api/v1/files', [
+                'file' => UploadedFile::fake()->createWithContent('upload-over-limit.txt', 'blocked payload'),
+            ])
+            ->assertStatus(429);
+
+        $this->assertDatabaseCount('domain_upload_attachs', 5);
+    }
+
     private function createAttachment(User $user, string $downloadName, string $relativePath): DomainUploadAttach
     {
         return DomainUploadAttach::query()->create([
