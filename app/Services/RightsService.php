@@ -397,7 +397,14 @@ class RightsService
     {
         $user = auth()->user();
 
-        // Preserve the established author/admin override semantics.
+        // A trashed domain (or any trashed/missing ancestor) is unavailable
+        // even to authors and administrators. Privileged overrides apply only
+        // after the complete domain path has passed the lifecycle check.
+        if (!(new DomainService())->isActiveDomainPath($groupid)) {
+            return false;
+        }
+
+        // Preserve the established author/admin override semantics for active domains.
         if ($user !== null && $user->isAuthorOfPost($pid)) {
             return true;
         }
@@ -405,8 +412,9 @@ class RightsService
             return true;
         }
 
-        $domain = DomainManager::query()->where('domainid', $groupid)->first();
-        if ($domain === null || (bool) $domain->bTrash) {
+        $domain = DomainManager::query()->where('domainid', $groupid)
+            ->where('m_type', 'c')->where('bTrash', false)->first();
+        if ($domain === null) {
             return false;
         }
 
