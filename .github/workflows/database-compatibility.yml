@@ -17,19 +17,6 @@ jobs:
   mysql:
     name: MySQL 8 migration compatibility
     runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: yvsou_test
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
     env:
       APP_ENV: testing
       DB_CONNECTION: mysql
@@ -40,6 +27,12 @@ jobs:
       DB_PASSWORD: root
     steps:
       - uses: actions/checkout@v4
+      - name: Start MySQL 8
+        run: |
+          docker run -d --name yvsou-mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=yvsou_test mysql:8.0
+          for attempt in $(seq 1 60); do docker exec yvsou-mysql mysqladmin ping -h 127.0.0.1 -uroot -proot --silent && exit 0; sleep 2; done
+          docker logs yvsou-mysql
+          exit 1
       - name: Set up PHP with MySQL PDO
         uses: shivammathur/setup-php@v2
         with:
@@ -60,20 +53,6 @@ jobs:
   postgres:
     name: PostgreSQL 16 migration compatibility
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: yvsou_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U postgres -d yvsou_test"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
     env:
       APP_ENV: testing
       DB_CONNECTION: pgsql
@@ -84,6 +63,12 @@ jobs:
       DB_PASSWORD: postgres
     steps:
       - uses: actions/checkout@v4
+      - name: Start PostgreSQL 16
+        run: |
+          docker run -d --name yvsou-postgres -p 5432:5432 -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=yvsou_test postgres:16
+          for attempt in $(seq 1 60); do docker exec yvsou-postgres pg_isready -U postgres -d yvsou_test && exit 0; sleep 2; done
+          docker logs yvsou-postgres
+          exit 1
       - name: Set up PHP with PostgreSQL PDO
         uses: shivammathur/setup-php@v2
         with:
