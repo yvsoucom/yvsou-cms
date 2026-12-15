@@ -68,7 +68,7 @@ class CommentPublished extends Notification implements ShouldQueue
             return (new MailMessage)
             ->subject("Comment by: {$notifiable->name}")
             ->greeting("Hello, {$notifiable->name}!")
-            ->line("Your comment “{$this->comment->comment_content}” has been published.")
+            ->line("Your comment “{$this->comment->comment_content}” was submitted and is awaiting moderation.")
             ->action('View Comment', $this->location);
 
     }
