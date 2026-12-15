@@ -55,15 +55,28 @@ class AppServiceProvider extends ServiceProvider
             if (Schema::hasTable('mail_settings')) {
                 $settings = MailSetting::getSettings();
 
-                config([
-                    'mail.mailers.smtp.host' => $settings['host'] ?? null,
-                    'mail.mailers.smtp.port' => $settings['port'] ?? null,
-                    'mail.mailers.smtp.encryption' => $settings['encryption'] ?? null,
-                    'mail.mailers.smtp.username' => $settings['username'] ?? null,
-                    'mail.mailers.smtp.password' => $settings['password'] ?? null,
-                    'mail.from.address' => $settings['from_address'] ?? null,
-                    'mail.from.name' => $settings['from_name'] ?? null,
-                ]);
+                // Database settings are optional overrides. An empty settings table
+                // must not erase the valid MAIL_* defaults from config/mail.php;
+                // doing so breaks verification and password-reset notifications.
+                $mailOverrides = [];
+
+                foreach ([
+                    'host' => 'mail.mailers.smtp.host',
+                    'port' => 'mail.mailers.smtp.port',
+                    'encryption' => 'mail.mailers.smtp.encryption',
+                    'username' => 'mail.mailers.smtp.username',
+                    'password' => 'mail.mailers.smtp.password',
+                    'from_address' => 'mail.from.address',
+                    'from_name' => 'mail.from.name',
+                ] as $settingKey => $configKey) {
+                    if (isset($settings[$settingKey]) && $settings[$settingKey] !== '') {
+                        $mailOverrides[$configKey] = $settings[$settingKey];
+                    }
+                }
+
+                if ($mailOverrides !== []) {
+                    config($mailOverrides);
+                }
             } else {
                 // Optional: log or use default mail config
                 logger('mail_settings table does not exist.');
