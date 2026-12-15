@@ -30,6 +30,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
     {
         parent::setUp();
         app()->setLocale('en');
+        $this->withoutVite();
     }
 
     public function test_only_users_with_domain_write_permission_can_open_or_create_posts(): void
