@@ -12,6 +12,7 @@ namespace Tests\Feature\Group;
 use App\Models\DomainManager;
 use App\Models\DomainName;
 use App\Models\User;
+use App\Services\ConstantService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -63,6 +64,7 @@ final class GroupAuthorizationTest extends TestCase
 
     public function test_administrator_can_manage_another_users_group(): void
     {
+        ConstantService::$adminHasAllRights = true;
         $owner = User::factory()->create();
         $administrator = User::factory()->create(['role' => 'admin']);
         $this->createDomain($owner);
