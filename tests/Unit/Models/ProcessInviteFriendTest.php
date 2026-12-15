@@ -10,27 +10,52 @@ declare(strict_types=1);
 namespace Tests\Unit\Models;
 
 use App\Models\ProcessInviteFriend;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 final class ProcessInviteFriendTest extends TestCase
 {
-    public function test_friend_invitation_processing_uses_non_incrementing_legacy_table(): void
+    use RefreshDatabase;
+
+    public function test_invitation_state_persists_and_updates_by_both_composite_key_columns(): void
     {
-        $model = new ProcessInviteFriend();
-        self::assertSame('process_invite_friends', $model->getTable());
-        self::assertSame('id', $model->getKeyName());
-        self::assertFalse($model->getIncrementing());
-        self::assertFalse($model->usesTimestamps());
+        $record = ProcessInviteFriend::query()->create([
+            'user' => 'alice@example.test',
+            'friend' => 'bob@example.test',
+            'handled' => '0',
+        ]);
+
+        self::assertSame('alice@example.test', $record->getKey());
+        self::assertSame(0, $record->handled);
+        $this->assertDatabaseHas('process_invite_friends', [
+            'user' => 'alice@example.test',
+            'friend' => 'bob@example.test',
+            'handled' => 0,
+        ]);
+
+        $record->handled = '1';
+        $record->save();
+
+        $this->assertDatabaseHas('process_invite_friends', [
+            'user' => 'alice@example.test',
+            'friend' => 'bob@example.test',
+            'handled' => 1,
+        ]);
     }
 
-    public function test_handled_state_is_an_integer_and_is_the_only_mass_assignable_field(): void
+    public function test_delete_uses_the_complete_composite_key(): void
     {
-        $model = new ProcessInviteFriend();
-        $model->fill(['handled' => '2', 'userid' => '17', 'friendid' => '23']);
+        $record = ProcessInviteFriend::query()->create([
+            'user' => 'alice@example.test',
+            'friend' => 'carol@example.test',
+            'handled' => 2,
+        ]);
 
-        self::assertSame(2, $model->handled);
-        self::assertSame(['handled'], $model->getFillable());
-        self::assertNull($model->getAttribute('userid'));
-        self::assertNull($model->getAttribute('friendid'));
+        $record->delete();
+
+        $this->assertDatabaseMissing('process_invite_friends', [
+            'user' => 'alice@example.test',
+            'friend' => 'carol@example.test',
+        ]);
     }
 }
