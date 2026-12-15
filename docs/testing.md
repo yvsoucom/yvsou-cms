@@ -527,3 +527,13 @@ Evidence: [application suite](https://github.com/yvsoucom/yvsou-cms/actions/runs
 The first CI attempts on intermediate commits were superseded by later commits while fixes were being pushed. The results above are from the final current head, not those cancelled or failed intermediate runs.
 
 Outstanding items: comment moderation requires implementation of an actual authorized moderator workflow; local-file metadata editing and race-focused copy/move duplicate tests remain. Booking is still an API workflow rather than a browser-facing page.
+
+## Domain trash and permanent subtree deletion — 16 December 2026
+
+Permanent domain deletion is now implemented on `dev-4`. Trash and restore remain selected-domain-only operations. Permanent deletion validates the selected domain and every direct/indirect descendant inside a database transaction; if any node is active, missing, or part of a malformed cycle, no rows are deleted.
+
+When eligible, deletion removes the subtree's domain records and domain-scoped relationships, including memberships, incoming/outgoing hierarchy links, grants in either direction, permission state, unread state, domain-targeted messages, message templates, download metadata, dictionary ownership, localized dictionary entries, and domain/post associations.
+
+Post content is shared independently from its domain associations. A post association is removed only for the deleted subtree. The post, comments, and revision history are removed only when no domain association remains for that post. Shared posts remain intact.
+
+Added `tests/Feature/DomainPermanentDeletionTest.php` to verify complete subtree cleanup, preservation of shared posts, and rejection of permanent deletion when any descendant remains active. SPDX compliance passed; the full application, browser, and installer CI jobs were still running when this entry was written.
