@@ -61,7 +61,7 @@ class ReversionService
             }
 
             if (empty($reversion->diff)) {
-                throw new \\Exception("Invalid or missing diff for version {$reversion->version}.");
+                throw new \Exception("Invalid or missing diff for version {$reversion->version}.");
             }
 
             $rawDiff = is_array($reversion->diff)
