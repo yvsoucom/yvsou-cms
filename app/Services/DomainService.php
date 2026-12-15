@@ -150,6 +150,134 @@ class DomainService
         return $check($groupId);
     }
 
+
+    /**
+     * Permanently delete a trashed domain and its complete descendant subtree.
+     *
+     * Every node is validated before any cleanup starts. The operation is
+     * transactional so a failed cleanup cannot leave a partially deleted tree.
+     * Shared posts are retained while another domain association still exists.
+     */
+    public function permanentlyDeleteDomain(string $groupId): bool
+    {
+        return DB::transaction(function () use ($groupId): bool {
+            $domainIds = [];
+            $visited = [];
+            $visiting = [];
+
+            $collect = function (string $domainId) use (&$collect, &$domainIds, &$visited, &$visiting): bool {
+                if (isset($visiting[$domainId])) {
+                    return false;
+                }
+                if (isset($visited[$domainId])) {
+                    return true;
+                }
+
+                $domain = DB::table('domain_managers')
+                    ->where('domainid', $domainId)
+                    ->where('m_type', 'c')
+                    ->lockForUpdate()
+                    ->first(['bTrash']);
+
+                if ($domain === null || !(bool) $domain->bTrash) {
+                    return false;
+                }
+
+                $visiting[$domainId] = true;
+                $visited[$domainId] = true;
+                $domainIds[] = $domainId;
+
+                $childIds = DB::table('domain_tree_child_ids')
+                    ->where('domainid', $domainId)
+                    ->orderBy('id')
+                    ->pluck('child_id');
+
+                foreach ($childIds as $childId) {
+                    $childId = trim((string) $childId);
+                    if ($childId === '' || !$collect($domainId . '.' . $childId)) {
+                        return false;
+                    }
+                }
+
+                unset($visiting[$domainId]);
+                return true;
+            };
+
+            // Validate the selected domain and every direct/indirect descendant
+            // before deleting any row. Missing children and active descendants
+            // make the whole operation fail safely.
+            if (!$collect($groupId)) {
+                return false;
+            }
+
+            $dictionaryIds = array_values(array_unique(array_filter(
+                array_map(
+                    static fn (string $domainId): string => (string) basename(str_replace('.', '/', $domainId)),
+                    $domainIds
+                ),
+                static fn (string $id): bool => ctype_digit($id)
+            )));
+
+            $postIds = DB::table('domain_post_ids')
+                ->whereIn('groupid', $domainIds)
+                ->distinct()
+                ->pluck('postid')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+
+            // Remove only associations belonging to this subtree.
+            DB::table('domain_post_ids')->whereIn('groupid', $domainIds)->delete();
+
+            // A post is owned by the post store, not by one domain association.
+            // Remove its content/history only when no domain still references it.
+            if ($postIds !== []) {
+                $orphanPostIds = DB::table('domain_posts')
+                    ->whereIn('id', $postIds)
+                    ->whereNotIn('id', DB::table('domain_post_ids')->select('postid'))
+                    ->pluck('id')
+                    ->all();
+
+                if ($orphanPostIds !== []) {
+                    DB::table('domain_comments')->whereIn('postid', $orphanPostIds)->delete();
+                    DB::table('post_reversions')->whereIn('postid', $orphanPostIds)->delete();
+                    DB::table('domain_posts')->whereIn('id', $orphanPostIds)->delete();
+                }
+            }
+
+            // Remove domain-scoped memberships, grants, permissions, and state.
+            DB::table('domain_names')->whereIn('domainid', $domainIds)->delete();
+            DB::table('domain_grant_users')->whereIn('domainid', $domainIds)->delete();
+            DB::table('domain_grant_groups')->where(function ($query) use ($domainIds): void {
+                $query->whereIn('domainid', $domainIds)
+                    ->orWhereIn('grant_domain', $domainIds);
+            })->delete();
+            DB::table('domain_right_managers')->whereIn('domainid', $domainIds)->delete();
+            DB::table('domain_unread_subs')->whereIn('domainid', $domainIds)->delete();
+            DB::table('domain_msg_templates')->whereIn('groupid', $domainIds)->delete();
+            DB::table('domain_download_zips')->whereIn('groupid', $domainIds)->delete();
+            DB::table('domain_msg_centers')->whereIn('to_domainid', $domainIds)->delete();
+
+            // Remove hierarchy links both below the subtree and the incoming
+            // link from the surviving parent (when this is not a root domain).
+            DB::table('domain_tree_child_ids')->where(function ($query) use ($domainIds, $dictionaryIds): void {
+                $query->whereIn('domainid', $domainIds);
+                if ($dictionaryIds !== []) {
+                    $query->orWhereIn('child_id', $dictionaryIds);
+                }
+            })->delete();
+
+            if ($dictionaryIds !== []) {
+                DB::table('domain_id_manages')->whereIn('dictid', $dictionaryIds)->delete();
+                DB::table('domain_trees')->whereIn('id', $dictionaryIds)->delete();
+                DB::table('domain_dicts')->whereIn('id', $dictionaryIds)->delete();
+            }
+
+            DB::table('domain_managers')->whereIn('domainid', $domainIds)->delete();
+
+            return true;
+        }, 3);
+    }
+
     public function get_children_by_groupid(string $groupId): array
     {
         $groupId = trim($groupId);
