@@ -30,9 +30,9 @@ final class PostCommentedTest extends TestCase
         $mail = (new PostCommented(new User(), $comment, '/post/123'))->toMail($notifiable);
 
         self::assertInstanceOf(MailMessage::class, $mail);
-        self::assertSame('Your paper commented by: 42', $mail->subject);
+        self::assertSame('A comment is awaiting moderation on your post', $mail->subject);
         self::assertSame('Hello, Post owner', $mail->greeting);
-        self::assertContains('Your paper “123” was commented on by 42.', $mail->introLines);
+        self::assertContains('A new comment was submitted on your post and is awaiting your review.', $mail->introLines);
         self::assertContains('Comment: “A useful observation”', $mail->introLines);
         self::assertSame('View Comment', $mail->actionText);
         self::assertSame('/post/123', $mail->actionUrl);
