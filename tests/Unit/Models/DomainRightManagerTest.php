@@ -10,33 +10,32 @@ declare(strict_types=1);
 namespace Tests\Unit\Models;
 
 use App\Models\DomainRightManager;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 final class DomainRightManagerTest extends TestCase
 {
-    public function test_right_manager_uses_legacy_table_without_timestamps(): void
-    {
-        $model = new DomainRightManager();
-        self::assertSame('domain_right_managers', $model->getTable());
-        self::assertSame('id', $model->getKeyName());
-        self::assertFalse($model->getIncrementing());
-        self::assertFalse($model->usesTimestamps());
-    }
+    use RefreshDatabase;
 
-    public function test_rights_flags_are_cast_to_booleans(): void
+    public function test_domain_right_record_uses_generated_key_and_boolean_flags(): void
     {
-        $model = new DomainRightManager();
-        $model->fill([
-            'username' => 'alice',
-            'domainID' => 'root.1',
-            'bAddchild' => 1,
-            'dDelchild' => 0,
+        $right = DomainRightManager::query()->create([
+            'domainid' => 'root.1',
+            'userid' => '42',
+            'bAddchild' => '1',
+            'dDelchild' => '0',
             'bHide' => '1',
             'bTrash' => '0',
         ]);
-        self::assertTrue($model->bAddchild);
-        self::assertFalse($model->dDelchild);
-        self::assertTrue($model->bHide);
-        self::assertFalse($model->bTrash);
+
+        $fresh = $right->fresh();
+
+        self::assertGreaterThan(0, $fresh->id);
+        self::assertSame('id', $fresh->getKeyName());
+        self::assertIsInt($fresh->userid);
+        self::assertTrue($fresh->bAddchild);
+        self::assertFalse($fresh->dDelchild);
+        self::assertTrue($fresh->bHide);
+        self::assertFalse($fresh->bTrash);
     }
 }
