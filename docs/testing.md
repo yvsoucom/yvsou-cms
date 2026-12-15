@@ -260,3 +260,39 @@ Workflow evidence:
 - [Application test suite run 49493616890](https://github.com/yvsoucom/yvsou-cms/actions/runs/49493616890)
 - [Database compatibility run 49493616773](https://github.com/yvsoucom/yvsou-cms/actions/runs/49493616773)
 - [SPDX compliance run 49493616957](https://github.com/yvsoucom/yvsou-cms/actions/runs/49493616957)
+
+## API domain identity, lifecycle, and upload-abuse audit — 15 December 2026
+
+### Domain identifier consistency and lifecycle protection
+
+The public API contract exposes domain identifiers as strings (the `domainid` field), and the domain list returns that value. The domain detail/update/delete controller methods were instead using Eloquent's numeric `id` primary key. As a result, a client following the documented contract could list a domain but could not reliably retrieve or update it using the returned public identifier.
+
+Remediation on dev-4:
+- Domain detail, update, and trash operations now resolve records by `domainid`, consistently with the API paths and domain list.
+- Domain creation always assigns the authenticated user as owner and forces the primary owner type (`m_type = c`) and active lifecycle state (`bTrash = false`).
+- The create request no longer accepts `bTrash`.
+- Domain updates no longer accept `m_type` or `bTrash`; the owner can still update the supported rights and visibility fields.
+- Domain trashing remains an explicit owner/administrator-controlled DELETE operation.
+
+Coverage:
+- `tests/Feature/Api/DomainApiBoundaryIntegrationTest.php`: list-to-detail identifier resolution, owner update by public domain ID, rejection of caller-supplied internal type/trash state, non-owner update/trash denial, and server-controlled state during creation.
+
+### File-upload abuse control
+
+The API accepted private uploads up to 20 MiB but did not have an upload-specific request limit. A token with `files.write` could therefore submit repeated large uploads without a route-level bound.
+
+Remediation on dev-4:
+- `POST /api/v1/files` is now limited to **5 requests per minute per authenticated token owner**.
+- Existing private storage, MIME/extension validation, 20 MiB per-file limit, owner-only listing/download/deletion, and metadata-failure cleanup remain in place.
+- The OpenAPI contract documents HTTP 429 for an exceeded upload limit.
+
+Coverage:
+- `tests/Feature/Api/FileApiSecurityIntegrationTest.php`: added an integration test that verifies five uploads succeed, the sixth is rejected with HTTP 429, and no sixth metadata row is created.
+
+### Throttling policy boundary
+
+The API already has dedicated limits for registration (5/minute), login (10/minute), and direct messages (30/minute); group-originated web messaging is limited to 5/minute. File uploads now have their own 5/minute per-user limit. This pass did not impose an arbitrary blanket rate limit on all API routes: a global budget should be selected with expected client traffic and deployment topology in mind. Other API routes should continue to be assessed for endpoint-specific resource cost and abuse risk.
+
+### Verification
+
+Code changes and integration tests are committed on `dev-4`. CI verification for the final combined code-and-documentation commit is being run; test counts and workflow results will be recorded here only after the workflow logs are inspected.
