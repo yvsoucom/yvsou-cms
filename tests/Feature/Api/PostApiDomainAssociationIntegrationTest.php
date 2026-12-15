@@ -1,0 +1,173 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Api;
+
+use App\Models\DomainManager;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Models\User;
+use App\Services\ApiTokenService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+final class PostApiDomainAssociationIntegrationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_post_creation_requires_domain_write_permission_and_creates_association_atomically(): void
+    {
+        $owner = $this->makeUser('post-owner');
+        $domain = $this->makeDomain($owner, 'api-post-domain.example', false, 8);
+        $token = $this->token($owner);
+
+        $response = $this->withToken($token)
+            ->postJson('/api/v1/posts', [
+                'groupid' => $domain->domainid,
+                'post_title' => 'API-created post',
+                'post_content' => '<p>Visible in its domain.</p>',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.post_title', 'API-created post')
+            ->assertJsonPath('data.domain_id', $domain->domainid);
+
+        $postId = (int) $response->json('data.id');
+
+        $this->assertDatabaseHas('domain_posts', [
+            'id' => $postId,
+            'post_author' => $owner->id,
+            'post_status' => 0,
+        ]);
+        $this->assertDatabaseHas('domain_post_ids', [
+            'postid' => $postId,
+            'groupid' => $domain->domainid,
+            'guserid' => $owner->id,
+            'isTrash' => 0,
+        ]);
+
+        $this->getJson('/api/v1/posts/'.$postId)
+            ->assertOk()
+            ->assertJsonPath('data.domain_id', null);
+    }
+
+    public function test_private_domain_write_bit_does_not_allow_an_outsider_to_create_posts(): void
+    {
+        $owner = $this->makeUser('private-owner');
+        $outsider = $this->makeUser('private-outsider');
+        $domain = $this->makeDomain($owner, 'private-api-post.example', true, 8);
+
+        $this->withToken($this->token($outsider))
+            ->postJson('/api/v1/posts', [
+                'groupid' => $domain->domainid,
+                'post_title' => 'Must not be created',
+                'post_content' => 'Private domain content.',
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('domain_posts', 0);
+        $this->assertDatabaseCount('domain_post_ids', 0);
+    }
+
+    public function test_post_creation_rejects_domains_without_write_permission_and_missing_domain_association(): void
+    {
+        $owner = $this->makeUser('read-only-owner');
+        $domain = $this->makeDomain($owner, 'read-only-api-post.example', false, 0);
+        $token = $this->token($owner);
+
+        $this->withToken($token)
+            ->postJson('/api/v1/posts', [
+                'groupid' => $domain->domainid,
+                'post_title' => 'No write right',
+                'post_content' => 'Should be denied.',
+            ])
+            ->assertForbidden();
+
+        $this->withToken($token)
+            ->postJson('/api/v1/posts', [
+                'post_title' => 'Missing domain',
+                'post_content' => 'Must have association.',
+            ])
+            ->assertUnprocessable();
+
+        $this->assertDatabaseCount('domain_posts', 0);
+    }
+
+    public function test_api_cannot_set_post_moderation_status_and_html_is_sanitized_on_create_and_update(): void
+    {
+        $owner = $this->makeUser('sanitization-owner');
+        $domain = $this->makeDomain($owner, 'sanitize-api-post.example', false, 8);
+        $token = $this->token($owner);
+
+        $created = $this->withToken($token)
+            ->postJson('/api/v1/posts', [
+                'groupid' => $domain->domainid,
+                'post_title' => 'Safe title',
+                'post_content' => '<p>Safe</p><script>alert(1)</script>',
+                'post_status' => 2,
+                'post_author' => 999999,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.post_status', 0);
+
+        $postId = (int) $created->json('data.id');
+        $post = DomainPost::query()->findOrFail($postId);
+        $this->assertSame($owner->id, (int) $post->post_author);
+        $this->assertSame(0, (int) $post->post_status);
+        $this->assertStringNotContainsString('<script', $post->post_content);
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/posts/'.$postId, [
+                'post_content' => '<p>Updated</p><script>alert(2)</script>',
+                'post_status' => 2,
+            ])
+            ->assertOk()
+            ->assertJsonMissingPath('data.post_status');
+
+        $post->refresh();
+        $this->assertSame(0, (int) $post->post_status);
+        $this->assertStringNotContainsString('<script', $post->post_content);
+        $this->assertSame(md5($post->post_content), $post->md5code);
+    }
+
+    private function makeDomain(User $owner, string $domainId, bool $private, int $anyRights): DomainManager
+    {
+        return DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => $domainId,
+            'm_type' => 'c',
+            'bHide' => $private,
+            'bTrash' => false,
+            'any_user_rights' => $anyRights,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+    }
+
+    private function makeUser(string $prefix): User
+    {
+        return User::query()->create([
+            'name' => $prefix.'-'.uniqid(),
+            'alias_name' => $prefix.'-alias-'.uniqid(),
+            'email' => $prefix.'-'.uniqid().'@example.test',
+            'password' => Hash::make('test-password'),
+            'role' => 'user',
+        ]);
+    }
+
+    private function token(User $user): string
+    {
+        return app(ApiTokenService::class)->issue(
+            $user,
+            'user',
+            ['posts.write', 'posts.read'],
+            'post-domain-association-test'
+        );
+    }
+}
