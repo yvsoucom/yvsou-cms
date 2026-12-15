@@ -11,6 +11,7 @@ namespace Tests\Feature;
 
 use App\Models\DomainManager;
 use App\Models\User;
+use App\Services\LocaleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
@@ -51,9 +52,11 @@ final class DomainEditAuthorizationTest extends TestCase
             'cDate' => now(),
         ]);
 
+        $lang = app(LocaleService::class)->getcurlang();
+
         DB::table('domain_trees')->insert([
             'id' => 123,
-            'lang' => 1,
+            'lang' => $lang,
             'domain_dict_name' => 'Owned domain',
             'description' => 'Owned description',
         ]);
@@ -61,6 +64,23 @@ final class DomainEditAuthorizationTest extends TestCase
         $this->actingAs($owner)
             ->get(route('domainview.editdomain', ['groupid' => 'root.123']))
             ->assertOk();
+    }
+
+    #[Test]
+    public function owner_getting_an_editor_for_a_missing_localized_entry_receives_not_found(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.456',
+            'm_type' => 'c',
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('domainview.editdomain', ['groupid' => 'root.456']))
+            ->assertNotFound();
     }
 
     #[Test]
