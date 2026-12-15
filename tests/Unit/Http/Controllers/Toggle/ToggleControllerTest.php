@@ -19,7 +19,7 @@ final class ToggleControllerTest extends TestCase
         $response = $this->from('/about')->post(route('toggle.alist'));
 
         $response->assertRedirect('/about');
-        self::assertSame('true', Crypt::decryptString($response->headers->getCookies()[0]->getValue()));
+        self::assertSame('true', $this->cookiePayload($response->headers->getCookies()[0]->getValue()));
     }
 
     public function test_true_cookie_toggles_the_alist_preference_off(): void
@@ -29,7 +29,7 @@ final class ToggleControllerTest extends TestCase
             ->post(route('toggle.alist'));
 
         $response->assertRedirect('/about');
-        self::assertSame('false', Crypt::decryptString($response->headers->getCookies()[0]->getValue()));
+        self::assertSame('false', $this->cookiePayload($response->headers->getCookies()[0]->getValue()));
     }
 
     public function test_malformed_cookie_falls_back_to_the_enabled_state(): void
@@ -38,6 +38,12 @@ final class ToggleControllerTest extends TestCase
             ->from('/about')
             ->post(route('toggle.alist'));
 
-        self::assertSame('true', $response->headers->getCookies()[0]->getValue());
+        self::assertSame('true', $this->cookiePayload($response->headers->getCookies()[0]->getValue()));
+    }
+
+    private function cookiePayload(string $encryptedCookie): string
+    {
+        $decrypted = Crypt::decryptString($encryptedCookie);
+        return substr($decrypted, strpos($decrypted, '|') + 1);
     }
 }
