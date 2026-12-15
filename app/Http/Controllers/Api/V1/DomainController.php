@@ -95,7 +95,6 @@ class DomainController extends Controller
             $payload['userid'] = (int) auth()->id();
             $payload['IP'] = request()->ip() ?? '0.0.0.0';
             $payload['cDate'] = now();
-            // Ownership and lifecycle state are server-controlled.
             $payload['m_type'] = 'c';
             $payload['bTrash'] = false;
 
@@ -110,7 +109,8 @@ class DomainController extends Controller
     public function update(UpdateDomainRequest $request, string $id): JsonResponse
     {
         try {
-            $domain = DomainManager::query()->where('domainid', $id)->first();
+            $domain = DomainManager::query()->where('domainid', $id)
+                ->where('bTrash', false)->first();
             if ($domain === null) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
@@ -132,7 +132,8 @@ class DomainController extends Controller
     public function destroy(string $id): JsonResponse
     {
         try {
-            $domain = DomainManager::query()->where('domainid', $id)->first();
+            $domain = DomainManager::query()->where('domainid', $id)
+                ->where('bTrash', false)->first();
             if ($domain === null) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
