@@ -600,3 +600,10 @@ This complements the feature-level tests for pending/active/blocked state transi
 The browser test change is committed on `dev-4` as `00046f09b137941cbdeeb3109f54d5bdd242172b`. CI has not yet completed for this commit; do not treat the new browser journey as verified until the application, installer, database, and compliance workflows finish.
 
 Remaining group-management browser gaps after this addition include blocked-member presentation/remediation and the broadcast/direct-message UI flows. The existing feature suite continues to cover authorization and validation for the currently audited group endpoints.
+
+The same browser journey was then extended to cover both manager messaging screens after the member is approved:
+
+- The owner opens the broadcast composer, submits a group-wide message, and verifies the post-submit confirmation.
+- The owner opens the active-member recipient list, selects the newly approved member, proceeds to the direct-message composer, submits a message, and verifies the post-submit confirmation.
+
+This closes the previously listed browser-coverage gap for the group broadcast and direct-message composition flows. Recipient eligibility and all-or-nothing delivery remain independently asserted by `GroupMessageSecurityTest`; the browser test focuses on the real UI navigation and form journey. The updated browser test is committed as `f69a6c8d36636fb418399b895bd4efac314bd29c`; CI must be checked for the latest branch head before marking it verified.
