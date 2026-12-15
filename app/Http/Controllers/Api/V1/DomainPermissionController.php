@@ -14,6 +14,7 @@ use App\Models\DomainGrantGroup;
 use App\Models\DomainGrantUser;
 use App\Models\DomainManager;
 use App\Models\User;
+use App\Services\DomainService;
 use App\Support\Api\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class DomainPermissionController extends Controller
     {
         $domain = DomainManager::query()->where('domainid', $domainId)
             ->where('m_type', 'c')->where('bTrash', false)->first();
-        if (!$domain) {
+        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
             return ApiResponse::error('Domain not found', null, 404);
         }
         if (!$this->canManage($domain)) {
@@ -59,11 +60,16 @@ class DomainPermissionController extends Controller
                 ->where('m_type', 'c')->where('bTrash', false)
                 ->lockForUpdate()->first();
 
-            if (!$domain) {
+            if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
                 return ApiResponse::error('Domain not found', null, 404);
             }
             if (!$this->canManage($domain)) {
                 return ApiResponse::error('Forbidden', null, 403);
+            }
+
+            if ($payload['type'] === 'group'
+                && !(new DomainService())->isActiveDomainPath((string) $payload['group_id'])) {
+                return ApiResponse::error('Grant target domain not found', null, 422);
             }
 
             if ($payload['type'] === 'user') {
