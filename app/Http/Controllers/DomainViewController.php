@@ -234,11 +234,25 @@ class DomainViewController extends Controller
     }
 
 
-    public function destroy($groupid)
+    public function destroy(string $groupid)
     {
+        $domain = DomainManager::query()
+            ->whereRaw('TRIM(domainid) = ?', [$groupid])
+            ->where('m_type', 'c')
+            ->first();
+
+        abort_if($domain === null, 404, 'The requested domain does not exist.');
+        abort_unless(Auth::user()?->canUpdateDomainRights($groupid), 403, 'Unauthorized');
+        abort_unless((bool) $domain->bTrash, 409, 'Only a trashed domain can be permanently deleted.');
+
         if (!config('app.pro')) {
             return redirect('/upgrade')->with('error', 'Your company does not have Pro access.');
         }
+
+        // Do not delete a domain until descendant lifecycle, memberships,
+        // grants, dictionary ownership, and shared-post references are handled
+        // transactionally. A 501 is safer than partial or destructive cleanup.
+        abort(501, 'Permanent domain deletion is not yet safely implemented.');
     }
 
 
