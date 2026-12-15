@@ -38,7 +38,33 @@ test('owner creates, edits, comments, restores, copies, and moves posts through 
   await expect(commentForm).toBeVisible();
   await commentForm.locator('textarea[name="comment_content"]').fill('A browser-submitted comment.');
   await commentForm.getByRole('button', { name: /submit/i }).click();
+  await expect(page.locator('body')).not.toContainText('A browser-submitted comment.');
+
+  // The post owner reviews and approves the pending comment in the moderation queue.
+  await page.getByRole('button', { name: /Actions/i }).click();
+  await page.locator('a[href*="/post/comments/"][href$="/moderation"]').click();
+  const pendingComment = page.locator('[data-comment-id]').filter({ hasText: 'A browser-submitted comment.' });
+  await expect(pendingComment).toBeVisible();
+  await pendingComment.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.locator('body')).toContainText('There are no comments awaiting moderation.');
+
+  // Approved comments are now visible on the public post page.
+  await page.goto('/post/index/' + sourceGroup + '/' + createdPostId);
   await expect(page.locator('body')).toContainText('A browser-submitted comment.');
+
+  // A second pending comment can be rejected and must remain hidden publicly.
+  await page.getByRole('button', { name: /Reply/i }).click();
+  const rejectedForm = page.locator('.comment-reply-form');
+  await rejectedForm.locator('textarea[name="comment_content"]').fill('A browser-rejected comment.');
+  await rejectedForm.getByRole('button', { name: /submit/i }).click();
+  await expect(page.locator('body')).not.toContainText('A browser-rejected comment.');
+  await page.getByRole('button', { name: /Actions/i }).click();
+  await page.locator('a[href*="/post/comments/"][href$="/moderation"]').click();
+  const rejectedPendingComment = page.locator('[data-comment-id]').filter({ hasText: 'A browser-rejected comment.' });
+  await rejectedPendingComment.getByRole('button', { name: 'Reject' }).click();
+  await expect(page.locator('body')).toContainText('There are no comments awaiting moderation.');
+  await page.goto('/post/index/' + sourceGroup + '/' + createdPostId);
+  await expect(page.locator('body')).not.toContainText('A browser-rejected comment.');
 
   // Reload the post detail page before using its action menu and revision modal.
   await page.goto('/post/index/' + sourceGroup + '/' + createdPostId);
