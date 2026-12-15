@@ -293,6 +293,18 @@ Coverage:
 
 The API already has dedicated limits for registration (5/minute), login (10/minute), and direct messages (30/minute); group-originated web messaging is limited to 5/minute. File uploads now have their own 5/minute per-user limit. This pass did not impose an arbitrary blanket rate limit on all API routes: a global budget should be selected with expected client traffic and deployment topology in mind. Other API routes should continue to be assessed for endpoint-specific resource cost and abuse risk.
 
-### Verification
+### Verified CI
 
-Code changes and integration tests are committed on `dev-4`. CI verification for the final combined code-and-documentation commit is being run; test counts and workflow results will be recorded here only after the workflow logs are inspected.
+Code/test commit: `a9221826e129b85b6b76cfb47581538fb59ef676` on `dev-4`.
+
+- Application suite: **455 PHPUnit tests passed, 1,405 assertions**. PHP syntax, generated-test quality guard, and route registration checks passed.
+- Frontend: unit tests and production asset build passed; **3 Playwright browser tests** passed.
+- Database installer compatibility: complete installer and schema checks passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49496011215](https://github.com/yvsoucom/yvsou-cms/actions/runs/49496011215)
+- [Database compatibility run 49496011345](https://github.com/yvsoucom/yvsou-cms/actions/runs/49496011345)
+- [SPDX compliance run 49496011241](https://github.com/yvsoucom/yvsou-cms/actions/runs/49496011241)
+
+The application run's logs explicitly show the upload rate-limit integration test passing, along with the domain identifier and lifecycle boundary tests. These results verify the tested paths; they do not imply that every API endpoint has a global rate limit or exhaustive authorization coverage.
