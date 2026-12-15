@@ -8,15 +8,24 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
+#[Group('installer')]
 class InstallerWizardTest extends TestCase
 {
     private ?string $originalEnv = null;
     private string $databasePath;
+    private array $originalProcessEnvironment = [];
+    private array $originalEnvSuperglobal = [];
+    private array $originalServerSuperglobal = [];
+    private array $originalConfig = [];
 
     protected function setUp(): void
     {
         parent::setUp();
 
+        $this->originalProcessEnvironment = getenv();
+        $this->originalEnvSuperglobal = $_ENV;
+        $this->originalServerSuperglobal = $_SERVER;
+        $this->originalConfig = config()->all();
         $this->originalEnv = File::get(base_path('.env'));
         preg_match('/^APP_KEY=(.*)$/m', $this->originalEnv, $keyMatch);
         $bootstrapKey = trim($keyMatch[1] ?? '');
@@ -50,6 +59,19 @@ class InstallerWizardTest extends TestCase
         File::delete($this->databasePath);
         File::delete(base_path('bootstrap/cache/config.php'));
         File::delete(base_path('bootstrap/cache/routes-v7.php'));
+
+        $currentEnvironment = getenv();
+        foreach (array_keys($currentEnvironment) as $key) {
+            if (!array_key_exists($key, $this->originalProcessEnvironment)) {
+                putenv($key);
+            }
+        }
+        foreach ($this->originalProcessEnvironment as $key => $value) {
+            putenv($key . '=' . $value);
+        }
+        $_ENV = $this->originalEnvSuperglobal;
+        $_SERVER = $this->originalServerSuperglobal;
+        config($this->originalConfig);
 
         parent::tearDown();
     }
