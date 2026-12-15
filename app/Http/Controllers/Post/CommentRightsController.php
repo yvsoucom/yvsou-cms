@@ -41,7 +41,7 @@ class CommentRightsController extends Controller
         if (!$user->isPaperOwner($pid)) {
             abort(403, 'Unauthorized');
         }
-        $rightsArray = str_split(trim($post->comment_rights ?? ''));
+        $rightsArray = str_split(str_pad(substr(trim($post->comment_rights ?? ''), 0, 5), 5, '0'));
 
         $rights = [
             [
@@ -96,7 +96,16 @@ class CommentRightsController extends Controller
             abort(403, 'Unauthorized');
         }
 
-        $charorder = $request->input('charorder');
+        $validated = $request->validate([
+            'groupid' => ['required', 'string'],
+            'charorder' => ['required', 'integer', 'between:0,4'],
+            'mwrite' => ['sometimes', 'boolean'],
+            'mread' => ['sometimes', 'boolean'],
+            'mexecute' => ['sometimes', 'boolean'],
+            'maudit' => ['sometimes', 'boolean'],
+        ]);
+
+        $charorder = (int) $validated['charorder'];
         $mwrite = $request->input('mwrite', 0);
         $mread = $request->input('mread', 0);
         $mexecute = $request->input('mexecute', 0);
@@ -108,7 +117,7 @@ class CommentRightsController extends Controller
         $value += $mread ? 4 : 0;
         $value += $maudit ? 8 : 0;
 
-        $rightsArray = str_split(trim($post->comment_rights ?? '00000'));
+        $rightsArray = str_split(str_pad(substr(trim($post->comment_rights ?? ''), 0, 5), 5, '0'));
         $rightsArray[$charorder] = dechex($value);
         $post->comment_rights = implode('', $rightsArray);
         $post->save();
