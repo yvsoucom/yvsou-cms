@@ -93,6 +93,30 @@ final class FileApiSecurityIntegrationTest extends TestCase
             ->assertJsonMissing(['download_name' => 'quarterly-report.txt']);
     }
 
+    public function test_upload_normalizes_windows_path_components_in_untrusted_filenames(): void
+    {
+        Storage::fake('local');
+
+        $user = $this->makeUser();
+        $token = app(ApiTokenService::class)->issue($user, 'user', ['files.write', 'files.read'], 'filename-safety');
+
+        $this->withToken($token)
+            ->post('/api/v1/files', [
+                'file' => UploadedFile::fake()->createWithContent('..\\..\\private-report.txt', 'private report'),
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.download_name', 'private-report.txt');
+
+        $attachment = DomainUploadAttach::query()->where('userid', $user->id)->firstOrFail();
+        self::assertSame('private-report.txt', $attachment->filedownloadname);
+        self::assertStringStartsWith('api-uploads/'.$user->id.'/', $attachment->realfilename);
+
+        $this->withToken($token)
+            ->get('/api/v1/files/'.$attachment->id)
+            ->assertOk()
+            ->assertHeader('content-disposition', 'attachment; filename=private-report.txt');
+    }
+
     public function test_file_download_is_limited_to_the_owner_or_an_administrator(): void
     {
         Storage::fake('local');
