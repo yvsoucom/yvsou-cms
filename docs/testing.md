@@ -237,3 +237,33 @@ Workflow evidence:
 - [SPDX compliance run 49517544060](https://github.com/yvsoucom/yvsou-cms/actions/runs/49517544060)
 
 Concurrency semantics were strengthened at the application transaction boundary and tested for idempotency and rollback. The CI suite does not currently launch simultaneous independent database sessions, so this pass does not claim to be a stress test of true parallel contention.
+
+
+### Credential lifecycle and deletion rollback follow-up — 15 December 2026
+
+Extended the transaction pass to cover account cleanup and retry-safe token revocation:
+
+- `UserDeletionTransactionTest` verifies that deleting a user removes the user's membership and direct-grant relationships and removes their API-token records. The token table uses a user foreign-key cascade; the service also explicitly revokes credentials inside the deletion transaction before deleting the account.
+- A simulated failure after the user-row delete executes verifies that the transaction restores the user, token record and active state, membership row, and direct-grant row.
+- `ApiTokenSecurityIntegrationTest` now retries revocation of the same secondary token and verifies that the operation remains successful and the token stays revoked.
+- Existing password-change token-revocation tests continue to cover credential invalidation when a password changes.
+
+Additional test commit: `a5589255e55e57fea70322051435b670fe682c53`.
+Corrected cascade expectation: `6a5e1cf3faf61e5414da1319db095d9dab679ba6`.
+Idempotent revocation retry coverage: `11726601b25a44d634cc008e4036b9d487529d44`.
+
+Verified CI at `11726601b25a44d634cc008e4036b9d487529d44`:
+
+- **485 PHPUnit tests passed, 1,615 assertions.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Playwright browser tests: **3 passed**.
+- PHP syntax and route checks passed.
+- Installer compatibility passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49518564673](https://github.com/yvsoucom/yvsou-cms/actions/runs/49518564673)
+- [Database installer compatibility run 49518564619](https://github.com/yvsoucom/yvsou-cms/actions/runs/49518564619)
+- [SPDX compliance run 49518564672](https://github.com/yvsoucom/yvsou-cms/actions/runs/49518564672)
+
+Limit: these tests verify transaction rollback, duplicate/retry idempotency, and database locking strategy. They do not yet simulate simultaneous requests using independent database sessions; a dedicated parallel contention test requires a multi-connection test harness rather than SQLite's usual single-connection feature-test setup.
