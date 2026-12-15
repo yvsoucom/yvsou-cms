@@ -11,26 +11,63 @@ namespace Tests\Unit\Models;
 
 use App\Models\DomainMsgRead;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 final class DomainMsgReadTest extends TestCase
 {
-    public function test_message_read_model_uses_a_composite_legacy_identity_without_timestamps(): void
+    use RefreshDatabase;
+
+    public function test_message_read_marker_persists_all_columns_of_its_composite_identity(): void
     {
-        $model = new DomainMsgRead();
-        self::assertSame('domain_msg_reads', $model->getTable());
-        self::assertSame('id', $model->getKeyName());
-        self::assertFalse($model->getIncrementing());
-        self::assertFalse($model->usesTimestamps());
+        $marker = DomainMsgRead::query()->create([
+            'userid' => '42',
+            'lang' => '30',
+            'readtime' => '2026-05-06 07:08:09',
+        ]);
+
+        self::assertSame(42, $marker->userid);
+        self::assertSame(30, $marker->lang);
+        self::assertInstanceOf(Carbon::class, $marker->readtime);
+        self::assertSame('userid', $marker->getKeyName());
+        self::assertFalse($marker->getIncrementing());
+        self::assertFalse($marker->usesTimestamps());
+
+        $this->assertDatabaseHas('domain_msg_reads', [
+            'userid' => 42,
+            'lang' => 30,
+            'readtime' => '2026-05-06 07:08:09',
+        ]);
     }
 
-    public function test_message_read_date_and_language_are_cast_but_only_readtime_is_fillable(): void
+    public function test_update_and_delete_use_the_original_full_composite_key(): void
     {
-        $model = new DomainMsgRead();
-        $model->fill(['readtime' => '2026-05-06 07:08:09', 'lang' => '30']);
-        self::assertInstanceOf(Carbon::class, $model->readtime);
-        self::assertSame('2026-05-06 07:08:09', $model->readtime->format('Y-m-d H:i:s'));
-        self::assertSame(['readtime'], $model->getFillable());
-        self::assertNull($model->getAttribute('lang'));
+        $marker = DomainMsgRead::query()->create([
+            'userid' => 42,
+            'lang' => 30,
+            'readtime' => '2026-05-06 07:08:09',
+        ]);
+
+        $marker->readtime = '2026-05-07 08:09:10';
+        $marker->save();
+
+        $this->assertDatabaseMissing('domain_msg_reads', [
+            'userid' => 42,
+            'lang' => 30,
+            'readtime' => '2026-05-06 07:08:09',
+        ]);
+        $this->assertDatabaseHas('domain_msg_reads', [
+            'userid' => 42,
+            'lang' => 30,
+            'readtime' => '2026-05-07 08:09:10',
+        ]);
+
+        $marker->delete();
+
+        $this->assertDatabaseMissing('domain_msg_reads', [
+            'userid' => 42,
+            'lang' => 30,
+            'readtime' => '2026-05-07 08:09:10',
+        ]);
     }
 }
