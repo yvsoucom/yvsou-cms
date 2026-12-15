@@ -218,19 +218,45 @@ class DomainViewController extends Controller
 
 
 
-    public function trash($groupid)
+    public function trash(string $groupid)
     {
         if (!config('app.pro')) {
             return redirect('/upgrade')->with('error', 'Your company does not have Pro access.');
         }
+
+        $domain = DomainManager::query()
+            ->where('domainid', $groupid)
+            ->where('m_type', 'c')
+            ->first();
+        abort_if($domain === null, 404, 'The requested domain does not exist.');
+        abort_unless(Auth::user()?->canUpdateDomainRights($groupid), 403, 'Unauthorized');
+        abort_if((bool) $domain->bTrash, 409, 'The domain is already in the trash.');
+
+        (new DomainService())->trashDomain($groupid, Auth::id());
+
+        return redirect()->route('domainview.index', ['groupid' => $groupid])
+            ->with('success', 'Domain and active descendants moved to trash.');
     }
 
 
-    public function untrash($groupid)
+    public function untrash(string $groupid)
     {
         if (!config('app.pro')) {
             return redirect('/upgrade')->with('error', 'Your company does not have Pro access.');
         }
+
+        $domain = DomainManager::query()
+            ->where('domainid', $groupid)
+            ->where('m_type', 'c')
+            ->first();
+        abort_if($domain === null, 404, 'The requested domain does not exist.');
+        abort_unless(Auth::user()?->canUpdateDomainRights($groupid), 403, 'Unauthorized');
+        abort_unless((bool) $domain->bTrash, 409, 'The domain is not in the trash.');
+
+        abort_unless((new DomainService())->restoreDomain($groupid), 409, 'No reversible trash operation exists for this domain.');
+
+        return redirect()->route('domainview.index', ['groupid' => $groupid])
+            ->with('success', 'Domain and descendants from this trash operation restored.');
     }
 
 
