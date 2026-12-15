@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,7 +35,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('users')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'users', function (): void {
             Schema::create('users', function (Blueprint $table) {
                 $table->bigIncrements('id'); // Auto-increment primary key
                 $table->string('name')->unique('name_unique');
@@ -46,7 +47,7 @@ return new class extends Migration {
                 $table->timestamps();    // adds 'created_at' and 'updated_at' timestamps
                 $table->string('role', 10)->nullable(); // small role field
             });
-        }
+        });
     }
 
     /**
@@ -54,6 +55,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('users');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'users');
     }
 };
