@@ -1,66 +1,58 @@
 <?php
 /**
-* SPDX-FileCopyrightText: (c) 2025  Hangzhou Domain Zones Technology Co., Ltd.
-* SPDX-FileContributor: Lican Huang
-* @created 2025-09-05
-*
-* SPDX-License-Identifier: GPL-3.0-or-later
-* License: Dual Licensed – GPLv3 or Commercial
-*
-* This program is free software: you can redistribute it and/or modify
-* it under the terms of the GNU General Public License as published by
-* the Free Software Foundation, either version 3 of the License, or
-* (at your option) any later version.
-*
-* This program is distributed in the hope that it will be useful,
-* but WITHOUT ANY WARRANTY; without even the implied warranty of
-* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-* GNU General Public License for more details.
-*
-* As an alternative to GPLv3, commercial licensing is available for organizations
-* or individuals requiring proprietary usage, private modifications, or support.
-*
-* Contact: yvsoucom@gmail.com
-* GPL License: https://www.gnu.org/licenses/gpl-3.0.html
-*/
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
 namespace App\Services;
 
-use App\Models\DomainMsgCenter;
 use App\Helpers\WebSocket;
+use App\Models\DomainMsgCenter;
 
-class MessageService
+final class MessageService
 {
-    public static function send(int $fromUserId, int $toUserId, string $type, array $data)
+    public static function send(int $fromUserId, int $toUserId, string $type, array $data): void
     {
         $payload = [
             'type' => $type,
             'data' => $data,
         ];
 
-        // 1. Try realtime via WebSocket
-        $ok = WebSocket::send($toUserId, $payload);
-
-        // 2. If WebSocket fails, fallback to DB
-        if (!$ok) {
-            DomainMsgCenter::create([
-                'from_user_id' => $fromUserId,
-                'to_user_id'   => $toUserId,
-                'type'         => $type,
-                'data'         => json_encode($data),
-            ]);
+        if (WebSocket::send($toUserId, $payload)) {
+            return;
         }
+
+        $locale = app()->getLocale();
+        $languageId = ConstantService::LANGUAGE_CONFIG[$locale]['id'] ?? 30;
+
+        DomainMsgCenter::query()->create([
+            'msg_content' => json_encode($payload, JSON_THROW_ON_ERROR),
+            'from_userid' => $fromUserId,
+            'to_userid' => $toUserId,
+            'msg_handled' => 0,
+            'to_domainid' => '',
+            'cast_type' => 0,
+            'lang' => $languageId,
+            'dtime' => now(),
+        ]);
     }
 
     public static function fetchUnread(int $userId)
     {
-        return DomainMsgCenter::where('to_user_id', $userId)
-            ->where('is_read', false)
-            ->orderBy('created_at')
+        return DomainMsgCenter::query()
+            ->where('to_userid', $userId)
+            ->where('msg_handled', 0)
+            ->orderBy('dtime')
             ->get();
     }
 
-    public static function markAsRead($messageId)
+    public static function markAsRead(int $messageId): void
     {
-        DomainMsgCenter::where('id', $messageId)->update(['is_read' => true]);
+        DomainMsgCenter::query()
+            ->where('msgid', $messageId)
+            ->update(['msg_handled' => 1]);
     }
 }
