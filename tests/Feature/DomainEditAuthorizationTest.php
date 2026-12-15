@@ -287,6 +287,60 @@ final class DomainEditAuthorizationTest extends TestCase
     }
 
     #[Test]
+    public function permanent_domain_deletion_uses_delete_route_and_requires_a_trashed_owned_domain(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        $domain = DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'domain-to-delete',
+            'm_type' => 'c',
+            'bTrash' => true,
+            'cDate' => now(),
+        ]);
+
+        $route = app('router')->getRoutes()->getByName('domainview.destroy');
+        self::assertNotNull($route);
+        self::assertSame(['DELETE'], $route->methods());
+        self::assertSame('App\\Http\\Controllers\\DomainViewController@destroy', $route->getActionName());
+
+        config(['app.pro' => true]);
+        $this->actingAs($owner)
+            ->delete(route('domainview.destroy', ['groupid' => $domain->domainid]))
+            ->assertStatus(501);
+
+        $active = DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'active-domain',
+            'm_type' => 'c',
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->delete(route('domainview.destroy', ['groupid' => $active->domainid]))
+            ->assertStatus(409);
+    }
+
+    #[Test]
+    public function a_non_owner_cannot_permanently_delete_a_trashed_domain(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        $other = User::factory()->create(['role' => 'user']);
+        $domain = DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'owned-trashed-domain',
+            'm_type' => 'c',
+            'bTrash' => true,
+            'cDate' => now(),
+        ]);
+
+        config(['app.pro' => true]);
+        $this->actingAs($other)
+            ->delete(route('domainview.destroy', ['groupid' => $domain->domainid]))
+            ->assertForbidden();
+    }
+
+    #[Test]
     public function directory_write_bit_grants_writedir_but_not_domain_metadata_write(): void
     {
         $user = User::factory()->create(['role' => 'user']);
