@@ -81,11 +81,7 @@ final class ShowDomainTreeTest extends TestCase
 
     private function createRootDomain(): void
     {
-        DomainManager::query()->create([
-            'domainid' => 'root.1',
-            'userid' => 1,
-            'm_type' => 'c',
-            'cDate' => now(),
-        ]);
+        $this->createDomain('root');
+        $this->createDomain('root.1');
     }
 }
