@@ -56,11 +56,12 @@ final class PostControllerTest extends TestCase
     public function test_authorized_comment_is_saved_and_notifications_use_the_post_url(): void
     {
         Notification::fake();
-        $user = User::factory()->create();
-        $post = $this->makePost($user, '00002');
+        $owner = User::factory()->create();
+        $commenter = User::factory()->create();
+        $post = $this->makePost($owner, '00002');
         $url = route('post.index', ['groupid' => 'root.1', 'pid' => $post->id]);
 
-        $this->actingAs($user)
+        $this->actingAs($commenter)
             ->post(route('post.commentstore'), [
                 'groupid' => 'root.1',
                 'comment_postid' => $post->id,
@@ -70,14 +71,22 @@ final class PostControllerTest extends TestCase
 
         $this->assertDatabaseHas('domain_comments', [
             'postid' => $post->id,
-            'userid' => $user->id,
+            'userid' => $commenter->id,
             'comment_content' => 'A permitted comment',
             'comment_parent' => 0,
+            'comment_approved' => 0,
         ]);
 
-        Notification::assertSentOnDemand(\App\Notifications\CommentPublished::class);
-        Notification::assertSentOnDemand(\App\Notifications\PostCommented::class);
-        Notification::assertSentOnDemand(\App\Notifications\CommentReplied::class);
+        Notification::assertSentTo(
+            $commenter,
+            \App\Notifications\CommentPublished::class,
+            fn ($notification) => $notification->location === $url
+        );
+        Notification::assertSentTo(
+            $owner,
+            \App\Notifications\PostCommented::class,
+            fn ($notification) => $notification->location === $url
+        );
     }
 
     private function makePost(User $author, string $commentRights): DomainPost
