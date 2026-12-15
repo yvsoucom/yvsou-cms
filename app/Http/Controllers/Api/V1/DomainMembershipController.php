@@ -22,7 +22,7 @@ class DomainMembershipController extends Controller
 {
     public function status(Request $request, string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->find($domainId);
+        $domain = DomainManager::query()->where('domainid', $domainId)->first();
         if (!$domain || (bool) $domain->bTrash) {
             return ApiResponse::error('Domain not found', null, 404);
         }
@@ -46,7 +46,7 @@ class DomainMembershipController extends Controller
 
     public function join(Request $request, string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->find($domainId);
+        $domain = DomainManager::query()->where('domainid', $domainId)->first();
         if (!$domain || (bool) $domain->bTrash) {
             return ApiResponse::error('Domain not found', null, 404);
         }
@@ -103,7 +103,7 @@ class DomainMembershipController extends Controller
 
     public function members(string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->find($domainId);
+        $domain = DomainManager::query()->where('domainid', $domainId)->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
@@ -127,7 +127,7 @@ class DomainMembershipController extends Controller
 
     public function requests(string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->find($domainId);
+        $domain = DomainManager::query()->where('domainid', $domainId)->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
@@ -151,7 +151,7 @@ class DomainMembershipController extends Controller
 
     public function approve(string $domainId, int $userId): JsonResponse
     {
-        $domain = DomainManager::query()->find($domainId);
+        $domain = DomainManager::query()->where('domainid', $domainId)->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
@@ -170,7 +170,7 @@ class DomainMembershipController extends Controller
 
     public function remove(string $domainId, int $userId): JsonResponse
     {
-        $domain = DomainManager::query()->find($domainId);
+        $domain = DomainManager::query()->where('domainid', $domainId)->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
