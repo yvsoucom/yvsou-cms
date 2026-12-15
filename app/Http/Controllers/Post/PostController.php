@@ -419,16 +419,24 @@ class PostController extends Controller
             ]);
 
 
-            // Notifications
+            // Notify actual User models so notifications have a stable recipient identity.
+            // The commenter is told that the comment is pending, not yet published.
             $route = route('post.index', compact('groupid', 'pid'));
-            Notification::route('mail', $user->email)
-                ->notify(new CommentPublished($user, $comment, $route));
+            $user->notify(new CommentPublished($user, $comment, $route));
 
-            Notification::route('mail', $user->email)
-                ->notify(new PostCommented($user, $comment, $route));
+            $post = DomainPost::query()->findOrFail($pid);
+            $postOwner = User::query()->find($post->post_author);
+            if ($postOwner !== null && (int) $postOwner->id !== (int) $user->id) {
+                $postOwner->notify(new PostCommented($user, $comment, $route));
+            }
 
-            Notification::route('mail', $user->email)
-                ->notify(new CommentReplied($user, $comment, $route));
+            $parentComment = $comment->comment_parent
+                ? DomainComment::query()->find($comment->comment_parent)
+                : null;
+            $parentAuthor = $parentComment?->user;
+            if ($parentAuthor !== null && (int) $parentAuthor->id !== (int) $user->id) {
+                $parentAuthor->notify(new CommentReplied($user, $comment, $route));
+            }
 
 
             return redirect()->route('post.index', compact('groupid', 'pid'));
