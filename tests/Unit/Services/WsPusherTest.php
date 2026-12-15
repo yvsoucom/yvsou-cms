@@ -9,10 +9,16 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
-final class WsPusherTest extends ServiceContractTestCase
+use App\Services\WsPusher;
+use GatewayClient\Gateway;
+use PHPUnit\Framework\TestCase;
+
+final class WsPusherTest extends TestCase
 {
-    protected function serviceClass(): string
+    public function test_constructor_configures_the_gateway_register_address(): void
     {
-        return \App\Services\WsPusher::class;
+        new WsPusher();
+
+        self::assertSame('127.0.0.1:1238', Gateway::$registerAddress);
     }
 }
