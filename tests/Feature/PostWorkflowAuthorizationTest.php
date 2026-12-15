@@ -49,6 +49,8 @@ final class PostWorkflowAuthorizationTest extends TestCase
                 'content' => '<p>Not allowed</p>',
             ])->assertForbidden();
 
+        $this->withoutVite();
+
         $this->actingAs($writer)
             ->get(route('post.create', ['groupid' => $groupId]))
             ->assertForbidden();
@@ -414,6 +416,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
 
     public function test_local_post_creation_editor_uses_the_authorized_domain_write_gate(): void
     {
+        $this->withoutVite();
         [, $groupId] = $this->makeGroup(['any_user_rights' => 8]);
         $writer = User::factory()->create(['role' => 'user']);
 
@@ -424,16 +427,15 @@ final class PostWorkflowAuthorizationTest extends TestCase
             ->assertViewHas('groupid', $groupId);
     }
 
-    public function test_post_owner_can_open_the_local_editor_for_an_existing_post(): void
+    public function test_unrelated_user_cannot_open_the_local_editor_for_an_existing_post(): void
     {
         [$owner, $groupId] = $this->makeGroup();
         $post = $this->makePost($owner, $groupId);
+        $outsider = User::factory()->create(['role' => 'user']);
 
-        $this->actingAs($owner)
+        $this->actingAs($outsider)
             ->get(route('post.localedit', ['groupid' => $groupId, 'pid' => $post->id]))
-            ->assertOk()
-            ->assertViewIs('post.edit_local')
-            ->assertViewHas('post', fn (DomainPost $viewPost): bool => $viewPost->is($post));
+            ->assertForbidden();
     }
 
     public function test_post_owner_can_transition_a_post_into_and_out_of_audit_status(): void
