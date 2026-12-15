@@ -101,9 +101,9 @@ The browser suite now has six tests, but it is still an initial human-journey ba
 ### Next application areas to audit
 
 - Web message center: direct messages, group broadcasts, system broadcasts, locale filtering, read-time state and message rendering.
-- Domain/group workflows: creation, membership lifecycle, rights editing, trash/restore and browser navigation.
+- Domain/group workflows: creation, membership lifecycle, rights editing, trash/restore and seeded browser navigation. Group broadcast and member-message creation are now covered.
 - Post workflows: create/edit, revisions, comments/moderation, copy/move and trash/restore.
-- Admin controllers: plugins, updater, user center, mail/configuration and broadcast messages.
+- Admin controllers: plugins, updater, user center, mail/configuration; platform broadcast creation is now covered.
 - Search, CAPTCHA, help, locale and public toggle controllers.
 - Browser journeys for the CMS workflows that have actual UI entry points.
 
@@ -149,4 +149,48 @@ Workflow evidence:
 - [SPDX compliance run 49532726575](https://github.com/yvsoucom/yvsou-cms/actions/runs/49532726575)
 
 Remaining message-center work: seed realistic messages for browser tests; exercise authenticated navigation, responsive/mobile presentation, and message freshness after refresh; audit the administrator broadcast-message controller and group-message creation workflows.
+
+## Administrator broadcasts and group-message creation — 15 December 2026
+
+### Findings and remediation
+
+Added `tests/Feature/BroadcastMessageAuthorizationTest.php` with ten HTTP feature tests covering:
+
+- Guest and non-admin denial for platform broadcast form and submission.
+- Admin access to the platform broadcast form and successful current-language broadcast persistence.
+- Required, string-type and 60,000-character message validation.
+- Group-owner access to the group broadcast form and successful group broadcast persistence.
+- Non-owner denial for group broadcast and direct-to-member message endpoints.
+- Successful direct messaging to multiple active group members.
+- Rejection of pending, blocked and unrelated recipients without partial delivery.
+- Recipient-selection page validation for array shape, user existence and active membership.
+- Nonexistent group IDs and invalid workflow payloads.
+
+The group-manager middleware resolves the group ID from the route or submitted request and checks that the target is a real top-level group and that the authenticated user can manage its rights. The feature tests exercise that boundary through the actual routes.
+
+The audit identified two implementation improvements:
+
+1. The platform broadcast controller previously required a message but did not constrain its type or length. It now accepts only a string up to 60,000 characters, matching the group-message limit. An unused `cast_type` mass-assignment attribute was removed from the platform broadcast model creation; the platform broadcast table has no such column.
+2. The group direct-message workflow previously checked active membership and then inserted recipient rows in a loop without a transaction. It now locks the active membership rows and inserts the full recipient batch inside a database transaction. A recipient batch is rejected as a whole if any requested user is pending, blocked, or not a member of that group. The intermediate recipient-selection endpoint now validates an array of distinct existing users and verifies active membership before rendering the message form.
+
+Expanded the registered-user Playwright journey to verify that a regular user receives HTTP 403 when opening the administrator platform-broadcast form.
+
+### Verified CI
+
+At implementation commit `e4048bb05fbc5ed211a24c7e32bc4baa4eaa652d` on `dev-4`:
+
+- **515 PHPUnit tests passed, 1,730 assertions.**
+- Playwright browser tests: **7 passed**.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 installer compatibility passed.
+- MySQL 8.4 and PostgreSQL 17 independent-process concurrency integration passed.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49534575773](https://github.com/yvsoucom/yvsou-cms/actions/runs/49534575773)
+- [Database installer compatibility run 49534575775](https://github.com/yvsoucom/yvsou-cms/actions/runs/49534575775)
+- [Database concurrency integration run 49534575814](https://github.com/yvsoucom/yvsou-cms/actions/runs/49534575814)
+- [SPDX compliance run 49534575735](https://github.com/yvsoucom/yvsou-cms/actions/runs/49534575735)
+
+Remaining work: add seeded browser workflows for an administrator creating a platform broadcast and a group owner sending group broadcasts/direct messages; then continue with post moderation, domain membership administration, and the remaining admin controllers.
 
