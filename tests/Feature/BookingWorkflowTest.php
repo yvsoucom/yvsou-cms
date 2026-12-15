@@ -5,18 +5,18 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\Booking;
-use App\\Models\\DomainManager;
-use App\\Models\\DomainPost;
-use App\\Models\\DomainPostId;
-use App\\Models\\User;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Http\\UploadedFile;
-use Illuminate\\Support\\Facades\\Storage;
-use PHPUnit\\Framework\\Attributes\\Test;
-use Tests\\TestCase;
+use App\Models\Booking;
+use App\Models\DomainManager;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
 
 final class BookingWorkflowTest extends TestCase
 {
