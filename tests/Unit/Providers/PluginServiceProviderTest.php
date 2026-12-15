@@ -34,7 +34,7 @@ class FixtureServiceProvider extends ServiceProvider
 PHP);
 
         try {
-            $this->app->register(PluginServiceProvider::class);
+            (new PluginServiceProvider($this->app))->register();
 
             self::assertSame('loaded', $this->app->make('plugin.fixture.enabled'));
         } finally {
