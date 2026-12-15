@@ -37,7 +37,10 @@ final class PostServiceTest extends TestCase
 
         self::assertSame('Service behavior test', $service->getPostTitle($postId));
         self::assertSame(42, (int) $service->getPostAuthor($postId));
-        self::assertSame('2026-01-02 03:04:05', $service->getPostDate($postId));
+        self::assertSame(
+            '2026-01-02 03:04:05',
+            $service->getPostDate($postId)->format('Y-m-d H:i:s')
+        );
         self::assertSame('44444', $service->getPostRights($postId));
         self::assertSame('66666', $service->getComment_rights($postId));
         self::assertInstanceOf(DomainPost::class, $service->getPostFromPostid($postId));
