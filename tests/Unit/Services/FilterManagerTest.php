@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Services;
 
 use App\Services\FilterManager;
-use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 
@@ -46,9 +45,9 @@ final class FilterManagerTest extends TestCase
         self::assertSame(['id' => 7], FilterManager::applyFilters('missing', ['id' => 7]));
     }
 
-    public function test_nonexistent_global_callback_is_rejected(): void
+    public function test_non_callable_callback_is_rejected_by_php_type_validation(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(\TypeError::class);
 
         FilterManager::addFilter('title', 'function_that_does_not_exist_yvsou');
     }
