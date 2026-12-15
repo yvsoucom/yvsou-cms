@@ -93,6 +93,12 @@ class DomainMembershipController extends Controller
 
     public function leave(Request $request, string $domainId): JsonResponse
     {
+        $domain = DomainManager::query()->where('domainid', $domainId)
+            ->where('m_type', 'c')->where('bTrash', false)->first();
+        if (!$domain) {
+            return ApiResponse::error('Domain not found', null, 404);
+        }
+
         $membership = DomainName::query()->where('domainid', $domainId)
             ->where('userid', (int) $request->user()->id)->first();
 
