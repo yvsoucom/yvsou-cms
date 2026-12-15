@@ -38,11 +38,9 @@ final class PostWorkflowAuthorizationTest extends TestCase
         $writer = User::factory()->create(['role' => 'user']);
         $reader = User::factory()->create(['role' => 'user']);
 
-        DomainManager::query()->where('domainid', $groupId)->update(['any_user_rights' => 12]);
-
         $this->actingAs($reader)
             ->get(route('post.create', ['groupid' => $groupId]))
-            ->assertOk();
+            ->assertForbidden();
 
         $this->actingAs($reader)
             ->post(route('post.store'), [
@@ -50,8 +48,6 @@ final class PostWorkflowAuthorizationTest extends TestCase
                 'title' => 'Unauthorized',
                 'content' => '<p>Not allowed</p>',
             ])->assertForbidden();
-
-        DomainManager::query()->where('domainid', $groupId)->update(['any_user_rights' => 4]);
 
         $this->actingAs($writer)
             ->get(route('post.create', ['groupid' => $groupId]))
