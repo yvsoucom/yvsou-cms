@@ -61,8 +61,8 @@ test.describe('registered user browser journey', () => {
         expect(registrationResponse.status()).toBe(302);
         await expect(page).toHaveURL(/dashboard$/);
         await expect(page.getByRole('heading', { level: 2 })).toBeVisible();
-        await expect(page.locator('a[href="/admin/usercenter"]')).toHaveCount(0);
-        await expect(page.locator('a[href="/admin/plugins"]')).toHaveCount(0);
+        await expect(page.locator('a[href$="/admin/usercenter"]')).toHaveCount(0);
+        await expect(page.locator('a[href$="/admin/plugins"]')).toHaveCount(0);
 
         const restrictedResponse = await page.goto('/admin/usercenter');
         expect(restrictedResponse.status()).toBe(403);
