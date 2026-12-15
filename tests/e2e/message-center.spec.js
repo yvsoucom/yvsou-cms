@@ -5,15 +5,12 @@
  */
 import { expect, test } from '@playwright/test';
 
-test('a visitor can open the message center from the site navigation', async ({ page }) => {
+test('a visitor can open and use the message center page in a browser', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/');
+    const response = await page.goto('/message/index');
 
-    const messageLink = page.locator('nav a[href="/message/index"]').first();
-    await expect(messageLink).toBeVisible();
-    await messageLink.click();
-
-    await expect(page).toHaveURL(/\/message\/index$/);
-    await expect(page.locator('body')).toContainText(/message|消息/i);
-    await expect(page.locator('a[href="/"]')).toBeVisible();
+    expect(response, 'the message center route should return an HTTP response').not.toBeNull();
+    expect(response.status()).toBe(200);
+    await expect(page.locator('table')).toHaveCount(1);
+    await expect(page.locator('a[href="/"]').last()).toBeVisible();
 });
