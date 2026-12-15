@@ -9,10 +9,66 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
-final class CacheClearServiceTest extends ServiceContractTestCase
+use App\Services\CacheClearService;
+use Illuminate\Support\Facades\File;
+use Tests\TestCase;
+
+final class CacheClearServiceTest extends TestCase
 {
-    protected function serviceClass(): string
+    public function test_it_removes_framework_cache_files_and_compiled_views(): void
     {
-        return \App\Services\CacheClearService::class;
+        $cacheFiles = [
+            base_path('bootstrap/cache/config.php'),
+            base_path('bootstrap/cache/routes.php'),
+            base_path('bootstrap/cache/services.php'),
+        ];
+        $viewsPath = storage_path('framework/views');
+        $viewFile = $viewsPath . '/cache-clear-service-test.php';
+        $unrelatedFile = storage_path('framework/cache-clear-service-test.txt');
+
+        File::ensureDirectoryExists(base_path('bootstrap/cache'));
+        File::ensureDirectoryExists($viewsPath);
+        File::put($viewFile, 'compiled view');
+        File::put($unrelatedFile, 'must remain untouched');
+
+        foreach ($cacheFiles as $file) {
+            File::put($file, '<?php // test cache');
+        }
+
+        try {
+            app(CacheClearService::class)->clearCache();
+
+            foreach ($cacheFiles as $file) {
+                self::assertFileDoesNotExist($file);
+            }
+            self::assertFileDoesNotExist($viewFile);
+            self::assertFileExists($unrelatedFile);
+        } finally {
+            foreach ($cacheFiles as $file) {
+                File::delete($file);
+            }
+            File::delete($viewFile);
+            File::delete($unrelatedFile);
+        }
+    }
+
+    public function test_it_is_safe_when_cache_files_and_view_directory_are_missing(): void
+    {
+        $viewsPath = storage_path('framework/views');
+        $wasDirectoryPresent = File::isDirectory($viewsPath);
+
+        if (!$wasDirectoryPresent) {
+            File::ensureDirectoryExists($viewsPath);
+        }
+
+        try {
+            app(CacheClearService::class)->clearCache();
+            self::assertDirectoryExists($viewsPath);
+            self::assertSame([], File::files($viewsPath));
+        } finally {
+            if (!$wasDirectoryPresent) {
+                File::deleteDirectory($viewsPath);
+            }
+        }
     }
 }
