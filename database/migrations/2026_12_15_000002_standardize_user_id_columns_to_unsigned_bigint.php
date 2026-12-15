@@ -62,6 +62,18 @@ return new class extends Migration
                 });
             }
         }
+
+        // PostgreSQL has no native unsigned integer types. Enforce the same
+        // non-negative invariant at the database level after converting types.
+        if (DB::getDriverName() === 'pgsql') {
+            foreach (self::USER_ID_COLUMNS as $table => $columns) {
+                foreach ($columns as $column => $definition) {
+                    if ($this->columnExists($table, $column)) {
+                        $this->addPostgresNonNegativeConstraint($table, $column);
+                    }
+                }
+            }
+        }
     }
 
     public function down(): void
@@ -71,6 +83,16 @@ return new class extends Migration
             foreach ($columns as $column => $definition) {
                 if ($this->columnExists($table, $column)) {
                     $this->assertFitsLegacyType($table, $column, $definition['legacy']);
+                }
+            }
+        }
+
+        if (DB::getDriverName() === 'pgsql') {
+            foreach (self::USER_ID_COLUMNS as $table => $columns) {
+                foreach ($columns as $column => $definition) {
+                    if ($this->columnExists($table, $column)) {
+                        $this->dropPostgresNonNegativeConstraint($table, $column);
+                    }
                 }
             }
         }
@@ -88,6 +110,48 @@ return new class extends Migration
                 });
             }
         }
+    }
+
+    private function addPostgresNonNegativeConstraint(string $table, string $column): void
+    {
+        $constraint = $this->postgresConstraintName($table, $column);
+
+        $exists = DB::selectOne(
+            'SELECT 1 FROM pg_constraint WHERE conname = ? AND conrelid = to_regclass(?)',
+            [$constraint, $table]
+        );
+
+        if ($exists !== null) {
+            return;
+        }
+
+        DB::statement(sprintf(
+            'ALTER TABLE %s ADD CONSTRAINT %s CHECK (%s >= 0)',
+            $this->quotePostgresIdentifier($table),
+            $this->quotePostgresIdentifier($constraint),
+            $this->quotePostgresIdentifier($column)
+        ));
+    }
+
+    private function dropPostgresNonNegativeConstraint(string $table, string $column): void
+    {
+        $constraint = $this->postgresConstraintName($table, $column);
+
+        DB::statement(sprintf(
+            'ALTER TABLE %s DROP CONSTRAINT IF EXISTS %s',
+            $this->quotePostgresIdentifier($table),
+            $this->quotePostgresIdentifier($constraint)
+        ));
+    }
+
+    private function postgresConstraintName(string $table, string $column): string
+    {
+        return $table . '_' . $column . '_nonnegative_check';
+    }
+
+    private function quotePostgresIdentifier(string $identifier): string
+    {
+        return '"' . str_replace('"', '""', $identifier) . '"';
     }
 
     private function columnExists(string $table, string $column): bool
