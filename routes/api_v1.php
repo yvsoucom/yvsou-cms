@@ -60,7 +60,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
     Route::get('/search', [SearchController::class, 'index'])->middleware('optional-api:search.read');
 
     // Public authentication endpoints.
-    Route::post('/auth/register', [UserController::class, 'register'])->middleware('api.file-uploads');
+    Route::post('/auth/register', [UserController::class, 'register'])->middleware('throttle:5,1');
     Route::post('/auth/login', [UserController::class, 'login'])->middleware('throttle:10,1');
 
     // All writes and private user endpoints require a bearer token.
@@ -110,7 +110,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
             Route::get('/files/{id}', [FileController::class, 'download'])->whereNumber('id');
         });
         Route::middleware(['scope:files.write'])->group(function (): void {
-            Route::post('/files', [FileController::class, 'store'])->middleware('throttle:5,1');
+            Route::post('/files', [FileController::class, 'store'])->middleware('api.file-uploads');
             Route::delete('/files/{id}', [FileController::class, 'destroy'])->whereNumber('id');
         });
         Route::middleware(['scope:messages.read'])->group(function (): void {
