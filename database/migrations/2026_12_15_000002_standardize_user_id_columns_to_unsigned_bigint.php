@@ -1,0 +1,97 @@
+<?php
+
+use Illuminate\\Database\\Migrations\\Migration;
+use Illuminate\\Database\\Schema\\Blueprint;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Columns that store users.id.
+     *
+     * The nullable flag preserves each legacy column's existing nullability.
+     * The legacy type is recorded so rollback can restore the original schema.
+     */
+    private const USER_ID_COLUMNS = [
+        'domain_names' => ['userid' => ['nullable' => false, 'legacy' => 'integer']],
+        'domain_managers' => ['userid' => ['nullable' => true, 'legacy' => 'integer']],
+        'domain_id_manages' => ['userid' => ['nullable' => false, 'legacy' => 'integer']],
+        'domain_grant_users' => ['userid' => ['nullable' => false, 'legacy' => 'integer']],
+        'logs' => ['userid' => ['nullable' => false, 'legacy' => 'integer']],
+        'user_logs' => ['userid' => ['nullable' => false, 'legacy' => 'integer']],
+        'invite_friends' => ['userid' => ['nullable' => false, 'legacy' => 'integer']],
+        'domain_unread_subs' => ['userid' => ['nullable' => false, 'legacy' => 'integer']],
+        'domain_user_search_keys' => ['userid' => ['nullable' => false, 'legacy' => 'integer']],
+        'domain_msg_reads' => ['userid' => ['nullable' => false, 'legacy' => 'unsignedInteger']],
+        'domain_upload_attachs' => ['userid' => ['nullable' => false, 'legacy' => 'bigInteger']],
+        'domain_msg_centers' => [
+            'from_userid' => ['nullable' => false, 'legacy' => 'integer'],
+            'to_userid' => ['nullable' => false, 'legacy' => 'integer'],
+        ],
+        'group_emails' => ['userid_send' => ['nullable' => true, 'legacy' => 'integer']],
+    ];
+
+    public function up(): void
+    {
+        foreach (self::USER_ID_COLUMNS as $table => $columns) {
+            foreach ($columns as $column => $definition) {
+                if (!Schema::hasTable($table) || !Schema::hasColumn($table, $column)) {
+                    continue;
+                }
+
+                $this->assertNoNegativeUserIds($table, $column);
+
+                Schema::table($table, function (Blueprint $blueprint) use ($column, $definition): void {
+                    $blueprint->unsignedBigInteger($column)
+                        ->nullable($definition['nullable'])
+                        ->change();
+                });
+            }
+        }
+    }
+
+    public function down(): void
+    {
+        foreach (self::USER_ID_COLUMNS as $table => $columns) {
+            foreach ($columns as $column => $definition) {
+                if (!Schema::hasTable($table) || !Schema::hasColumn($table, $column)) {
+                    continue;
+                }
+
+                $this->assertFitsLegacyType($table, $column, $definition['legacy']);
+
+                Schema::table($table, function (Blueprint $blueprint) use ($column, $definition): void {
+                    $blueprint->{$definition['legacy']}($column)
+                        ->nullable($definition['nullable'])
+                        ->change();
+                });
+            }
+        }
+    }
+
+    private function assertNoNegativeUserIds(string $table, string $column): void
+    {
+        if (DB::table($table)->where($column, '<', 0)->exists()) {
+            throw new RuntimeException(
+                "Cannot convert {$table}.{$column} to unsignedBigInteger: negative user IDs exist."
+            );
+        }
+    }
+
+    private function assertFitsLegacyType(string $table, string $column, string $legacyType): void
+    {
+        $maximum = match ($legacyType) {
+            'integer' => '2147483647',
+            'unsignedInteger' => '4294967295',
+            'bigInteger' => '9223372036854775807',
+            default => throw new RuntimeException("Unsupported legacy column type: {$legacyType}"),
+        };
+
+        if (DB::table($table)->where($column, '>', $maximum)->exists()) {
+            throw new RuntimeException(
+                "Cannot roll back {$table}.{$column}: values exceed the {$legacyType} range."
+            );
+        }
+    }
+};
