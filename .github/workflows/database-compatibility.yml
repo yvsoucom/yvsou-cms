@@ -1,6 +1,8 @@
 name: Database engine compatibility
 
 on:
+  push:
+    branches: [audit/fixes]
   pull_request:
     branches: [main, dev-4]
     paths:
