@@ -99,3 +99,21 @@ test('domain owner manages visibility and approves a private-group join request 
 
   await memberContext.close();
 });
+
+
+test('member with a restricted group membership sees status without join or leave controls', async ({ browser }) => {
+  const restrictedContext = await browser.newContext();
+  const restrictedPage = await restrictedContext.newPage();
+  await restrictedPage.goto('/login');
+  await restrictedPage.locator('#email').fill('e2e-blocked@example.test');
+  await restrictedPage.locator('#password').fill('SecureE2EBrowserPass!2026');
+  await restrictedPage.locator('form[method="POST"] button[type="submit"]').click();
+  await expect(restrictedPage).toHaveURL(/dashboard$/);
+
+  await restrictedPage.goto('/domainview/root.987654321');
+  await expect(restrictedPage.locator('body')).toContainText('Your membership is blocked.');
+  await expect(restrictedPage.locator('form[action$="/group/root.987654321/joingroup"]')).toHaveCount(0);
+  await expect(restrictedPage.locator('form[action$="/group/root.987654321/quitgroup"]')).toHaveCount(0);
+
+  await restrictedContext.close();
+});
