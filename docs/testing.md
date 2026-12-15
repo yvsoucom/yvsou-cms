@@ -176,7 +176,7 @@ Coverage:
 The direct-message controller was reviewed together with the notification controller and API scope routes. Its existing sender/recipient filters and scope separation are now covered by integration tests:
 - Message list and detail access is restricted to the sender or recipient.
 - Only the recipient can mark a direct message as read.
-- Only the sender can delete a direct message; recipient and unrelated-user attempts return not found.
+- Only the sender or an administrator can delete a direct message; recipient and unrelated non-admin attempts return not found.
 - Sender identity, handled state, message type, and destination-domain metadata are assigned server-side and cannot be forged through extra request fields.
 - Read and write routes continue to require their respective `messages.read` and `messages.write` scopes.
 
@@ -198,3 +198,65 @@ Workflow evidence:
 - [SPDX compliance run 49492060877](https://github.com/yvsoucom/yvsou-cms/actions/runs/49492060877)
 
 This pass improves validation and verifies API message ownership boundaries. It does not claim that every profile display surface, notification producer, or messaging policy (such as user blocking/preferences) has been exhaustively audited.
+
+
+## User privacy, notification ownership, and messaging abuse audit — 15 December 2026
+
+### API user-profile privacy
+
+The API user controller previously returned Eloquent user models directly. Although the current model hides the password and remember token, returning the whole model makes future user-table attributes visible by default unless each new field is remembered in the model's hidden list.
+
+Remediation on dev-4:
+- API user representations now use an explicit allowlist: id, name, alias_name, email, email_verified_at, role, created_at, and updated_at.
+- The allowlist is applied consistently to user listing, profile detail, current-user, registration, login, create, and update responses.
+- User listing and reading another user's profile remain administrator-only.
+- Non-administrators can read their own profile only; API profile updates cannot change their email or role.
+- The allowlist prevents future model attributes (including credentials or newly added private fields) from being serialized by default.
+
+Coverage:
+- `tests/Feature/Api/UserPrivacyIntegrationTest.php`: self-versus-other profile access, admin listing/detail access, secret-field omission, non-admin role/email update attempts, and current-user response serialization.
+
+### Notification ownership
+
+The API notification endpoints were checked separately from direct-message endpoints:
+- Unread notification lists and counts are filtered to the authenticated recipient.
+- Mark-as-read resolves a notification only when its `to_userid` matches the authenticated user.
+- An unrelated user receives not found and cannot change the notification's read state.
+- The API notification endpoints currently represent unread direct-user messages (`cast_type = 0)); domain broadcasts (`cast_type = 1)) are a separate group-message feed.
+
+Coverage:
+- `tests/Feature/Api/NotificationAuthorizationIntegrationTest.php`: recipient-scoped list/count and recipient-only mark-read behavior.
+
+### Group messaging abuse controls
+
+The group-manager middleware already protected group messaging routes, but the direct group-message handler did not verify that submitted recipient IDs belonged to the selected group. A manager could therefore target blocked, pending, or unrelated accounts by crafting the POST payload.
+
+Remediation on dev-4:
+- Group-originated direct messages now require a non-empty array of 1–100 distinct, existing user IDs.
+- Every recipient must have an active (`checked = 0`) membership in the same group. Blocked (`checked = 1`), pending (`checked = 2`), and non-member users are rejected before any message rows are created.
+- Group message content is validated as a string with a 60,000-character maximum.
+- Group broadcasts and selected-recipient message submissions are limited to **5 requests per authenticated manager per minute**.
+- The API's separate one-to-one message creation endpoint retains its existing **30 requests per minute** throttle and server-controlled sender/recipient metadata.
+
+Coverage:
+- `tests/Feature/Group/GroupMessageSecurityTest.php`: rejection of blocked/pending/non-member recipients, successful delivery to active members, duplicate recipient and oversized-content validation, and the group-broadcast rate limit.
+- Existing `tests/Feature/Api/MessageAuthorizationIntegrationTest.php`: sender/recipient visibility, recipient-only read, sender deletion (with administrator moderation override), and server-controlled message metadata.
+- Existing notification integration coverage verifies recipient-only notification access and state changes.
+
+### Remaining policy boundary
+
+The membership block is group-specific; the current data model does not provide a global user-to-user block or mute relationship. The API's one-to-one direct-message endpoint therefore remains available between registered users subject to its 30/minute per-user throttle. This audit does not invent a global blocking policy or migration. If global user blocking is required, it needs a product-level policy decision and persistent relationship model.
+
+### Verified CI
+
+Latest code/test commit: `29bb0543960dc793aa273c4614d26f0e0ad19beb`.
+
+- Application test suite: **450 PHPUnit tests passed, 1,384 assertions**; PHP syntax and generated-test quality guard passed.
+- Frontend unit tests and production build passed; **3 Playwright browser tests** passed.
+- Database installer compatibility passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49493616890](https://github.com/yvsoucom/yvsou-cms/actions/runs/49493616890)
+- [Database compatibility run 49493616773](https://github.com/yvsoucom/yvsou-cms/actions/runs/49493616773)
+- [SPDX compliance run 49493616957](https://github.com/yvsoucom/yvsou-cms/actions/runs/49493616957)
