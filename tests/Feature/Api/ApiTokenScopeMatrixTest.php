@@ -46,8 +46,9 @@ final class ApiTokenScopeMatrixTest extends TestCase
         ];
 
         foreach ($cases as [$method, $uri, $requiredScope]) {
-            $response = $this->withToken($token)->call($method, $uri, [], [], [], [
+            $response = $this->call($method, $uri, [], [], [], [
                 'HTTP_ACCEPT' => 'application/json',
+                'HTTP_AUTHORIZATION' => 'Bearer '.$token,
             ]);
 
             $response->assertForbidden();
