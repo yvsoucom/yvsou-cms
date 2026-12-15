@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Models;
+namespace Tests\Unit\Models;
 
-use App\\Models\\Cache;
-use Tests\\TestCase;
+use App\Models\Cache;
+use Tests\TestCase;
 
 final class CacheTest extends TestCase
 {
