@@ -17,6 +17,7 @@ use App\Models\PostReversion;
 use App\Models\User;
 use App\Services\LocaleService;
 use App\Services\ReversionService;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -314,6 +315,23 @@ final class PostWorkflowAuthorizationTest extends TestCase
             'pid' => $post->id,
             'desgroupid' => $targetGroup,
         ])->assertStatus(409);
+    }
+
+    public function test_database_rejects_duplicate_post_domain_associations(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+
+        $this->expectException(QueryException::class);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => $groupId,
+            'lang' => 30,
+            'guserid' => $owner->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
     }
 
     public function test_post_language_move_rejects_unconfigured_language_ids(): void
