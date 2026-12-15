@@ -109,3 +109,32 @@ Workflow evidence:
 - [Application test suite run 49503092040](https://github.com/yvsoucom/yvsou-cms/actions/runs/49503092040)
 
 The preceding branch head `23f661225030cd484403375d8afc4cdcad99818b` also passed the complete installer compatibility workflow on **MySQL 8.4** and **PostgreSQL 17** (run `49502532003`). This pass changed tests only; no installer or database implementation was modified.
+
+## API validation, privilege-boundary, and filename-safety audit — 15 December 2026
+
+### Findings and changes
+
+- API file upload stored the client filename after POSIX-only `basename()`. Windows-style backslash path components could therefore remain in persisted download metadata. Added a shared filename normalizer that treats both slash styles as path separators, strips control bytes, and uses a safe fallback for empty names. The same normalizer is applied when generating download response filenames, protecting older metadata too.
+- API registration and administrator user creation accept a `role` field in request validation, but the controller deliberately passes only name, alias, email and password to the user service. Added regression coverage proving a caller-supplied `admin` role is ignored and the server/database default remains unchanged.
+- Added API registration validation tests for malformed email and too-short passwords.
+- Expanded the OpenAPI 3.1 document with explicit request schemas for registration, comments, domain creation, administrator user creation and direct messages. Documented that role/ownership/moderation fields are server-controlled and corrected the file endpoint descriptions to reflect administrator access.
+- Replaced legacy `nullable: true` schema annotations with JSON Schema 3.1 union types in the updated contracts.
+- Added contract tests that ensure key OpenAPI request schemas and validation bounds remain present.
+
+### Verification
+
+The final tested commit `e736cc1432843c7f7d394d9aa9e24d49640bd9ff` passed:
+
+- **475 PHPUnit tests, 1,542 assertions**.
+- PHP syntax scan, generated-test guard, and route registration.
+- Frontend unit tests and production asset build.
+- Playwright browser tests: **3 passed**.
+- Complete web installation on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance.
+
+Workflow evidence:
+- [Application test suite run 49504708685](https://github.com/yvsoucom/yvsou-cms/actions/runs/49504708685)
+- [Database installer compatibility run 49504708664](https://github.com/yvsoucom/yvsou-cms/actions/runs/49504708664)
+- [SPDX compliance run 49504708609](https://github.com/yvsoucom/yvsou-cms/actions/runs/49504708609)
+
+No change was made to `main`.
