@@ -1,0 +1,174 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Post;
+
+use App\Models\DomainManager;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+final class PostAuthorizationIntegrationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createPost(User $author, string $groupId = 'group-a', bool $trashed = false): DomainPost
+    {
+        $post = DomainPost::query()->create([
+            'post_title' => 'Original title',
+            'post_author' => $author->id,
+            'post_content' => '<p>Original content</p>',
+            'post_date' => now(),
+            'ip' => '127.0.0.1',
+            'md5code' => md5('Original content'),
+            'post_status' => 0,
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => $groupId,
+            'lang' => 1,
+            'guserid' => $author->id,
+            'gDate' => now(),
+            'isTrash' => $trashed,
+        ]);
+
+        return $post;
+    }
+
+    public function test_unrelated_user_cannot_open_another_users_post_editor(): void
+    {
+        $author = User::factory()->create();
+        $outsider = User::factory()->create();
+        $post = $this->createPost($author);
+
+        $this->actingAs($outsider)
+            ->get(route('post.edit', ['groupid' => 'group-a', 'pid' => $post->id]))
+            ->assertForbidden();
+    }
+
+    public function test_unrelated_user_cannot_update_another_users_post(): void
+    {
+        $author = User::factory()->create();
+        $outsider = User::factory()->create();
+        $post = $this->createPost($author);
+
+        $this->actingAs($outsider)
+            ->post(route('post.update'), [
+                'postid' => $post->id,
+                'groupid' => 'group-a',
+                'title' => 'Tampered title',
+                'content' => '<p>Tampered content</p>',
+            ])
+            ->assertForbidden();
+
+        self::assertDatabaseHas('domain_posts', [
+            'id' => $post->id,
+            'post_title' => 'Original title',
+            'post_content' => '<p>Original content</p>',
+        ]);
+    }
+
+    public function test_unrelated_user_cannot_trash_another_users_post(): void
+    {
+        $author = User::factory()->create();
+        $outsider = User::factory()->create();
+        $post = $this->createPost($author);
+
+        $this->actingAs($outsider)
+            ->patch(route('post.trash', ['groupid' => 'group-a', 'pid' => $post->id]))
+            ->assertForbidden();
+
+        self::assertDatabaseHas('domain_post_ids', [
+            'postid' => $post->id,
+            'groupid' => 'group-a',
+            'isTrash' => 0,
+        ]);
+    }
+
+    public function test_post_creation_requires_directory_write_permission(): void
+    {
+        $user = User::factory()->create();
+        DomainManager::query()->create([
+            'userid' => User::factory()->create()->id,
+            'domainid' => 'restricted-domain',
+            'm_type' => 'c',
+            'any_user_rights' => 0,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('post.store'), [
+                'groupid' => 'restricted-domain',
+                'title' => 'Unauthorized post',
+                'content' => '<p>Must not persist</p>',
+            ])
+            ->assertForbidden();
+
+        self::assertDatabaseMissing('domain_posts', [
+            'post_title' => 'Unauthorized post',
+        ]);
+    }
+
+    public function test_user_with_directory_write_permission_can_create_a_post(): void
+    {
+        $user = User::factory()->create();
+        DomainManager::query()->create([
+            'userid' => User::factory()->create()->id,
+            'domainid' => 'writable-domain',
+            'm_type' => 'c',
+            'any_user_rights' => 8,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('post.store'), [
+                'groupid' => 'writable-domain',
+                'title' => 'Authorized post',
+                'content' => '<p>Allowed content</p>',
+            ])
+            ->assertRedirect();
+
+        $post = DomainPost::query()->where('post_title', 'Authorized post')->first();
+        self::assertNotNull($post);
+        self::assertDatabaseHas('domain_post_ids', [
+            'postid' => $post->id,
+            'groupid' => 'writable-domain',
+            'guserid' => $user->id,
+        ]);
+    }
+
+    public function test_permanent_delete_preserves_post_while_another_group_has_an_active_mapping(): void
+    {
+        $author = User::factory()->create();
+        $post = $this->createPost($author, 'archived-group', true);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => 'active-group',
+            'lang' => 1,
+            'guserid' => $author->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        $this->actingAs($author)
+            ->delete(route('post.destroy', ['groupid' => 'archived-group', 'pid' => $post->id]))
+            ->assertRedirect(route('home'));
+
+        self::assertDatabaseHas('domain_posts', ['id' => $post->id]);
+        self::assertDatabaseHas('domain_post_ids', [
+            'postid' => $post->id,
+            'groupid' => 'active-group',
+            'isTrash' => 0,
+        ]);
+    }
+}
