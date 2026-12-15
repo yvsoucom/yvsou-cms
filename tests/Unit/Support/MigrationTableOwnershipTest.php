@@ -12,6 +12,7 @@ namespace Tests\Unit\Support;
 use App\Support\MigrationTableOwnership;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
@@ -109,7 +110,7 @@ final class MigrationTableOwnershipTest extends TestCase
     {
         $migration = '2026_12_15_100005_create_pending_test_table.php';
         $table = 'ownership_pending_test';
-        $key = hash('sha256', $migration . "\\0" . $table);
+        $key = hash('sha256', $migration . "\0" . $table);
 
         Schema::create($table, function (Blueprint $blueprint): void {
             $blueprint->id();
