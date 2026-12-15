@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,14 +35,14 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('invite_friends')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'invite_friends', function (): void {
             Schema::create('invite_friends', function (Blueprint $table) {
                 $table->integer('userid');
                 $table->string('inviteEmail', 255)->primary(); // primary key
                 $table->string('domainID', 520)->default('  '); // default spaces
                 $table->dateTime('invitetime')->useCurrent(); // optional: current timestamp as default
             });
-        }
+        });
     }
 
     /**
@@ -49,6 +50,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('invite_friends');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'invite_friends');
     }
 };
