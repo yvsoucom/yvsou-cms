@@ -7,8 +7,8 @@
 
 declare(strict_types=1);
 
-use Illuminate\\Contracts\\Console\\Kernel;
-use Illuminate\\Support\\Facades\\DB;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -98,4 +98,4 @@ $lengths = DB::table('information_schema.columns')
 $assert((int) ($lengths['domain_managers'] ?? 0) === 600, 'domain_managers.domainid must remain VARCHAR(600).');
 $assert((int) ($lengths['domain_names'] ?? 0) === 600, 'domain_names.domainid must remain VARCHAR(600).');
 
-fwrite(STDOUT, strtoupper($driver) . " migration compatibility checks passed.\\n");
+fwrite(STDOUT, strtoupper($driver) . " migration compatibility checks passed.\n");
