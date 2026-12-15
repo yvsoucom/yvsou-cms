@@ -108,6 +108,14 @@ return new class extends Migration
             default => throw new RuntimeException("Unsupported legacy column type: {$legacyType}"),
         };
 
+        $query = DB::table($table);
+
+        if ($legacyType === 'unsignedInteger' && $query->where($column, '<', 0)->exists()) {
+            throw new RuntimeException(
+                "Cannot roll back {$table}.{$column}: negative values do not fit unsignedInteger."
+            );
+        }
+
         if (DB::table($table)->where($column, '>', $maximum)->exists()) {
             throw new RuntimeException(
                 "Cannot roll back {$table}.{$column}: values exceed the {$legacyType} range."
