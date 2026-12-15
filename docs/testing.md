@@ -18,4 +18,20 @@ Coverage:
 
 Code/test commit: `2e30ecad7237d737c73b30ab23ded6a78b49eb13` on `dev-4`.
 
-CI for this commit was started and is pending at the time of this documentation update. Do not treat this audit as CI-verified until the application, database compatibility, and SPDX workflows have completed successfully.
+### Verified CI
+
+The verified workflow head includes this code/test change and the following documentation update: `bc3de719e1aacdc56ce5113425b5a232fee5e573` on `dev-4`.
+
+- **464 PHPUnit tests passed, 1,459 assertions**, including both tests in `DomainTrashLifecycleApiSecurityTest`.
+- PHP syntax scan, generated-test quality guard, and Laravel route registration passed.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Playwright browser tests: **3 passed**.
+- Complete installer and schema compatibility passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49500253924](https://github.com/yvsoucom/yvsou-cms/actions/runs/49500253924)
+- [Database installer compatibility run 49500253802](https://github.com/yvsoucom/yvsou-cms/actions/runs/49500253802)
+- [SPDX compliance run 49500253797](https://github.com/yvsoucom/yvsou-cms/actions/runs/49500253797)
+
+The earlier workflow attempt on the isolated code/test commit was cancelled when the documentation commit superseded it; the successful runs above tested the final combined branch head.
