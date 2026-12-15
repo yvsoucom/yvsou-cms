@@ -18,20 +18,23 @@ jobs:
   database-concurrency:
     name: Parallel API contention on ${{ matrix.database }}
     runs-on: ubuntu-latest
+    container:
+      image: php:8.4-cli
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - database: mysql
             connection: mysql
-            host: 127.0.0.1
+            host: mysql
             port: 3306
             database_name: yvsou
             username: root
             password: root
           - database: postgres
             connection: pgsql
-            host: 127.0.0.1
+            host: postgres
             port: 5432
             database_name: yvsou
             username: postgres
@@ -42,8 +45,6 @@ jobs:
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: yvsou
-        ports:
-          - 3306:3306
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
           --health-interval=10s
@@ -54,8 +55,6 @@ jobs:
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: yvsou
-        ports:
-          - 5432:5432
         options: >-
           --health-cmd="pg_isready -U postgres -d yvsou"
           --health-interval=10s
@@ -77,6 +76,14 @@ jobs:
       MAIL_MAILER: array
     steps:
       - uses: actions/checkout@v5
+      - name: Install PHP extensions and Composer
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git unzip libcurl4-openssl-dev libpq-dev default-libmysqlclient-dev
+          docker-php-ext-install curl pdo_mysql pdo_pgsql
+          curl -fsSL https://getcomposer.org/installer -o /tmp/composer-setup.php
+          php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
+          rm /tmp/composer-setup.php
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare application environment
