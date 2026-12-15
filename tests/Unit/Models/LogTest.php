@@ -19,7 +19,7 @@ final class LogTest extends TestCase
     {
         $model = new Log();
         self::assertSame('logs', $model->getTable());
-        self::assertSame('logID', $model->getKeyName());
+        self::assertSame('logid', $model->getKeyName());
         self::assertFalse($model->usesTimestamps());
     }
 
@@ -37,5 +37,8 @@ final class LogTest extends TestCase
         self::assertSame('2026-02-03 04:05:06', $model->dtime->format('Y-m-d H:i:s'));
         self::assertSame(1760000000, $model->creattime);
         self::assertSame(17, $model->userid);
+        self::assertContains('fromUser', $model->getFillable());
+        self::assertContains('toUser', $model->getFillable());
+        self::assertNotContains('fromUserid', $model->getFillable());
     }
 }
