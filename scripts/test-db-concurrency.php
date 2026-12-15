@@ -21,6 +21,9 @@ use App\Models\ApiToken;
 use App\Models\DomainManager;
 use App\Models\DomainName;
 use App\Models\DomainGrantUser;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Services\PostDomainAssociationService;
 use App\Models\User;
 use App\Services\ApiTokenService;
 use Illuminate\Contracts\Console\Kernel;
@@ -343,7 +346,8 @@ try {
         associationCall('copy', $copyPost, $sourceGroup, $copyGroup, $owner->id),
     ];
     $copyRace = concurrentAssociationCalls($copyCalls);
-    sort($copyStatuses = array_column($copyRace, 'status'));
+    $copyStatuses = array_column($copyRace, 'status');
+    sort($copyStatuses);
     ensure($copyStatuses === [200, 409], 'Concurrent copies must produce one success and one HTTP 409; got '.json_encode($copyStatuses));
     ensure(
         DomainPostId::query()->where('postid', $copyPost->id)->where('groupid', $copyGroup)->count() === 1,
