@@ -40,3 +40,63 @@ test.describe('guest authentication page', () => {
         await expect(page.locator('#email')).toHaveValue('missing-user@example.test');
     });
 });
+
+test.describe('registered user browser journey', () => {
+    test('registers a user, opens the dashboard, and hides administrator-only navigation', async ({ page }) => {
+        const email = `browser-${Date.now()}-${Math.floor(Math.random() * 100000)}@example.test`;
+
+        await page.goto('/register');
+        await expect(page.locator('#name')).toBeVisible();
+        await page.locator('#name').fill('Browser Test User');
+        await page.locator('#email').fill(email);
+        await page.locator('#password').fill('SecureBrowserPass!2026');
+        await page.locator('#password_confirmation').fill('SecureBrowserPass!2026');
+        await page.locator('form[action="/register"] button[type="submit"]').click();
+
+        await expect(page).toHaveURL(/\\/dashboard$/);
+        await expect(page.getByRole('heading', { level: 2 })).toBeVisible();
+        await expect(page.locator('a[href="/admin/usercenter"]')).toHaveCount(0);
+        await expect(page.locator('a[href="/admin/plugins"]')).toHaveCount(0);
+
+        const restrictedResponse = await page.goto('/admin/usercenter');
+        expect(restrictedResponse.status()).toBe(403);
+    });
+
+    test('keeps the login form usable at a narrow mobile viewport', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/login');
+
+        const email = page.locator('#email');
+        const password = page.locator('#password');
+        await expect(email).toBeVisible();
+        await expect(password).toBeVisible();
+
+        const bounds = await email.boundingBox();
+        expect(bounds).not.toBeNull();
+        expect(bounds.x).toBeGreaterThanOrEqual(0);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+
+        const dimensions = await page.evaluate(() => ({
+            viewport: document.documentElement.clientWidth,
+            content: document.documentElement.scrollWidth,
+        }));
+        expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
+    });
+
+    test('supports keyboard navigation through the login controls', async ({ page }) => {
+        await page.goto('/login');
+        await expect(page.locator('#email')).toBeFocused();
+
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#password')).toBeFocused();
+
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#remember_me')).toBeFocused();
+
+        await page.keyboard.press('Tab');
+        await expect(page.locator('a[href*="forgot-password"]')).toBeFocused();
+
+        await page.keyboard.press('Tab');
+        await expect(page.locator('form[method="POST"] button[type="submit"]')).toBeFocused();
+    });
+});
