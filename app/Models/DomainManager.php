@@ -57,8 +57,7 @@ class DomainManager extends Model
 	protected $table = 'domain_managers';
 	protected $primaryKey = 'id';
 	protected $keyType = 'int';
-	protected $keyType = 'string'; // because it's not an integer
-	public $incrementing = false;
+	public $incrementing = true;
 	public $timestamps = false;
 
 	protected $casts = [
