@@ -18,4 +18,18 @@ final class AppLayoutTest extends TestCase
     {
         self::assertSame('layouts.app', (new AppLayout())->render()->getName());
     }
+
+    public function test_rendered_layout_contains_header_footer_and_csrf_metadata(): void
+    {
+        view()->share('getlangSet', ['en' => 'English']);
+        session()->put('human_verified', true);
+
+        $html = (new AppLayout())->render()->render();
+
+        self::assertStringContainsString('<!DOCTYPE html>', $html);
+        self::assertStringContainsString('<html lang="en">', $html);
+        self::assertStringContainsString('name="csrf-token"', $html);
+        self::assertStringContainsString('id="mobile-menu"', $html);
+        self::assertStringContainsString(route('privacy'), $html);
+    }
 }
