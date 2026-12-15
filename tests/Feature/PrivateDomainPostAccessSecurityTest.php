@@ -61,6 +61,16 @@ final class PrivateDomainPostAccessSecurityTest extends TestCase
         ));
     }
 
+    public function test_post_listing_is_not_available_for_a_trashed_domain(): void
+    {
+        [$owner] = $this->createPrivateDomainPost();
+        DomainManager::query()->where('domainid', 'private-posts.example')->update(['bTrash' => true]);
+
+        $this->actingAs($owner)
+            ->get(route('post.postview', ['groupid' => 'private-posts.example']))
+            ->assertNotFound();
+    }
+
     public function test_admin_cannot_bypass_a_trashed_domain(): void
     {
         [$owner, $post] = $this->createPrivateDomainPost();
