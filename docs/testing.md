@@ -286,6 +286,7 @@ Run locally only against a disposable MySQL or PostgreSQL database after setting
 
 ```bash
 php artisan migrate:fresh --force
+touch storage/installed.lock
 php scripts/test-db-concurrency.php
 ```
 
