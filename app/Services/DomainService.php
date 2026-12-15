@@ -34,14 +34,48 @@ use Illuminate\Support\Facades\DB;
 class DomainService
 {
 
+    /**
+     * A domain path is active only when every node in its dotted hierarchy exists
+     * as a primary domain and is not trashed.
+     */
+    public function isActiveDomainPath(string $groupId): bool
+    {
+        $groupId = trim($groupId);
+        if ($groupId === '') {
+            return false;
+        }
+
+        $path = '';
+        foreach (explode('.', $groupId) as $segment) {
+            $segment = trim($segment);
+            if ($segment === '') {
+                return false;
+            }
+
+            $path = $path === '' ? $segment : $path . '.' . $segment;
+            if (!DB::table('domain_managers')
+                ->whereRaw('TRIM(domainid) = ?', [$path])
+                ->where('m_type', 'c')
+                ->where('bTrash', false)
+                ->exists()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public function get_children_by_groupid(string $groupId): array
     {
-        // logger("get_children_by_groupid", [$groupId]);
         $groupId = trim($groupId);
+        if (!$this->isActiveDomainPath($groupId)) {
+            return [];
+        }
 
-        return array_map('trim', DomainTreeChildId::where('domainid', $groupId)
-            ->pluck('child_id')
-            ->toArray());
+        return array_values(array_filter(
+            array_map('trim', DomainTreeChildId::where('domainid', $groupId)->pluck('child_id')->toArray()),
+            fn (string $childId): bool => $this->isActiveDomainPath($groupId . '.' . $childId)
+        ));
     }
 
 
