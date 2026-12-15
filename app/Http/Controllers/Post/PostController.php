@@ -521,6 +521,7 @@ class PostController extends Controller
     {
 
         $post = DomainPost::findOrFail($postid);
+        $this->authorizePostManagement($post);
         $post_content = $this->convertToMigrateRelative($post->post_content);
         $post_content = $this->addProtectedUrls($post_content);
 
@@ -753,13 +754,12 @@ class PostController extends Controller
             ->where('groupid', $groupid)
             ->update(['isTrash' => 1]);
 
-        $exists = DB::table('domain_post_ids')
+        $hasActiveMapping = DB::table('domain_post_ids')
             ->where('postid', $pid)
-            ->where('groupid', $groupid)
             ->where('isTrash', 0)
             ->exists();
 
-        if (!$exists) {
+        if (!$hasActiveMapping) {
             DB::table('domain_posts')
                 ->where('id', $pid)
                 ->update(['post_status' => 2]);
@@ -779,15 +779,15 @@ class PostController extends Controller
             ->where('groupid', $groupid)
             ->update(['isTrash' => 0]);
 
-        $exists = DB::table('domain_posts')
-            ->where('id', $pid)
-            ->where('post_status', 2)
+        $hasActiveMapping = DB::table('domain_post_ids')
+            ->where('postid', $pid)
+            ->where('isTrash', 0)
             ->exists();
 
-        if ($exists) {
-
+        if ($hasActiveMapping) {
             DB::table('domain_posts')
                 ->where('id', $pid)
+                ->where('post_status', 2)
                 ->update(['post_status' => 0]);
         }
 
@@ -800,17 +800,16 @@ class PostController extends Controller
         $post = DomainPost::findOrFail($pid);
         $this->authorizePostManagement($post);
 
-        $exists = DB::table('domain_post_ids')
+        $hasActiveMapping = DB::table('domain_post_ids')
             ->where('postid', $pid)
-            ->where('groupid', $groupid)
             ->where('isTrash', 0)
             ->exists();
 
-        if (!$exists) {
-            // No active (non-trash) record exists
+        if (!$hasActiveMapping) {
+            // Delete the post only after every group association has been trashed.
             DB::transaction(function () use ($pid) {
                 DB::table('domain_posts')->where('id', $pid)->delete();
-                DB::table('domain_post_ids')->where('id', $pid)->delete();
+                DB::table('domain_post_ids')->where('postid', $pid)->delete();
                 DB::table('post_reversions')->where('postid', $pid)->delete();
             });
         }
@@ -895,9 +894,9 @@ class PostController extends Controller
         abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
 
         // Update the groupid
-        DomainPostId::where('id', $validated['pid'])
-            ->where('groupid', $validated['groupid'])
-            ->update(['groupid' => $validated['desgroupid']]);
+        DomainPostId::where('postid', $pid)
+            ->where('groupid', $groupid)
+            ->update(['groupid' => $desgroupid]);
         $groupid = $desgroupid;
         return redirect()->route('post.index', compact('groupid', 'pid'));
 
@@ -935,7 +934,7 @@ class PostController extends Controller
         $userid = Auth::user()->id;
         $lang = (new LocaleService())->getcurlang();
         DomainPostId::create([
-            'id' => $pid,
+            'postid' => $pid,
             'groupid' => $desgroupid,
             'guserid' => $userid,
             'lang' => $lang,
@@ -965,9 +964,9 @@ class PostController extends Controller
         logger("pid", [$pid]);
         logger("lang", [$lang]);
         // move  to target language in the groupid
-        DomainPostId::where('id', $validated['pid'])
-            ->where('groupid', $validated['groupid'])
-            ->update(['lang' => $validated['language']]);
+        DomainPostId::where('postid', $pid)
+            ->where('groupid', $groupid)
+            ->update(['lang' => $lang]);
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
 
