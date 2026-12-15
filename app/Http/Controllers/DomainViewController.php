@@ -298,23 +298,26 @@ class DomainViewController extends Controller
         if (!$user->canUpdateDomainRights($groupid)) {
             abort(403, 'Unauthorized');
         }
-        $roleField = $request->input('role_key'); // ownerrights, anyuserrights, owngrouprights, etc.
-        $endnum = 0;
+        $validated = $request->validate([
+            'role_key' => [
+                'required',
+                'string',
+                'in:owner_rights,any_user_rights,own_group_rights,grant_group_rights,grant_user_rights',
+            ],
+            'write' => 'required|in:0,1',
+            'read' => 'required|in:0,1',
+            'addchild' => 'required|in:0,1',
+            'showdir' => 'required|in:0,1',
+        ]);
 
-        if ($request->write ==1)
-            $endnum += 8;
-        if ($request->read == 1)
-            $endnum += 4;
-        if ($request->addchild == 1)
-            $endnum += 2;
-        if ($request->showdir == 1)
-            $endnum += 1;
-
-        $rights =  $endnum ;
+        $rights = ((int) $validated['write'] << 3)
+            | ((int) $validated['read'] << 2)
+            | ((int) $validated['addchild'] << 1)
+            | (int) $validated['showdir'];
 
         DomainManager::whereRaw('TRIM(domainid) = ?', [$groupid])
             ->where('m_type', 'c')
-            ->update([$roleField => $rights]);
+            ->update([$validated['role_key'] => $rights]);
 
         return redirect()->route('domainview.rights.show', ['groupid' => $groupid])
             ->with('success', 'Rights updated!');
