@@ -76,3 +76,36 @@ Workflow evidence:
 - [SPDX compliance run 49502182379](https://github.com/yvsoucom/yvsou-cms/actions/runs/49502182379)
 
 The earlier run `49501858170` exposed the legacy database default that marks comments approved; the API was changed to explicitly set pending moderation and the corrected run above passed. The earlier failure was fixed before the verified revision.
+
+## API file authorization and registration validation coverage — 15 December 2026
+
+### Coverage additions
+
+The next coverage-gap pass found that API file tests exercised owner and non-owner access but did not execute the explicit administrator override in the download/delete authorization checks. They also did not cover a metadata record whose stored file content is missing. Registration tests covered duplicate email and password confirmation but did not directly assert malformed email and minimum-password-length rejection.
+
+Added coverage on `dev-4`:
+
+- `FileApiSecurityIntegrationTest`: an administrator with the required token scopes can download and delete another user's file; deletion removes both metadata and private content.
+- `FileApiSecurityIntegrationTest`: downloading an attachment whose metadata exists but whose stored content is missing returns HTTP 404 and retains the metadata row.
+- `RegistrationTest`: malformed email addresses are rejected without creating an account.
+- `RegistrationTest`: passwords shorter than Laravel's configured default minimum are rejected without creating an account.
+
+No application behavior was changed in this pass; these are regression tests for existing authorization and validation contracts.
+
+Commits:
+- `034506c6ed5c4379d7be00d6307ca6170bcb8f5f` — API file administrator and missing-content coverage.
+- `f91119a96f5f5d92e2f30eda699c4a235bd26066` — registration validation coverage.
+
+### Verified CI
+
+The final test commit `f91119a96f5f5d92e2f30eda699c4a235bd26066` passed:
+
+- **471 PHPUnit tests, 1,494 assertions**.
+- PHP syntax scan, generated-test quality guard, and Laravel route registration.
+- Frontend unit tests and production asset build.
+- Playwright browser tests: **3 passed**.
+
+Workflow evidence:
+- [Application test suite run 49503092040](https://github.com/yvsoucom/yvsou-cms/actions/runs/49503092040)
+
+The preceding branch head `23f661225030cd484403375d8afc4cdcad99818b` also passed the complete installer compatibility workflow on **MySQL 8.4** and **PostgreSQL 17** (run `49502532003`). This pass changed tests only; no installer or database implementation was modified.
