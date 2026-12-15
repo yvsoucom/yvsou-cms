@@ -55,6 +55,9 @@ test('domain owner manages visibility and approves a private-group join request 
   await memberPage.goto('/domainview/' + groupId);
   await memberPage.locator('form[action$="/group/' + groupId + '/joingroup"] button[type="submit"]').click();
   await expect(memberPage.locator('body')).toContainText('Your request to join the group has been submitted.');
+  await memberPage.goto('/domainview/' + groupId);
+  await expect(memberPage.locator('body')).toContainText('Your join request is awaiting approval.');
+  await expect(memberPage.locator('form[action$="/group/' + groupId + '/quitgroup"] button')).toContainText('Cancel Join Request');
 
   // The owner opens the approval queue through the actual group-management menu.
   await page.locator('button').filter({ hasText: '👥' }).click();
