@@ -314,3 +314,55 @@ Workflow evidence:
 - [Application test suite run 49521583719](https://github.com/yvsoucom/yvsou-cms/actions/runs/49521583719)
 - [Database installer compatibility run 49521583511](https://github.com/yvsoucom/yvsou-cms/actions/runs/49521583511)
 - [SPDX compliance run 49521583501](https://github.com/yvsoucom/yvsou-cms/actions/runs/49521583501)
+
+
+## Application-wide web/controller and browser coverage pass — 15 December 2026
+
+### Booking workflow coverage
+
+Expanded `tests/Feature/BookingWorkflowTest.php` from four to fourteen behavior-focused tests. The initial test called its requester an authenticated reader but used an administrator and did not associate the post with an active domain. The revised happy path uses an ordinary reader and a real public domain/post read-permission association.
+
+Coverage now includes guest denial, private/unpublished post denial, requester and provider downloads, pending and missing file denial, booking-directory path enforcement, invalid and oversized upload validation, repeated fulfillment denial, requester/non-owner upload denial, and self-request denial. `BookingTest` continues to cover model relationships and mass-assignment fields.
+
+The booking feature is currently exposed as authenticated HTTP endpoints; no dedicated booking Blade page or booking UI route exists. This pass therefore verifies the backend workflow and does not claim a human click-through booking UI test.
+
+### Mail configuration and registration browser defect
+
+Playwright registration exposed an application defect: when the `mail_settings` table existed without a configured sender, `AppServiceProvider` replaced Laravel's environment mail defaults with null values. The `Registered` event then failed while sending the verification notification, returning HTTP 500 and leaving a partially created account.
+
+Fixed the provider to apply only non-empty database mail overrides, preserving the environment/config defaults for unset fields. Added regression coverage for empty database settings and partial database overrides in `MailSettingEncryptionTest`.
+
+### Domain metadata editor authorization
+
+The web `domainview.editdomain` route required authentication but did not enforce domain ownership/metadata-management rights before rendering the editor. It now rejects non-owners with HTTP 403. It also returns HTTP 404 when the requested localized domain entry does not exist, instead of allowing the Blade view to dereference a null result.
+
+Added tests for non-owner denial, owner access and missing localized entries in `DomainEditAuthorizationTest`.
+
+### Browser human-journey coverage
+
+Expanded `tests/e2e/authentication.spec.js` from three to six Playwright tests:
+- Registration through the browser form and arrival at the authenticated dashboard.
+- Regular-user dashboard navigation does not expose administrator-only links; direct access to the administrator user center returns HTTP 403.
+- Login form remains within a 390px mobile viewport without horizontal overflow.
+- Keyboard traversal reaches the login fields, remember checkbox, recovery link and submit button in order.
+
+The regular-user dashboard's administrator-only User Center link was hidden to align the UI with the existing route role restriction.
+
+### Verified CI
+
+At commit `c4ae479a208110a55f27d8a2e61b8d5e5a39c32c` on `dev-4`:
+
+- **500 PHPUnit tests passed, 1,656 assertions.**
+- Playwright browser tests: **6 passed**.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 installer compatibility passed.
+- MySQL 8.4 and PostgreSQL 17 independent-process concurrency integration passed.
+- SPDX header compliance passed.
+
+Evidence:
+- [Application test suite run 49527056246](https://github.com/yvsoucom/yvsou-cms/actions/runs/49527056246)
+- [Database installer compatibility run 49527056495](https://github.com/yvsoucom/yvsou-cms/actions/runs/49527056495)
+- [Database concurrency integration run 49527056297](https://github.com/yvsoucom/yvsou-cms/actions/runs/49527056297)
+- [SPDX compliance run 49527056252](https://github.com/yvsoucom/yvsou-cms/actions/runs/49527056252)
+
+The application-wide audit remains in progress. See `docs/test-coverage-audit.md` for the route/controller inventory and remaining priorities.
