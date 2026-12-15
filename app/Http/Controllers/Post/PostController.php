@@ -430,24 +430,20 @@ class PostController extends Controller
     }
 
 
-    public function create(Request $request)
+    public function create(Request $request, string $groupid)
     {
-        $validated = $request->validate([
-            'groupid' => 'required|string',
-        ]);
-        $groupid = $request->groupid;
+        abort_if(trim($groupid) === '', 404);
         $this->authorizeDomainWrite($groupid);
-        return view('post.create', compact('groupid')); // resources/views/domainview/index.blade.php
+
+        return view('post.create', compact('groupid'));
     }
 
-     public function localcreate(Request $request)
+    public function localcreate(Request $request, string $groupid)
     {
-        $validated = $request->validate([
-            'groupid' => 'required|string',
-        ]);
-        $groupid = $request->groupid;
+        abort_if(trim($groupid) === '', 404);
         $this->authorizeDomainWrite($groupid);
-        return view('post.create_local', compact('groupid')); // localcreate
+
+        return view('post.create_local', compact('groupid'));
     }
     public function store(Request $request)
     {
