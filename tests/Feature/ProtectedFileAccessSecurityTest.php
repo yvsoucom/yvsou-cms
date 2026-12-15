@@ -178,6 +178,15 @@ final class ProtectedFileAccessSecurityTest extends TestCase
             'post_status' => 0,
         ]);
 
+        DomainManager::query()->create([
+            'userid' => $postAuthor->id,
+            'domainid' => 'associated-domain',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+
         DomainPostId::query()->create([
             'postid' => $post->id,
             'groupid' => 'associated-domain',
