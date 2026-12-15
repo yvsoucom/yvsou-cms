@@ -33,7 +33,7 @@ final class EnsureGroupManager
         }
 
         $user = $request->user();
-        if ($user === null || (!$user->isAdmin() && (int) $domain->userid !== (int) $user->id)) {
+        if ($user === null || !$user->canUpdateDomainRights(trim($groupId))) {
             abort(403);
         }
 
