@@ -371,10 +371,25 @@ class PostController extends Controller
             'comment_parent' => 'nullable|integer|exists:domain_comments,id',
         ]);
 
-        $pid = $request->comment_postid;
+        $pid = (int) $request->comment_postid;
         $groupid = $request->groupid;
 
-        // dd($groupid);
+        // Bind the comment operation to a real post/domain association. Otherwise
+        // permissive rights in an unrelated domain could be used to comment on it.
+        abort_unless(
+            DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(),
+            404
+        );
+
+        if ($request->filled('comment_parent')) {
+            abort_unless(
+                DomainComment::query()
+                    ->where('id', (int) $request->comment_parent)
+                    ->where('postid', $pid)
+                    ->exists(),
+                404
+            );
+        }
 
         if ((new RightsService())->checkCommentRightPermission($pid, $groupid, 'WRITE')) {
 
