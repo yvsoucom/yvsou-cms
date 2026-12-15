@@ -79,6 +79,30 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
         ]);
     }
 
+    public function test_api_delete_moves_only_the_selected_domain_to_trash(): void
+    {
+        $owner = User::factory()->create();
+        $parent = $this->makeDomain($owner, 'api-parent-only');
+        $child = $this->makeDomain($owner, 'api-parent-only.child');
+        DB::table('domain_tree_child_ids')->insert([
+            'domainid' => $parent->domainid,
+            'child_id' => 'child',
+        ]);
+
+        $this->withToken($this->token($owner))
+            ->deleteJson('/api/v1/domains/'.$parent->domainid)
+            ->assertOk();
+
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $parent->domainid,
+            'bTrash' => true,
+        ]);
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $child->domainid,
+            'bTrash' => false,
+        ]);
+    }
+
     public function test_members_cannot_leave_a_trashed_domain_through_the_api(): void
     {
         $owner = User::factory()->create();
