@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,7 +35,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('domain_names')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'domain_names', function (): void {
             Schema::create('domain_names', function (Blueprint $table) {
                 $table->bigIncrements('id');               // Auto-increment primary key
                 $table->integer('userid');
@@ -46,7 +47,7 @@ return new class extends Migration {
                 // Ensure domainid + userid combination is unique
                 $table->unique(['domainid', 'userid']);
             });
-        }
+        });
     }
 
     /**
@@ -54,6 +55,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('domain_names');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'domain_names');
     }
 };
