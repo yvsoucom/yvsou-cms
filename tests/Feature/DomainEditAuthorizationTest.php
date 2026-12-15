@@ -12,6 +12,7 @@ namespace Tests\Feature;
 use App\Models\DomainManager;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -63,6 +64,43 @@ final class DomainEditAuthorizationTest extends TestCase
                 'description' => null,
             ])
             ->assertNotFound();
+    }
+
+    #[Test]
+    public function a_user_with_write_permission_can_update_the_authorized_localized_domain_entry(): void
+    {
+        $user = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => $user->id,
+            'domainid' => 'root.123',
+            'm_type' => 'c',
+            'any_user_rights' => 8,
+            'cDate' => now(),
+        ]);
+
+        DB::table('domain_trees')->insert([
+            'id' => 123,
+            'lang' => 1,
+            'domain_dict_name' => 'Original title',
+            'description' => 'Original description',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('domainview.updatedomain'), [
+                'groupid' => 'root.123',
+                'id' => 123,
+                'lang' => 1,
+                'title' => 'Updated title',
+                'description' => 'Updated description',
+            ])
+            ->assertRedirect(route('domainview.index', ['groupid' => 'root.123']));
+
+        $this->assertDatabaseHas('domain_trees', [
+            'id' => 123,
+            'lang' => 1,
+            'domain_dict_name' => 'Updated title',
+            'description' => 'Updated description',
+        ]);
     }
 
     #[Test]
