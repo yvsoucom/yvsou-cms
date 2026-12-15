@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,7 +35,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('process_invite_friends')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'process_invite_friends', function (): void {
             Schema::create('process_invite_friends', function (Blueprint $table) {
                 $table->string('user', 128);
                 $table->string('friend', 128);
@@ -46,7 +47,7 @@ return new class extends Migration {
                 // Index on friend for quick lookups
                 $table->index('friend');
             });
-        }
+        });
     }
 
     /**
@@ -54,6 +55,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('process_invite_friends');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'process_invite_friends');
     }
 };
