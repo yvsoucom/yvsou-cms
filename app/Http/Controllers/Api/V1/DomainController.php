@@ -7,21 +7,20 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\\Http\\Controllers\\Api\\V1;
 
-use App\Support\Api\ApiResponse;
-use App\Http\Requests\Api\V1\StoreDomainRequest;
-use App\Http\Requests\Api\V1\UpdateDomainRequest;
-use App\Http\Controllers\Controller;
-use App\Models\DomainManager;
-use App\Models\DomainName;
-use App\Models\DomainGrantUser;
-use Illuminate\Http\JsonResponse;
+use App\\Support\\Api\\ApiResponse;
+use App\\Http\\Requests\\Api\\V1\\StoreDomainRequest;
+use App\\Http\\Requests\\Api\\V1\\UpdateDomainRequest;
+use App\\Http\\Controllers\\Controller;
+use App\\Models\\DomainManager;
+use App\\Models\\DomainName;
+use App\\Models\\DomainGrantUser;
+use Illuminate\\Http\\JsonResponse;
 use Throwable;
 
 class DomainController extends Controller
 {
-    
     public function index(): JsonResponse
     {
         try {
@@ -46,8 +45,7 @@ class DomainController extends Controller
                 });
             }
 
-            $domains = $query->paginate(20);
-            return ApiResponse::success($domains, 'Domains fetched');
+            return ApiResponse::success($query->paginate(20), 'Domains fetched');
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to fetch domains', null, 500);
@@ -57,7 +55,11 @@ class DomainController extends Controller
     public function show(string $id): JsonResponse
     {
         try {
-            $domain = DomainManager::query()->select(['domainid', 'userid', 'm_type', 'cDate', 'sem', 'bHide', 'bTrash'])->find($id);
+            $domain = DomainManager::query()
+                ->select(['domainid', 'userid', 'm_type', 'cDate', 'sem', 'bHide', 'bTrash'])
+                ->where('domainid', $id)
+                ->first();
+
             if ($domain === null) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
@@ -73,6 +75,7 @@ class DomainController extends Controller
                 || $user->isGrantUser($id)
                 || $user->withingrantgroup($id)
             );
+
             if ((bool) $domain->bTrash || ((bool) $domain->bHide && !$mayViewPrivate)) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
@@ -92,8 +95,9 @@ class DomainController extends Controller
             $payload['userid'] = (int) auth()->id();
             $payload['IP'] = request()->ip() ?? '0.0.0.0';
             $payload['cDate'] = now();
-            // A newly created domain must have a primary owner record.
+            // Ownership and lifecycle state are server-controlled.
             $payload['m_type'] = 'c';
+            $payload['bTrash'] = false;
 
             $domain = DomainManager::query()->create($payload);
             return ApiResponse::success($domain, 'Domain created', 201);
@@ -106,7 +110,7 @@ class DomainController extends Controller
     public function update(UpdateDomainRequest $request, string $id): JsonResponse
     {
         try {
-            $domain = DomainManager::query()->find($id);
+            $domain = DomainManager::query()->where('domainid', $id)->first();
             if ($domain === null) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
@@ -128,7 +132,7 @@ class DomainController extends Controller
     public function destroy(string $id): JsonResponse
     {
         try {
-            $domain = DomainManager::query()->find($id);
+            $domain = DomainManager::query()->where('domainid', $id)->first();
             if ($domain === null) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
@@ -145,6 +149,7 @@ class DomainController extends Controller
             return ApiResponse::error('Failed to delete domain', null, 500);
         }
     }
+
     private function canManage(DomainManager $domain): bool
     {
         $user = auth()->user();
