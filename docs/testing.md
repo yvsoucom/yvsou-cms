@@ -24,11 +24,11 @@ Or run both frontend test layers with:
 npm test
 ~~~
 
-Use a disposable test environment. Never run `RefreshDatabase` tests against a production database. PHPUnit uses SQLite in-memory storage and array cache/session drivers. Browser tests need a session driver that persists between HTTP requests; the CI Playwright job therefore uses the file session driver so Laravel CSRF tokens survive the login form POST.
+Use a disposable test environment. Never run RefreshDatabase tests against a production database. PHPUnit uses SQLite in-memory storage and array cache/session drivers. Browser tests need a session driver that persists between HTTP requests; the CI Playwright job uses the file session driver so Laravel CSRF tokens survive the login form POST.
 
-## Existing behavior-focused coverage
+## Current inventory
 
-The suite includes database-backed and HTTP-level tests for:
+The dev-4 tree currently contains 159 files under tests/, including 155 PHP test files. The suite includes database-backed and HTTP-level tests for:
 
 - private/public post visibility, domain membership, grants, and authorization;
 - API token scopes, token revocation, request audit records, request IDs, and usage review;
@@ -38,39 +38,49 @@ The suite includes database-backed and HTTP-level tests for:
 - remote API endpoint authorization and HTTPS host allowlisting;
 - updater archive traversal, database backup, and preservation behavior.
 
-## Tests strengthened in this audit
+## Reflection-smoke-test migration
 
-The following weak smoke-test classes were replaced with behavior assertions:
+The previous test audit found generated tests that reflected over every public method, supplied synthetic dummy values, and treated any thrown exception as a successful assertion. Those tests did not verify useful application behavior.
 
-- `UserTest`: admin role, serialized secret-field hiding, and admin paper-management policy;
-- `UserServiceTest`: user creation/password hashing, email verification reset, lookup, and deletion;
-- `PostServiceTest`: persisted post metadata getters and missing-record behavior;
-- `DomainServiceTest`: localized title/description lookup and child-ID retrieval;
-- `SearchServiceTest`: title/content keyword matching and author-scoped search;
-- `RightsServiceTest`: individual domain permission-bit semantics and unknown permission denial;
-- `CommentServiceTest`: comment counts, author checks, reply counts, and child-comment selection;
-- `LocaleServiceTest`: supported language IDs, native names, and current locale mapping;
-- `CacheClearServiceTest`: framework cache and compiled-view removal without deleting unrelated files;
-- `WebSocketSupervisorTest`: disabled/invalid-driver rejection and Workerman/Swoole config generation;
-- `AutoUpdaterServiceTest`: successful/failed release lookup, outdated-version calculation, and malformed release handling.
+On dev-4, the identified generated reflection tests have now been replaced with behavior-oriented tests for:
 
-Frontend behavior tests now also cover jQuery global setup and application bootstrap. The Playwright authentication suite checks invalid credentials as well as login-page rendering and password-recovery navigation.
+- ErrorControllerTest, HelpControllerTest, DomainViewControllerTest, and SearchControllerTest;
+- PluginControllerTest, UpdaterControllerTest, UserCenterControllerTest, and PreventReinstallTest;
+- CacheLockTest, CacheTest, DomainAttachmentTest, DomainDictTest, DomainDownloadZipTest, DomainIdManageTest, DomainMsgReadTest, DomainMsgTemplateTest, DomainRightManagerTest, DomainSearchDirTest, DomainSearchKeyTest, DomainUserSearchKeyTest, DscloudMsgTypeTest, DscloudMsgModelTest, GroupEmailTest, InviteFriendTest, JobTest, JobBatchTest, LogTest, ProcessInviteFriendTest, and UserLogTest.
 
-## Known test-quality debt
+The empty MessageTest reflection placeholder was removed because its controller has no behavior to test. The obsolete root-level fill-tests-smart.php dummy-value generator is also absent from the current branch. The current branch has no ServiceContractTestCase.php; the service test classes were reviewed and use explicit behavior assertions rather than the former generic method-invocation contract.
 
-The initial repository-wide audit found a large legacy set of reflection-generated tests. The sampled tests instantiate classes, invoke public methods with synthetic arguments, and accept any thrown exception as a passing assertion. This is not behavioral coverage and can conceal defects or trigger unintended side effects. The code search returned 100 matching files (its result cap), so this category is at least that large across the searched repository snapshot; it has not yet been fully migrated.
+A CI guard, scripts/check-test-quality.php, now rejects reintroduction of the known generated-test markers, skipped generated placeholders, generic service contract tests, dummy-value placeholders, and exception-as-success assertions.
 
-The service suite originally had 21 concrete classes inheriting from `ServiceContractTestCase`. Ten have now been converted to behavior-focused tests; the remaining generic service tests still provide only shallow class/signature checks. They should be replaced incrementally with targeted unit and database-backed feature tests. Do not interpret the number of test files or passing smoke tests as proof of feature coverage.
+## Additional behavior coverage
 
-## CI verification
+- User model and service tests cover role checks, secret-field serialization, password hashing, email verification reset, lookup, and deletion.
+- Post, domain, and search service tests cover persisted metadata, localized values, child IDs, title/content matching, and author-scoped results.
+- Rights, comments, and locale tests cover permission-bit semantics, comment counts/ownership, reply counts, supported language IDs, and locale mapping.
+- Cache, WebSocket supervisor, and updater tests cover file removal boundaries, invalid/disabled drivers, supervisor configuration, release lookup, outdated-version decisions, and malformed release metadata.
+- Frontend tests cover jQuery global setup and application bootstrap. Playwright covers login-page rendering, password-recovery navigation, and invalid-credential handling.
+- View component tests now verify rendered footer/header navigation, application layout metadata, and installer input attributes and old-input precedence.
 
-The latest full application and database compatibility workflows passed at code commit `673e96286b1bd18dcabf024e1255f2892ad79ead`:
+## Schema mismatches found and corrected
 
-- **PHP:** syntax lint, route registration, installer wizard, and complete PHPUnit suite — 434 tests passed, 1,267 assertions;
-- **Frontend:** 3 Vitest tests passed, production build succeeded, and 3 Playwright browser tests passed;
-- **Database compatibility:** complete installer and schema verification passed on MySQL 8.4 and PostgreSQL 17;
-- **SPDX header compliance:** passed.
+Comparing model definitions with their migrations exposed defects that reflection smoke tests could not detect:
 
-The browser suite initially exposed HTTP 419 because the in-memory session driver does not persist CSRF session state across HTTP requests. The CI browser job now uses file-backed sessions; the login rejection test remains enabled and passes. Verified runs: [Application test suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/49455705938) · [Database compatibility](https://github.com/yvsoucom/yvsou-cms/actions/runs/49455705906).
+- DomainDownloadZip and DomainRightManager now use their auto-incrementing id primary keys as defined by their migrations.
+- Log now maps the lowercase logid primary key and the actual fromUser / toUser columns.
+- UserLog no longer references the nonexistent blog_id column; its language field maps to lang.
+- GroupEmail.sDate is cast as a date, matching the migration's date column.
+- ProcessInviteFriend maps the real user / friend composite identity and preserves both columns for updates and deletes.
+- DomainMsgRead maps its userid / lang / readtime composite identity and preserves all three columns for updates and deletes.
 
-The repository-wide reflection-smoke-test migration is not complete; the counts above describe the current verified suite, not complete behavioral coverage of every feature.
+Database-backed tests now exercise these persistence and key behaviors.
+
+## CI verification status
+
+The last fully verified baseline before this expanded audit was commit 673e96286b1bd18dcabf024e1255f2892ad79ead:
+
+- PHP syntax, route registration, installer wizard, and full PHPUnit suite — 434 tests passed, 1,267 assertions;
+- 3 frontend unit tests, production build, and 3 Playwright browser tests passed;
+- MySQL 8.4 and PostgreSQL 17 installer/schema compatibility passed;
+- SPDX header compliance passed.
+
+The expanded audit has changed PHP tests, model mappings, and the CI quality guard since that baseline. The new workflow run must complete before the latest changes can be reported as verified. The browser suite previously exposed an HTTP 419 caused by the in-memory session driver; the CI browser job now uses file-backed sessions and retains the invalid-login test.
