@@ -506,7 +506,6 @@ class InstallController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Database migration failed. Review the application log for details.',
-                    'output' => $output,
                 ], 500);
             }
 
@@ -522,7 +521,7 @@ class InstallController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Database migration failed. ' . $e->getMessage(),
+                'message' => 'Database migration failed. Review the application log for details.',
             ], 500);
         }
     }
