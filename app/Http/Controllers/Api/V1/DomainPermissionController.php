@@ -40,15 +40,6 @@ class DomainPermissionController extends Controller
 
     public function store(Request $request, string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)
-            ->where('m_type', 'c')->where('bTrash', false)->first();
-        if (!$domain) {
-            return ApiResponse::error('Domain not found', null, 404);
-        }
-        if (!$this->canManage($domain)) {
-            return ApiResponse::error('Forbidden', null, 403);
-        }
-
         $payload = $request->validate([
             'type' => ['required', 'in:user,group'],
             'user_id' => ['required_if:type,user', 'nullable', 'integer', 'exists:users,id'],
@@ -61,33 +52,40 @@ class DomainPermissionController extends Controller
             ],
         ]);
 
-        if ($payload['type'] === 'user') {
-            $exists = DomainGrantUser::query()->where('domainid', $domainId)
-                ->where('userid', $payload['user_id'])->exists();
-            if (!$exists) {
-                DB::table('domain_grant_users')->insert([
+        return DB::transaction(function () use ($request, $domainId, $payload): JsonResponse {
+            // A parent-row lock serializes grant creation for this domain,
+            // preventing concurrent check-then-insert requests from duplicating grants.
+            $domain = DomainManager::query()->where('domainid', $domainId)
+                ->where('m_type', 'c')->where('bTrash', false)
+                ->lockForUpdate()->first();
+
+            if (!$domain) {
+                return ApiResponse::error('Domain not found', null, 404);
+            }
+            if (!$this->canManage($domain)) {
+                return ApiResponse::error('Forbidden', null, 403);
+            }
+
+            if ($payload['type'] === 'user') {
+                DomainGrantUser::query()->firstOrCreate([
                     'domainid' => $domainId,
                     'userid' => (int) $payload['user_id'],
                 ]);
-            }
-        } else {
-            $exists = DomainGrantGroup::query()->where('domainid', $domainId)
-                ->where('grant_domain', $payload['group_id'])->exists();
-            if (!$exists) {
-                DB::table('domain_grant_groups')->insert([
+            } else {
+                DomainGrantGroup::query()->firstOrCreate([
                     'domainid' => $domainId,
                     'grant_domain' => $payload['group_id'],
                 ]);
             }
-        }
 
-        return ApiResponse::success([
-            'domain_id' => $domainId,
-            'type' => $payload['type'],
-            'grant' => $payload['type'] === 'user'
-                ? ['user_id' => (int) $payload['user_id']]
-                : ['group_id' => $payload['group_id']],
-        ], 'Domain grant saved', 201);
+            return ApiResponse::success([
+                'domain_id' => $domainId,
+                'type' => $payload['type'],
+                'grant' => $payload['type'] === 'user'
+                    ? ['user_id' => (int) $payload['user_id']]
+                    : ['group_id' => $payload['group_id']],
+            ], 'Domain grant saved', 201);
+        });
     }
 
     public function destroy(string $domainId, string $type, int $grantId): JsonResponse
