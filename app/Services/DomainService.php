@@ -65,9 +65,13 @@ class DomainService
         // $record = DomainTree::find($id);
         logger($id);
         $domaindict = DomainDict::find($id);
-        if (is_null($domaindict))
+        if ($domaindict === null) {
             return "";
-        $record = DomainDict::find($id)->DomainTree;
+        }
+
+        // Each dictionary can have one entry per language. Select a stable first
+        // entry through the relation rather than relying on an undefined property.
+        $record = $domaindict->entries()->orderBy('lang')->first();
 
         return $record ? $record->domain_dict_name : "";
     }
