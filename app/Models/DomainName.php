@@ -125,24 +125,27 @@ class DomainName extends Model
 
 	public static function joinGroup(string $groupid): bool
 	{
-		$userid = auth()->id();
-		if (!$userid) {
-			return false; // Not logged in
+		$user = auth()->user();
+		if (!$user) {
+			return false;
 		}
-		$bHide = DomainManager::where('domainid', $groupid)
-			->value('bHide');
-		if ($bHide == 1)
-			$check = 2;
-		else
-			$check = 0;
-		$membership = self::create([
-			'domainid' => $groupid,
-			'userid' => $userid,
-			'checked' => $check,
-			'name4group' => auth()->user()->alias_name,
-		]);
 
-		return true;
+		$bHide = DomainManager::query()
+			->where('domainid', $groupid)
+			->value('bHide');
+		if ($bHide === null) {
+			return false;
+		}
+
+		$membership = self::query()->firstOrCreate(
+			['domainid' => $groupid, 'userid' => $user->id],
+			[
+				'checked' => (int) $bHide === 1 ? 2 : 0,
+				'name4group' => $user->alias_name,
+			]
+		);
+
+		return $membership->wasRecentlyCreated;
 	}
 
 	public static function quitGroup(string $groupid): bool
