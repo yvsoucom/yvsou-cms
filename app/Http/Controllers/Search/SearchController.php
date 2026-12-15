@@ -41,41 +41,56 @@ class SearchController extends Controller
 
         switch ($action) {
             case 'keyword':
-                $likeitem = trim($request->input('keyword'));
+                $validated = $request->validate([
+                    'keyword' => ['required', 'string', 'max:200', 'regex:/\\S/'],
+                ]);
+                $likeitem = trim($validated['keyword']);
 
                 $postlines = (new SearchService())->getKeywordPosts($likeitem);
                 return view('search.searchkeyword', compact('postlines'));
 
             case 'mykeyword':
-                $term = $request->input('mykeyword');
+                if (!Auth::check()) {
+                    return Redirect::guest(route('login'));
+                }
+                $validated = $request->validate([
+                    'mykeyword' => ['required', 'string', 'max:200', 'regex:/\\S/'],
+                ]);
+                $term = trim($validated['mykeyword']);
 
                 $postlines = (new SearchService())->getMyKeywordPosts($term);
                 return view('search.searchmykeyword', compact('postlines'));
 
 
             case 'dir':
-                $dirkey = $request->input('dir');
+                $validated = $request->validate([
+                    'dir' => ['required', 'string', 'max:200', 'regex:/\\S/'],
+                ]);
+                $dirkey = trim($validated['dir']);
                 // Handle directory search
                 $dirlines = (new SearchService())->getKeywordDirs($dirkey);
                 return view('search.searchdir', compact('dirlines'));
 
 
             case 'mydir':
-                
+                if (!Auth::check()) {
+                    return Redirect::guest(route('login'));
+                }
+
                 $dirlines = (new SearchService())->getMyALLDirs();
                 return view('search.searchmydir', compact('dirlines'));
 
             case 'mygroup':
-                  $dirlines = (new SearchService())->getMyALLGroups();
+                if (!Auth::check()) {
+                    return Redirect::guest(route('login'));
+                }
+                $dirlines = (new SearchService())->getMyALLGroups();
                 return view('search.searchmygroup', compact('dirlines'));
 
                
 
             default:
-                // Invalid action
-                break;
+                abort(404, 'Unknown search action.');
         }
-
-        // return view(...) or redirect()->back()->with(...)
     }
 }
