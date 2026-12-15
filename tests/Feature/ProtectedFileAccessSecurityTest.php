@@ -9,6 +9,9 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\DomainUploadAttach;
+use App\Models\DomainManager;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -97,4 +100,158 @@ final class ProtectedFileAccessSecurityTest extends TestCase
     {
         $this->get('/protected/%2E%2E%2F.env')->assertNotFound();
     }
+    #[Test]
+    public function a_registered_attachment_cannot_borrow_access_from_an_unrelated_post_domain_pair(): void
+    {
+        $uploader = User::factory()->create();
+        $postAuthor = User::factory()->create();
+        $relativePath = 'uploads/security-test/unrelated-domain.txt';
+        $absolutePath = storage_path('app/private/' . $relativePath);
+        @mkdir(dirname($absolutePath), 0755, true);
+        file_put_contents($absolutePath, 'private attachment');
+
+        $post = DomainPost::query()->create([
+            'post_title' => 'Post in another domain',
+            'post_author' => $postAuthor->id,
+            'post_content' => '<p>Post content</p>',
+            'post_date' => now(),
+            'ip' => '127.0.0.1',
+            'md5code' => md5('Post content'),
+            'post_status' => 0,
+        ]);
+
+        DomainManager::query()->create([
+            'userid' => User::factory()->create()->id,
+            'domainid' => 'unrelated-domain',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'any_user_rights' => 255,
+            'cDate' => now(),
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => 'actual-domain',
+            'lang' => 1,
+            'guserid' => $postAuthor->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        DomainUploadAttach::query()->create([
+            'userid' => $uploader->id,
+            'md5filename' => 'unrelated-domain-file',
+            'filedownloadname' => 'private.txt',
+            'realfilename' => $relativePath,
+            'extention' => 'txt',
+        ]);
+
+        try {
+            $this->actingAs($postAuthor)
+                ->get('/protected/' . $relativePath . '?groupid=unrelated-domain&pid=' . $post->id)
+                ->assertNotFound();
+        } finally {
+            @unlink($absolutePath);
+            @rmdir(dirname($absolutePath));
+            @rmdir(dirname(dirname($absolutePath)));
+        }
+    }
+
+    #[Test]
+    public function an_attachment_can_be_shared_through_its_active_post_domain_association(): void
+    {
+        $uploader = User::factory()->create();
+        $postAuthor = User::factory()->create();
+        $relativePath = 'uploads/security-test/associated-domain.txt';
+        $absolutePath = storage_path('app/private/' . $relativePath);
+        @mkdir(dirname($absolutePath), 0755, true);
+        file_put_contents($absolutePath, 'shared attachment');
+
+        $post = DomainPost::query()->create([
+            'post_title' => 'Post in associated domain',
+            'post_author' => $postAuthor->id,
+            'post_content' => '<p>Post content</p>',
+            'post_date' => now(),
+            'ip' => '127.0.0.1',
+            'md5code' => md5('Post content'),
+            'post_status' => 0,
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => 'associated-domain',
+            'lang' => 1,
+            'guserid' => $postAuthor->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        DomainUploadAttach::query()->create([
+            'userid' => $uploader->id,
+            'md5filename' => 'associated-domain-file',
+            'filedownloadname' => 'shared.txt',
+            'realfilename' => $relativePath,
+            'extention' => 'txt',
+        ]);
+
+        try {
+            $this->actingAs($postAuthor)
+                ->get('/protected/' . $relativePath . '?groupid=associated-domain&pid=' . $post->id)
+                ->assertOk();
+        } finally {
+            @unlink($absolutePath);
+            @rmdir(dirname($absolutePath));
+            @rmdir(dirname(dirname($absolutePath)));
+        }
+    }
+
+    #[Test]
+    public function a_file_cannot_be_shared_through_a_trashed_post_domain_association(): void
+    {
+        $uploader = User::factory()->create();
+        $postAuthor = User::factory()->create();
+        $relativePath = 'uploads/security-test/trashed-domain.txt';
+        $absolutePath = storage_path('app/private/' . $relativePath);
+        @mkdir(dirname($absolutePath), 0755, true);
+        file_put_contents($absolutePath, 'trashed association');
+
+        $post = DomainPost::query()->create([
+            'post_title' => 'Post with trashed mapping',
+            'post_author' => $postAuthor->id,
+            'post_content' => '<p>Post content</p>',
+            'post_date' => now(),
+            'ip' => '127.0.0.1',
+            'md5code' => md5('Post content'),
+            'post_status' => 0,
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => 'trashed-domain',
+            'lang' => 1,
+            'guserid' => $postAuthor->id,
+            'gDate' => now(),
+            'isTrash' => true,
+        ]);
+
+        DomainUploadAttach::query()->create([
+            'userid' => $uploader->id,
+            'md5filename' => 'trashed-domain-file',
+            'filedownloadname' => 'trashed.txt',
+            'realfilename' => $relativePath,
+            'extention' => 'txt',
+        ]);
+
+        try {
+            $this->actingAs($postAuthor)
+                ->get('/protected/' . $relativePath . '?groupid=trashed-domain&pid=' . $post->id)
+                ->assertNotFound();
+        } finally {
+            @unlink($absolutePath);
+            @rmdir(dirname($absolutePath));
+            @rmdir(dirname(dirname($absolutePath)));
+        }
+    }
+
 }
