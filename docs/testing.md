@@ -81,39 +81,45 @@ Database-backed tests now exercise these persistence and key behaviors.
 
 ## CI verification status
 
-The expanded audit, registration improvements, API token and file-security coverage, and installer recovery tests are verified on dev-4 at commit `52b4c9484e0f7465ea23cb909af5bf32fd07016d` (15 December 2026):
+The broad test audit, API token/file security coverage, installer recovery, and authorization-boundary remediation are verified on dev-4 (15 December 2026). Latest application verification is at commit `5370b2c7e96c9904d0f46d5edbd603c49a2ebee5`:
 
-- Application test suite: passed. PHP syntax check, generated-test quality guard, route registration, and installation wizard checks all passed; PHPUnit completed with **405 tests passed and 1,219 assertions**.
+- Application test suite: passed. PHP syntax check, generated-test quality guard, route registration, and installer wizard checks passed; PHPUnit completed with **419 tests passed and 1,250 assertions**.
 - Frontend job: passed. Frontend unit tests, production asset build, and **3 Playwright browser tests** passed.
 - Database installer compatibility: passed on **MySQL 8.4** and **PostgreSQL 17**.
-- SPDX header compliance: passed.
+- SPDX header compliance: passed on the immediately preceding source-code commit; the final subsequent change only corrected a test fixture.
 
 Workflow evidence:
-- [Application test suite run 49485624626](https://github.com/yvsoucom/yvsou-cms/actions/runs/49485624626)
-- [Database compatibility run 49485624539](https://github.com/yvsoucom/yvsou-cms/actions/runs/49485624539)
-- [SPDX compliance run 49485624515](https://github.com/yvsoucom/yvsou-cms/actions/runs/49485624515)
+- [Application test suite run 49488333994](https://github.com/yvsoucom/yvsou-cms/actions/runs/49488333994)
+- [Database compatibility run 49488333960](https://github.com/yvsoucom/yvsou-cms/actions/runs/49488333960)
+- [SPDX compliance run 49488123141](https://github.com/yvsoucom/yvsou-cms/actions/runs/49488123141)
 
 This verification confirms the tests and compatibility checks executed by these workflows; it does not imply that every product feature has exhaustive coverage. The browser suite uses file-backed sessions in CI so Laravel CSRF tokens survive browser login-form requests.
 
-## Authorization boundary audit — group management (15 December 2026)
+## Authorization boundary audit — group and post management (15 December 2026)
 
-A focused authorization audit identified group-management routes that required authentication but did not verify ownership or management authority for the requested group. The following protections are now in place on dev-4:
+The audit found several authenticated web routes that did not consistently enforce the same authorization rules as the UI and API. The following remediations are now on dev-4.
 
-- A dedicated group-manager middleware protects group visibility changes, membership approval screens/actions, group broadcasts and direct group messaging, and the related invite/audit actions.
-- Authorization follows the existing `canUpdateDomainRights()` policy, preserving the configured `adminHasAllRights` behavior and the domain-owner check.
-- Membership approval updates only pending (`checked = 2`) records; a crafted approval request cannot clear a blocked (`checked = 1`) membership.
-- The web leave-group path now preserves blocked membership records instead of allowing a blocked user to delete the restriction and rejoin.
+### Group management
 
-`tests/Feature/Group/GroupAuthorizationTest.php` covers outsider denial, owner access, administrator access under the enabled admin-rights configuration, pending-only approval, and blocked-member leave denial.
+- Added a dedicated group-manager middleware to protect visibility changes, membership approval screens/actions, group broadcasts and direct group messaging, and related invite/audit actions.
+- Authorization uses the existing `canUpdateDomainRights()` policy, preserving the configured `adminHasAllRights` behavior and domain-owner check.
+- Membership approval now updates only pending (`checked = 2`) records; a crafted request cannot clear an owner-imposed block (`checked = 1`).
+- The web leave-group path no longer lets a blocked member delete their own blocked membership and rejoin.
 
-Verification for commit `b804004425711e7cc09506b978e193a3a304b059`:
+### Post management and domain isolation
 
-- Application test suite: passed, **410 tests and 1,231 assertions**. PHP syntax, generated-test quality guard, route registration, and installer wizard checks passed.
-- Frontend unit tests and production build: passed; **3 Playwright browser tests** passed.
-- SPDX header compliance: passed.
-- Database installer compatibility (MySQL 8.4 / PostgreSQL 17): workflow run was still pending at the time this section was written; no compatibility result is claimed here.
+- Post editing, update, revision listing/restoration, revision-diff viewing, trash/untrash, permanent deletion, audit-state changes, and move/copy/language actions now enforce the existing `canManagePaper()` owner/administrator policy.
+- Creating a post and moving/copying a post into another domain require `WRITEDIR` permission for that domain.
+- Move/copy/language updates now address `domain_post_ids` through the actual `postid` key rather than confusing it with the association row's `id`.
+- Permanent deletion now removes a post only after all of its domain associations are trashed; an active association in another domain preserves the post and its history.
+- Web comment submission now verifies that the post is actually associated with the supplied domain and that a reply's parent comment belongs to the same post.
+- The Livewire revision-diff component independently checks post-management authorization, rather than relying only on the authenticated route.
 
-Workflow evidence:
-- [Application test suite run 49487027125](https://github.com/yvsoucom/yvsou-cms/actions/runs/49487027125)
-- [Database compatibility run 49487027061](https://github.com/yvsoucom/yvsou-cms/actions/runs/49487027061)
-- [SPDX compliance run 49487027092](https://github.com/yvsoucom/yvsou-cms/actions/runs/49487027092)
+Behavior-driven coverage:
+- `tests/Feature/Group/GroupAuthorizationTest.php`: outsider denial, owner access, administrator access with the configured admin-rights flag enabled, pending-only approval, and blocked-member leave denial.
+- `tests/Feature/Post/PostAuthorizationIntegrationTest.php`: post editor/update/trash owner boundaries, domain write permission for creation, preservation of posts with active associations, revision-diff privacy, cross-domain comment rejection, and same-post reply-parent validation.
+- `tests/Unit/Http/Controllers/Post/PostControllerTest.php` fixtures now create the corresponding post/domain association, matching the real schema relationship.
+
+The application suite completed with **419 passing tests and 1,250 assertions**. MySQL 8.4, PostgreSQL 17, frontend tests/build, 3 Playwright tests, and SPDX compliance all passed as recorded above.
+
+This is a focused authorization-boundary remediation, not a claim that every controller or every authorization path in the application has been exhaustively verified. The next audit pass should continue through remaining domain, file-library, and API edge cases.
