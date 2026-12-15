@@ -1,4 +1,8 @@
-/* SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd. */
+/*
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
 import { expect, test } from '@playwright/test';
 
 test('authenticated owner uploads a file and inserts it from the file library', async ({ page }) => {
