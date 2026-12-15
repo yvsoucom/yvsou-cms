@@ -54,7 +54,11 @@ class GroupController extends Controller
 
     public function quitgroup($groupid)
     {
-        DomainName::quitGroup($groupid);
+        if (!DomainName::quitGroup($groupid)) {
+            return back()->withErrors([
+                'group' => 'You cannot leave a group while your membership is blocked or does not exist.',
+            ]);
+        }
 
         return back()->with('message', 'You have left the group.');
     }
