@@ -154,7 +154,7 @@ class DomainController extends Controller
         try {
             $domain = DomainManager::query()->where('domainid', $id)
                 ->where('bTrash', false)->first();
-            if ($domain === null) {
+            if ($domain === null || !(new DomainService())->isActiveDomainPath($id)) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
 
