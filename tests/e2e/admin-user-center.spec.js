@@ -12,7 +12,7 @@ test('administrator opens the user center while a regular user is denied', async
     await page.locator('form[method="POST"] button[type="submit"]').click();
     await expect(page).toHaveURL(/dashboard$/);
 
-    const userCenterLink = page.locator('a[href="/admin/usercenter"]');
+    const userCenterLink = page.locator('a[href$="/admin/usercenter"]');
     await expect(userCenterLink).toBeVisible();
     await userCenterLink.click();
     await expect(page).toHaveURL(/\/admin\/usercenter$/);
@@ -26,7 +26,7 @@ test('administrator opens the user center while a regular user is denied', async
         await memberPage.locator('#password').fill('SecureE2EBrowserPass!2026');
         await memberPage.locator('form[method="POST"] button[type="submit"]').click();
         await expect(memberPage).toHaveURL(/dashboard$/);
-        await expect(memberPage.locator('a[href="/admin/usercenter"]')).toHaveCount(0);
+        await expect(memberPage.locator('a[href$="/admin/usercenter"]')).toHaveCount(0);
 
         const denied = await memberPage.goto('/admin/usercenter');
         expect(denied.status()).toBe(403);
