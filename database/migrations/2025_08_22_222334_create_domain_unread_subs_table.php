@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,14 +35,14 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('domain_unread_subs')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'domain_unread_subs', function (): void {
             Schema::create('domain_unread_subs', function (Blueprint $table) {
                 $table->bigIncrements('id');          // Auto-increment primary key
                 $table->string('domainid', 600)->unique(); // domainid must be unique
                 $table->integer('bUnread')->default(0);
                 $table->integer('userid');
             });
-        }
+        });
     }
 
     /**
@@ -49,6 +50,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('domain_unread_subs');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'domain_unread_subs');
     }
 };
