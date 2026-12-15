@@ -341,6 +341,95 @@ final class DomainEditAuthorizationTest extends TestCase
     }
 
     #[Test]
+    public function trash_and_restore_change_only_the_selected_domain(): void
+    {
+        config(['app.pro' => true]);
+        $owner = User::factory()->create(['role' => 'user']);
+        $parent = DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'independent-parent',
+            'm_type' => 'c',
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+        $child = DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'independent-parent.77',
+            'm_type' => 'c',
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+        DB::table('domain_tree_child_ids')->insert([
+            'domainid' => 'independent-parent',
+            'child_id' => 77,
+        ]);
+
+        $this->actingAs($owner)
+            ->patch(route('domainview.trash', ['groupid' => $parent->domainid]))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $parent->domainid,
+            'bTrash' => true,
+        ]);
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $child->domainid,
+            'bTrash' => false,
+        ]);
+
+        $this->actingAs($owner)
+            ->patch(route('domainview.untrash', ['groupid' => $parent->domainid]))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $parent->domainid,
+            'bTrash' => false,
+        ]);
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $child->domainid,
+            'bTrash' => false,
+        ]);
+    }
+
+    #[Test]
+    public function permanent_delete_requires_every_descendant_to_be_trashed(): void
+    {
+        config(['app.pro' => true]);
+        $owner = User::factory()->create(['role' => 'user']);
+        $parent = DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'delete-parent',
+            'm_type' => 'c',
+            'bTrash' => true,
+            'cDate' => now(),
+        ]);
+        $child = DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'delete-parent.88',
+            'm_type' => 'c',
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+        DB::table('domain_tree_child_ids')->insert([
+            'domainid' => 'delete-parent',
+            'child_id' => 88,
+        ]);
+
+        $this->actingAs($owner)
+            ->delete(route('domainview.destroy', ['groupid' => $parent->domainid]))
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $parent->domainid,
+            'bTrash' => true,
+        ]);
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $child->domainid,
+            'bTrash' => false,
+        ]);
+    }
+
+    #[Test]
     public function directory_write_bit_grants_writedir_but_not_domain_metadata_write(): void
     {
         $user = User::factory()->create(['role' => 'user']);
