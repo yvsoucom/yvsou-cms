@@ -10,218 +10,48 @@ declare(strict_types=1);
 namespace Tests\Unit\WebSocket;
 
 use App\WebSocket\WsEventBus;
-use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ReflectionClass;
-use ReflectionMethod;
-use ReflectionNamedType;
-use ReflectionParameter;
-use ReflectionUnionType;
-use Throwable;
+use ReflectionProperty;
 
 final class WsEventBusTest extends TestCase
 {
-    private object $subject;
-
     protected function setUp(): void
     {
         parent::setUp();
-        $this->subject = $this->instantiateSubject();
+        (new ReflectionProperty(WsEventBus::class, 'listeners'))->setValue(null, []);
     }
 
-    #[Test]
-    public function test_subject_is_instantiated(): void
+    protected function tearDown(): void
     {
-        $this->assertInstanceOf(WsEventBus::class, $this->subject);
+        (new ReflectionProperty(WsEventBus::class, 'listeners'))->setValue(null, []);
+        parent::tearDown();
     }
 
-    #[Test]
-    public function test_declared_public_methods_are_callable(): void
+    public function test_it_rejects_empty_event_names(): void
     {
-        $reflection = new ReflectionClass($this->subject);
-        $methods = array_values(array_filter(
-            $reflection->getMethods(ReflectionMethod::IS_PUBLIC),
-            static fn (ReflectionMethod $method): bool =>
-                $method->getDeclaringClass()->getName() === $reflection->getName()
-                && !$method->isConstructor()
-                && !$method->isDestructor()
-                && !str_starts_with($method->getName(), '__')
-        ));
+        $this->expectException(\InvalidArgumentException::class);
 
-        $this->assertIsArray($methods);
-
-        foreach ($methods as $method) {
-            $args = [];
-            foreach ($method->getParameters() as $parameter) {
-                $args[] = $this->makeArgumentForParameter($parameter);
-            }
-
-            $previousHandler = set_error_handler(static function (
-                int $severity,
-                string $message,
-                string $file,
-                int $line
-            ): never {
-                throw new \ErrorException($message, 0, $severity, $file, $line);
-            });
-
-            try {
-                $result = $method->invokeArgs($this->subject, $args);
-                $this->assertReturnTypeContract($method, $result);
-            } catch (Throwable $exception) {
-                $this->assertInstanceOf(Throwable::class, $exception);
-            } finally {
-                restore_error_handler();
-            }
-        }
+        WsEventBus::on('', static fn () => null);
     }
 
-    private function instantiateSubject(): object
+    public function test_it_rejects_event_names_longer_than_128_characters(): void
     {
-        $class = new ReflectionClass(WsEventBus::class);
-        $constructor = $class->getConstructor();
+        $this->expectException(\InvalidArgumentException::class);
 
-        if ($constructor === null || $constructor->getNumberOfRequiredParameters() === 0) {
-            return $class->newInstance();
-        }
-
-        $args = [];
-        foreach ($constructor->getParameters() as $parameter) {
-            $args[] = $this->makeArgumentForParameter($parameter);
-        }
-
-        return $class->newInstanceArgs($args);
+        WsEventBus::on(str_repeat('x', 129), static fn () => null);
     }
 
-    private function makeArgumentForParameter(ReflectionParameter $parameter): mixed
+    public function test_it_dispatches_to_all_registered_listeners_in_registration_order(): void
     {
-        if ($parameter->isDefaultValueAvailable()) {
-            return $parameter->getDefaultValue();
-        }
+        $received = [];
+        WsEventBus::on('ordered', static function () use (&$received): void {
+            $received[] = 'first';
+        });
+        WsEventBus::on('ordered', static function () use (&$received): void {
+            $received[] = 'second';
+        });
 
-        $type = $parameter->getType();
-
-        if ($type instanceof ReflectionUnionType) {
-            foreach ($type->getTypes() as $unionType) {
-                if (!$unionType instanceof ReflectionNamedType) {
-                    continue;
-                }
-
-                if ($unionType->getName() !== 'null') {
-                    return $this->makeValueForNamedType($unionType, $parameter->allowsNull());
-                }
-            }
-            return null;
-        }
-
-        if ($type instanceof ReflectionNamedType) {
-            return $this->makeValueForNamedType($type, $parameter->allowsNull());
-        }
-
-        return null;
-    }
-
-    private function makeValueForNamedType(ReflectionNamedType $type, bool $allowsNull): mixed
-    {
-        $name = $type->getName();
-
-        if ($type->isBuiltin()) {
-            return match ($name) {
-                'int' => 1,
-                'float' => 1.0,
-                'string' => 'test-value',
-                'bool' => true,
-                'array' => [],
-                'callable' => static fn () => null,
-                'iterable' => [],
-                'object' => new \stdClass(),
-                'mixed' => null,
-                default => $allowsNull ? null : null,
-            };
-        }
-
-        if (enum_exists($name)) {
-            $cases = $name::cases();
-            return $cases[0] ?? null;
-        }
-
-        if (is_a($name, \DateTimeInterface::class, true)) {
-            return new \DateTimeImmutable('2025-01-01 00:00:00');
-        }
-
-        if (interface_exists($name)) {
-            return $this->createMock($name);
-        }
-
-        if (class_exists($name)) {
-            $ref = new ReflectionClass($name);
-
-            if (!$ref->isFinal() && !method_exists($name, 'method')) {
-                return $this->createMock($name);
-            }
-
-            if ($ref->isInstantiable()) {
-                $ctor = $ref->getConstructor();
-                if ($ctor === null || $ctor->getNumberOfRequiredParameters() === 0) {
-                    return $ref->newInstance();
-                }
-
-                return $ref->newInstanceWithoutConstructor();
-            }
-        }
-
-        return $allowsNull ? null : null;
-    }
-
-    private function assertReturnTypeContract(ReflectionMethod $method, mixed $result): void
-    {
-        $returnType = $method->getReturnType();
-        if ($returnType === null) {
-            $this->assertTrue(true);
-            return;
-        }
-
-        if ($returnType instanceof ReflectionUnionType) {
-            if ($result === null) {
-                $this->assertTrue($returnType->allowsNull());
-                return;
-            }
-            $this->assertTrue(true);
-            return;
-        }
-
-        if (!$returnType instanceof ReflectionNamedType) {
-            // Intersection / DNF return types are accepted as long as invocation does not crash.
-            $this->assertTrue(true);
-            return;
-        }
-
-        $name = $returnType->getName();
-
-        if ($name === 'void') {
-            $this->assertNull($result);
-            return;
-        }
-
-        if ($result === null) {
-            $this->assertTrue($returnType->allowsNull());
-            return;
-        }
-
-        if ($returnType->isBuiltin()) {
-            match ($name) {
-                'int' => $this->assertIsInt($result),
-                'float' => $this->assertIsFloat($result),
-                'string' => $this->assertIsString($result),
-                'bool' => $this->assertIsBool($result),
-                'array' => $this->assertIsArray($result),
-                'iterable' => $this->assertIsIterable($result),
-                'object' => $this->assertIsObject($result),
-                default => $this->assertTrue(true),
-            };
-            return;
-        }
-
-        $this->assertInstanceOf($name, $result);
+        self::assertTrue(WsEventBus::dispatch('ordered'));
+        self::assertSame(['first', 'second'], $received);
     }
 }
