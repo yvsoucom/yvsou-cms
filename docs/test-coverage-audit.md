@@ -641,4 +641,17 @@ Added a consolidated feature test that verifies a non-manager receives HTTP 403 
 
 ### Browser-test feedback and correction
 
-The first browser run caught a Blade compilation error in the new membership-state view. The nested-call inline `@php(...)` expression did not compile correctly in this template and caused the domain page to return HTTP 500, which in turn made both browser assertions fail. Replaced it with Laravel's explicit `@php ... @endphp` block. The PHP syntax/PHPUnit suite had passed because Blade templates are compiled at request time; the browser test correctly exposed this missing view-rendering check. The corrected template is committed as `06bb354bf5c76d658a57326b741536bb107661ff`; rerun browser CI is required to confirm the fix.
+The first browser run caught a Blade compilation error in the new membership-state view. The nested-call inline `@php(...)` expression did not compile correctly in this template and caused the domain page to return HTTP 500, which in turn made both browser assertions fail. Replaced it with Laravel's explicit `@php ... @endphp` block. The PHP syntax/PHPUnit suite had passed because Blade templates are compiled at request time; the browser test correctly exposed this missing view-rendering check. The corrected template is committed as `06bb354bf5c76d658a57326b741536bb107661ff`. The subsequent full CI run passed at code commit `9d8024bbe6ed08c9d48634e964b1c9af4fa1ae23`:
+
+- PHPUnit: **552 passed, 1,914 assertions**.
+- Playwright: **15 passed**, including private join approval, pending and blocked state presentation, group broadcast composition, and direct group-message composition.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Database concurrency integration passed on MySQL and PostgreSQL.
+- SPDX header compliance passed.
+
+CI evidence:
+- [Application test suite run 49658560657](https://github.com/yvsoucom/yvsou-cms/actions/runs/49658560657)
+- [Database installer compatibility run 49658560647](https://github.com/yvsoucom/yvsou-cms/actions/runs/49658560647)
+- [Database concurrency integration run 49658560674](https://github.com/yvsoucom/yvsou-cms/actions/runs/49658560674)
+- [SPDX header compliance run 49658560719](https://github.com/yvsoucom/yvsou-cms/actions/runs/49658560719)
