@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Http\Requests\Auth;
 
 use App\Http\Requests\Auth\LoginRequest;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -17,6 +18,8 @@ use Tests\TestCase;
 
 final class LoginRequestTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_it_requires_a_valid_email_and_password(): void
     {
         $request = $this->makeRequest([
