@@ -15,7 +15,9 @@ use App\Http\Requests\Api\V1\StorePostRequest;
 use App\Http\Requests\Api\V1\UpdatePostRequest;
 use App\Http\Controllers\Controller;
 use App\Models\DomainPost;
+use App\Models\DomainPostId;
 use App\Services\ApiPostAccessService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Throwable;
 
@@ -62,14 +64,49 @@ class PostController extends Controller
     {
         try {
             $payload = $request->validated();
-            $payload['post_author'] = (int) auth()->id();
-            $payload['revised_author'] = (int) auth()->id();
-            $payload['post_date'] = now();
-            $payload['ip'] = (string) (request()->ip() ?? '0.0.0.0');
-            $payload['md5code'] = md5($payload['post_content']);
-            $payload['updated_at'] = now();
+            $groupId = $payload['groupid'];
+            unset($payload['groupid']);
 
-            $post = DomainPost::query()->create($payload);
+            $access = app(ApiPostAccessService::class);
+            if (!$access->canWriteToDomain($groupId)) {
+                return ApiResponse::error('You do not have permission to create posts in this domain', null, 403);
+            }
+
+            $purifier = new \\HTMLPurifier(\\HTMLPurifier_Config::createDefault());
+            $title = $purifier->purify($payload['post_title']);
+            $content = $purifier->purify($payload['post_content']);
+            $now = now();
+            $userId = (int) auth()->id();
+
+            $post = DB::transaction(function () use ($payload, $groupId, $title, $content, $now, $userId, $request): DomainPost {
+                $post = DomainPost::query()->create([
+                    'post_title' => $title,
+                    'post_content' => $content,
+                    'post_author' => $userId,
+                    'revised_author' => $userId,
+                    'post_date' => $now,
+                    'updated_at' => $now,
+                    'post_status' => 0,
+                    'ip' => (string) ($request->ip() ?? '0.0.0.0'),
+                    'md5code' => md5($content),
+                    'rights' => $payload['rights'] ?? '44444',
+                    'comment_rights' => $payload['comment_rights'] ?? '66666',
+                    'canzip' => $payload['canzip'] ?? false,
+                ]);
+
+                DomainPostId::query()->create([
+                    'postid' => $post->id,
+                    'groupid' => $groupId,
+                    'lang' => (int) app(\\App\\Services\\LocaleService::class)->getcurlang(),
+                    'guserid' => $userId,
+                    'gDate' => $now,
+                    'isTrash' => false,
+                ]);
+
+                return $post;
+            });
+
+            $post->setAttribute('domain_id', $groupId);
             $post->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
 
             return ApiResponse::success($post, 'Post created', 201);
@@ -92,7 +129,16 @@ class PostController extends Controller
             }
 
             $payload = $request->validated();
-            unset($payload['post_author'], $payload['revised_author']);
+            if ($payload === []) {
+                return ApiResponse::error('At least one field must be provided', null, 422);
+            }
+
+            if (array_key_exists('post_content', $payload)) {
+                $purifier = new \\HTMLPurifier(\\HTMLPurifier_Config::createDefault());
+                $payload['post_content'] = $purifier->purify($payload['post_content']);
+                $payload['md5code'] = md5($payload['post_content']);
+            }
+
             $payload['revised_author'] = (int) auth()->id();
             $payload['updated_at'] = now();
             $post->fill($payload);
