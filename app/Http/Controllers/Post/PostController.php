@@ -563,20 +563,18 @@ class PostController extends Controller
 
         $curtime = now();
 
-        // Save version 0 as base content
+        $oldContent = $post->post_content;
+        $oldTitle = $post->post_title;
 
+        if ($oldContent === $content && $oldTitle === $title) {
+            return back()->with('info', 'No changes detected.');
+        }
 
-        // Save current version to reversions
+        // Save version 0 as the immutable base snapshot, then record either a
+        // content diff or a content snapshot for title-only revisions.
         DB::beginTransaction();
         try {
-
-            $oldContent = $post->post_content;
-
-            $oldTitle = $post->post_title;
             $diff = null;
-            if ($oldContent === $content && $oldTitle === $title) {
-                return back()->with('info', 'No changes detected.');
-            }
             $lastVersion = PostReversion::where('postid', $post->id)->max('version') ?? 0;
             if ($lastVersion === 0) {
                 PostReversion::create([
@@ -616,26 +614,19 @@ class PostController extends Controller
 
             $lastVersion = PostReversion::where('postid', $post->id)->max('version') ?? 0;
 
-            if (!$diff) {
-                DB::rollBack();
-                $errorno = '3';
-                Log::error('Post create error: no diff ');
-                return redirect()->route('error.attachedfile', compact(['errorno']));
-
-            } else {
-                //           logger("herein sidefirst", [json_encode($diff)]);
-                PostReversion::create([
-                    'postid' => $post->id,
-                    'userid' => auth()->id(),
-                    'post_title' => $title,
-                    'version' => $lastVersion + 1,
-                    'base_content' => null,
-                    'diff' => $diff,
-                    'ip' => $ip,
-                    'updated_at' => $curtime,
-                    'md5code' => $md5code,
-                ]);
-            }
+            PostReversion::create([
+                'postid' => $post->id,
+                'userid' => auth()->id(),
+                'post_title' => $title,
+                'version' => $lastVersion + 1,
+                // A title-only revision stores a full content snapshot because
+                // there is no content diff to apply during reconstruction.
+                'base_content' => $diff === null ? $oldContent : null,
+                'diff' => $diff,
+                'ip' => $ip,
+                'updated_at' => $curtime,
+                'md5code' => $md5code,
+            ]);
             //    logger("here", [$diff]);
 
             $post->update([
@@ -700,25 +691,20 @@ class PostController extends Controller
             $oldContent = $post->post_content;
             $oldTitle = $post->post_title;
 
-            $lastVersion = $reversion->version;
-
             $content = (new ReversionService())->reconstructHtmlPostVersion($reversion->postid, $reversion->version);
+            $lastVersion = PostReversion::where('postid', $post->id)->max('version') ?? 0;
 
-            // $tiff = DiffHelper::calculate($oldContent, $content, 'SideBySide', ['context' => 0]);
+            $restoreDiff = $oldContent === $content
+                ? null
+                : (new ReversionService())->generateCompareJson($oldContent, $content);
 
-            // $tiff = DiffHelper::calculate($oldContent, $content, 'SideBySide', ['context' => 0]);
-
-            $tiff = (new ReversionService())->generateCompareJson(
-                $oldContent,
-                $content,
-            );
             PostReversion::create([
                 'postid' => $post->id,
                 'userid' => auth()->id(),
                 'post_title' => $post->post_title,
                 'version' => $lastVersion + 1,
-                'base_content' => null,
-                'diff' => $tiff,
+                'base_content' => $restoreDiff === null ? $oldContent : null,
+                'diff' => $restoreDiff,
                 'ip' => $post->ip,
                 'updated_at' => $curtime,
                 'md5code' => $post->md5code,
@@ -754,7 +740,11 @@ class PostController extends Controller
         $post = DomainPost::findOrFail($reversion->postid);
         $this->authorizePostManagement($post);
 
-        $this->restoreUpdate($post, $reversion);
+        $result = $this->restoreUpdate($post, $reversion);
+        if ($result !== true) {
+            return $result;
+        }
+
         return response()->json(['success' => true]);
     }
 
