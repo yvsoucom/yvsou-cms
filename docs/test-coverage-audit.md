@@ -404,3 +404,33 @@ CI evidence:
 The unique-index migration intentionally does not auto-repair pre-existing duplicate associations. If a live installation contains duplicates, the migration will stop and report one conflicting `postid/groupid` pair for explicit review. This avoids silently choosing which historical association metadata to retain.
 
 Next gaps remain: moderator-facing comment approval/rejection capability, broader browser/controller audits, and booking coverage only if a user-facing booking interface is introduced.
+
+## Comment moderation workflow — 15 December 2026
+
+Implemented the previously identified moderator-facing comment approval/rejection capability:
+
+- Added explicit comment states: `0 = pending`, `1 = approved`, and `2 = rejected`. Existing rows retain their migration default/current approved state; no historical comment data is rewritten.
+- New comments submitted through both the web form and API are pending by default.
+- Public post rendering filters both top-level comments and nested replies to approved comments only. Public comment API index/show already applied the approved-only rule; a feature test now guards it.
+- Added an authenticated moderation queue for the post owner or an administrator who has the existing `canManagePaper` permission. It is scoped to the exact post/domain association.
+- Moderators can approve or reject pending comments. The transition locks the comment row, verifies it is still pending, and rejects stale moderation attempts rather than overwriting a later decision.
+- Added the moderation link and pending count to the post Actions menu for authorized post managers.
+- Added feature tests for approval, rejection, public visibility, exact domain association, and non-owner denial; expanded the browser journey to approve one comment and reject another.
+- Fixed comment notification delivery to use actual User recipients rather than anonymous on-demand mail recipients. The commenter receives a pending-submission notice, the post owner receives a moderation notice, and the original commenter receives reply notifications where appropriate.
+
+### Verified CI at commit `e19c6cbe8cfb9f081ada1e3d478f0d64f3166444`
+
+- PHPUnit: **542 passed, 1,865 assertions**.
+- Playwright: **11 passed**, including real browser approval and rejection of comments.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 complete installer/migration checks passed.
+- MySQL and PostgreSQL independent-process concurrency suites passed.
+- SPDX header compliance passed.
+
+CI evidence:
+- [Application test suite run 49557295490](https://github.com/yvsoucom/yvsou-cms/actions/runs/49557295490)
+- [Database installer compatibility run 49557295396](https://github.com/yvsoucom/yvsou-cms/actions/runs/49557295396)
+- [Database concurrency integration run 49557295449](https://github.com/yvsoucom/yvsou-cms/actions/runs/49557295449)
+- [SPDX header compliance run 49557295341](https://github.com/yvsoucom/yvsou-cms/actions/runs/49557295341)
+
+The queue currently treats the post owner (plus administrators where the existing `canManagePaper` policy grants access) as the moderator. It does not introduce a separate site-wide moderator role or new permission bit.
