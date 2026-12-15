@@ -37,8 +37,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $type
  * @property string $contents
  * @property string $where
- * @property int $fromUser
- * @property int $toUser
+ * @property string $fromUser
+ * @property string $toUser
  * @property string $msgtype
  * @property int $creattime
  *
