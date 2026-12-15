@@ -98,7 +98,7 @@ class DomainPermissionController extends Controller
     {
         $domain = DomainManager::query()->where('domainid', $domainId)
             ->where('m_type', 'c')->where('bTrash', false)->first();
-        if (!$domain) {
+        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
             return ApiResponse::error('Domain not found', null, 404);
         }
         if (!$this->canManage($domain)) {
