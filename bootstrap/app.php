@@ -13,6 +13,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\PreventReinstall;
+use App\Http\Middleware\EnsureGroupManager;
 
 
 
@@ -39,6 +40,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'prevent.reinstall' => PreventReinstall::class,
             'scope' => \App\Http\Middleware\CheckScope::class,
             'optional-api' => \App\Http\Middleware\OptionalApiTokenMiddleware::class,
+            'group.manager' => EnsureGroupManager::class,
         ]);
 
     })
