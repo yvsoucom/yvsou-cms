@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Models;
+namespace Tests\Unit\Models;
 
-use App\\Models\\InviteFriend;
-use Carbon\\Carbon;
-use Tests\\TestCase;
+use App\Models\InviteFriend;
+use Carbon\Carbon;
+use Tests\TestCase;
 
 final class InviteFriendTest extends TestCase
 {
