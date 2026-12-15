@@ -35,10 +35,10 @@ class UserController extends Controller
 
         $perPage = min(100, max(1, $request->integer('per_page', 20)));
 
-        return ApiResponse::success(
-            User::query()->orderBy('id')->paginate($perPage),
-            'Users fetched'
-        );
+        $users = User::query()->orderBy('id')->paginate($perPage)
+            ->through(fn (User $user): array => $this->userPayload($user));
+
+        return ApiResponse::success($users, 'Users fetched');
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -52,7 +52,7 @@ class UserController extends Controller
             return ApiResponse::error('Forbidden', null, 403);
         }
 
-        return ApiResponse::success($user, 'User fetched');
+        return ApiResponse::success($this->userPayload($user), 'User fetched');
     }
 
     public function register(StoreUserRequest $request): JsonResponse
@@ -61,7 +61,7 @@ class UserController extends Controller
             'name', 'alias_name', 'email', 'password',
         ]));
 
-        return ApiResponse::success($user, 'User registered', 201);
+        return ApiResponse::success($this->userPayload($user), 'User registered', 201);
     }
 
     public function login(LoginUserRequest $request): JsonResponse
@@ -78,13 +78,13 @@ class UserController extends Controller
         return ApiResponse::success([
             'token_type' => 'Bearer',
             'access_token' => $token,
-            'user' => $user,
+            'user' => $this->userPayload($user),
         ], 'Login successful');
     }
 
     public function me(Request $request): JsonResponse
     {
-        return ApiResponse::success($request->user(), 'Current user fetched');
+        return ApiResponse::success($this->userPayload($request->user()), 'Current user fetched');
     }
 
     public function logout(Request $request): JsonResponse
@@ -103,7 +103,7 @@ class UserController extends Controller
             'name', 'alias_name', 'email', 'password',
         ]));
 
-        return ApiResponse::success($user, 'User created', 201);
+        return ApiResponse::success($this->userPayload($user), 'User created', 201);
     }
 
     public function update(UpdateUserRequest $request, int $id): JsonResponse
@@ -126,7 +126,7 @@ class UserController extends Controller
         }
 
         return ApiResponse::success(
-            $this->userService->update($user, $payload),
+            $this->userPayload($this->userService->update($user, $payload)),
             'User updated'
         );
     }
@@ -148,6 +148,26 @@ class UserController extends Controller
 
         $this->userService->delete($user);
         return ApiResponse::success(['id' => $id], 'User deleted');
+    }
+
+    /**
+     * Keep API user representations allowlisted so newly added model attributes
+     * cannot become externally visible by default.
+     *
+     * @return array<string, mixed>
+     */
+    private function userPayload(User $user): array
+    {
+        return $user->only([
+            'id',
+            'name',
+            'alias_name',
+            'email',
+            'email_verified_at',
+            'role',
+            'created_at',
+            'updated_at',
+        ]);
     }
 
     private function isAdministrator(Request $request): bool
