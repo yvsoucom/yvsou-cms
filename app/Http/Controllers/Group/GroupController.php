@@ -119,12 +119,25 @@ class GroupController extends Controller
     public function editmessage(Request $request)
     {
         $validated = $request->validate([
-            'groupid' => 'required',
-            'selected_users' => 'required',
+            'groupid' => ['required', 'string', 'max:255'],
+            'selected_users' => ['required', 'array', 'min:1', 'max:100'],
+            'selected_users.*' => ['required', 'integer', 'distinct', 'exists:users,id'],
         ]);
 
-        $groupid = $request->groupid;
-        $userids = $request->selected_users;
+        $groupid = $validated['groupid'];
+        $userids = array_map('intval', $validated['selected_users']);
+        $activeMemberCount = DomainName::query()
+            ->where('domainid', $groupid)
+            ->where('checked', 0)
+            ->whereIn('userid', $userids)
+            ->count();
+
+        if ($activeMemberCount !== count($userids)) {
+            return back()->withErrors([
+                'selected_users' => 'Every recipient must be an active member of this group.',
+            ]);
+        }
+
         return view('group.editmessage', compact('groupid', 'userids'));
 
     }
@@ -169,34 +182,44 @@ class GroupController extends Controller
         $groupid = $validated['groupid'];
         $userids = array_map('intval', $validated['userids']);
 
-        // Group-originated direct messages may only target active members of
-        // the same group. Pending, blocked, and unrelated users are excluded.
-        $activeMemberIds = DomainName::query()
-            ->where('domainid', $groupid)
-            ->where('checked', 0)
-            ->whereIn('userid', $userids)
-            ->pluck('userid')
-            ->map(static fn ($id): int => (int) $id)
-            ->all();
-
-        if (count($activeMemberIds) !== count($userids)) {
-            return back()->withErrors([
-                'userids' => 'Every recipient must be an active member of this group.',
-            ]);
-        }
-
+        // Recheck and lock active membership rows in the same transaction as
+        // message creation. This prevents a membership change or insert failure
+        // from leaving a partially delivered recipient batch.
         $msg = $validated['message'];
         $lang = (new LocaleService())->getcurlang();
 
-        foreach ($userids as $userid) {
-            DomainMsgCenter::create([
-                'to_domainid' => $groupid,
-                'msg_content' => $msg,
-                'from_userid' => auth()->id(),
-                'to_userid' => $userid,
-                'cast_type' => 0,
-                'lang' => $lang,
-                'dtime' => now(),
+        $allRecipientsAreActive = \\Illuminate\\Support\\Facades\\DB::transaction(function () use ($groupid, $userids, $msg, $lang): bool {
+            $activeMemberIds = DomainName::query()
+                ->where('domainid', $groupid)
+                ->where('checked', 0)
+                ->whereIn('userid', $userids)
+                ->lockForUpdate()
+                ->pluck('userid')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+
+            if (count($activeMemberIds) !== count($userids)) {
+                return false;
+            }
+
+            foreach ($userids as $userid) {
+                DomainMsgCenter::create([
+                    'to_domainid' => $groupid,
+                    'msg_content' => $msg,
+                    'from_userid' => auth()->id(),
+                    'to_userid' => $userid,
+                    'cast_type' => 0,
+                    'lang' => $lang,
+                    'dtime' => now(),
+                ]);
+            }
+
+            return true;
+        });
+
+        if (!$allRecipientsAreActive) {
+            return back()->withErrors([
+                'userids' => 'Every recipient must be an active member of this group.',
             ]);
         }
 
