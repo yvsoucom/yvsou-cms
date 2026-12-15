@@ -44,7 +44,7 @@ use App\Models\PostReversion;
 use Illuminate\Support\Facades\Notification;
 use App\Notifications\CommentPublished;
 use App\Notifications\CommentReplied;
-use App\Notifications\postCommented;
+use App\Notifications\PostCommented;
 
 use Illuminate\Support\Facades\Cookie;
 use App\Services\ConstantService;
