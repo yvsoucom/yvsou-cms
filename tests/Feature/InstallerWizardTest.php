@@ -21,7 +21,7 @@ class InstallerWizardTest extends TestCase
         preg_match('/^APP_KEY=(.*)$/m', $this->originalEnv, $keyMatch);
         $bootstrapKey = trim($keyMatch[1] ?? '');
         if ($bootstrapKey === '') {
-            throw new \\RuntimeException('A bootstrap APP_KEY is required for the installer session.');
+            throw new \RuntimeException('A bootstrap APP_KEY is required for the installer session.');
         }
 
         $installerEnvironment = File::get(base_path('env.example'));
