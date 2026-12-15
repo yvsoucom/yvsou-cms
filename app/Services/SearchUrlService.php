@@ -28,6 +28,7 @@ namespace App\Services;
 use App\Models\DomainUserSearchKey;
 use App\Models\DomainSearchKey;
 use App\Models\DomainSearchDir;
+use App\Services\LocaleService;
 use Illuminate\Support\Facades\Auth;
 
 class SearchUrlService
@@ -64,7 +65,7 @@ class SearchUrlService
             return; // no logged-in user
         }
 
-        $lang = app()->getLocale(); // or however you get current lang in your app
+        $lang = (new LocaleService())->getcurlang();
 
         $keyword = trim($keyword);
 
@@ -87,7 +88,7 @@ class SearchUrlService
             return;
         }
 
-        $lang = app()->getLocale(); // or however you get current lang in your app
+        $lang = (new LocaleService())->getcurlang();
         $userId = $user->id;
         $keyword = trim($keyword);
 
@@ -110,7 +111,7 @@ class SearchUrlService
             return;
         }
 
-        $lang = app()->getLocale(); // or however you get current lang in your app
+        $lang = (new LocaleService())->getcurlang();
         $userId = $user->id;
         $keyword = trim($keyword);
 
@@ -134,7 +135,7 @@ class SearchUrlService
             return;
         }
 
-        $lang = app()->getLocale(); // or however you get current lang in your app
+        $lang = (new LocaleService())->getcurlang();
         $userId = $user->id;
         $directory = trim($directory);
 
@@ -156,7 +157,7 @@ class SearchUrlService
             return;  
         }
 
-        $lang = app()->getLocale(); // or however you get current lang in your app
+        $lang = (new LocaleService())->getcurlang();
 
         $directory = trim($directory);
 
