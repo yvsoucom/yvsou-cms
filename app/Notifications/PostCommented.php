@@ -56,10 +56,10 @@ class PostCommented extends Notification implements ShouldQueue
     public function toMail($notifiable)
     { 
         return (new MailMessage)
-            ->subject("Your paper commented by: {$this->comment->userid}")
+            ->subject("A comment is awaiting moderation on your post")
             ->greeting("Hello, {$notifiable->name}")
            // ->line("Your paper “{$this->postid->title}” was commented on by {$this->comment->userid}.")
-            ->line("Your paper “{$this->comment->postid}” was commented on by {$this->comment->userid}.")
+            ->line("A new comment was submitted on your post and is awaiting your review.")
          
             ->line("Comment: “{$this->comment->comment_content}”")
             ->action('View Comment', $this->location);
