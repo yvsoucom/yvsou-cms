@@ -72,7 +72,7 @@ class PostController extends Controller
                 return ApiResponse::error('You do not have permission to create posts in this domain', null, 403);
             }
 
-            $purifier = new \\HTMLPurifier(\\HTMLPurifier_Config::createDefault());
+            $purifier = new \HTMLPurifier(\HTMLPurifier_Config::createDefault());
             $title = $purifier->purify($payload['post_title']);
             $content = $purifier->purify($payload['post_content']);
             $now = now();
@@ -97,7 +97,7 @@ class PostController extends Controller
                 DomainPostId::query()->create([
                     'postid' => $post->id,
                     'groupid' => $groupId,
-                    'lang' => (int) app(\\App\\Services\\LocaleService::class)->getcurlang(),
+                    'lang' => (int) app(\App\Services\LocaleService::class)->getcurlang(),
                     'guserid' => $userId,
                     'gDate' => $now,
                     'isTrash' => false,
@@ -134,7 +134,7 @@ class PostController extends Controller
             }
 
             if (array_key_exists('post_content', $payload)) {
-                $purifier = new \\HTMLPurifier(\\HTMLPurifier_Config::createDefault());
+                $purifier = new \HTMLPurifier(\HTMLPurifier_Config::createDefault());
                 $payload['post_content'] = $purifier->purify($payload['post_content']);
                 $payload['md5code'] = md5($payload['post_content']);
             }
