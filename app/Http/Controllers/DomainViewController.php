@@ -151,6 +151,8 @@ class DomainViewController extends Controller
         abort_unless($user && $user->canUpdateDomainRights((string) $groupid), 403);
 
         $domainproperty = DomainTree::getProperties($groupid);
+        abort_if($domainproperty->isEmpty(), 404, 'The requested localized domain entry does not exist.');
+
         return view('domainview.editsub', compact(['groupid', 'domainproperty']));
     }
 
