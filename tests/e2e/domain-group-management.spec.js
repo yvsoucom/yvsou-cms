@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 
-test('domain owner changes group visibility through the browser', async ({ page }) => {
+test('domain owner changes group visibility through the browser', async ({ page, browser }) => {
   await page.goto('/login');
   await page.locator('#email').fill('e2e-owner@example.test');
   await page.locator('#password').fill('SecureE2EBrowserPass!2026');
@@ -28,7 +28,9 @@ test('domain owner changes group visibility through the browser', async ({ page 
   await expect(page.locator('form[action$="/group/setprivate"] button[type="submit"]')).toBeVisible();
 
   // A separate member account joins and leaves the now-public group in the browser.
-  const memberPage = await page.context().newPage();
+  // Use an isolated browser context so the member starts with a separate session.
+  const memberContext = await browser.newContext();
+  const memberPage = await memberContext.newPage();
   await memberPage.goto('/login');
   await memberPage.locator('#email').fill('e2e-member@example.test');
   await memberPage.locator('#password').fill('SecureE2EBrowserPass!2026');
@@ -46,5 +48,5 @@ test('domain owner changes group visibility through the browser', async ({ page 
   await quitForm.locator('button[type="submit"]').click();
   await expect(memberPage.locator('body')).toContainText('You have left the group.');
   await expect(memberPage.locator('form[action$="/group/' + groupId + '/joingroup"]')).toBeVisible();
-  await memberPage.close();
+  await memberContext.close();
 });
