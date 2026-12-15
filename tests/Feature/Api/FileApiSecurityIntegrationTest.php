@@ -119,6 +119,58 @@ final class FileApiSecurityIntegrationTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_administrator_can_download_and_delete_another_users_file(): void
+    {
+        Storage::fake('local');
+
+        $owner = $this->makeUser();
+        $admin = User::query()->create([
+            'name' => 'file-api-admin-'.uniqid(),
+            'alias_name' => 'file-api-admin-alias-'.uniqid(),
+            'email' => 'file-api-admin-'.uniqid().'@example.test',
+            'password' => Hash::make('test-password'),
+            'role' => 'admin',
+        ]);
+        $adminToken = app(ApiTokenService::class)->issue(
+            $admin,
+            'user',
+            ['files.read', 'files.write'],
+            'administrator-file-manager'
+        );
+
+        $attachment = $this->createAttachment($owner, 'owner-document.txt', 'api-uploads/'.$owner->id.'/owner-document.txt');
+        Storage::disk('local')->put($attachment->realfilename, 'owner private content');
+
+        $this->withToken($adminToken)
+            ->get('/api/v1/files/'.$attachment->id)
+            ->assertOk()
+            ->assertHeader('content-disposition');
+
+        $this->withToken($adminToken)
+            ->deleteJson('/api/v1/files/'.$attachment->id)
+            ->assertOk()
+            ->assertJsonPath('data.id', $attachment->id);
+
+        $this->assertDatabaseMissing('domain_upload_attachs', ['id' => $attachment->id]);
+        self::assertFalse(Storage::disk('local')->exists($attachment->realfilename));
+    }
+
+    public function test_download_returns_not_found_when_file_metadata_has_no_stored_content(): void
+    {
+        Storage::fake('local');
+
+        $owner = $this->makeUser();
+        $token = app(ApiTokenService::class)->issue($owner, 'user', ['files.read'], 'missing-file-reader');
+        $attachment = $this->createAttachment($owner, 'missing.txt', 'api-uploads/'.$owner->id.'/missing.txt');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/files/'.$attachment->id)
+            ->assertNotFound()
+            ->assertJsonPath('message', 'File content not found');
+
+        $this->assertDatabaseHas('domain_upload_attachs', ['id' => $attachment->id]);
+    }
+
     public function test_file_deletion_is_limited_to_the_owner_and_removes_file_content(): void
     {
         Storage::fake('local');
