@@ -323,6 +323,90 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertSame(30, (int) DomainPostId::query()->where('postid', $post->id)->value('lang'));
     }
 
+    public function test_guest_cannot_open_post_creation_or_submit_comments(): void
+    {
+        $this->get(route('post.create', ['groupid' => 'root.123']))
+            ->assertRedirect(route('login'));
+
+        $this->post(route('post.commentstore'), [
+            'groupid' => 'root.123',
+            'comment_postid' => 123,
+            'comment_content' => 'Guest comment',
+        ])->assertRedirect(route('login'));
+    }
+
+    public function test_revision_history_and_restore_are_restricted_to_the_post_owner(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        PostReversion::query()->create([
+            'postid' => $post->id,
+            'userid' => $owner->id,
+            'post_title' => $post->post_title,
+            'version' => 0,
+            'base_content' => $post->post_content,
+            'diff' => null,
+            'ip' => '127.0.0.1',
+            'md5code' => $post->md5code,
+        ]);
+        $revision = PostReversion::query()->firstOrFail();
+        $other = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($other)
+            ->get('/post/' . $post->id . '/reversions-json')
+            ->assertForbidden();
+
+        $this->post('/post/restore/' . $revision->id)
+            ->assertForbidden();
+
+        $this->get(route('post.reversion-diff', ['reversionId' => $revision->id]))
+            ->assertForbidden();
+    }
+
+    public function test_lifecycle_and_audit_actions_reject_unrelated_group_ids(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+
+        $this->actingAs($owner)
+            ->patch(route('post.auditcheck', ['groupid' => 'unrelated-group', 'pid' => $post->id]))
+            ->assertNotFound();
+
+        $this->patch(route('post.audituncheck', ['groupid' => 'unrelated-group', 'pid' => $post->id]))
+            ->assertNotFound();
+
+        $this->patch(route('post.untrash', ['groupid' => 'unrelated-group', 'pid' => $post->id]))
+            ->assertNotFound();
+
+        self::assertSame(0, (int) $post->fresh()->post_status);
+    }
+
+    public function test_copy_and_move_reject_destinations_without_write_permission(): void
+    {
+        [$owner, $sourceGroup] = $this->makeGroup();
+        [, $restrictedTarget] = $this->makeGroup(['any_user_rights' => 4]);
+        $post = $this->makePost($owner, $sourceGroup);
+
+        $this->actingAs($owner)
+            ->patch(route('post.copygroupupdate', ['groupid' => $sourceGroup, 'pid' => $post->id]), [
+                'groupid' => $sourceGroup,
+                'pid' => $post->id,
+                'desgroupid' => $restrictedTarget,
+            ])->assertForbidden();
+
+        $this->patch(route('post.movegroupupdate', ['groupid' => $sourceGroup, 'pid' => $post->id]), [
+            'groupid' => $sourceGroup,
+            'pid' => $post->id,
+            'desgroupid' => $restrictedTarget,
+        ])->assertForbidden();
+
+        self::assertSame(1, DomainPostId::query()->where('postid', $post->id)->count());
+        $this->assertDatabaseHas('domain_post_ids', [
+            'postid' => $post->id,
+            'groupid' => $sourceGroup,
+        ]);
+    }
+
     private function makeGroup(array $attributes = []): array
     {
         $owner = User::factory()->create(['role' => 'user']);
