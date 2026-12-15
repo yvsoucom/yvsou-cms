@@ -267,3 +267,33 @@ Workflow evidence:
 - [SPDX compliance run 49518564672](https://github.com/yvsoucom/yvsou-cms/actions/runs/49518564672)
 
 Limit: these tests verify transaction rollback, duplicate/retry idempotency, and database locking strategy. They do not yet simulate simultaneous requests using independent database sessions; a dedicated parallel contention test requires a multi-connection test harness rather than SQLite's usual single-connection feature-test setup.
+
+
+## Real parallel database contention harness — 15 December 2026
+
+A dedicated integration workflow now exercises the API through multiple independent HTTP worker processes against real database services. This closes the previous evidence gap: the ordinary PHPUnit feature suite uses SQLite in-memory and its sequential requests do not establish behavior under simultaneous database contention.
+
+Implementation on `dev-4`:
+
+- `scripts/test-db-concurrency.php` seeds isolated domain/user/token fixtures in the selected database, starts a Laravel HTTP server configured with four PHP CLI server workers, and releases independent request processes from a shared barrier.
+- Two simultaneous membership joins target the same (domain, user) pair. The harness asserts both requests succeed and exactly one membership row exists.
+- Two simultaneous user-grant creations target the same (domain, user) pair. The harness asserts both requests succeed and exactly one grant row exists.
+- Two simultaneous DELETE requests revoke the same secondary API token. The harness asserts both requests succeed, the persisted token remains revoked, and no scopes can be resolved from it.
+- The test uses actual HTTP API routes and separate PHP worker processes. The web server's multiple workers handle requests concurrently, and each request uses its own database connection. This tests database row-lock contention rather than only repeating requests sequentially.
+- `.github/workflows/database-concurrency.yml` runs the harness against MySQL 8.4 and PostgreSQL 17 as separate matrix entries. The job performs a fresh migration before creating test data.
+
+Run locally only against a disposable MySQL or PostgreSQL database after setting the normal Laravel database environment variables and applying migrations:
+
+```bash
+php artisan migrate:fresh --force
+php scripts/test-db-concurrency.php
+```
+
+This harness deliberately does not run under SQLite. It does not claim that a request already authenticated before a revocation can be cancelled mid-flight; it verifies that concurrent revocation writes are retry-safe and that subsequent token resolution sees the revoked state.
+
+Initial implementation commits:
+- `fa0f1944d42e491080968d71bb1b66d444767b32` — add parallel API contention harness.
+- `e1d5f00651e17086bc5988c06d4270d04195c335` — add MySQL/PostgreSQL concurrency workflow.
+- `12b0801d458a043368870b77b786b147bf876d9e` — enable four PHP HTTP workers so requests can overlap.
+
+CI status is recorded after the workflow completes.
