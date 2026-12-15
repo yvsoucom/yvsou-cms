@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Models;
+namespace Tests\Unit\Models;
 
-use App\\Models\\Job;
-use Tests\\TestCase;
+use App\Models\Job;
+use Tests\TestCase;
 
 final class JobTest extends TestCase
 {
