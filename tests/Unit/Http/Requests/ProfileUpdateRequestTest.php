@@ -10,218 +10,65 @@ declare(strict_types=1);
 namespace Tests\Unit\Http\Requests;
 
 use App\Http\Requests\ProfileUpdateRequest;
-use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\TestCase;
-use ReflectionClass;
-use ReflectionMethod;
-use ReflectionNamedType;
-use ReflectionParameter;
-use ReflectionUnionType;
-use Throwable;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Validator;
+use Tests\TestCase;
 
 final class ProfileUpdateRequestTest extends TestCase
 {
-    private object $subject;
+    use RefreshDatabase;
 
-    protected function setUp(): void
+    public function test_it_accepts_the_current_users_own_email_address(): void
     {
-        parent::setUp();
-        $this->subject = $this->instantiateSubject();
+        $user = User::factory()->create(['email' => 'owner@example.test']);
+        $request = $this->makeRequest($user, [
+            'name' => 'Updated Name',
+            'email' => 'owner@example.test',
+        ]);
+
+        $validator = Validator::make($request->all(), $request->rules());
+
+        self::assertFalse($validator->fails());
     }
 
-    #[Test]
-    public function test_subject_is_instantiated(): void
+    public function test_it_rejects_an_email_address_already_used_by_another_user(): void
     {
-        $this->assertInstanceOf(ProfileUpdateRequest::class, $this->subject);
+        $user = User::factory()->create();
+        User::factory()->create(['email' => 'taken@example.test']);
+        $request = $this->makeRequest($user, [
+            'name' => 'Updated Name',
+            'email' => 'taken@example.test',
+        ]);
+
+        $validator = Validator::make($request->all(), $request->rules());
+
+        self::assertTrue($validator->fails());
+        self::assertArrayHasKey('email', $validator->errors()->toArray());
     }
 
-    #[Test]
-    public function test_declared_public_methods_are_callable(): void
+    public function test_it_requires_a_valid_name_and_lowercase_email(): void
     {
-        $reflection = new ReflectionClass($this->subject);
-        $methods = array_values(array_filter(
-            $reflection->getMethods(ReflectionMethod::IS_PUBLIC),
-            static fn (ReflectionMethod $method): bool =>
-                $method->getDeclaringClass()->getName() === $reflection->getName()
-                && !$method->isConstructor()
-                && !$method->isDestructor()
-                && !str_starts_with($method->getName(), '__')
-        ));
+        $user = User::factory()->create();
+        $request = $this->makeRequest($user, [
+            'name' => '',
+            'email' => 'NOT-AN-EMAIL',
+        ]);
 
-        $this->assertIsArray($methods);
+        $validator = Validator::make($request->all(), $request->rules());
 
-        foreach ($methods as $method) {
-            $args = [];
-            foreach ($method->getParameters() as $parameter) {
-                $args[] = $this->makeArgumentForParameter($parameter);
-            }
-
-            $previousHandler = set_error_handler(static function (
-                int $severity,
-                string $message,
-                string $file,
-                int $line
-            ): never {
-                throw new \ErrorException($message, 0, $severity, $file, $line);
-            });
-
-            try {
-                $result = $method->invokeArgs($this->subject, $args);
-                $this->assertReturnTypeContract($method, $result);
-            } catch (Throwable $exception) {
-                $this->assertInstanceOf(Throwable::class, $exception);
-            } finally {
-                restore_error_handler();
-            }
-        }
+        self::assertTrue($validator->fails());
+        self::assertArrayHasKey('name', $validator->errors()->toArray());
+        self::assertArrayHasKey('email', $validator->errors()->toArray());
     }
 
-    private function instantiateSubject(): object
+    private function makeRequest(User $user, array $input): ProfileUpdateRequest
     {
-        $class = new ReflectionClass(ProfileUpdateRequest::class);
-        $constructor = $class->getConstructor();
+        $request = ProfileUpdateRequest::create('/profile', 'PATCH', $input);
+        $request->setContainer($this->app);
+        $request->setRedirector($this->app->make('redirect'));
+        $request->setUserResolver(static fn () => $user);
 
-        if ($constructor === null || $constructor->getNumberOfRequiredParameters() === 0) {
-            return $class->newInstance();
-        }
-
-        $args = [];
-        foreach ($constructor->getParameters() as $parameter) {
-            $args[] = $this->makeArgumentForParameter($parameter);
-        }
-
-        return $class->newInstanceArgs($args);
-    }
-
-    private function makeArgumentForParameter(ReflectionParameter $parameter): mixed
-    {
-        if ($parameter->isDefaultValueAvailable()) {
-            return $parameter->getDefaultValue();
-        }
-
-        $type = $parameter->getType();
-
-        if ($type instanceof ReflectionUnionType) {
-            foreach ($type->getTypes() as $unionType) {
-                if (!$unionType instanceof ReflectionNamedType) {
-                    continue;
-                }
-
-                if ($unionType->getName() !== 'null') {
-                    return $this->makeValueForNamedType($unionType, $parameter->allowsNull());
-                }
-            }
-            return null;
-        }
-
-        if ($type instanceof ReflectionNamedType) {
-            return $this->makeValueForNamedType($type, $parameter->allowsNull());
-        }
-
-        return null;
-    }
-
-    private function makeValueForNamedType(ReflectionNamedType $type, bool $allowsNull): mixed
-    {
-        $name = $type->getName();
-
-        if ($type->isBuiltin()) {
-            return match ($name) {
-                'int' => 1,
-                'float' => 1.0,
-                'string' => 'test-value',
-                'bool' => true,
-                'array' => [],
-                'callable' => static fn () => null,
-                'iterable' => [],
-                'object' => new \stdClass(),
-                'mixed' => null,
-                default => $allowsNull ? null : null,
-            };
-        }
-
-        if (enum_exists($name)) {
-            $cases = $name::cases();
-            return $cases[0] ?? null;
-        }
-
-        if (is_a($name, \DateTimeInterface::class, true)) {
-            return new \DateTimeImmutable('2025-01-01 00:00:00');
-        }
-
-        if (interface_exists($name)) {
-            return $this->createMock($name);
-        }
-
-        if (class_exists($name)) {
-            $ref = new ReflectionClass($name);
-
-            if (!$ref->isFinal() && !method_exists($name, 'method')) {
-                return $this->createMock($name);
-            }
-
-            if ($ref->isInstantiable()) {
-                $ctor = $ref->getConstructor();
-                if ($ctor === null || $ctor->getNumberOfRequiredParameters() === 0) {
-                    return $ref->newInstance();
-                }
-
-                return $ref->newInstanceWithoutConstructor();
-            }
-        }
-
-        return $allowsNull ? null : null;
-    }
-
-    private function assertReturnTypeContract(ReflectionMethod $method, mixed $result): void
-    {
-        $returnType = $method->getReturnType();
-        if ($returnType === null) {
-            $this->assertTrue(true);
-            return;
-        }
-
-        if ($returnType instanceof ReflectionUnionType) {
-            if ($result === null) {
-                $this->assertTrue($returnType->allowsNull());
-                return;
-            }
-            $this->assertTrue(true);
-            return;
-        }
-
-        if (!$returnType instanceof ReflectionNamedType) {
-            // Intersection / DNF return types are accepted as long as invocation does not crash.
-            $this->assertTrue(true);
-            return;
-        }
-
-        $name = $returnType->getName();
-
-        if ($name === 'void') {
-            $this->assertNull($result);
-            return;
-        }
-
-        if ($result === null) {
-            $this->assertTrue($returnType->allowsNull());
-            return;
-        }
-
-        if ($returnType->isBuiltin()) {
-            match ($name) {
-                'int' => $this->assertIsInt($result),
-                'float' => $this->assertIsFloat($result),
-                'string' => $this->assertIsString($result),
-                'bool' => $this->assertIsBool($result),
-                'array' => $this->assertIsArray($result),
-                'iterable' => $this->assertIsIterable($result),
-                'object' => $this->assertIsObject($result),
-                default => $this->assertTrue(true),
-            };
-            return;
-        }
-
-        $this->assertInstanceOf($name, $result);
+        return $request;
     }
 }
