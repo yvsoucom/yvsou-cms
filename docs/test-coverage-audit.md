@@ -1,3 +1,7 @@
+SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+SPDX-FileContributor: Lican Huang
+SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
 # Application-wide test coverage audit
 
 **Audit started:** 15 December 2026  
