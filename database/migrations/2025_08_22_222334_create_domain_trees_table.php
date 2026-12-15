@@ -26,6 +26,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -33,7 +34,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('domain_trees')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'domain_trees', function (): void {
             Schema::create('domain_trees', function (Blueprint $table) {
                 $table->unsignedBigInteger('id'); // manually assigned
                 $table->string('domain_dict_name', 200);
@@ -46,7 +47,7 @@ return new class extends Migration {
                 // Ensure no duplicates for domain_dict_name + lang
                 $table->unique(['domain_dict_name', 'lang'], 'domainn');
             });
-        }
+        });
     }
 
     /**
@@ -54,6 +55,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('domain_trees');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'domain_trees');
     }
 };

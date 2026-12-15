@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,7 +35,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('group_emails')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'group_emails', function (): void {
             Schema::create('group_emails', function (Blueprint $table) {
                 $table->increments('id'); // Auto-increment primary key
                 $table->integer('userid_send')->nullable();
@@ -45,7 +46,7 @@ return new class extends Migration {
                 $table->text('content');
                 $table->text('emailgroup');
             });
-        }
+        });
     }
 
     /**
@@ -53,6 +54,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('group_emails');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'group_emails');
     }
 };

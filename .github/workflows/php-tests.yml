@@ -35,12 +35,22 @@ jobs:
         run: |
           printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://127.0.0.1:8000\nDB_CONNECTION=sqlite\nDB_DATABASE=:memory:\nCACHE_STORE=array\nSESSION_DRIVER=array\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\nMAIL_FROM_ADDRESS=hello@example.com\nMAIL_FROM_NAME=YVSOU\n' > .env
           php artisan key:generate --force
+      - name: Exercise the complete web installation wizard before application tests
+        run: php artisan test --filter=InstallerWizardTest
+      - name: Restore the isolated PHPUnit environment after installer testing
+        run: |
+          printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://127.0.0.1:8000\nDB_CONNECTION=sqlite\nDB_DATABASE=:memory:\nCACHE_STORE=array\nSESSION_DRIVER=array\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\nMAIL_FROM_ADDRESS=hello@example.com\nMAIL_FROM_NAME=YVSOU\n' > .env
+          php artisan key:generate --force
+          php artisan config:clear
+          php artisan route:clear
+          rm -f storage/installed.lock storage/sqlite/yvsou_ci.sqlite
+
       - name: Check PHP syntax across the repository
         run: find . -type f -name '*.php' -not -path './vendor/*' -not -path './public/vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Verify route registration
         run: php artisan route:list
       - name: Run the complete PHPUnit suite
-        run: php artisan test
+        run: php artisan test --exclude-group=installer
 
   frontend-tests:
     name: Frontend unit, browser, and production build tests

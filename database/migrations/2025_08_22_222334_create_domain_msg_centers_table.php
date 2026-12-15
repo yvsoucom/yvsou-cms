@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,7 +35,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('domain_msg_centers')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'domain_msg_centers', function (): void {
             Schema::create('domain_msg_centers', function (Blueprint $table) {
                 $table->bigIncrements('msgid');                  // Auto-increment primary key
                 $table->mediumText('msg_content');              // Message content
@@ -48,7 +49,7 @@ return new class extends Migration {
                 $table->integer('lang');                        // Language code
                 $table->timestamp('dtime')->useCurrent();       // Default current timestamp
             });
-        }
+        });
     }
 
     /**
@@ -56,6 +57,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('domain_msg_centers');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'domain_msg_centers');
     }
 };

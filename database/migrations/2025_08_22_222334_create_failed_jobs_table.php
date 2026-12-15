@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,7 +35,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('failed_jobs')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'failed_jobs', function (): void {
             Schema::create('failed_jobs', function (Blueprint $table) {
                 $table->bigIncrements('id'); // Auto-increment primary key
                 $table->string('uuid')->unique();
@@ -44,7 +45,7 @@ return new class extends Migration {
                 $table->longText('exception');
                 $table->timestamp('failed_at')->useCurrent();
             });
-        }
+        });
     }
 
     /**
@@ -52,6 +53,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('failed_jobs');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'failed_jobs');
     }
 };

@@ -30,7 +30,6 @@ use App\Models\DomainTree;
 use App\Models\DomainTreeChildId;
 use App\Models\DomainDict;
 use Illuminate\Support\Facades\DB;
-use function PHPUnit\Framework\isNull;
 
 class DomainService
 {
@@ -65,9 +64,13 @@ class DomainService
         // $record = DomainTree::find($id);
         logger($id);
         $domaindict = DomainDict::find($id);
-        if (is_null($domaindict))
+        if ($domaindict === null) {
             return "";
-        $record = DomainDict::find($id)->DomainTree;
+        }
+
+        // Each dictionary can have one entry per language. Select a stable first
+        // entry through the relation rather than relying on an undefined property.
+        $record = $domaindict->entries()->orderBy('lang')->first();
 
         return $record ? $record->domain_dict_name : "";
     }
@@ -305,19 +308,20 @@ class DomainService
 
 
 
-    public function updateDomainTree($title, $description, $id, $lang)
+    public function updateDomainTree(string $title, ?string $description, int $id, int $lang): bool
     {
-        $update = [
-            'domain_dict_name' => $title,
-            'description' => $description,
-        ];
-
         DB::table('domain_trees')
             ->where('id', $id)
             ->where('lang', $lang)
-            ->update($update);
+            ->update([
+                'domain_dict_name' => $title,
+                'description' => $description,
+            ]);
 
-        return true;
+        return DB::table('domain_trees')
+            ->where('id', $id)
+            ->where('lang', $lang)
+            ->exists();
     }
 
 

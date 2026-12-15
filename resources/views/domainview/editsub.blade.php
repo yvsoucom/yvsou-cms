@@ -32,16 +32,15 @@
         <label for="title" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
         {{ __('domain.domaintitle') }}
         </label>
-        <input type="text" id="title" name="title"
-        placeholder="{{ $domainproperty->first()->domain_dict_name ?? '' }}"
+        <input type="text" id="title" name="title" required
+        value="{{ old('title', $domainproperty->first()->domain_dict_name ?? '') }}"
         class="w-full rounded-lg border border-gray-300 dark:border-gray-600 p-2 focus:ring focus:ring-blue-300 focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200">
 
         <label for="desc" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
         {{ __('domain.domaindescription') }}
         </label>
-        <textarea id="description" name="description" placeholder="{{ $domainproperty->first()->description ?? '' }}"
-        rows="3"
-        class="w-full rounded-lg border border-gray-300 dark:border-gray-600 p-2 focus:ring focus:ring-blue-300 focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"></textarea>
+        <textarea id="description" name="description" rows="3"
+        class="w-full rounded-lg border border-gray-300 dark:border-gray-600 p-2 focus:ring focus:ring-blue-300 focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200">{{ old('description', $domainproperty->first()->description ?? '') }}</textarea>
       </div>
 
       </div>

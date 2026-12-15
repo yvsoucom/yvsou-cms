@@ -1,0 +1,291 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\DomainManager;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+final class DomainEditAuthorizationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    #[Test]
+    public function an_admin_cannot_change_a_different_dictionary_id_by_tampering_with_the_hidden_id(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        DomainManager::query()->create([
+            'userid' => $admin->id,
+            'domainid' => 'root.123',
+            'm_type' => 'c',
+            'any_user_rights' => 8,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('domainview.updatedomain'), [
+                'groupid' => 'root.123',
+                'id' => 456,
+                'lang' => 1,
+                'title' => 'Tampered title',
+                'description' => 'Tampered description',
+            ])
+            ->assertForbidden();
+    }
+
+    #[Test]
+    public function updating_a_nonexistent_localized_domain_entry_returns_not_found(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        DomainManager::query()->create([
+            'userid' => $admin->id,
+            'domainid' => 'root.123',
+            'm_type' => 'c',
+            'any_user_rights' => 8,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('domainview.updatedomain'), [
+                'groupid' => 'root.123',
+                'id' => 123,
+                'lang' => 1,
+                'title' => 'Missing translation',
+                'description' => null,
+            ])
+            ->assertNotFound();
+    }
+
+    #[Test]
+    public function a_user_with_directory_write_permission_cannot_update_domain_metadata(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        $writer = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.123',
+            'm_type' => 'c',
+            'any_user_rights' => 8,
+            'cDate' => now(),
+        ]);
+
+        DB::table('domain_trees')->insert([
+            'id' => 123,
+            'lang' => 1,
+            'domain_dict_name' => 'Original title',
+            'description' => 'Original description',
+        ]);
+
+        self::assertTrue($writer->canDomainRights('root.123', 'WRITEDIR'));
+        self::assertFalse($writer->canDomainRights('root.123', 'WRITE'));
+
+        $this->actingAs($writer)
+            ->post(route('domainview.updatedomain'), [
+                'groupid' => 'root.123',
+                'id' => 123,
+                'lang' => 1,
+                'title' => 'Unauthorized title',
+                'description' => 'Unauthorized description',
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('domain_trees', [
+            'id' => 123,
+            'lang' => 1,
+            'domain_dict_name' => 'Original title',
+            'description' => 'Original description',
+        ]);
+    }
+
+    #[Test]
+    public function only_the_domain_owner_can_update_domain_metadata(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.123',
+            'm_type' => 'c',
+            'cDate' => now(),
+        ]);
+
+        DB::table('domain_trees')->insert([
+            'id' => 123,
+            'lang' => 1,
+            'domain_dict_name' => 'Original title',
+            'description' => 'Original description',
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('domainview.updatedomain'), [
+                'groupid' => 'root.123',
+                'id' => 123,
+                'lang' => 1,
+                'title' => 'Updated title',
+                'description' => 'Updated description',
+            ])
+            ->assertRedirect(route('domainview.index', ['groupid' => 'root.123']));
+
+        $this->assertDatabaseHas('domain_trees', [
+            'id' => 123,
+            'lang' => 1,
+            'domain_dict_name' => 'Updated title',
+            'description' => 'Updated description',
+        ]);
+    }
+
+    #[Test]
+    public function an_owner_cannot_use_a_tampered_role_key_to_change_domain_manager_identity(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'owned-domain',
+            'm_type' => 'c',
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('domainview.rights.update', ['groupid' => 'owned-domain']), [
+                'role_key' => 'userid',
+                'write' => 1,
+                'read' => 1,
+                'addchild' => 1,
+                'showdir' => 1,
+            ])
+            ->assertSessionHasErrors('role_key');
+
+        self::assertSame(
+            $owner->id,
+            (int) DomainManager::query()->where('domainid', 'owned-domain')->value('userid')
+        );
+    }
+
+    #[Test]
+    public function an_owner_can_update_an_allowed_domain_rights_field(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'owned-domain',
+            'm_type' => 'c',
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('domainview.rights.update', ['groupid' => 'owned-domain']), [
+                'role_key' => 'owner_rights',
+                'write' => 1,
+                'read' => 1,
+                'addchild' => 0,
+                'showdir' => 1,
+            ])
+            ->assertRedirect(route('domainview.rights.show', ['groupid' => 'owned-domain']));
+
+        self::assertSame(
+            13,
+            (int) DomainManager::query()->where('domainid', 'owned-domain')->value('owner_rights')
+        );
+    }
+
+    #[Test]
+    public function directory_write_bit_grants_writedir_but_not_domain_metadata_write(): void
+    {
+        $user = User::factory()->create(['role' => 'user']);
+
+        DomainManager::query()->create([
+            'userid' => $user->id,
+            'domainid' => 'writable-domain',
+            'm_type' => 'c',
+            'any_user_rights' => 8,
+            'cDate' => now(),
+        ]);
+
+        self::assertTrue($user->canDomainRights('writable-domain', 'WRITEDIR'));
+        self::assertFalse($user->canDomainRights('writable-domain', 'WRITE'));
+    }
+
+    #[Test]
+    public function read_only_rights_do_not_grant_directory_write(): void
+    {
+        $user = User::factory()->create(['role' => 'user']);
+
+        DomainManager::query()->create([
+            'userid' => $user->id,
+            'domainid' => 'read-only-domain',
+            'm_type' => 'c',
+            'any_user_rights' => 4,
+            'cDate' => now(),
+        ]);
+
+        self::assertFalse($user->canDomainRights('read-only-domain', 'WRITEDIR'));
+    }
+
+    #[Test]
+    public function directory_write_permission_alone_cannot_create_a_child_domain(): void
+    {
+        $writer = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => User::factory()->create()->id,
+            'domainid' => 'parent-domain',
+            'm_type' => 'c',
+            'any_user_rights' => 8,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($writer)
+            ->post(route('domainview.storesub'), [
+                'groupid' => 'parent-domain',
+                'titles' => ['en' => 'Unauthorized child'],
+                'descriptions' => ['en' => 'Must not be created'],
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('domain_trees', [
+            'domain_dict_name' => 'Unauthorized child',
+        ]);
+    }
+
+    #[Test]
+    public function addsub_permission_allows_child_domain_creation(): void
+    {
+        $creator = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => User::factory()->create()->id,
+            'domainid' => 'parent-domain',
+            'm_type' => 'c',
+            'any_user_rights' => 2,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($creator)
+            ->post(route('domainview.storesub'), [
+                'groupid' => 'parent-domain',
+                'titles' => ['en' => 'Authorized child'],
+                'descriptions' => ['en' => 'Created with ADDSUB'],
+            ])
+            ->assertRedirect();
+
+        $child = DomainManager::query()
+            ->where('userid', $creator->id)
+            ->where('m_type', 'c')
+            ->where('domainid', 'like', 'parent-domain.%')
+            ->first();
+
+        $this->assertNotNull($child);
+        $this->assertDatabaseHas('domain_trees', [
+            'id' => (int) substr($child->domainid, strrpos($child->domainid, '.') + 1),
+            'domain_dict_name' => 'Authorized child',
+        ]);
+    }
+
+}

@@ -11,6 +11,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration
 {
@@ -19,13 +20,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasTable('cache')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'cache', function (): void {
             Schema::create('cache', function (Blueprint $table) {
                 $table->string('key')->primary(); // primary key
                 $table->mediumText('value');      // cached data
                 $table->integer('expiration');    // timestamp for expiration
             });
-        }
+        });
 
         // For Redis, Memcached, File: No migration needed, Laravel handles these automatically.
     }
@@ -35,7 +36,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('cache');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'cache');
     }
 };
 

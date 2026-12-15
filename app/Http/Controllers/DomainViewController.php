@@ -121,7 +121,7 @@ class DomainViewController extends Controller
 
         // Optional: validate the input
         $validated = $request->validate([
-            'groupid' => 'required',
+            'groupid' => 'required|string',
             'titles' => 'required|array',
             'descriptions' => 'required|array',
         ]);
@@ -130,15 +130,16 @@ class DomainViewController extends Controller
 
         // Optionally check if user is allowed
 
-        if (!$user || !$user->canDomainRights($request->groupid, 'WRITE')) {
-
-            return abort(403, 'Unauthorized: only admin or editor can create domains.');
+        // Creating a child domain is governed by ADDSUB, not by the
+        // directory's file-write permission (WRITEDIR).
+        if (!$user || !$user->canDomainRights($validated['groupid'], 'ADDSUB')) {
+            abort(403, 'Unauthorized: only users with child-domain permission can create domains.');
         }
 
 
         // Store each language version
 
-        $groupid = (new DomainService())->insertDomainTree($request->groupid, $request->titles, $request->descriptions);
+        $groupid = (new DomainService())->insertDomainTree($validated['groupid'], $validated['titles'], $validated['descriptions']);
         return redirect()->route('domainview.index', compact(['groupid']));
 
     }
@@ -164,27 +165,42 @@ class DomainViewController extends Controller
 
         // Optional: validate the input
         $validated = $request->validate([
-            'groupid' => 'required',
-            'id' => 'required',
-            'lang' => 'required',
-            'title' => 'required|array',
-            'description' => 'required|array',
+            'groupid' => 'required|string',
+            'id' => 'required|integer',
+            'lang' => 'required|integer',
+            'title' => 'required|string|max:200',
+            'description' => 'nullable|string',
         ]);
 
         $user = auth()->user();
 
         // Optionally check if user is allowed
 
-        if (!$user || !$user->canDomainRights($request->groupid, 'WRITE')) {
-
-            return abort(403, 'Unauthorized: only admin or editor can create domains.');
+        // Changing domain metadata is an owner operation. Directory
+        // WRITEDIR permission only applies to files/posts inside the domain.
+        if (!$user || !$user->canUpdateDomainRights($validated['groupid'])) {
+            abort(403, 'Unauthorized: only the domain owner or an authorized administrator can edit domain metadata.');
         }
 
 
-        // Store each language version
+        // Bind the submitted dictionary ID to the authorized group path so a
+        // user cannot edit an unrelated dictionary by tampering with hidden fields.
+        $domainService = new DomainService();
+        abort_unless(
+            (int) $domainService->get_id_from_groupid($validated['groupid']) === (int) $validated['id'],
+            403
+        );
 
-        $groupid = (new DomainService())->updateDomainTree($request->title, $request->description, $request->id, $request->lang);
-        return redirect()->route('domainview.index', compact(['groupid']));
+        $updated = $domainService->updateDomainTree(
+            $validated['title'],
+            $validated['description'] ?? null,
+            (int) $validated['id'],
+            (int) $validated['lang']
+        );
+
+        abort_unless($updated, 404, 'The requested localized domain entry does not exist.');
+
+        return redirect()->route('domainview.index', ['groupid' => $validated['groupid']]);
 
     }
 
@@ -284,23 +300,26 @@ class DomainViewController extends Controller
         if (!$user->canUpdateDomainRights($groupid)) {
             abort(403, 'Unauthorized');
         }
-        $roleField = $request->input('role_key'); // ownerrights, anyuserrights, owngrouprights, etc.
-        $endnum = 0;
+        $validated = $request->validate([
+            'role_key' => [
+                'required',
+                'string',
+                'in:owner_rights,any_user_rights,own_group_rights,grant_group_rights,grant_user_rights',
+            ],
+            'write' => 'required|in:0,1',
+            'read' => 'required|in:0,1',
+            'addchild' => 'required|in:0,1',
+            'showdir' => 'required|in:0,1',
+        ]);
 
-        if ($request->write ==1)
-            $endnum += 8;
-        if ($request->read == 1)
-            $endnum += 4;
-        if ($request->addchild == 1)
-            $endnum += 2;
-        if ($request->showdir == 1)
-            $endnum += 1;
-
-        $rights =  $endnum ;
+        $rights = ((int) $validated['write'] << 3)
+            | ((int) $validated['read'] << 2)
+            | ((int) $validated['addchild'] << 1)
+            | (int) $validated['showdir'];
 
         DomainManager::whereRaw('TRIM(domainid) = ?', [$groupid])
             ->where('m_type', 'c')
-            ->update([$roleField => $rights]);
+            ->update([$validated['role_key'] => $rights]);
 
         return redirect()->route('domainview.rights.show', ['groupid' => $groupid])
             ->with('success', 'Rights updated!');

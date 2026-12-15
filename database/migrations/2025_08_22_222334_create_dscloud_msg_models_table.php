@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,14 +35,14 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('dscloud_msg_models')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'dscloud_msg_models', function (): void {
             Schema::create('dscloud_msg_models', function (Blueprint $table) {
                 $table->bigIncrements('id'); // Auto-increment primary key
                 $table->string('msgModelName')->nullable();
                 $table->string('msgModel')->nullable();
                 $table->timestamps(); // created_at and updated_at
             });
-        }
+        });
     }
 
     /**
@@ -49,6 +50,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('dscloud_msg_models');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'dscloud_msg_models');
     }
 };

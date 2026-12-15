@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,14 +35,14 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('domain_msg_templates')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'domain_msg_templates', function (): void {
             Schema::create('domain_msg_templates', function (Blueprint $table) {
                 $table->bigIncrements('t_id');       // Auto-increment primary key
                 $table->string('user')->nullable();  // Optional user
                 $table->string('groupid', 600);      // Group ID
                 $table->text('msgText');             // Message text
             });
-        }
+        });
     }
 
     /**
@@ -49,6 +50,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('domain_msg_templates');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'domain_msg_templates');
     }
 };

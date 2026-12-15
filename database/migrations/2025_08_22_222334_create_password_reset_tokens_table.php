@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,14 +35,14 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('password_reset_tokens')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'password_reset_tokens', function (): void {
             Schema::create('password_reset_tokens', function (Blueprint $table) {
                 $table->bigIncrements('id'); // Auto-increment primary key
                 $table->string('email')->unique(); // Keep email unique
                 $table->string('token');
                 $table->timestamp('created_at')->nullable();
             });
-        }
+        });
     }
 
     /**
@@ -49,6 +50,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('password_reset_tokens');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'password_reset_tokens');
     }
 };

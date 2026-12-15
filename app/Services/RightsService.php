@@ -63,8 +63,9 @@ class RightsService
             if (($right >> 2) & 1)
                 return true;
         }
+        // WRITEDIR grants write access to files/posts inside the domain.
+        // It does not grant authority to modify domain metadata.
         if ($type === 'WRITEDIR') {
-
             if (($right >> 3) & 1)
                 return true;
         }

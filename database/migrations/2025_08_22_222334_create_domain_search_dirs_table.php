@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,7 +35,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('domain_search_dirs')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'domain_search_dirs', function (): void {
             Schema::create('domain_search_dirs', function (Blueprint $table) {
                 $table->bigIncrements('id'); // primary key, auto-increment
 
@@ -42,7 +43,7 @@ return new class extends Migration {
                 $table->string('directory', 500);
                 $table->decimal('numbers', 32, 0)->nullable();
             });
-        }
+        });
     }
 
     /**
@@ -50,6 +51,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('domain_search_dirs');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'domain_search_dirs');
     }
 };

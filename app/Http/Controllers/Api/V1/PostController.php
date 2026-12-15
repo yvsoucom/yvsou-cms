@@ -65,7 +65,7 @@ class PostController extends Controller
             $payload['post_author'] = (int) auth()->id();
             $payload['revised_author'] = (int) auth()->id();
             $payload['post_date'] = now();
-            $payload['ip'] = substr((string) request()->ip(), 0, 15);
+            $payload['ip'] = (string) (request()->ip() ?? '0.0.0.0');
             $payload['md5code'] = md5($payload['post_content']);
             $payload['updated_at'] = now();
 

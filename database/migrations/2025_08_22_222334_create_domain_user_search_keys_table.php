@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,7 +35,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('domain_user_search_keys')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'domain_user_search_keys', function (): void {
             Schema::create('domain_user_search_keys', function (Blueprint $table) {
                 $table->bigIncrements('id'); // Auto-increment primary key
                 $table->integer('userid');
@@ -42,7 +43,7 @@ return new class extends Migration {
                 $table->string('keyword', 500);
                 $table->integer('numbers');
             });
-        }
+        });
     }
 
     /**
@@ -50,6 +51,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('domain_user_search_keys');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'domain_user_search_keys');
     }
 };

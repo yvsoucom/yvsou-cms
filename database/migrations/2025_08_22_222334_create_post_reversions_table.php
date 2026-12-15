@@ -28,6 +28,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -35,7 +36,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('post_reversions')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'post_reversions', function (): void {
             Schema::create('post_reversions', function (Blueprint $table) {
                 $table->bigIncrements('id'); // Auto-increment primary key
                 $table->unsignedBigInteger('postid')->index('post_reversions_postid_index');
@@ -48,7 +49,7 @@ return new class extends Migration {
                 $table->timestamp('updated_at')->nullable();
                 $table->string('md5code', 64)->nullable();
             });
-        }
+        });
     }
 
     /**
@@ -56,6 +57,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('post_reversions');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'post_reversions');
     }
 };

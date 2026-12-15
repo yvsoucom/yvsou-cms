@@ -28,6 +28,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -35,7 +36,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('domain_download_zips')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'domain_download_zips', function (): void {
             Schema::create('domain_download_zips', function (Blueprint $table) {
                 $table->bigIncrements('id');
 
@@ -48,7 +49,7 @@ return new class extends Migration {
 
 
             });
-        }
+        });
     }
 
     /**
@@ -56,6 +57,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('domain_download_zips');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'domain_download_zips');
     }
 };
