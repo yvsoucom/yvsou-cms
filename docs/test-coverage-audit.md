@@ -41,7 +41,7 @@ The current repository already has meaningful test coverage, but coverage is une
 
 The booking feature currently exposes authenticated POST endpoints for requesting a file and uploading the response, plus an authenticated GET endpoint for downloading. There is no dedicated booking Blade page or booking-specific UI route in `routes/booking.php`; therefore a real human-style booking UI journey cannot be claimed until the product has a browser-facing entry point. The backend workflow can and should still be tested through Laravel HTTP feature tests, and browser tests can later verify the UI integration if one is added.
 
-The original feature test called its requester an authenticated reader but used an administrator account and created no active domain/post association. That bypassed the ordinary reader's real permission path. The expanded test now creates a public domain with read permissions and uses an ordinary user; additional cases cover private/unpublished denial, guest access, requester/provider downloads, invalid and oversized uploads, invalid lifecycle transitions, missing/misplaced files, and upload authorization. CI verification is pending for the latest revision.
+The original feature test called its requester an authenticated reader but used an administrator account and created no active domain/post association. That bypassed the ordinary reader's real permission path. The expanded feature suite now has 14 booking workflow tests. It creates a public domain with read permissions and uses an ordinary user; additional cases cover private/unpublished denial, guest access, requester/provider downloads, invalid and oversized uploads, invalid lifecycle transitions, missing/misplaced files, and upload authorization. The model has two additional unit tests.
 
 ## Browser-testing baseline
 
@@ -75,3 +75,40 @@ Each implementation pass must record:
 - Explicit limitations and untested workflows.
 
 Do not merge this work to `main` as part of the audit; continue on `dev-4`.
+
+
+## Verified results and defects found in the first application-wide pass
+
+Verified on `dev-4` at code/test commit `c4ae479a208110a55f27d8a2e61b8d5e5a39c32c`:
+
+- **500 PHPUnit tests passed, 1,656 assertions.**
+- **6 Playwright browser tests passed**, including registration, role-aware dashboard navigation, mobile viewport layout and keyboard traversal.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 installer compatibility passed.
+- MySQL 8.4 and PostgreSQL 17 independent-process concurrency integration passed.
+- SPDX header compliance passed.
+
+### Application defects found and fixed
+
+1. **Mail configuration fallback:** when `mail_settings` existed but had no sender settings, `AppServiceProvider` wrote null values over the valid `MAIL_*` configuration. Registration then failed while dispatching the email-verification notification. Database mail settings now override only non-empty values; environment/config defaults remain active for unset fields. Regression tests cover empty settings and partial overrides.
+2. **Administrator navigation leak:** regular users saw a User Center link whose route is restricted to administrators. The dashboard now hides that link from non-admin users; the browser test checks both navigation visibility and direct-route denial.
+3. **Domain metadata editor authorization:** the authenticated `domainview.editdomain` route rendered the metadata editor without checking ownership. It now requires domain metadata management permission. Missing localized metadata returns HTTP 404 instead of rendering a view that dereferences a null record. Feature tests cover non-owner denial, owner success and missing localized entries.
+
+### Browser-test limitations
+
+The browser suite now has six tests, but it is still an initial human-journey baseline, not complete CMS browser coverage. The booking feature currently has POST request/upload endpoints and a GET download endpoint, but no booking Blade page or booking-specific UI route. Backend booking behavior is covered; a real click-through booking journey must wait until a user-facing booking entry point exists.
+
+### Next application areas to audit
+
+- Web message center: direct messages, group broadcasts, system broadcasts, locale filtering, read-time state and message rendering.
+- Domain/group workflows: creation, membership lifecycle, rights editing, trash/restore and browser navigation.
+- Post workflows: create/edit, revisions, comments/moderation, copy/move and trash/restore.
+- Admin controllers: plugins, updater, user center, mail/configuration and broadcast messages.
+- Search, CAPTCHA, help, locale and public toggle controllers.
+- Browser journeys for the CMS workflows that have actual UI entry points.
+
+Workflow evidence:
+- [Application test suite run 49527056246](https://github.com/yvsoucom/yvsou-cms/actions/runs/49527056246)
+- [Database installer compatibility run 49527056495](https://github.com/yvsoucom/yvsou-cms/actions/runs/49527056495)
+- [Database concurrency integration run 49527056297](https://github.com/yvsoucom/yvsou-cms/actions/runs/49527056297)
+- [SPDX compliance run 49527056252](https://github.com/yvsoucom/yvsou-cms/actions/runs/49527056252)
