@@ -87,126 +87,28 @@ class DomainService
     }
 
     /**
-     * Move a domain and its currently active, explicitly linked descendants to
-     * trash as one reversible operation. Already-trashed descendants are not
-     * included, so restoring this operation cannot revive unrelated records.
+     * Trash only the selected domain. Child domains are independent records
+     * and deliberately retain their current trash state.
      */
-    public function trashDomain(string $groupId, ?int $actorUserId = null): int
+    public function trashDomain(string $groupId): bool
     {
-        return DB::transaction(function () use ($groupId, $actorUserId): int {
-            if (!$this->isActiveDomainPath($groupId)) {
-                throw new \\Illuminate\\Database\\Eloquent\\ModelNotFoundException('Active domain not found.');
-            }
-
-            $domainIds = $this->collectActiveSubtree($groupId);
-            $batchId = DB::table('domain_trash_batches')->insertGetId([
-                'root_domainid' => $groupId,
-                'actor_user_id' => $actorUserId,
-                'created_at' => now(),
-                'restored_at' => null,
-            ]);
-
-            foreach ($domainIds as $domainId) {
-                $updated = DB::table('domain_managers')
-                    ->where('domainid', $domainId)
-                    ->where('m_type', 'c')
-                    ->where('bTrash', false)
-                    ->update(['bTrash' => true]);
-
-                if ($updated !== 1) {
-                    throw new \\RuntimeException('Domain tree changed while it was being moved to trash.');
-                }
-
-                DB::table('domain_trash_batch_domains')->insert([
-                    'batch_id' => $batchId,
-                    'domainid' => $domainId,
-                ]);
-            }
-
-            return (int) $batchId;
-        });
+        return DB::table('domain_managers')
+            ->where('domainid', $groupId)
+            ->where('m_type', 'c')
+            ->where('bTrash', false)
+            ->update(['bTrash' => true]) === 1;
     }
 
     /**
-     * Restore only records that were active when this exact trash operation
-     * ran. A descendant already trashed before the operation is never restored.
+     * Restore only the selected domain; descendants are not modified.
      */
     public function restoreDomain(string $groupId): bool
     {
-        return DB::transaction(function () use ($groupId): bool {
-            $batch = DB::table('domain_trash_batches')
-                ->where('root_domainid', $groupId)
-                ->whereNull('restored_at')
-                ->orderByDesc('id')
-                ->lockForUpdate()
-                ->first();
-
-            if ($batch === null) {
-                return false;
-            }
-
-            $domainIds = DB::table('domain_trash_batch_domains')
-                ->where('batch_id', $batch->id)
-                ->pluck('domainid');
-
-            foreach ($domainIds as $domainId) {
-                DB::table('domain_managers')
-                    ->where('domainid', $domainId)
-                    ->where('m_type', 'c')
-                    ->where('bTrash', true)
-                    ->update(['bTrash' => false]);
-            }
-
-            DB::table('domain_trash_batches')
-                ->where('id', $batch->id)
-                ->whereNull('restored_at')
-                ->update(['restored_at' => now()]);
-
-            return true;
-        });
-    }
-
-    /**
-     * Return the root and active descendants reachable through explicit
-     * domain_tree_child_ids links. Traversal stops at previously trashed nodes.
-     *
-     * @return array<int, string>
-     */
-    private function collectActiveSubtree(string $rootDomainId): array
-    {
-        $result = [];
-        $visited = [];
-
-        $visit = function (string $domainId) use (&$visit, &$result, &$visited): void {
-            if (isset($visited[$domainId])) {
-                return;
-            }
-
-            $visited[$domainId] = true;
-            $active = DB::table('domain_managers')
-                ->where('domainid', $domainId)
-                ->where('m_type', 'c')
-                ->where('bTrash', false)
-                ->exists();
-
-            if (!$active) {
-                return;
-            }
-
-            $result[] = $domainId;
-
-            $children = DB::table('domain_tree_child_ids')
-                ->where('domainid', $domainId)
-                ->pluck('child_id');
-
-            foreach ($children as $childId) {
-                $visit($domainId . '.' . trim((string) $childId));
-            }
-        };
-
-        $visit($rootDomainId);
-
-        return $result;
+        return DB::table('domain_managers')
+            ->where('domainid', $groupId)
+            ->where('m_type', 'c')
+            ->where('bTrash', true)
+            ->update(['bTrash' => false]) === 1;
     }
 
     public function get_children_by_groupid(string $groupId): array
