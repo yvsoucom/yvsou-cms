@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Models\DomainManager;
+use App\Models\DomainName;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
 use App\Models\User;
@@ -64,6 +65,22 @@ final class E2EBrowserSeeder extends Seeder
         );
 
         $groupId = 'root.987654321';
+
+        $blockedMember = User::query()->updateOrCreate(
+            ['email' => 'e2e-blocked@example.test'],
+            [
+                'name' => 'E2E Blocked Member',
+                'alias_name' => 'E2E Blocked',
+                'password' => Hash::make('SecureE2EBrowserPass!2026'),
+                'role' => 'user',
+                'email_verified_at' => now(),
+            ],
+        );
+
+        DomainName::query()->updateOrCreate(
+            ['domainid' => $groupId, 'userid' => $blockedMember->id],
+            ['checked' => 1, 'name4group' => $blockedMember->alias_name],
+        );
 
         DomainManager::query()->updateOrCreate(
             ['domainid' => $groupId, 'm_type' => 'c'],
