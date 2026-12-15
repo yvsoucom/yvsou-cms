@@ -71,6 +71,7 @@ class MessageController extends Controller
             $userMessages = DB::table('domain_msg_centers as m')
                 ->join('users as u', 'm.from_userid', '=', 'u.id')
                 ->where('m.to_userid', $user->id)
+                ->where('m.cast_type', 0)
                 ->where('m.msg_handled', 0)
                 ->where('m.lang', $lang)
                 ->orderByDesc('m.dtime')
