@@ -18,6 +18,7 @@ use App\Http\Controllers\Post\UploadController;
 use App\Http\Controllers\Post\FileLibraryController;
 use App\Http\Controllers\Post\FileRightsController;
 use App\Http\Controllers\Post\CommentRightsController;
+use App\Http\Controllers\Post\CommentModerationController;
 
 use App\Http\Livewire\PostreversionDiff;
 
@@ -48,6 +49,13 @@ Route::middleware(['auth'])->prefix('post')->name('post.')->group(function () {
     ->name('localstore');  
   Route::post('commentstore', [PostController::class, 'commentstore'])
     ->name('commentstore');
+
+  Route::get('/comments/{groupid}/{pid}/moderation', [CommentModerationController::class, 'index'])
+    ->name('comments.moderation');
+  Route::patch('/comments/{groupid}/{pid}/{commentid}/approve', [CommentModerationController::class, 'approve'])
+    ->name('comments.approve');
+  Route::patch('/comments/{groupid}/{pid}/{commentid}/reject', [CommentModerationController::class, 'reject'])
+    ->name('comments.reject');
 
   Route::post('/upload', [UploadController::class, 'upload'])->name('upload');
   Route::post('/processUpload', [UploadController::class, 'processUpload'])->name('processUpload');
