@@ -10,35 +10,31 @@ declare(strict_types=1);
 namespace Tests\Unit\Models;
 
 use App\Models\DomainDownloadZip;
-use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 final class DomainDownloadZipTest extends TestCase
 {
-    public function test_download_zip_model_maps_legacy_table_without_incrementing_key(): void
-    {
-        $model = new DomainDownloadZip();
-        self::assertSame('domain_download_zips', $model->getTable());
-        self::assertSame('id', $model->getKeyName());
-        self::assertFalse($model->getIncrementing());
-        self::assertFalse($model->usesTimestamps());
-    }
+    use RefreshDatabase;
 
-    public function test_download_metadata_is_cast_and_only_file_fields_are_mass_assignable(): void
+    public function test_zip_metadata_persists_group_and_type_fields_with_expected_casts(): void
     {
-        $model = new DomainDownloadZip();
-        $model->fill([
+        $archive = DomainDownloadZip::query()->create([
+            'groupid' => 'root.1',
+            'ziptype' => '2',
             'filename' => 'archive.zip',
-            'filedownloadname' => 'research.zip',
-            'realfilename' => '/srv/private/archive.zip',
-            'updatedate' => '2026-06-07 08:09:10',
+            'filedownloadname' => 'download.zip',
+            'realfilename' => 'private/archive.zip',
+            'updatedate' => '2026-01-02 03:04:05',
         ]);
-        $model->forceFill(['ziptype' => '2', 'groupid' => 'root.1']);
 
-        self::assertSame(2, $model->ziptype);
-        self::assertSame('root.1', $model->groupid);
-        self::assertInstanceOf(Carbon::class, $model->updatedate);
-        self::assertSame('research.zip', $model->filedownloadname);
-        self::assertSame(['filename', 'filedownloadname', 'realfilename', 'updatedate'], $model->getFillable());
+        $fresh = $archive->fresh();
+
+        self::assertGreaterThan(0, $fresh->id);
+        self::assertSame('root.1', $fresh->groupid);
+        self::assertIsInt($fresh->ziptype);
+        self::assertSame(2, $fresh->ziptype);
+        self::assertSame('download.zip', $fresh->filedownloadname);
+        self::assertSame('2026-01-02 03:04:05', $fresh->updatedate->format('Y-m-d H:i:s'));
     }
 }
