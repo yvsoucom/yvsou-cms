@@ -23,7 +23,7 @@ class DomainPermissionController extends Controller
 {
     public function index(string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->find($domainId);
+        $domain = DomainManager::query()->where('domainid', $domainId)->where('m_type', 'c')->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
@@ -39,7 +39,7 @@ class DomainPermissionController extends Controller
 
     public function store(Request $request, string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->find($domainId);
+        $domain = DomainManager::query()->where('domainid', $domainId)->where('m_type', 'c')->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
@@ -84,7 +84,7 @@ class DomainPermissionController extends Controller
 
     public function destroy(string $domainId, string $type, int $grantId): JsonResponse
     {
-        $domain = DomainManager::query()->find($domainId);
+        $domain = DomainManager::query()->where('domainid', $domainId)->where('m_type', 'c')->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
