@@ -342,4 +342,28 @@ final class GroupAuthorizationTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_join_status_reports_none_pending_active_and_blocked_memberships(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $this->createDomain($owner, 'status-group');
+
+        $this->actingAs($member);
+        self::assertSame(-1, DomainName::getJoinStatus('status-group'));
+
+        $membership = DomainName::query()->create([
+            'domainid' => 'status-group',
+            'userid' => $member->id,
+            'checked' => 2,
+            'name4group' => $member->name,
+        ]);
+        self::assertSame(2, DomainName::getJoinStatus('status-group'));
+
+        $membership->update(['checked' => 0]);
+        self::assertSame(0, DomainName::getJoinStatus('status-group'));
+
+        $membership->update(['checked' => 1]);
+        self::assertSame(1, DomainName::getJoinStatus('status-group'));
+    }
+
 }
