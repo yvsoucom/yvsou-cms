@@ -130,9 +130,7 @@ class DomainName extends Model
 			return false;
 		}
 
-		$bHide = DomainManager::query()
-			->where('domainid', $groupid)
-			->value('bHide');
+		$bHide = DomainManager::query()->where('domainid', $groupid)->value('bHide');
 		if ($bHide === null) {
 			return false;
 		}
