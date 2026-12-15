@@ -11,7 +11,19 @@ paths:
   /auth/register:
     post:
       security: []
-      summary: Register an account
+      summary: Register an account; role and other privilege fields are server-controlled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, maxLength: 255 }
+                alias_name: { type: string, nullable: true, maxLength: 255 }
+                email: { type: string, format: email, maxLength: 255 }
+                password: { type: string, minLength: 8 }
       responses:
         '201': { description: Account created }
         '422': { description: Validation error }
@@ -171,6 +183,17 @@ paths:
         '200': { description: Paginated approved comments }
     post:
       summary: Create a comment (comments.write); HTML is sanitized and author/moderation metadata is server-controlled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [postid, comment_content]
+              properties:
+                postid: { type: integer, minimum: 1 }
+                comment_content: { type: string, maxLength: 60000 }
+                comment_parent: { type: integer, minimum: 0, nullable: true }
       responses:
         '201': { description: Comment created }
         '403': { description: Caller cannot comment on this post }
@@ -231,7 +254,22 @@ paths:
       responses:
         '200': { description: Paginated public domains }
     post:
-      summary: Create a domain (domains.write)
+      summary: Create a domain (domains.write); owner, internal type and trash state are server-controlled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [domainid]
+              properties:
+                domainid: { type: string, maxLength: 600 }
+                owner_rights: { type: integer, minimum: 0, maximum: 255, nullable: true }
+                own_group_rights: { type: integer, minimum: 0, maximum: 255, nullable: true }
+                grant_group_rights: { type: integer, minimum: 0, maximum: 255, nullable: true }
+                grant_user_rights: { type: integer, minimum: 0, maximum: 255, nullable: true }
+                any_user_rights: { type: integer, minimum: 0, maximum: 255, nullable: true }
+                bHide: { type: boolean, nullable: true }
       responses:
         '201': { description: Domain created }
   /domains/{id}:
@@ -356,7 +394,7 @@ paths:
         '429': { description: Upload rate limit exceeded (5 requests per minute per authenticated user) }
   /files/{id}:
     get:
-      summary: Download an owned file (files.read)
+      summary: Download an owned file, or any file as an administrator (files.read)
       parameters:
         - in: path
           name: id
@@ -366,7 +404,7 @@ paths:
         '200': { description: File stream }
         '404': { description: File not found }
     delete:
-      summary: Delete an owned file (files.write)
+      summary: Delete an owned file, or any file as an administrator (files.write)
       parameters:
         - in: path
           name: id
@@ -461,7 +499,19 @@ paths:
       responses:
         '200': { description: Paginated users }
     post:
-      summary: Create a user (users.write; administrator only)
+      summary: Create a standard user (users.write; administrator only); role is assigned by the server
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, maxLength: 255 }
+                alias_name: { type: string, nullable: true, maxLength: 255 }
+                email: { type: string, format: email, maxLength: 255 }
+                password: { type: string, minLength: 8 }
       responses:
         '201': { description: User created }
   /users/{id}:
@@ -529,6 +579,17 @@ paths:
         '200': { description: Paginated messages }
     post:
       summary: Send a direct user-to-user message (messages.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to_userid, message]
+              properties:
+                to_userid: { type: integer, minimum: 1 }
+                message: { type: string, maxLength: 60000 }
+                lang: { type: integer, minimum: 0 }
       responses:
         '201': { description: Message sent }
   /messages/{id}:
