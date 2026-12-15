@@ -39,7 +39,7 @@ class SearchUrlService
             return; // no logged-in user
         }
 
-        $lang = app()->getLocale(); // or however you get current lang in your app
+        $lang = (new LocaleService())->getcurlang();
         $userId = $user->id;
         $keyword = trim($keyword);
 
@@ -53,7 +53,7 @@ class SearchUrlService
             ->where('lang', $lang)
             ->orderByDesc('numbers')
             ->first();
-        return $maxRecord->keyword;
+        return $maxRecord?->keyword;
     }
 
 
@@ -169,7 +169,7 @@ class SearchUrlService
         $maxRecord = DomainSearchDir::where('lang', $lang)
             ->orderByDesc('numbers')
             ->first();
-        return $maxRecord->directory;
+        return $maxRecord?->directory;
     }
 
 }
