@@ -551,3 +551,18 @@ CI:
 - [SPDX compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/49675303538)
 
 The database concurrency workflow was automatically triggered by the branch update but is not part of this domain-deletion change; concurrency work remains deferred as previously agreed.
+
+## Domain lifecycle follow-up — active-parent creation guard — 16 December 2026
+
+The lifecycle audit found that the web subdomain-creation endpoint checked the caller's `ADDSUB` permission but did not verify that the selected parent path was active. This could create a new child under a trashed parent, leaving the new child inaccessible through normal active-path navigation.
+
+Both `DomainViewController::storesub` and the lower-level `DomainService::insertDomainTree` now reject creation unless the parent is the special root target `0` or an active domain path. Existing child domains remain independently manageable; this change only prevents adding new children beneath an inactive parent.
+
+The API domain-trash endpoint now checks the result of the selected-domain trash operation and returns HTTP 409 if the state transition did not occur, rather than reporting false success.
+
+Regression coverage added for:
+- Rejecting subdomain creation beneath a trashed parent without creating dictionary/domain rows.
+- Allowing subdomain creation beneath an active parent when the owner has `ADDSUB`.
+- Existing API test coverage that trashing a parent leaves its child untrashed.
+
+The broader table-reference review found additional global tables (message casts/reads, search indexes, and upload-attachment registry) that do not carry a domain key and therefore must not be indiscriminately deleted during a domain purge. Uploaded files and globally scoped attachment records remain intentionally retained until ownership can be proven. A separate unresolved item is the legacy convention that infers dictionary IDs from the final numeric segment of a domain ID; this needs further review against API-created domain IDs before changing cleanup behavior.
