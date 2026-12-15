@@ -14,6 +14,7 @@ use App\Models\DomainManager;
 use App\Models\DomainName;
 use App\Models\User;
 use App\Support\Api\ApiResponse;
+use App\Services\DomainService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ class DomainMembershipController extends Controller
     public function status(Request $request, string $domainId): JsonResponse
     {
         $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
-        if (!$domain) {
+        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
             return ApiResponse::error('Domain not found', null, 404);
         }
 
@@ -55,7 +56,7 @@ class DomainMembershipController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            if (!$domain) {
+            if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
                 return ApiResponse::error('Domain not found', null, 404);
             }
 
@@ -95,7 +96,7 @@ class DomainMembershipController extends Controller
     {
         $domain = DomainManager::query()->where('domainid', $domainId)
             ->where('m_type', 'c')->where('bTrash', false)->first();
-        if (!$domain) {
+        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
             return ApiResponse::error('Domain not found', null, 404);
         }
 
@@ -118,7 +119,7 @@ class DomainMembershipController extends Controller
     public function members(string $domainId): JsonResponse
     {
         $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
-        if (!$domain) {
+        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
             return ApiResponse::error('Domain not found', null, 404);
         }
         if (!$this->canManage($domain)) {
@@ -142,7 +143,7 @@ class DomainMembershipController extends Controller
     public function requests(string $domainId): JsonResponse
     {
         $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
-        if (!$domain) {
+        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
             return ApiResponse::error('Domain not found', null, 404);
         }
         if (!$this->canManage($domain)) {
@@ -166,7 +167,7 @@ class DomainMembershipController extends Controller
     public function approve(string $domainId, int $userId): JsonResponse
     {
         $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
-        if (!$domain) {
+        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
             return ApiResponse::error('Domain not found', null, 404);
         }
         if (!$this->canManage($domain)) {
@@ -185,7 +186,7 @@ class DomainMembershipController extends Controller
     public function remove(string $domainId, int $userId): JsonResponse
     {
         $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
-        if (!$domain) {
+        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
             return ApiResponse::error('Domain not found', null, 404);
         }
         if (!$this->canManage($domain)) {
