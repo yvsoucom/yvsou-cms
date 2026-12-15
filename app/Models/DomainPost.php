@@ -60,6 +60,7 @@ class DomainPost extends Model
         'rights',
         'comment_rights',
         'canzip',
+        'local_file',
     ];
 
     public function postgroups()
