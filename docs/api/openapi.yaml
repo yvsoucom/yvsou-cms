@@ -21,7 +21,7 @@ paths:
               required: [name, email, password]
               properties:
                 name: { type: string, maxLength: 255 }
-                alias_name: { type: string, nullable: true, maxLength: 255 }
+                alias_name: { type: [string, 'null'], maxLength: 255 }
                 email: { type: string, format: email, maxLength: 255 }
                 password: { type: string, minLength: 8 }
       responses:
@@ -193,7 +193,7 @@ paths:
               properties:
                 postid: { type: integer, minimum: 1 }
                 comment_content: { type: string, maxLength: 60000 }
-                comment_parent: { type: integer, minimum: 0, nullable: true }
+                comment_parent: { type: [integer, 'null'], minimum: 0 }
       responses:
         '201': { description: Comment created }
         '403': { description: Caller cannot comment on this post }
@@ -264,12 +264,12 @@ paths:
               required: [domainid]
               properties:
                 domainid: { type: string, maxLength: 600 }
-                owner_rights: { type: integer, minimum: 0, maximum: 255, nullable: true }
-                own_group_rights: { type: integer, minimum: 0, maximum: 255, nullable: true }
-                grant_group_rights: { type: integer, minimum: 0, maximum: 255, nullable: true }
-                grant_user_rights: { type: integer, minimum: 0, maximum: 255, nullable: true }
-                any_user_rights: { type: integer, minimum: 0, maximum: 255, nullable: true }
-                bHide: { type: boolean, nullable: true }
+                owner_rights: { type: [integer, 'null'], minimum: 0, maximum: 255 }
+                own_group_rights: { type: [integer, 'null'], minimum: 0, maximum: 255 }
+                grant_group_rights: { type: [integer, 'null'], minimum: 0, maximum: 255 }
+                grant_user_rights: { type: [integer, 'null'], minimum: 0, maximum: 255 }
+                any_user_rights: { type: [integer, 'null'], minimum: 0, maximum: 255 }
+                bHide: { type: [boolean, 'null'] }
       responses:
         '201': { description: Domain created }
   /domains/{id}:
@@ -509,7 +509,7 @@ paths:
               required: [name, email, password]
               properties:
                 name: { type: string, maxLength: 255 }
-                alias_name: { type: string, nullable: true, maxLength: 255 }
+                alias_name: { type: [string, 'null'], maxLength: 255 }
                 email: { type: string, format: email, maxLength: 255 }
                 password: { type: string, minLength: 8 }
       responses:
@@ -666,7 +666,7 @@ paths:
               required: [title]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed], default: pending }
       responses:
         '201': { description: Demo task created }
@@ -700,7 +700,7 @@ paths:
               required: [title, description, status]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task replaced }
@@ -720,7 +720,7 @@ paths:
               minProperties: 1
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task updated }
@@ -1201,7 +1201,7 @@ components:
               required: [title]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed], default: pending }
       responses:
         '201': { description: Demo task created }
@@ -1235,7 +1235,7 @@ components:
               required: [title, description, status]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task replaced }
@@ -1255,7 +1255,7 @@ components:
               minProperties: 1
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task updated }
@@ -1741,7 +1741,7 @@ components:
               required: [title]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed], default: pending }
       responses:
         '201': { description: Demo task created }
@@ -1775,7 +1775,7 @@ components:
               required: [title, description, status]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task replaced }
@@ -1795,7 +1795,7 @@ components:
               minProperties: 1
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task updated }
@@ -2253,7 +2253,7 @@ components:
               required: [title]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed], default: pending }
       responses:
         '201': { description: Demo task created }
@@ -2287,7 +2287,7 @@ components:
               required: [title, description, status]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task replaced }
@@ -2307,7 +2307,7 @@ components:
               minProperties: 1
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task updated }
@@ -2788,7 +2788,7 @@ components:
               required: [title]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed], default: pending }
       responses:
         '201': { description: Demo task created }
@@ -2822,7 +2822,7 @@ components:
               required: [title, description, status]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task replaced }
@@ -2842,7 +2842,7 @@ components:
               minProperties: 1
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task updated }
@@ -3328,7 +3328,7 @@ components:
               required: [title]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed], default: pending }
       responses:
         '201': { description: Demo task created }
@@ -3362,7 +3362,7 @@ components:
               required: [title, description, status]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task replaced }
@@ -3382,7 +3382,7 @@ components:
               minProperties: 1
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task updated }
@@ -3845,7 +3845,7 @@ components:
               required: [title]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed], default: pending }
       responses:
         '201': { description: Demo task created }
@@ -3879,7 +3879,7 @@ components:
               required: [title, description, status]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task replaced }
@@ -3899,7 +3899,7 @@ components:
               minProperties: 1
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task updated }
@@ -4380,7 +4380,7 @@ components:
               required: [title]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed], default: pending }
       responses:
         '201': { description: Demo task created }
@@ -4414,7 +4414,7 @@ components:
               required: [title, description, status]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task replaced }
@@ -4434,7 +4434,7 @@ components:
               minProperties: 1
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task updated }
@@ -4920,7 +4920,7 @@ components:
               required: [title]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed], default: pending }
       responses:
         '201': { description: Demo task created }
@@ -4954,7 +4954,7 @@ components:
               required: [title, description, status]
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task replaced }
@@ -4974,7 +4974,7 @@ components:
               minProperties: 1
               properties:
                 title: { type: string, maxLength: 255 }
-                description: { type: string, nullable: true, maxLength: 10000 }
+                description: { type: [string, 'null'], maxLength: 10000 }
                 status: { type: string, enum: [pending, in_progress, completed] }
       responses:
         '200': { description: Demo task updated }
