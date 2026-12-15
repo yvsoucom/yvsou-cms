@@ -48,9 +48,9 @@ Route::middleware(['auth'])->prefix('group')->name('group.')->group(function () 
     Route::get('/editmessage', [GroupController::class, 'editmessage'])->name('editmessage')->middleware('group.manager');
 
 
-    Route::post('/castmessagestore', [GroupController::class, 'castmessagestore'])->name('castmessagestore')->middleware(['group.manager', 'throttle:10,1']);
+    Route::post('/castmessagestore', [GroupController::class, 'castmessagestore'])->name('castmessagestore')->middleware(['group.manager', 'throttle:5,1']);
 
-    Route::post('/messagestore', [GroupController::class, 'messagestore'])->name('messagestore')->middleware(['group.manager', 'throttle:10,1']);
+    Route::post('/messagestore', [GroupController::class, 'messagestore'])->name('messagestore')->middleware(['group.manager', 'throttle:5,1']);
 
     Route::get('/approvegroup', [GroupController::class, 'approvegroup'])->name('approvegroup')->middleware('group.manager');
 
