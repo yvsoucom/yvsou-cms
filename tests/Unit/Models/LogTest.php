@@ -11,34 +11,36 @@ namespace Tests\Unit\Models;
 
 use App\Models\Log;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 final class LogTest extends TestCase
 {
-    public function test_log_model_maps_its_legacy_table_and_primary_key(): void
-    {
-        $model = new Log();
-        self::assertSame('logs', $model->getTable());
-        self::assertSame('logid', $model->getKeyName());
-        self::assertFalse($model->usesTimestamps());
-    }
+    use RefreshDatabase;
 
-    public function test_log_dates_and_creation_epoch_are_cast_to_domain_types(): void
+    public function test_log_persists_using_the_migration_primary_key_and_column_names(): void
     {
-        $model = new Log();
-        $model->fill([
-            'userid' => 17,
+        $log = Log::query()->create([
+            'userid' => '17',
             'dtime' => '2026-02-03 04:05:06',
             'type' => 'audit',
             'contents' => 'created record',
+            'where' => 'admin',
+            'fromUser' => 'alice@example.test',
+            'toUser' => 'bob@example.test',
+            'msgtype' => 'notification',
             'creattime' => '1760000000',
         ]);
-        self::assertInstanceOf(Carbon::class, $model->dtime);
-        self::assertSame('2026-02-03 04:05:06', $model->dtime->format('Y-m-d H:i:s'));
-        self::assertSame(1760000000, $model->creattime);
-        self::assertSame(17, $model->userid);
-        self::assertContains('fromUser', $model->getFillable());
-        self::assertContains('toUser', $model->getFillable());
-        self::assertNotContains('fromUserid', $model->getFillable());
+
+        $fresh = $log->fresh();
+
+        self::assertGreaterThan(0, $fresh->logid);
+        self::assertSame('logid', $fresh->getKeyName());
+        self::assertIsInt($fresh->userid);
+        self::assertInstanceOf(Carbon::class, $fresh->dtime);
+        self::assertSame('2026-02-03 04:05:06', $fresh->dtime->format('Y-m-d H:i:s'));
+        self::assertSame(1760000000, $fresh->creattime);
+        self::assertSame('alice@example.test', $fresh->fromUser);
+        self::assertSame('bob@example.test', $fresh->toUser);
     }
 }
