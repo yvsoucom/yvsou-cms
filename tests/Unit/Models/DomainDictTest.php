@@ -10,28 +10,36 @@ declare(strict_types=1);
 namespace Tests\Unit\Models;
 
 use App\Models\DomainDict;
-use App\Models\DomainTree;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 final class DomainDictTest extends TestCase
 {
-    public function test_domain_dictionary_uses_its_dictionary_table_and_default_key(): void
+    use RefreshDatabase;
+
+    public function test_dictionary_resolves_all_language_entries_through_its_relationship(): void
     {
-        $dictionary = new DomainDict();
+        $dictionary = DomainDict::query()->create();
 
-        self::assertSame('domain_dicts', $dictionary->getTable());
-        self::assertSame('id', $dictionary->getKeyName());
-        self::assertTrue($dictionary->usesTimestamps());
-    }
+        DB::table('domain_trees')->insert([
+            [
+                'id' => $dictionary->id,
+                'domain_dict_name' => 'English title',
+                'lang' => 30,
+                'description' => 'English description',
+            ],
+            [
+                'id' => $dictionary->id,
+                'domain_dict_name' => '中文标题',
+                'lang' => 1,
+                'description' => '中文描述',
+            ],
+        ]);
 
-    public function test_entries_relation_targets_domain_tree_ids(): void
-    {
-        $relation = (new DomainDict())->entries();
+        $entries = $dictionary->entries()->orderBy('lang')->get();
 
-        self::assertInstanceOf(HasMany::class, $relation);
-        self::assertInstanceOf(DomainTree::class, $relation->getRelated());
-        self::assertSame('id', $relation->getForeignKeyName());
-        self::assertSame('id', $relation->getLocalKeyName());
+        self::assertCount(2, $entries);
+        self::assertSame(['中文标题', 'English title'], $entries->pluck('domain_dict_name')->all());
     }
 }
