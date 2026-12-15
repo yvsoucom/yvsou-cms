@@ -118,6 +118,35 @@ final class DomainPermanentDeletionTest extends TestCase
         $this->assertDatabaseHas('domain_tree_child_ids', ['domainid' => '911', 'child_id' => 912]);
     }
 
+
+    public function test_permanent_delete_rejects_a_missing_descendant_record_without_partial_deletion(): void
+    {
+        $owner = User::factory()->create();
+        $this->createDomain('921', $owner, true);
+        $this->createDictionary(921, $owner->id);
+
+        DB::table('domain_tree_child_ids')->insert([
+            'domainid' => '921',
+            'child_id' => 922,
+        ]);
+
+        self::assertFalse(app(DomainService::class)->permanentlyDeleteDomain('921'));
+
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => '921',
+            'bTrash' => true,
+        ]);
+        $this->assertDatabaseHas('domain_tree_child_ids', [
+            'domainid' => '921',
+            'child_id' => 922,
+        ]);
+        $this->assertDatabaseHas('domain_dicts', ['id' => 921]);
+        $this->assertDatabaseHas('domain_id_manages', [
+            'dictid' => 921,
+            'userid' => $owner->id,
+        ]);
+    }
+
     private function createDomain(string $domainId, User $owner, bool $trashed): void
     {
         DomainManager::query()->create([
