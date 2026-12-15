@@ -52,6 +52,15 @@
                                             class="block px-4 py-2 hover:bg-gray-100">{{ __('post.showcommentrights') }}
                                         </a></li>
 
+                                    <li><a href="{{ route('post.comments.moderation', ['groupid' => $groupid, 'pid' => $pid]) }}"
+                                            class="block px-4 py-2 hover:bg-gray-100">
+                                            Moderate comments
+                                            @php($pendingCommentCount = \\App\\Models\\DomainComment::query()->where('postid', $pid)->where('comment_approved', \\App\\Models\\DomainComment::STATUS_PENDING)->count())
+                                            @if ($pendingCommentCount > 0)
+                                                <span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">{{ $pendingCommentCount }}</span>
+                                            @endif
+                                        </a></li>
+
                                     <li><a href="{{ route('post.movegroup', ['groupid' => $groupid, 'pid' => $pid]) }}"
                                             class="block px-4 py-2 hover:bg-gray-100">{{ __('post.move2group') }}</a></li>
                                     <li><a href="{{ route('post.copygroup', ['groupid' => $groupid, 'pid' => $pid]) }}"
