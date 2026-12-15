@@ -1,48 +1,72 @@
-# Testing guide and current coverage assessment
+# Testing guide and coverage audit
 
 ## Commands
 
-Run the full application suite, not only API tests:
+Run the complete PHP suite:
 
 ~~~bash
 composer install
 php artisan test
 ~~~
 
-For frontend validation:
+Run frontend unit tests, browser tests, and the production build:
 
 ~~~bash
 npm ci
+npm run test:unit
+npm run test:e2e
 npm run build
 ~~~
 
-Use a disposable test environment. Do not run RefreshDatabase tests against a production database. A local .env.testing should use SQLite in-memory storage, array cache/session drivers, and a dedicated testing APP_KEY.
+Or run both frontend test layers with:
 
-The GitHub Actions application workflow performs Composer validation/install, PHP syntax linting, route registration, the complete PHPUnit suite, and a frontend production build.
+~~~bash
+npm test
+~~~
 
-## Behavior-focused coverage added in this review
+Use a disposable test environment. Never run `RefreshDatabase` tests against a production database. PHPUnit uses SQLite in-memory storage and array cache/session drivers. Browser tests need a session driver that persists between HTTP requests; the CI Playwright job therefore uses the file session driver so Laravel CSRF tokens survive the login form POST.
 
-The branch now includes behavior tests for:
+## Existing behavior-focused coverage
 
-- private/public post visibility and membership/grant cases;
-- API request audit records, request IDs, and admin-only usage review;
-- token scope escalation prevention;
-- booking ownership, upload restrictions, and private file downloads;
-- WebSocket bearer-token scope checks, event dispatch, and disabled-by-default startup;
+The suite includes database-backed and HTTP-level tests for:
+
+- private/public post visibility, domain membership, grants, and authorization;
+- API token scopes, token revocation, request audit records, request IDs, and usage review;
+- booking ownership, protected uploads, private file downloads, and installer access;
+- WebSocket authentication, event dispatch, disabled-by-default behavior, and network policy;
 - SMTP password encryption, blank-password preservation, and admin form redaction;
 - remote API endpoint authorization and HTTPS host allowlisting;
-- updater archive traversal protections.
+- updater archive traversal, database backup, and preservation behavior.
 
-## Existing test-suite limitations
+## Tests strengthened in this audit
 
-A review of the existing test files found a large legacy group of reflection-generated smoke tests. Many instantiate a class, invoke public methods with synthetic arguments, and treat any thrown exception as a successful assertion. Those tests do not prove that the methods work correctly.
+The following weak smoke-test classes were replaced with behavior assertions:
 
-There are also 22 service test files inheriting from ServiceContractTestCase; these primarily verify class loading and method signatures rather than service behavior.
+- `UserTest`: admin role, serialized secret-field hiding, and admin paper-management policy;
+- `UserServiceTest`: user creation/password hashing, email verification reset, lookup, and deletion;
+- `PostServiceTest`: persisted post metadata getters and missing-record behavior;
+- `DomainServiceTest`: localized title/description lookup and child-ID retrieval;
+- `SearchServiceTest`: title/content keyword matching and author-scoped search;
+- `RightsServiceTest`: individual domain permission-bit semantics and unknown permission denial;
+- `CommentServiceTest`: comment counts, author checks, reply counts, and child-comment selection;
+- `LocaleServiceTest`: supported language IDs, native names, and current locale mapping;
+- `CacheClearServiceTest`: framework cache and compiled-view removal without deleting unrelated files;
+- `WebSocketSupervisorTest`: disabled/invalid-driver rejection and Workerman/Swoole config generation;
+- `AutoUpdaterServiceTest`: successful/failed release lookup, outdated-version calculation, and malformed release handling.
 
-These tests have not been counted as meaningful behavioral coverage in this review. They should be replaced incrementally with focused unit and database-backed feature tests. The presence of a test file is not evidence that the corresponding feature has been fully tested.
+Frontend behavior tests now also cover jQuery global setup and application bootstrap. The Playwright authentication suite now checks invalid credentials as well as login-page rendering and password-recovery navigation.
 
-## Current execution status
+## Known test-quality debt
 
-The SPDX header workflow has passed on the branch. The full application workflow has repeatedly ended with GitHub Actions startup_failure before creating any jobs. Therefore, the complete PHPUnit suite, repository-wide CI PHP lint, and frontend build have not yet produced a pass/fail result.
+The initial repository-wide audit found a large legacy set of reflection-generated tests. The sampled tests instantiate classes, invoke public methods with synthetic arguments, and accept any thrown exception as a passing assertion. This is not behavioral coverage and can conceal defects or trigger unintended side effects. The code search returned 100 matching files (its result cap), so this category is at least that large across the searched repository snapshot; it has not yet been fully migrated.
 
-Selected newly changed PHP files were syntax-checked locally with PHP 8.4.24. This is a limited syntax check, not a substitute for running Composer, PHPUnit, migrations, and the frontend build.
+The service suite originally had 21 concrete classes inheriting from `ServiceContractTestCase`. Ten have now been converted to behavior-focused tests; the remaining generic service tests still provide only shallow class/signature checks. They should be replaced incrementally with targeted unit and database-backed feature tests. Do not interpret the number of test files or passing smoke tests as proof of feature coverage.
+
+## CI verification
+
+The application workflow passed both jobs at commit `92b5b05fee6c179a00a05d9396894f89fe9d7f0e`:
+
+- PHP syntax, route registration, installer wizard, and the complete PHPUnit suite;
+- frontend unit tests, production build, and all Playwright browser tests.
+
+The first browser run exposed an HTTP 419 caused by the in-memory session driver. The CI browser job was corrected to use file-backed sessions; the subsequent full application workflow passed. Additional PostService, SearchService, and DomainService behavior tests were added after that passing run, and their latest workflow execution is pending. Always use the latest Actions run status before claiming those newest changes passed.
