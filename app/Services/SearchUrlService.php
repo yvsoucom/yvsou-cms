@@ -78,7 +78,7 @@ class SearchUrlService
         $maxRecord = DomainSearchKey::where('lang', $lang)
             ->orderByDesc('numbers')
             ->first();
-        return $maxRecord->keyword;
+        return $maxRecord?->keyword;
     }
 
     function updateMyKeywordRecord(string $keyword)
@@ -136,15 +136,13 @@ class SearchUrlService
         }
 
         $lang = (new LocaleService())->getcurlang();
-        $userId = $user->id;
         $directory = trim($directory);
 
         if ($directory === '') {
             return;
         }
 
-        DomainSearchDir::where('userid', $userId)
-            ->where('lang', $lang)
+        DomainSearchDir::where('lang', $lang)
             ->where('directory', $directory)
             ->increment('numbers');
 
