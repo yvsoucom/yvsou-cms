@@ -11,15 +11,13 @@ declare(strict_types=1);
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        if (Schema::hasTable('bookings')) {
-            return;
-        }
-
+        MigrationTableOwnership::createIfMissing(__FILE__, 'bookings', function (): void {
         Schema::create('bookings', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('post_id')->constrained('domain_posts')->cascadeOnDelete();
@@ -31,13 +29,11 @@ return new class extends Migration
             $table->index(['post_id', 'status']);
             $table->index(['requester_id', 'status']);
         });
+        });
     }
 
     public function down(): void
     {
-        // Some existing installations may already have a bookings table created
-        // outside Laravel's migration history. Since up() deliberately preserves
-        // such tables, rollback cannot safely determine who owns the table.
-        // Preserve it rather than risk deleting existing booking data.
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'bookings');
     }
 };
