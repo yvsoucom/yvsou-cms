@@ -12,6 +12,8 @@ jobs:
   mysql-install:
     name: Complete web installation (MySQL 8.4)
     runs-on: ubuntu-latest
+    container:
+      image: php:8.4-cli
     timeout-minutes: 30
     services:
       mysql:
@@ -46,13 +48,14 @@ jobs:
       BCRYPT_ROUNDS: '4'
     steps:
       - uses: actions/checkout@v4
-      - name: Set up PHP with MySQL driver
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: mbstring, pdo_mysql, curl, fileinfo, openssl
-          coverage: none
-          tools: composer:v2
+      - name: Install system packages, PHP extensions, and Composer
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git unzip
+          docker-php-ext-install pdo_mysql
+          curl -fsSL https://getcomposer.org/installer -o /tmp/composer-setup.php
+          php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
+          rm /tmp/composer-setup.php
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare disposable installer environment
@@ -68,6 +71,8 @@ jobs:
   pgsql-install:
     name: Complete web installation (PostgreSQL 17)
     runs-on: ubuntu-latest
+    container:
+      image: php:8.4-cli
     timeout-minutes: 30
     services:
       postgres:
@@ -102,13 +107,14 @@ jobs:
       BCRYPT_ROUNDS: '4'
     steps:
       - uses: actions/checkout@v4
-      - name: Set up PHP with PostgreSQL driver
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: mbstring, pdo_pgsql, curl, fileinfo, openssl
-          coverage: none
-          tools: composer:v2
+      - name: Install system packages, PHP extensions, and Composer
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git unzip libpq-dev
+          docker-php-ext-install pdo_pgsql
+          curl -fsSL https://getcomposer.org/installer -o /tmp/composer-setup.php
+          php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
+          rm /tmp/composer-setup.php
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare disposable installer environment
