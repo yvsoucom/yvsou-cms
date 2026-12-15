@@ -82,6 +82,56 @@ final class UserPrivacyIntegrationTest extends TestCase
         ]);
     }
 
+    public function test_api_registration_rejects_invalid_credentials_and_ignores_privileged_role_input(): void
+    {
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Invalid Email',
+            'email' => 'not-an-email',
+            'password' => 'Strong-Passw0rd!',
+        ])->assertUnprocessable()->assertJsonValidationErrors('email');
+
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Short Password',
+            'email' => 'short-api-password@example.test',
+            'password' => 'short',
+        ])->assertUnprocessable()->assertJsonValidationErrors('password');
+
+        $response = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Role Injection Attempt',
+            'email' => 'role-injection@example.test',
+            'password' => 'Strong-Passw0rd!',
+            'role' => 'admin',
+        ])->assertCreated()
+            ->assertJsonPath('data.role', 'user');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $response->json('data.id'),
+            'email' => 'role-injection@example.test',
+            'role' => 'user',
+        ]);
+    }
+
+    public function test_administrator_api_user_creation_does_not_accept_caller_selected_role(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $token = $this->token($admin, ['users.write']);
+
+        $response = $this->withToken($token)
+            ->postJson('/api/v1/users', [
+                'name' => 'Created Through API',
+                'email' => 'api-created-user@example.test',
+                'password' => 'Strong-Passw0rd!',
+                'role' => 'admin',
+            ])->assertCreated()
+                ->assertJsonPath('data.role', 'user');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $response->json('data.id'),
+            'email' => 'api-created-user@example.test',
+            'role' => 'user',
+        ]);
+    }
+
     public function test_current_user_endpoint_uses_the_same_allowlisted_profile_representation(): void
     {
         $user = User::factory()->create();
