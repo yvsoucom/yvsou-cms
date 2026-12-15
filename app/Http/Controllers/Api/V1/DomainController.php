@@ -16,6 +16,8 @@ use App\Http\Controllers\Controller;
 use App\Models\DomainManager;
 use App\Models\DomainName;
 use App\Models\DomainGrantUser;
+use App\Services\DomainService;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Throwable;
 
@@ -45,7 +47,24 @@ class DomainController extends Controller
                 });
             }
 
-            return ApiResponse::success($query->paginate(20), 'Domains fetched');
+            // Filter explicit child paths before pagination to avoid exposing children
+            // whose parent has been moved to trash.
+            $domainService = new DomainService();
+            $visibleDomains = $query->get()
+                ->filter(fn (DomainManager $domain): bool => $domainService->isActiveDomainPath((string) $domain->domainid))
+                ->values();
+
+            $perPage = 20;
+            $page = max(1, LengthAwarePaginator::resolveCurrentPage());
+            $domainsPage = new LengthAwarePaginator(
+                $visibleDomains->forPage($page, $perPage)->values(),
+                $visibleDomains->count(),
+                $perPage,
+                $page,
+                ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => request()->query()]
+            );
+
+            return ApiResponse::success($domainsPage, 'Domains fetched');
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to fetch domains', null, 500);
@@ -76,7 +95,8 @@ class DomainController extends Controller
                 || $user->withingrantgroup($id)
             );
 
-            if ((bool) $domain->bTrash || ((bool) $domain->bHide && !$mayViewPrivate)) {
+            if (!(new DomainService())->isActiveDomainPath($id)
+                || ((bool) $domain->bHide && !$mayViewPrivate)) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
 
@@ -111,7 +131,7 @@ class DomainController extends Controller
         try {
             $domain = DomainManager::query()->where('domainid', $id)
                 ->where('bTrash', false)->first();
-            if ($domain === null) {
+            if ($domain === null || !(new DomainService())->isActiveDomainPath($id)) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
 
