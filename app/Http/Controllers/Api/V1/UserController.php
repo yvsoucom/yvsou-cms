@@ -13,6 +13,7 @@ use App\Http\Requests\Api\V1\LoginUserRequest;
 use App\Http\Requests\Api\V1\StoreUserRequest;
 use App\Http\Requests\Api\V1\UpdateUserRequest;
 use App\Models\User;
+use App\Models\DomainManager;
 use App\Services\Auth\AuthService;
 use App\Services\User\UserService;
 use App\Support\Api\ApiResponse;
@@ -144,6 +145,14 @@ class UserController extends Controller
         $user = $this->userService->find($id);
         if ($user === null) {
             return ApiResponse::error('User not found', ['id' => $id], 404);
+        }
+
+        if (DomainManager::query()->where('userid', $id)->exists()) {
+            return ApiResponse::error(
+                'Transfer or remove domain ownership before deleting this account',
+                ['id' => $id],
+                409
+            );
         }
 
         $this->userService->delete($user);
