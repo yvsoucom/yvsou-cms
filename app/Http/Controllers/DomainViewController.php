@@ -261,19 +261,22 @@ class DomainViewController extends Controller
 
     public function rightsshow($groupid)
     {
-        $user = Auth::user();
-
-        if (!$user->canUpdateDomainRights($groupid)) {
-            abort(403, 'Unauthorized');
-        }
-
-
         $manager = DomainManager::query()
             ->whereRaw('TRIM(domainid) = ?', [(string) $groupid])
             ->where('m_type', 'c')
+            ->where('bTrash', false)
             ->first();
 
-        abort_if($manager === null, 404, 'The requested domain does not exist.');
+        abort_if(
+            $manager === null || !(new DomainService())->isActiveDomainPath((string) $groupid),
+            404,
+            'The requested domain does not exist.'
+        );
+
+        $user = Auth::user();
+        if (!$user || !$user->canUpdateDomainRights($groupid)) {
+            abort(403, 'Unauthorized');
+        }
 
         return view('domainview.rights', [
             'groupid' => $groupid,
@@ -310,9 +313,20 @@ class DomainViewController extends Controller
 
     public function rightsupdate(Request $request, $groupid)
     {
-        $user = Auth::user();
+        $manager = DomainManager::query()
+            ->whereRaw('TRIM(domainid) = ?', [(string) $groupid])
+            ->where('m_type', 'c')
+            ->where('bTrash', false)
+            ->first();
 
-        if (!$user->canUpdateDomainRights($groupid)) {
+        abort_if(
+            $manager === null || !(new DomainService())->isActiveDomainPath((string) $groupid),
+            404,
+            'The requested domain does not exist.'
+        );
+
+        $user = Auth::user();
+        if (!$user || !$user->canUpdateDomainRights($groupid)) {
             abort(403, 'Unauthorized');
         }
         $validated = $request->validate([
