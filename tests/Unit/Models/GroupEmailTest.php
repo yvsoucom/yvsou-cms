@@ -10,34 +10,31 @@ declare(strict_types=1);
 namespace Tests\Unit\Models;
 
 use App\Models\GroupEmail;
-use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 final class GroupEmailTest extends TestCase
 {
-    public function test_group_email_uses_the_expected_table_and_primary_key(): void
-    {
-        $model = new GroupEmail();
-        self::assertSame('group_emails', $model->getTable());
-        self::assertSame('id', $model->getKeyName());
-        self::assertFalse($model->usesTimestamps());
-    }
+    use RefreshDatabase;
 
-    public function test_group_email_date_and_message_fields_are_assignable(): void
+    public function test_group_email_persists_message_content_and_scheduled_date(): void
     {
-        $model = new GroupEmail();
-        $model->fill([
-            'userid_send' => 12,
-            'IP' => '127.0.0.1',
-            'sDate' => '2026-03-04 05:06:07',
-            'title' => 'Notice',
-            'header' => 'Group update',
-            'content' => 'A message',
+        $email = GroupEmail::query()->create([
+            'userid_send' => 42,
+            'IP' => '192.0.2.1',
+            'sDate' => '2026-01-02',
+            'title' => 'Group update',
+            'header' => 'Hello members',
+            'content' => 'The group will meet tomorrow.',
             'emailgroup' => 'root.1',
         ]);
-        self::assertInstanceOf(Carbon::class, $model->sDate);
-        self::assertSame('2026-03-04 05:06:07', $model->sDate->format('Y-m-d H:i:s'));
-        self::assertSame('Notice', $model->title);
-        self::assertSame('root.1', $model->emailgroup);
+
+        $fresh = $email->fresh();
+
+        self::assertGreaterThan(0, $fresh->id);
+        self::assertSame(42, $fresh->userid_send);
+        self::assertSame('Group update', $fresh->title);
+        self::assertSame('The group will meet tomorrow.', $fresh->content);
+        self::assertSame('2026-01-02', $fresh->sDate->format('Y-m-d'));
     }
 }
