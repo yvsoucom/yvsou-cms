@@ -536,4 +536,18 @@ When eligible, deletion removes the subtree's domain records and domain-scoped r
 
 Post content is shared independently from its domain associations. A post association is removed only for the deleted subtree. The post, comments, and revision history are removed only when no domain association remains for that post. Shared posts remain intact.
 
-Added `tests/Feature/DomainPermanentDeletionTest.php` to verify complete subtree cleanup, preservation of shared posts, and rejection of permanent deletion when any descendant remains active. SPDX compliance passed; the full application, browser, and installer CI jobs were still running when this entry was written.
+Added `tests/Feature/DomainPermanentDeletionTest.php` to verify complete subtree cleanup, preservation of shared posts, and rejection of permanent deletion when any descendant remains active. Updated the existing domain deletion authorization test to assert the implemented successful deletion rather than the former HTTP 501 placeholder.
+
+Verified at commit `5c0a1ff87851f0dea9315d45a3a4669ff2ac95be`:
+- PHPUnit: **575 passed, 1,997 assertions**.
+- Playwright: **15 passed**.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installer compatibility passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+CI:
+- [Application test suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/49675303475)
+- [Installer compatibility](https://github.com/yvsoucom/yvsou-cms/actions/runs/49675303504)
+- [SPDX compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/49675303538)
+
+The database concurrency workflow was automatically triggered by the branch update but is not part of this domain-deletion change; concurrency work remains deferred as previously agreed.
