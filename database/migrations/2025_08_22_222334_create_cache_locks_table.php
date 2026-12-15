@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,7 +35,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('cache_locks')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'cache_locks', function (): void {
             Schema::create('cache_locks', function (Blueprint $table) {
                 $table->string('key', 191); // 191 for MySQL index length compatibility
                 $table->string('owner');
@@ -43,7 +44,7 @@ return new class extends Migration {
                 // Set primary key explicitly for all DB engines
                 $table->primary('key');
             });
-        }
+        });
     }
 
     /**
@@ -51,6 +52,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('cache_locks');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'cache_locks');
     }
 };
