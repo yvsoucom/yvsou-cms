@@ -123,8 +123,7 @@ jobs:
         run: php artisan migrate --force
       - name: Verify long domain indexes
         run: |
-          php artisan tinker --execute="dump(DB::select(\"SHOW INDEX FROM domain_managers WHERE Key_name = 'domain_managers_domainid_unique'\"));"
-          php artisan tinker --execute="dump(DB::select(\"SHOW INDEX FROM domain_names WHERE Key_name = 'domain_names_domainid_userid_unique'\"));"
+          php artisan tinker --execute="throw_unless(DB::table('information_schema.statistics')->where('table_schema', 'yvsou_test')->whereIn('table_name', ['domain_managers', 'domain_names'])->whereIn('index_name', ['domain_managers_domainid_unique', 'domain_names_domainid_userid_unique'])->distinct('index_name')->count('index_name') === 2, new RuntimeException('Expected both long domain indexes to exist.'));"
 
   postgres-migrations:
     name: PostgreSQL 16 migration compatibility
@@ -167,7 +166,8 @@ jobs:
           php artisan key:generate --force
       - name: Run all migrations on PostgreSQL
         run: php artisan migrate --force
-      - name: Verify composite primary key and long unique indexes
+      - name: Verify composite primary key and unsigned constraints
         run: |
-          php artisan tinker --execute="dump(DB::select(\"SELECT conname, pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid = 'domain_msg_reads'::regclass AND contype = 'p'\"));"
-          php artisan tinker --execute="dump(DB::select(\"SELECT indexname, indexdef FROM pg_indexes WHERE tablename IN ('domain_managers', 'domain_names') ORDER BY indexname\"));"
+          test "$(psql -h 127.0.0.1 -U postgres -d yvsou_test -Atc \"SELECT count(*) FROM pg_constraint WHERE conrelid = 'domain_msg_reads'::regclass AND contype = 'p' AND pg_get_constraintdef(oid) LIKE '%userid%lang%readtime%';\")" = "1"
+          test "$(psql -h 127.0.0.1 -U postgres -d yvsou_test -Atc \"SELECT count(*) FROM pg_constraint WHERE contype = 'c' AND conname LIKE '%_nonnegative_check';\")" = "14"
+          test "$(psql -h 127.0.0.1 -U postgres -d yvsou_test -Atc \"SELECT count(*) FROM pg_indexes WHERE tablename IN ('domain_managers', 'domain_names') AND indexdef LIKE '%domainid%';\")" -ge "2"
