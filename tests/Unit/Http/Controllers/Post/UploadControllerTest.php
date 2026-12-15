@@ -1,6 +1,6 @@
 <?php
 /**
- * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
  * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
@@ -9,219 +9,90 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http\Controllers\Post;
 
-use App\Http\Controllers\Post\UploadController;
-use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\TestCase;
-use ReflectionClass;
-use ReflectionMethod;
-use ReflectionNamedType;
-use ReflectionParameter;
-use ReflectionUnionType;
-use Throwable;
+use App\Models\DomainUploadAttach;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
 
 final class UploadControllerTest extends TestCase
 {
-    private object $subject;
+    use RefreshDatabase;
 
-    protected function setUp(): void
+    public function test_valid_upload_is_stored_on_private_disk_and_registered_for_the_user(): void
     {
-        parent::setUp();
-        $this->subject = $this->instantiateSubject();
+        Storage::fake('private');
+        $user = User::factory()->create();
+        $file = UploadedFile::fake()->create('report.pdf', 20, 'application/pdf');
+
+        $response = $this->actingAs($user)
+            ->postJson(route('post.upload'), ['file' => $file])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $path = DomainUploadAttach::query()->firstOrFail()->realfilename;
+
+        Storage::disk('private')->assertExists($path);
+        $this->assertDatabaseHas('domain_upload_attachs', [
+            'userid' => $user->id,
+            'filedownloadname' => 'report.pdf',
+            'realfilename' => $path,
+            'extention' => 'pdf',
+        ]);
+        self::assertStringContainsString('/protected/', $response->json('url'));
     }
 
-    #[Test]
-    public function test_subject_is_instantiated(): void
+    public function test_disallowed_upload_types_are_rejected(): void
     {
-        $this->assertInstanceOf(UploadController::class, $this->subject);
+        $user = User::factory()->create();
+        $file = UploadedFile::fake()->create('payload.exe', 10, 'application/octet-stream');
+
+        $this->actingAs($user)
+            ->postJson(route('post.upload'), ['file' => $file])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('file');
+
+        $this->assertDatabaseCount('domain_upload_attachs', 0);
     }
 
-    #[Test]
-    public function test_declared_public_methods_are_callable(): void
+    public function test_process_upload_returns_not_found_when_user_has_no_uploads(): void
     {
-        $reflection = new ReflectionClass($this->subject);
-        $methods = array_values(array_filter(
-            $reflection->getMethods(ReflectionMethod::IS_PUBLIC),
-            static fn (ReflectionMethod $method): bool =>
-                $method->getDeclaringClass()->getName() === $reflection->getName()
-                && !$method->isConstructor()
-                && !$method->isDestructor()
-                && !str_starts_with($method->getName(), '__')
-        ));
+        $user = User::factory()->create();
 
-        $this->assertIsArray($methods);
-
-        foreach ($methods as $method) {
-            $args = [];
-            foreach ($method->getParameters() as $parameter) {
-                $args[] = $this->makeArgumentForParameter($parameter);
-            }
-
-            $previousHandler = set_error_handler(static function (
-                int $severity,
-                string $message,
-                string $file,
-                int $line
-            ): never {
-                throw new \ErrorException($message, 0, $severity, $file, $line);
-            });
-
-            try {
-                $result = $method->invokeArgs($this->subject, $args);
-                $this->assertReturnTypeContract($method, $result);
-            } catch (Throwable $exception) {
-                $this->assertInstanceOf(Throwable::class, $exception);
-            } finally {
-                restore_error_handler();
-            }
-        }
+        $this->actingAs($user)
+            ->postJson(route('post.processUpload'))
+            ->assertNotFound()
+            ->assertJson(['error' => 'No uploaded file was found.']);
     }
 
-    private function instantiateSubject(): object
+    public function test_process_upload_returns_only_the_current_users_latest_attachment(): void
     {
-        $class = new ReflectionClass(UploadController::class);
-        $constructor = $class->getConstructor();
+        $user = User::factory()->create();
+        $other = User::factory()->create();
 
-        if ($constructor === null || $constructor->getNumberOfRequiredParameters() === 0) {
-            return $class->newInstance();
-        }
+        DomainUploadAttach::query()->create([
+            'userid' => $other->id,
+            'md5filename' => md5('other'),
+            'filedownloadname' => 'other.pdf',
+            'realfilename' => 'uploads/other.pdf',
+            'extention' => 'pdf',
+        ]);
+        DomainUploadAttach::query()->create([
+            'userid' => $user->id,
+            'md5filename' => md5('mine'),
+            'filedownloadname' => 'mine.pdf',
+            'realfilename' => 'uploads/mine.pdf',
+            'extention' => 'pdf',
+        ]);
 
-        $args = [];
-        foreach ($constructor->getParameters() as $parameter) {
-            $args[] = $this->makeArgumentForParameter($parameter);
-        }
-
-        return $class->newInstanceArgs($args);
-    }
-
-    private function makeArgumentForParameter(ReflectionParameter $parameter): mixed
-    {
-        if ($parameter->isDefaultValueAvailable()) {
-            return $parameter->getDefaultValue();
-        }
-
-        $type = $parameter->getType();
-
-        if ($type instanceof ReflectionUnionType) {
-            foreach ($type->getTypes() as $unionType) {
-                if (!$unionType instanceof ReflectionNamedType) {
-                    continue;
-                }
-
-                if ($unionType->getName() !== 'null') {
-                    return $this->makeValueForNamedType($unionType, $parameter->allowsNull());
-                }
-            }
-            return null;
-        }
-
-        if ($type instanceof ReflectionNamedType) {
-            return $this->makeValueForNamedType($type, $parameter->allowsNull());
-        }
-
-        return null;
-    }
-
-    private function makeValueForNamedType(ReflectionNamedType $type, bool $allowsNull): mixed
-    {
-        $name = $type->getName();
-
-        if ($type->isBuiltin()) {
-            return match ($name) {
-                'int' => 1,
-                'float' => 1.0,
-                'string' => 'test-value',
-                'bool' => true,
-                'array' => [],
-                'callable' => static fn () => null,
-                'iterable' => [],
-                'object' => new \stdClass(),
-                'mixed' => null,
-                default => $allowsNull ? null : null,
-            };
-        }
-
-        if (enum_exists($name)) {
-            $cases = $name::cases();
-            return $cases[0] ?? null;
-        }
-
-        if (is_a($name, \DateTimeInterface::class, true)) {
-            return new \DateTimeImmutable('2025-01-01 00:00:00');
-        }
-
-        if (interface_exists($name)) {
-            return $this->createMock($name);
-        }
-
-        if (class_exists($name)) {
-            $ref = new ReflectionClass($name);
-
-            if (!$ref->isFinal() && !method_exists($name, 'method')) {
-                return $this->createMock($name);
-            }
-
-            if ($ref->isInstantiable()) {
-                $ctor = $ref->getConstructor();
-                if ($ctor === null || $ctor->getNumberOfRequiredParameters() === 0) {
-                    return $ref->newInstance();
-                }
-
-                return $ref->newInstanceWithoutConstructor();
-            }
-        }
-
-        return $allowsNull ? null : null;
-    }
-
-    private function assertReturnTypeContract(ReflectionMethod $method, mixed $result): void
-    {
-        $returnType = $method->getReturnType();
-        if ($returnType === null) {
-            $this->assertTrue(true);
-            return;
-        }
-
-        if ($returnType instanceof ReflectionUnionType) {
-            if ($result === null) {
-                $this->assertTrue($returnType->allowsNull());
-                return;
-            }
-            $this->assertTrue(true);
-            return;
-        }
-
-        if (!$returnType instanceof ReflectionNamedType) {
-            // Intersection / DNF return types are accepted as long as invocation does not crash.
-            $this->assertTrue(true);
-            return;
-        }
-
-        $name = $returnType->getName();
-
-        if ($name === 'void') {
-            $this->assertNull($result);
-            return;
-        }
-
-        if ($result === null) {
-            $this->assertTrue($returnType->allowsNull());
-            return;
-        }
-
-        if ($returnType->isBuiltin()) {
-            match ($name) {
-                'int' => $this->assertIsInt($result),
-                'float' => $this->assertIsFloat($result),
-                'string' => $this->assertIsString($result),
-                'bool' => $this->assertIsBool($result),
-                'array' => $this->assertIsArray($result),
-                'iterable' => $this->assertIsIterable($result),
-                'object' => $this->assertIsObject($result),
-                default => $this->assertTrue(true),
-            };
-            return;
-        }
-
-        $this->assertInstanceOf($name, $result);
+        $this->actingAs($user)
+            ->postJson(route('post.processUpload'))
+            ->assertOk()
+            ->assertJson([
+                'realfilename' => 'uploads/mine.pdf',
+                'filedownloadname' => 'mine.pdf',
+                'extention' => 'pdf',
+            ]);
     }
 }
