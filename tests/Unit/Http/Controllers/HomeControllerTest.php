@@ -9,10 +9,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http\Controllers;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 final class HomeControllerTest extends TestCase
 {
+    use RefreshDatabase;
     public function test_public_home_page_renders_without_authentication(): void
     {
         $this->get(route('home'))
