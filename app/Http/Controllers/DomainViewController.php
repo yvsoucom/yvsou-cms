@@ -146,6 +146,10 @@ class DomainViewController extends Controller
 
     public function editdomain($groupid)
     {
+        $user = Auth::user();
+
+        abort_unless($user && $user->canUpdateDomainRights((string) $groupid), 403);
+
         $domainproperty = DomainTree::getProperties($groupid);
         return view('domainview.editsub', compact(['groupid', 'domainproperty']));
     }
