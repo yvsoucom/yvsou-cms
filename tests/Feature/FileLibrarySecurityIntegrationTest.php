@@ -45,8 +45,8 @@ final class FileLibrarySecurityIntegrationTest extends TestCase
 
         $response->assertJsonFragment(['name' => 'owned.txt']);
         $response->assertJsonMissing(['name' => 'foreign.txt']);
-        self::assertStringContainsString('uploads/owned.txt', $response->getContent());
-        self::assertStringNotContainsString('uploads/foreign.txt', $response->getContent());
+        $response->assertJsonFragment(['url' => url('/protected/uploads/owned.txt')]);
+        $response->assertJsonMissing(['url' => url('/protected/uploads/foreign.txt')]);
     }
 
     public function test_process_upload_returns_only_the_authenticated_users_latest_attachment(): void
@@ -76,7 +76,7 @@ final class FileLibrarySecurityIntegrationTest extends TestCase
 
         $this->actingAs($user)
             ->postJson('/post/upload', [
-                'file' => UploadedFile::fake()->createWithContent('failed.txt', 'private upload'),
+                'file' => UploadedFile::fake()->createWithContent('failed.pdf', "%PDF-1.4\nprivate upload"),
             ])
             ->assertStatus(500)
             ->assertJsonPath('success', false);
@@ -89,9 +89,9 @@ final class FileLibrarySecurityIntegrationTest extends TestCase
     {
         Storage::fake('private');
         $owner = $this->makeUser();
-        $content = 'same private content';
+        $content = "%PDF-1.4\nshared private content";
         $hash = md5($content);
-        $path = 'uploads/' . now()->format('Y/m') . '/' . $hash . '.txt';
+        $path = 'uploads/' . now()->format('Y/m') . '/' . $hash . '.pdf';
 
         Storage::disk('private')->put($path, $content);
         DomainUploadAttach::query()->create([
@@ -104,7 +104,7 @@ final class FileLibrarySecurityIntegrationTest extends TestCase
 
         $this->actingAs($owner)
             ->postJson('/post/upload', [
-                'file' => UploadedFile::fake()->createWithContent('duplicate.txt', $content),
+                'file' => UploadedFile::fake()->createWithContent('duplicate.pdf', $content),
             ])
             ->assertStatus(500)
             ->assertJsonPath('success', false);
