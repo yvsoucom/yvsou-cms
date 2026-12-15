@@ -145,7 +145,7 @@ Remediation on dev-4:
 Behavior-driven coverage:
 - `tests/Feature/ProtectedFileAccessSecurityTest.php`: unregistered files, owner access, basename/path confusion, traversal rejection, unrelated post/domain denial, active association access, and trashed association denial.
 - `tests/Feature/FileLibrarySecurityIntegrationTest.php`: authentication requirements, owner-only file listing, per-user latest-upload isolation, web/API upload cleanup after metadata failure, and preservation of existing content-addressed files after duplicate-upload failure.
-- `tests/Feature/Api/FileApiSecurityIntegrationTest.php`: API upload validation, private storage metadata, per-user listing, owner/admin download boundary, and owner-only deletion behavior.
+- `tests/Feature/Api/FileApiSecurityIntegrationTest.php`: API upload validation, private storage metadata, per-user listing, owner-versus-other-user download authorization, and owner-versus-other-user deletion behavior.
 
 Latest verified result: **431 PHPUnit tests passed with 1,289 assertions**, plus frontend unit/build/browser tests, MySQL 8.4, PostgreSQL 17, and SPDX compliance (workflow links above).
 
