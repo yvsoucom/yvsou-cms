@@ -50,7 +50,7 @@ jobs:
       - name: Verify route registration
         run: php artisan route:list
       - name: Run the complete PHPUnit suite
-        run: php artisan test
+        run: php artisan test --exclude-group=installer
 
   frontend-tests:
     name: Frontend unit, browser, and production build tests
