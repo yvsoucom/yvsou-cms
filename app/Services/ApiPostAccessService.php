@@ -13,9 +13,55 @@ use App\Models\DomainPost;
 use App\Models\DomainPostId;
 use App\Models\DomainManager;
 use App\Models\DomainName;
+use App\Models\DomainGrantUser;
 
 class ApiPostAccessService
 {
+
+    /**
+     * Verify that an authenticated API user may create a post in this domain.
+     * Private-domain visibility is checked separately from the numeric write bit,
+     * so a permissive any-user right cannot bypass a private membership boundary.
+     */
+    public function canWriteToDomain(string $groupId): bool
+    {
+        $user = auth()->user();
+        if ($user === null) {
+            return false;
+        }
+
+        $domain = DomainManager::query()
+            ->where('domainid', $groupId)
+            ->where('m_type', 'c')
+            ->where('bTrash', false)
+            ->first();
+
+        if ($domain === null) {
+            return false;
+        }
+
+        if ((bool) $domain->bHide) {
+            $isMember = DomainName::query()
+                ->where('domainid', $groupId)
+                ->where('userid', (int) $user->id)
+                ->where('checked', 0)
+                ->exists();
+            $isGranted = DomainGrantUser::query()
+                ->where('domainid', $groupId)
+                ->where('userid', (int) $user->id)
+                ->exists()
+                || $user->isGrantUser($groupId)
+                || $user->withingrantgroup($groupId);
+            $isOwner = (int) $domain->userid === (int) $user->id;
+
+            if (!$user->isAdmin() && !$isOwner && !$isMember && !$isGranted) {
+                return false;
+            }
+        }
+
+        return $user->canDomainRights($groupId, 'WRITEDIR');
+    }
+
     public function canRead(DomainPost $post): bool
     {
         $user = auth()->user();
