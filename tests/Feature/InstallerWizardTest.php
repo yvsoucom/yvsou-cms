@@ -18,6 +18,20 @@ class InstallerWizardTest extends TestCase
         parent::setUp();
 
         $this->originalEnv = File::get(base_path('.env'));
+        preg_match('/^APP_KEY=(.*)$/m', $this->originalEnv, $keyMatch);
+        $bootstrapKey = trim($keyMatch[1] ?? '');
+        if ($bootstrapKey === '') {
+            throw new \\RuntimeException('A bootstrap APP_KEY is required for the installer session.');
+        }
+
+        $installerEnvironment = File::get(base_path('env.example'));
+        $installerEnvironment = preg_replace('/^APP_KEY=.*$/m', 'APP_KEY=' . $bootstrapKey, $installerEnvironment, 1);
+        $installerEnvironment = str_replace('APP_ENV=local', 'APP_ENV=testing', $installerEnvironment);
+        $installerEnvironment = str_replace('APP_DEBUG=true', 'APP_DEBUG=false', $installerEnvironment);
+        $installerEnvironment = str_replace('QUEUE_CONNECTION=database', 'QUEUE_CONNECTION=sync', $installerEnvironment);
+        $installerEnvironment = str_replace('BCRYPT_ROUNDS=12', 'BCRYPT_ROUNDS=4', $installerEnvironment);
+        File::put(base_path('.env'), $installerEnvironment);
+
         $this->databasePath = storage_path('sqlite/yvsou_ci.sqlite');
 
         File::ensureDirectoryExists(dirname($this->databasePath));
