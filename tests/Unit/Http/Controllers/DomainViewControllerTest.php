@@ -48,7 +48,7 @@ final class DomainViewControllerTest extends TestCase
             'cDate' => now(),
         ]);
         DomainManager::query()->create([
-            'domainid' => 'parent.child',
+            'domainid' => 'parent.2',
             'userid' => 1,
             'm_type' => 'c',
             'bTrash' => false,
@@ -56,10 +56,10 @@ final class DomainViewControllerTest extends TestCase
         ]);
         \App\Models\DomainTreeChildId::query()->create([
             'domainid' => 'parent',
-            'child_id' => 'child',
+            'child_id' => 2,
         ]);
 
-        $this->get(route('domainview.index', ['groupid' => 'parent.child']))
+        $this->get(route('domainview.index', ['groupid' => 'parent.2']))
             ->assertNotFound();
     }
 
