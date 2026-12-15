@@ -37,13 +37,21 @@ class FileController extends Controller
         }
 
         $originalName = basename($file->getClientOriginalName());
-        $record = DomainUploadAttach::query()->create([
-            'userid' => $userId,
-            'md5filename' => md5($relativePath),
-            'filedownloadname' => $originalName,
-            'realfilename' => $relativePath,
-            'extention' => $extension,
-        ]);
+        try {
+            $record = DomainUploadAttach::query()->create([
+                'userid' => $userId,
+                'md5filename' => md5($relativePath),
+                'filedownloadname' => $originalName,
+                'realfilename' => $relativePath,
+                'extention' => $extension,
+            ]);
+        } catch (\\Throwable $exception) {
+            // Do not leave an unregistered private file behind if metadata persistence fails.
+            Storage::disk('local')->delete($relativePath);
+            report($exception);
+
+            return ApiResponse::error('File metadata could not be saved', null, 500);
+        }
 
         return ApiResponse::success([
             'id' => $record->id,
