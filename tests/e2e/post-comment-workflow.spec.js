@@ -23,6 +23,7 @@ test('owner creates, edits, comments, restores, copies, and moves posts through 
   await page.locator('#ys_editor').fill('<p>Created through a real browser interaction.</p>');
   await page.locator('form[action$="/post/store"] button[type="submit"]').click();
   await expect(page.locator('body')).toContainText('Created through a real browser interaction.');
+  const createdPostId = page.url().split('/').pop();
 
   await page.getByRole('button', { name: /Actions/i }).click();
   await page.locator('a[href*="/post/edit/"]').click();
@@ -39,8 +40,11 @@ test('owner creates, edits, comments, restores, copies, and moves posts through 
   await commentForm.getByRole('button', { name: /submit/i }).click();
   await expect(page.locator('body')).toContainText('A browser-submitted comment.');
 
+  // Reload the post detail page before using its action menu and revision modal.
+  await page.goto('/post/index/' + sourceGroup + '/' + createdPostId);
+  await expect(page.locator('body')).toContainText('A browser-submitted comment.');
+
   // Read the revision history and restore the earlier saved version.
-  const createdPostId = page.url().split('/').pop();
   await page.getByRole('button', { name: /Actions/i }).click();
   await page.locator('button[onclick*="reversionModalInstance"]').click();
   const historyResponse = await page.waitForResponse(response =>
