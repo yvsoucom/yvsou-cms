@@ -40,15 +40,29 @@ final class MigrationTableOwnership
         // Record intent before DDL so an interrupted migration can safely retry.
         DB::table(self::LEDGER)->updateOrInsert(
             ['ownership_key' => $key],
-            ['migration' => $migration, 'table_name' => $table]
+            ['migration' => $migration, 'table_name' => $table, 'status' => 'pending']
         );
 
         try {
             $create();
         } catch (Throwable $exception) {
-            DB::table(self::LEDGER)->where('ownership_key', $key)->delete();
+            try {
+                DB::table(self::LEDGER)
+                    ->where('ownership_key', $key)
+                    ->where('status', 'pending')
+                    ->delete();
+            } catch (Throwable) {
+                // Some databases mark the current transaction as failed after
+                // a DDL error. Preserve the original creation exception.
+            }
+
             throw $exception;
         }
+
+        DB::table(self::LEDGER)
+            ->where('ownership_key', $key)
+            ->where('status', 'pending')
+            ->update(['status' => 'owned']);
 
         return true;
     }
@@ -65,6 +79,7 @@ final class MigrationTableOwnership
         $owned = DB::table(self::LEDGER)
             ->where('ownership_key', $key)
             ->where('table_name', $table)
+            ->where('status', 'owned')
             ->exists();
 
         if (!$owned) {
@@ -87,6 +102,7 @@ final class MigrationTableOwnership
             $table->string('ownership_key', 64)->primary();
             $table->string('migration', 255);
             $table->string('table_name', 128);
+            $table->string('status', 16)->default('pending');
         });
     }
 
