@@ -41,6 +41,7 @@ test('owner creates, edits, comments, restores, copies, and moves posts through 
 
   // Read the revision history and restore the earlier saved version.
   const createdPostId = page.url().split('/').pop();
+  await page.getByRole('button', { name: /Actions/i }).click();
   await page.locator('button[onclick*="reversionModalInstance"]').click();
   const historyResponse = await page.waitForResponse(response =>
     response.url().includes('/post/' + createdPostId + '/reversions-json') && response.status() === 200
