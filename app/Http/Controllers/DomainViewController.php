@@ -164,11 +164,11 @@ class DomainViewController extends Controller
 
         // Optional: validate the input
         $validated = $request->validate([
-            'groupid' => 'required',
-            'id' => 'required',
-            'lang' => 'required',
-            'title' => 'required|array',
-            'description' => 'required|array',
+            'groupid' => 'required|string',
+            'id' => 'required|integer',
+            'lang' => 'required|integer',
+            'title' => 'required|string|max:200',
+            'description' => 'nullable|string',
         ]);
 
         $user = auth()->user();
@@ -183,8 +183,14 @@ class DomainViewController extends Controller
 
         // Store each language version
 
-        $groupid = (new DomainService())->updateDomainTree($request->title, $request->description, $request->id, $request->lang);
-        return redirect()->route('domainview.index', compact(['groupid']));
+        (new DomainService())->updateDomainTree(
+            $validated['title'],
+            $validated['description'] ?? null,
+            (int) $validated['id'],
+            (int) $validated['lang']
+        );
+
+        return redirect()->route('domainview.index', ['groupid' => $validated['groupid']]);
 
     }
 
