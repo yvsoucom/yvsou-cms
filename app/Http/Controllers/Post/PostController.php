@@ -905,8 +905,11 @@ class PostController extends Controller
         $this->authorizePostManagement($post);
         abort_unless(Auth::user()->canDomainRights($desgroupid, 'WRITEDIR'), 403);
         abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
+        abort_unless($desgroupid !== $groupid, 409, 'The destination group must differ from the source group.');
+        abort_if(DomainPostId::query()->where('postid', $pid)->where('groupid', $desgroupid)->exists(), 409, 'The post already exists in the destination group.');
 
-        // Update the groupid
+        // Update the group association only after both source and destination
+        // permissions and duplicate checks have succeeded.
         DomainPostId::where('postid', $pid)
             ->where('groupid', $groupid)
             ->update(['groupid' => $desgroupid]);
@@ -941,6 +944,8 @@ class PostController extends Controller
         $this->authorizePostManagement($post);
         abort_unless(Auth::user()->canDomainRights($desgroupid, 'WRITEDIR'), 403);
         abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
+        abort_unless($desgroupid !== $groupid, 409, 'The destination group must differ from the source group.');
+        abort_if(DomainPostId::query()->where('postid', $pid)->where('groupid', $desgroupid)->exists(), 409, 'The post already exists in the destination group.');
         logger("pid", [$pid]);
         logger("desgroupid", [$desgroupid]);
         // copy  to the groupid
@@ -974,6 +979,8 @@ class PostController extends Controller
         $post = DomainPost::findOrFail($pid);
         $this->authorizePostManagement($post);
         abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
+        $allowedLanguageIds = array_column((new LocaleService())->getlangIdSet(), 'langid');
+        abort_unless(in_array($lang, $allowedLanguageIds, true), 422, 'Unsupported post language.');
         logger("pid", [$pid]);
         logger("lang", [$lang]);
         // move  to target language in the groupid
