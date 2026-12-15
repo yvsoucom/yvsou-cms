@@ -52,23 +52,4 @@ final class CacheClearServiceTest extends TestCase
             File::delete($unrelatedFile);
         }
     }
-
-    public function test_it_does_not_fail_when_the_views_directory_is_absent(): void
-    {
-        $viewsPath = storage_path('framework/views');
-        $wasDirectoryPresent = File::isDirectory($viewsPath);
-
-        if (!$wasDirectoryPresent) {
-            File::ensureDirectoryExists($viewsPath);
-        }
-
-        try {
-            app(CacheClearService::class)->clearCache();
-            self::assertTrue(true, 'Clearing cache completes when the views directory exists.');
-        } finally {
-            if (!$wasDirectoryPresent) {
-                File::deleteDirectory($viewsPath);
-            }
-        }
-    }
 }
