@@ -53,7 +53,7 @@ test.describe('registered user browser journey', () => {
         await page.locator('#password_confirmation').fill('SecureBrowserPass!2026');
         await page.locator('form[action="/register"] button[type="submit"]').click();
 
-        await expect(page).toHaveURL(/\\/dashboard$/);
+        await expect(page).toHaveURL(/dashboard$/);
         await expect(page.getByRole('heading', { level: 2 })).toBeVisible();
         await expect(page.locator('a[href="/admin/usercenter"]')).toHaveCount(0);
         await expect(page.locator('a[href="/admin/plugins"]')).toHaveCount(0);
