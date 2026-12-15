@@ -51,8 +51,9 @@ jobs:
       - name: Install system packages, PHP extensions, and Composer
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git unzip
-          docker-php-ext-install pdo_mysql
+          apt-get install -y --no-install-recommends ca-certificates curl git unzip libpng-dev libjpeg62-turbo-dev libfreetype6-dev
+          docker-php-ext-configure gd --with-freetype --with-jpeg
+          docker-php-ext-install gd pdo_mysql
           curl -fsSL https://getcomposer.org/installer -o /tmp/composer-setup.php
           php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
           rm /tmp/composer-setup.php
@@ -110,8 +111,9 @@ jobs:
       - name: Install system packages, PHP extensions, and Composer
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git unzip libpq-dev
-          docker-php-ext-install pdo_pgsql
+          apt-get install -y --no-install-recommends ca-certificates curl git unzip libpq-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev
+          docker-php-ext-configure gd --with-freetype --with-jpeg
+          docker-php-ext-install gd pdo_pgsql
           curl -fsSL https://getcomposer.org/installer -o /tmp/composer-setup.php
           php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
           rm /tmp/composer-setup.php
