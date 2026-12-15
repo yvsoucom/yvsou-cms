@@ -241,7 +241,21 @@ Workflow evidence:
 ### Remaining post-workflow gaps
 
 - Comment moderation and approval/rejection workflow, if supported by the product's current UI.
-- Seeded authenticated Playwright journeys for creating, editing, commenting, revising, copying/moving and restoring posts.
+- Seeded authenticated Playwright journeys for revision history and restore, copy/move, and local-file metadata interactions.
 - Browser-level file-library and local-file metadata interactions.
 - Explicit tests for concurrent duplicate copy/move requests and race-safe mapping uniqueness; current database concurrency workflows test other application contention paths.
 
+
+
+### Authenticated browser workflow completed
+
+The isolated CI browser database now has deterministic fixtures supplied by E2EBrowserSeeder, which is guarded to run only when APP_ENV=testing. The Playwright suite signs in through the browser, opens a seeded post from its domain listing, creates a post through the web form, edits it through the action menu/editor, and submits a top-level comment through the comment form.
+
+At commit 0cbfe3f26f714191a66a4a200146a5c565426325:
+- 9 Playwright browser tests passed, including the new authenticated post/comment workflow.
+- 538 PHPUnit tests passed with 1,833 assertions.
+- 3 frontend unit tests passed and the production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 installer compatibility passed.
+- SPDX compliance passed.
+
+The browser workflow does not yet cover revision history/restore, copy/move, comment moderation, or file-library upload/download. Those remain separate coverage gaps.
