@@ -337,6 +337,7 @@ class PostController extends Controller
     public function postview($groupid, $srec = 0)
     {
         $groupid = urldecode($groupid);
+        abort_unless((new DomainService())->isActiveDomainPath((string) $groupid), 404, 'Domain not found.');
         $domain_links = (new DomainService())->get_joinGroupLink_by_uniqid($groupid);
         $posts = (new PostService())->getPosts($groupid, $srec);
 
