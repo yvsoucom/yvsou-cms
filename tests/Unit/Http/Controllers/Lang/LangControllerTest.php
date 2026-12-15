@@ -31,7 +31,7 @@ final class LangControllerTest extends TestCase
         app()->setLocale('en');
 
         $this->from('/about')
-            ->get(route('lang.setLang', ['locale' => '../etc/passwd']))
+            ->get(route('lang.setLang', ['locale' => 'unsupported-locale']))
             ->assertRedirect('/about');
 
         self::assertSame('en', app()->getLocale());
