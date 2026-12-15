@@ -17,16 +17,16 @@ return new class extends Migration
     public function up(): void
     {
         MigrationTableOwnership::createIfMissing(__FILE__, 'demo_tasks', function (): void {
-        Schema::create('demo_tasks', function (Blueprint $table): void {
-            $table->id();
-            $table->string('title', 255);
-            $table->text('description')->nullable();
-            $table->string('status', 20)->default('pending');
-            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamps();
-
-            $table->index(['status', 'created_at']);
-        });
+            Schema::create('demo_tasks', function (Blueprint $table): void {
+                $table->id();
+                $table->string('title', 255);
+                $table->text('description')->nullable();
+                $table->string('status', 20)->default('pending');
+                $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+                $table->timestamps();
+    
+                $table->index(['status', 'created_at']);
+            });
         });
     }
 
