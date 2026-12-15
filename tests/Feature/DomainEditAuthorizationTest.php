@@ -23,6 +23,13 @@ final class DomainEditAuthorizationTest extends TestCase
     public function an_admin_cannot_change_a_different_dictionary_id_by_tampering_with_the_hidden_id(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
+        DomainManager::query()->create([
+            'userid' => $admin->id,
+            'domainid' => 'root.123',
+            'm_type' => 'c',
+            'any_user_rights' => 8,
+            'cDate' => now(),
+        ]);
 
         $this->actingAs($admin)
             ->post(route('domainview.updatedomain'), [
@@ -39,6 +46,13 @@ final class DomainEditAuthorizationTest extends TestCase
     public function updating_a_nonexistent_localized_domain_entry_returns_not_found(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
+        DomainManager::query()->create([
+            'userid' => $admin->id,
+            'domainid' => 'root.123',
+            'm_type' => 'c',
+            'any_user_rights' => 8,
+            'cDate' => now(),
+        ]);
 
         $this->actingAs($admin)
             ->post(route('domainview.updatedomain'), [
