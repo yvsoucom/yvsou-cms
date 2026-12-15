@@ -126,6 +126,15 @@ class UserController extends Controller
             unset($payload['role'], $payload['email']);
         }
 
+        if (
+            $user->isAdmin()
+            && isset($payload['role'])
+            && $payload['role'] !== 'admin'
+            && User::query()->where('role', 'admin')->count() <= 1
+        ) {
+            return ApiResponse::error('The last administrator cannot be demoted', null, 409);
+        }
+
         return ApiResponse::success(
             $this->userPayload($this->userService->update($user, $payload)),
             'User updated'
