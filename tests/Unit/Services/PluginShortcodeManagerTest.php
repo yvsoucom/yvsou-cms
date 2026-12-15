@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Services;
 
 use App\Services\PluginShortcodeManager;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 final class PluginShortcodeManagerTest extends TestCase
 {
