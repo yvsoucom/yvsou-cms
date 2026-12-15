@@ -58,6 +58,16 @@ final class MessageCenterControllerTest extends TestCase
         $this->directMessage($sender, $otherUser, 'Another user direct message', 30);
         $this->groupMessage($sender, 'Active member group message', 'root.101', 30);
         $this->groupMessage($sender, 'Pending member group message', 'root.102', 30);
+        DB::table('domain_msg_centers')->insert([
+            'msg_content' => 'Group message must not enter a direct inbox',
+            'from_userid' => $sender->id,
+            'to_userid' => $recipient->id,
+            'msg_handled' => 0,
+            'to_domainid' => 'root.999',
+            'cast_type' => 1,
+            'lang' => 30,
+            'dtime' => now(),
+        ]);
 
         DomainName::query()->create([
             'userid' => $recipient->id,
@@ -78,7 +88,8 @@ final class MessageCenterControllerTest extends TestCase
             ->assertSee('Recipient direct message')
             ->assertSee('Active member group message')
             ->assertDontSee('Another user direct message')
-            ->assertDontSee('Pending member group message');
+            ->assertDontSee('Pending member group message')
+            ->assertDontSee('Group message must not enter a direct inbox');
     }
 
     public function test_group_messages_are_not_visible_without_an_active_domain_membership(): void
@@ -141,7 +152,7 @@ final class MessageCenterControllerTest extends TestCase
 
         $response->assertOk()
             ->assertSee(e($payload), false)
-            ->assertDontSee($payload, false)
+            ->assertDontSee($payload, false);
     }
 
     private function globalMessage(string $content, int $language, int $handled): int
