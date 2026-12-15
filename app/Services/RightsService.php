@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\DB;
 use App\Models\DomainName;
 use App\Models\DomainGrantUser;
 use App\Models\DomainPost;
+use App\Models\DomainPostId;
 use App\Models\DomainManager;
 use App\Models\DomainUnreadSub;
 use App\Models\DomainGrantGroup;
@@ -343,6 +344,17 @@ class RightsService
 
     public function checkFileAccess(string $groupid, string $pid): bool
     {
+        // A caller must not combine a readable post with an unrelated domain.
+        // Bind the access decision to an active post/domain association before
+        // applying author, administrator, membership, or numeric-right overrides.
+        if (!ctype_digit($pid) || !DomainPostId::query()
+            ->where('postid', (int) $pid)
+            ->where('groupid', $groupid)
+            ->where('isTrash', false)
+            ->exists()) {
+            return false;
+        }
+
         // Numeric rights cannot override private-domain membership or trash state.
         if (!$this->canAccessDomainVisibility($groupid, $pid)) {
             return false;
