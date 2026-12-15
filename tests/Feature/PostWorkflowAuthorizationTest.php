@@ -45,6 +45,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
         $this->actingAs($reader)
             ->post(route('post.store'), [
                 'groupid' => $groupId,
+                'groupid' => $groupId,
                 'title' => 'Unauthorized',
                 'content' => '<p>Not allowed</p>',
             ])->assertForbidden();
@@ -110,6 +111,8 @@ final class PostWorkflowAuthorizationTest extends TestCase
         [$owner, $groupId] = $this->makeGroup();
         $post = $this->makePost($owner, $groupId, '<p>Original body</p>');
 
+        $transactionLevelBeforeRequest = DB::transactionLevel();
+
         $this->actingAs($owner)
             ->from(route('post.edit', ['groupid' => $groupId, 'pid' => $post->id]))
             ->post(route('post.update'), [
@@ -121,7 +124,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
             ->assertRedirect(route('post.edit', ['groupid' => $groupId, 'pid' => $post->id]))
             ->assertSessionHas('info', 'No changes detected.');
 
-        self::assertSame(0, DB::transactionLevel());
+        self::assertSame($transactionLevelBeforeRequest, DB::transactionLevel());
         $this->assertDatabaseCount('post_reversions', 0);
     }
 
@@ -227,7 +230,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
     public function test_authorized_user_can_comment_but_comment_html_is_escaped_when_rendered(): void
     {
         Notification::fake();
-        [$owner, $groupId] = $this->makeGroup();
+        [$owner, $groupId] = $this->makeGroup(['any_user_rights' => 4]);
         $post = $this->makePost($owner, $groupId);
         $commenter = User::factory()->create(['role' => 'user']);
         $payload = '<script>alert(1)</script>hello';
