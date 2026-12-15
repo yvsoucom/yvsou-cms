@@ -31,14 +31,14 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Class Log
  * 
- * @property int $logID
+ * @property int $logid
  * @property int $userid
  * @property Carbon $dtime
  * @property string $type
  * @property string $contents
  * @property string $where
- * @property int $fromUserid
- * @property int $toUserid
+ * @property int $fromUser
+ * @property int $toUser
  * @property string $msgtype
  * @property int $creattime
  *
@@ -47,10 +47,11 @@ use Illuminate\Database\Eloquent\Model;
 class Log extends Model
 {
 	protected $table = 'logs';
-	protected $primaryKey = 'logID';
+	protected $primaryKey = 'logid';
 	public $timestamps = false;
 
 	protected $casts = [
+		'userid' => 'int',
 		'dtime' => 'datetime',
 		'creattime' => 'int'
 	];
@@ -61,8 +62,8 @@ class Log extends Model
 		'type',
 		'contents',
 		'where',
-		'fromUserid',
-		'toUserid',
+		'fromUser',
+		'toUser',
 		'msgtype',
 		'creattime'
 	];
