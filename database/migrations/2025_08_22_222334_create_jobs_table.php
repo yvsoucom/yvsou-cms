@@ -28,6 +28,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -35,7 +36,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('jobs')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'jobs', function (): void {
             Schema::create('jobs', function (Blueprint $table) {
                 $table->bigIncrements('id'); // Auto-increment primary key
                 $table->string('queue')->index();
@@ -45,7 +46,7 @@ return new class extends Migration {
                 $table->unsignedInteger('available_at');
                 $table->unsignedInteger('created_at');
             });
-        }
+        });
     }
 
     /**
@@ -53,6 +54,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('jobs');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'jobs');
     }
 };
