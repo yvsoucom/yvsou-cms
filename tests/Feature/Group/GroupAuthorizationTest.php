@@ -115,4 +115,28 @@ final class GroupAuthorizationTest extends TestCase
             'checked' => 0,
         ]);
     }
+    public function test_member_cannot_clear_an_owner_imposed_block_by_leaving(): void
+    {
+        $owner = User::factory()->create();
+        $blocked = User::factory()->create();
+        $this->createDomain($owner);
+
+        DomainName::query()->create([
+            'domainid' => '10',
+            'userid' => $blocked->id,
+            'checked' => 1,
+            'name4group' => 'Blocked',
+        ]);
+
+        $this->actingAs($blocked)
+            ->patch(route('group.quitgroup', ['groupid' => '10']))
+            ->assertSessionHasErrors('group');
+
+        self::assertDatabaseHas('domain_names', [
+            'domainid' => '10',
+            'userid' => $blocked->id,
+            'checked' => 1,
+        ]);
+    }
+
 }
