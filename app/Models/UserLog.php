@@ -22,7 +22,6 @@ class UserLog extends Model
         'userid' => 'int',
         'log_date' => 'datetime',
         'lang' => 'int',
-        'blog_id' => 'int',
         'loginfailnum' => 'int',
         'floginsum' => 'int',
     ];
@@ -33,7 +32,6 @@ class UserLog extends Model
         'log_date',
         'ip',
         'lang',
-        'blog_id',
         'content',
         'where',
         'loginfailnum',
