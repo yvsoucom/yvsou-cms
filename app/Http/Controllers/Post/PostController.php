@@ -421,6 +421,7 @@ class PostController extends Controller
             'groupid' => 'required|string',
         ]);
         $groupid = $request->groupid;
+        $this->authorizeDomainWrite($groupid);
         return view('post.create', compact('groupid')); // resources/views/domainview/index.blade.php
     }
 
@@ -430,7 +431,8 @@ class PostController extends Controller
             'groupid' => 'required|string',
         ]);
         $groupid = $request->groupid;
-        return view('post.create_local', compact('groupid')); // resources/views/domainview/index.blade.php
+        $this->authorizeDomainWrite($groupid);
+        return view('post.create_local', compact('groupid')); // localcreate
     }
     public function store(Request $request)
     {
@@ -440,8 +442,9 @@ class PostController extends Controller
             'groupid' => 'required|string',
         ]);
 
-        $groupid = $request->groupid;
+        $groupid = $validated['groupid'];
         $user = Auth::user();
+        abort_unless($user && $user->canDomainRights($groupid, 'WRITEDIR'), 403);
         $ip = $request->ip();
         $pubstatus = 0;  //'publish' 
 
@@ -507,6 +510,7 @@ class PostController extends Controller
     {
 
         $post = DomainPost::findOrFail($postid);
+        $this->authorizePostManagement($post);
         $post_content = $this->convertToMigrateRelative($post->post_content);
         $post_content = $this->addProtectedUrls($post_content);
 
@@ -529,6 +533,7 @@ class PostController extends Controller
             'content' => 'required',
         ]);
         $post = DomainPost::findOrFail($request->postid);
+        $this->authorizePostManagement($post);
         $groupid = $request->groupid;
         $user = Auth::user();
         $ip = $request->ip();
@@ -642,6 +647,7 @@ class PostController extends Controller
     {
         //     logger("reversionsJson", [$pid]);
         $post = DomainPost::findOrFail($pid);
+        $this->authorizePostManagement($post);
         $reversions = $post->reversions()
             ->with('modifiedBy')
             ->latest('updated_at')
@@ -669,6 +675,7 @@ class PostController extends Controller
     {
 
         $user = Auth::user();
+        $this->authorizePostManagement($post);
         $curtime = now();
 
         DB::beginTransaction();
@@ -729,6 +736,7 @@ class PostController extends Controller
 
         $reversion = PostReversion::findOrFail($reversionID);
         $post = DomainPost::findOrFail($reversion->postid);
+        $this->authorizePostManagement($post);
 
         $this->restoreUpdate($post, $reversion);
         return response()->json(['success' => true]);
@@ -737,6 +745,8 @@ class PostController extends Controller
 
     public function trash($groupid, $pid)
     {
+        $post = DomainPost::findOrFail($pid);
+        $this->authorizePostManagement($post);
 
         DB::table('domain_post_ids')
             ->where('postid', $pid)
@@ -761,6 +771,8 @@ class PostController extends Controller
 
     public function untrash($groupid, $pid)
     {
+        $post = DomainPost::findOrFail($pid);
+        $this->authorizePostManagement($post);
 
         DB::table('domain_post_ids')
             ->where('postid', $pid)
@@ -785,6 +797,8 @@ class PostController extends Controller
 
     public function destroy($groupid, $pid)
     {
+        $post = DomainPost::findOrFail($pid);
+        $this->authorizePostManagement($post);
 
         $exists = DB::table('domain_post_ids')
             ->where('postid', $pid)
@@ -809,6 +823,8 @@ class PostController extends Controller
 
     public function auditcheck($groupid, $pid)
     {
+        $post = DomainPost::findOrFail($pid);
+        $this->authorizePostManagement($post);
 
 
         DB::table('domain_posts')
@@ -821,6 +837,8 @@ class PostController extends Controller
 
     public function audituncheck($groupid, $pid)
     {
+        $post = DomainPost::findOrFail($pid);
+        $this->authorizePostManagement($post);
 
         DB::table('domain_posts')
             ->where('id', $pid)
@@ -831,16 +849,22 @@ class PostController extends Controller
 
     public function movegroup($groupid, $pid)
     {
+        $post = DomainPost::findOrFail($pid);
+        $this->authorizePostManagement($post);
         return view('post.movegroup', compact('groupid', 'pid'));
 
     }
     public function copygroup($groupid, $pid)
     {
+        $post = DomainPost::findOrFail($pid);
+        $this->authorizePostManagement($post);
         return view('post.copygroup', compact('groupid', 'pid'));
     }
 
     public function movelang($groupid, $pid)
     {
+        $post = DomainPost::findOrFail($pid);
+        $this->authorizePostManagement($post);
         $langIdSet = (new LocaleService())->getlangIdSet();
         return view('post.movelang', compact('groupid', 'pid', 'langIdSet'));
     }
@@ -862,9 +886,13 @@ class PostController extends Controller
             'desgroupid' => ['required', 'exists:domain_managers,domainid'],
         ]);
 
-        $groupid = $request->groupid;
-        $pid = $request->pid;
-        $desgroupid = $request->desgroupid;
+        $groupid = $validated['groupid'];
+        $pid = (int) $validated['pid'];
+        $desgroupid = $validated['desgroupid'];
+        $post = DomainPost::findOrFail($pid);
+        $this->authorizePostManagement($post);
+        abort_unless(Auth::user()->canDomainRights($desgroupid, 'WRITEDIR'), 403);
+        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
 
         // Update the groupid
         DomainPostId::where('id', $validated['pid'])
@@ -894,9 +922,13 @@ class PostController extends Controller
             'desgroupid' => ['required', 'exists:domain_managers,domainid'],
         ]);
         logger("resquest", [$request]);
-        $groupid = $request->groupid;
-        $pid = $request->pid;
-        $desgroupid = $request->desgroupid;
+        $groupid = $validated['groupid'];
+        $pid = (int) $validated['pid'];
+        $desgroupid = $validated['desgroupid'];
+        $post = DomainPost::findOrFail($pid);
+        $this->authorizePostManagement($post);
+        abort_unless(Auth::user()->canDomainRights($desgroupid, 'WRITEDIR'), 403);
+        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
         logger("pid", [$pid]);
         logger("desgroupid", [$desgroupid]);
         // copy  to the groupid
@@ -924,9 +956,12 @@ class PostController extends Controller
         ]);
 
 
-        $groupid = $request->groupid;
-        $pid = $request->pid;
-        $lang = $request->language;
+        $groupid = $validated['groupid'];
+        $pid = (int) $validated['pid'];
+        $lang = (int) $validated['language'];
+        $post = DomainPost::findOrFail($pid);
+        $this->authorizePostManagement($post);
+        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
         logger("pid", [$pid]);
         logger("lang", [$lang]);
         // move  to target language in the groupid
@@ -937,6 +972,16 @@ class PostController extends Controller
         return redirect()->route('post.index', compact('groupid', 'pid'));
 
 
+    }
+
+    private function authorizePostManagement(DomainPost $post): void
+    {
+        abort_unless(Auth::user() && Auth::user()->canManagePaper($post->id), 403);
+    }
+
+    private function authorizeDomainWrite(string $groupid): void
+    {
+        abort_unless(Auth::user() && Auth::user()->canDomainRights($groupid, 'WRITEDIR'), 403);
     }
 
 }
