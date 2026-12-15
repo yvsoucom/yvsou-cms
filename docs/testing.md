@@ -154,3 +154,40 @@ The OpenAPI contract test now asserts the self-delivery validation response. The
 - [Application test suite run 49505219687](https://github.com/yvsoucom/yvsou-cms/actions/runs/49505219687)
 - [Database installer compatibility run 49505220091](https://github.com/yvsoucom/yvsou-cms/actions/runs/49505220091)
 - [SPDX compliance run 49505219573](https://github.com/yvsoucom/yvsou-cms/actions/runs/49505219573)
+
+
+## API token scope matrix and revocation audit — 15 December 2026
+
+### Coverage additions
+
+The API token review confirmed that route authorization depends on the declared scope middleware and that the same scope checks must apply to both protected writes and optional-token public reads. Existing tests covered selected token behaviors, but did not exercise the negative scope boundary across the major route groups in one integration test.
+
+Added coverage on `dev-4`:
+
+- `ApiTokenScopeMatrixTest` verifies that a token with only `users.read` is denied with HTTP 403 when it attempts token management, post read/write, comment write, domain write, domain permissions, domain membership, file read/write, message read/write, or user write operations.
+- The matrix asserts the exact required scope returned by each route, so accidental middleware removal or scope-name drift becomes visible.
+- A lifecycle test revokes the currently authenticated primary token and verifies that the same bearer credential receives HTTP 401 on its next request.
+- Token-creation validation now explicitly rejects the wildcard scope (`*`) in addition to unknown, duplicate, empty and out-of-range scope payloads.
+
+No application runtime code changed in this pass; the changes strengthen regression coverage for the existing route and token contracts.
+
+Code/test commits:
+- `9a90ace293773ab2f00d7fa2997b468383dd35c7` — initial scope matrix and self-revocation tests.
+- `9793a16450230ce694d5fddd2fca510464a59613` — reject wildcard scope in token-creation validation tests.
+- `83354fa875e59c5e0e0733297c38e04b6681538f` — ensure the test request helper forwards the bearer header.
+
+### Verified CI
+
+At commit `83354fa875e59c5e0e0733297c38e04b6681538f`:
+
+- **479 PHPUnit tests passed, 1,585 assertions.**
+- PHP syntax scan, generated-test quality guard, Laravel route registration and installer wizard passed.
+- Frontend unit tests and production asset build passed.
+- Playwright browser tests: **3 passed**.
+- SPDX header compliance passed.
+- Database installer compatibility on MySQL 8.4 and PostgreSQL 17 was queued at the time this entry was written.
+
+Workflow evidence:
+- [Application test suite run 49510861348](https://github.com/yvsoucom/yvsou-cms/actions/runs/49510861348)
+- [SPDX compliance run 49510861224](https://github.com/yvsoucom/yvsou-cms/actions/runs/49510861224)
+- [Database installer compatibility run 49510861235](https://github.com/yvsoucom/yvsou-cms/actions/runs/49510861235)
