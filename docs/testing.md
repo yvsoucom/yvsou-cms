@@ -12,6 +12,7 @@ Remediation on dev-4:
 - Domain grant list/create/delete operations now reject trashed or non-primary source domains with HTTP 404.
 - A group grant target must itself be an active primary domain; trashed and non-primary targets fail validation with HTTP 422.
 - Existing member and grant rows are retained when a domain is trashed. This is a lifecycle visibility/control boundary, not a destructive cleanup operation.
+- The OpenAPI document now describes the 404 lifecycle responses and 422 validation response for invalid group grant targets.
 
 Coverage:
 - `tests/Feature/Api/DomainTrashLifecycleApiSecurityTest.php`: verifies trashed-domain denial across membership, grant, update, and trash endpoints; verifies retained membership/grant rows; and verifies that group grants cannot target trashed or non-primary domains.
