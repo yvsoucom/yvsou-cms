@@ -296,4 +296,15 @@ Initial implementation commits:
 - `e1d5f00651e17086bc5988c06d4270d04195c335` — add MySQL/PostgreSQL concurrency workflow.
 - `12b0801d458a043368870b77b786b147bf876d9e` — enable four PHP HTTP workers so requests can overlap.
 
-CI status is recorded after the workflow completes.
+Verified CI at commit `388d8f3521f40809dd26ea6096079f5195920bb1` on `dev-4`:
+
+- Parallel contention workflow passed on **MySQL 8.4** and **PostgreSQL 17**. Both database jobs completed the migration step and the independent-process membership, grant, and token-revocation contention checks.
+- Application test suite passed: **485 PHPUnit tests, 1,615 assertions**; PHP syntax, test-quality guard, route registration, frontend unit tests, production build, and Playwright browser tests all passed.
+- Complete installer compatibility passed on MySQL 8.4 and PostgreSQL 17.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Database concurrency integration run 49520635126](https://github.com/yvsoucom/yvsou-cms/actions/runs/49520635126)
+- [Application test suite run 49520635108](https://github.com/yvsoucom/yvsou-cms/actions/runs/49520635108)
+- [Database installer compatibility run 49520634951](https://github.com/yvsoucom/yvsou-cms/actions/runs/49520634951)
+- [SPDX compliance run 49520635050](https://github.com/yvsoucom/yvsou-cms/actions/runs/49520635050)
