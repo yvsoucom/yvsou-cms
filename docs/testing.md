@@ -366,3 +366,27 @@ Evidence:
 - [SPDX compliance run 49527056252](https://github.com/yvsoucom/yvsou-cms/actions/runs/49527056252)
 
 The application-wide audit remains in progress. See `docs/test-coverage-audit.md` for the route/controller inventory and remaining priorities.
+
+## Web message-center controller and browser coverage — 15 December 2026
+
+The message-center web route now has five behavior-focused HTTP feature tests in `tests/Feature/MessageCenterControllerTest.php`. They cover guest/global-broadcast visibility, current-language filtering, direct-message recipient isolation, active versus pending group membership, read-time persistence, and HTML escaping.
+
+This pass found and fixed a direct-inbox filtering gap: the query now requires `cast_type = 0`, preventing a group-cast record carrying a recipient ID from appearing as a direct message. The mobile and desktop message views also render timestamps through escaped Blade interpolation rather than raw HTML output.
+
+A Playwright browser test now opens `/message/index` and verifies that the message-center table renders in Chromium. The browser check is a page-rendering baseline, not yet a seeded end-to-end message delivery/read lifecycle.
+
+Verified at commit `f31cbd9bc1dee3d2ff5b1330d32ce7bced9a73fe`:
+
+- PHPUnit: **505 passed, 1,677 assertions**.
+- Playwright: **7 passed**.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 installer compatibility passed.
+- MySQL 8.4 and PostgreSQL 17 independent-process concurrency integration passed.
+- SPDX compliance passed.
+
+CI:
+- [Application suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/49532726728)
+- [Installer compatibility](https://github.com/yvsoucom/yvsou-cms/actions/runs/49532726693)
+- [Database concurrency](https://github.com/yvsoucom/yvsou-cms/actions/runs/49532726633)
+- [SPDX compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/49532726575)
+
