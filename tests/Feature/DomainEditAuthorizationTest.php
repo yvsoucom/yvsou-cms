@@ -84,7 +84,7 @@ final class DomainEditAuthorizationTest extends TestCase
                 'addchild' => 1,
                 'showdir' => 1,
             ])
-            ->assertUnprocessable();
+            ->assertSessionHasErrors('role_key');
 
         self::assertSame(
             $owner->id,
