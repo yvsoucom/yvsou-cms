@@ -18,4 +18,20 @@ final class HeaderTest extends TestCase
     {
         self::assertSame('components.header', (new Header())->render()->getName());
     }
+
+    public function test_guest_header_contains_site_navigation_and_mobile_menu_controls(): void
+    {
+        view()->share('getlangSet', ['en' => 'English', 'zh' => '简体中文']);
+
+        $html = (new Header())->render()->render();
+
+        self::assertStringContainsString(route('home'), $html);
+        self::assertStringContainsString(route('help.about'), $html);
+        self::assertStringContainsString(route('help.menu'), $html);
+        self::assertStringContainsString(route('login'), $html);
+        self::assertStringContainsString(route('message.index'), $html);
+        self::assertStringContainsString('id="mobile-menu-button"', $html);
+        self::assertStringContainsString('id="mobile-menu"', $html);
+        self::assertStringContainsString('English', $html);
+    }
 }
