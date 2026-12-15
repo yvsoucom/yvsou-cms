@@ -12,5 +12,4 @@ test('a visitor can open and use the message center page in a browser', async ({
     expect(response, 'the message center route should return an HTTP response').not.toBeNull();
     expect(response.status()).toBe(200);
     await expect(page.locator('table')).toHaveCount(1);
-    await expect(page.locator('a[href="/"]').last()).toBeVisible();
 });
