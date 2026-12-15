@@ -66,7 +66,7 @@ final class ProfileControllerTest extends TestCase
 
         $this->actingAs($user)
             ->delete(route('admin.profile.destroy'), ['password' => 'wrong-password'])
-            ->assertSessionHasErrors('password');
+            ->assertSessionHasErrorsIn('userDeletion', 'password');
 
         $this->assertDatabaseHas('users', ['id' => $user->id]);
 
