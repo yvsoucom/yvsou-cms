@@ -212,9 +212,18 @@ class PostController extends Controller
 
     public function showComments($pid)
     {
-        $comments = DomainComment::with(['children', 'user'])
+        $comments = DomainComment::query()
+            ->with([
+                'user',
+                'children' => fn ($query) => $query
+                    ->where('comment_approved', DomainComment::STATUS_APPROVED)
+                    ->with('user'),
+            ])
             ->where('postid', $pid)
             ->where('comment_parent', 0)
+            ->where('comment_approved', DomainComment::STATUS_APPROVED)
+            ->orderBy('comment_date')
+            ->orderBy('id')
             ->get();
 
         return $comments;
@@ -406,6 +415,7 @@ class PostController extends Controller
                 'comment_parent' => $request->comment_parent ?? 0,
                 'userid' => $user->id,
                 'post_version' => $lastVersion,
+                'comment_approved' => DomainComment::STATUS_PENDING,
             ]);
 
 
