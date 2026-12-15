@@ -32,7 +32,7 @@ The dev-4 tree currently contains 159 files under tests/, including 155 PHP test
 
 - private/public post visibility, domain membership, grants, and authorization;
 - API token scope escalation prevention, scope and expiry validation, token-list secret isolation, owner-only revocation, request audit records, request IDs, and usage review;
-- booking ownership, protected uploads, private file downloads, and installer access;
+- booking ownership, protected uploads, private file downloads, API upload validation, per-user file listing, download authorization, and deletion ownership;
 - WebSocket authentication, event dispatch, disabled-by-default behavior, and network policy;
 - SMTP password encryption, blank-password preservation, and admin form redaction;
 - remote API endpoint authorization and HTTPS host allowlisting;
@@ -58,6 +58,7 @@ A CI guard, scripts/check-test-quality.php, now rejects reintroduction of the kn
 - User model and service tests cover role checks, secret-field serialization, password hashing, email verification reset, lookup, and deletion.
 - Registration feature tests verify successful persistence, hashed credentials, initially unverified email, authentication, duplicate-email rejection, and mismatched-password rejection.
 - API token security integration tests verify allowed/denied scope creation, duplicate and empty scopes, invalid expiry limits, accepted expiry boundaries, per-user token-list isolation, secret-field non-disclosure, and cross-user revocation denial.
+- API file integration tests verify required-file handling, allowed file type and 20 MiB size limits, private storage paths, owner-only file listing, download authorization, cross-user deletion denial, and file-content removal on owner deletion.
 - Post, domain, and search service tests cover persisted metadata, localized values, child IDs, title/content matching, and author-scoped results.
 - Rights, comments, and locale tests cover permission-bit semantics, comment counts/ownership, reply counts, supported language IDs, and locale mapping.
 - Cache, WebSocket supervisor, and updater tests cover file removal boundaries, invalid/disabled drivers, supervisor configuration, release lookup, outdated-version decisions, and malformed release metadata.
@@ -79,16 +80,16 @@ Database-backed tests now exercise these persistence and key behaviors.
 
 ## CI verification status
 
-The expanded audit, registration improvements, and API token security coverage are verified on dev-4 at commit `dad3410f0203668d40e5d7d987409244fb686766` (15 December 2026):
+The expanded audit, registration improvements, API token security coverage, and API file-security tests are verified on dev-4 at commit `80153ea34c5c7e0074ba5112f04038050350ec95` (15 December 2026):
 
-- Application test suite: passed. PHP syntax check, generated-test quality guard, route registration, and installation wizard checks all passed; PHPUnit completed with **397 tests passed and 1,164 assertions**.
+- Application test suite: passed. PHP syntax check, generated-test quality guard, route registration, and installation wizard checks all passed; PHPUnit completed with **401 tests passed and 1,193 assertions**.
 - Frontend job: passed. Frontend unit tests, production asset build, and **3 Playwright browser tests** passed.
 - Database installer compatibility: passed on **MySQL 8.4** and **PostgreSQL 17**.
 - SPDX header compliance: passed.
 
 Workflow evidence:
-- [Application test suite run 49484351558](https://github.com/yvsoucom/yvsou-cms/actions/runs/49484351558)
-- [Database compatibility run 49484351300](https://github.com/yvsoucom/yvsou-cms/actions/runs/49484351300)
-- [SPDX compliance run 49484351377](https://github.com/yvsoucom/yvsou-cms/actions/runs/49484351377)
+- [Application test suite run 49485036393](https://github.com/yvsoucom/yvsou-cms/actions/runs/49485036393)
+- [Database compatibility run 49485036418](https://github.com/yvsoucom/yvsou-cms/actions/runs/49485036418)
+- [SPDX compliance run 49485036443](https://github.com/yvsoucom/yvsou-cms/actions/runs/49485036443)
 
 This verification confirms the tests and compatibility checks executed by these workflows; it does not imply that every product feature has exhaustive coverage. The browser suite uses file-backed sessions in CI so Laravel CSRF tokens survive browser login-form requests.
