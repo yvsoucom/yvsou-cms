@@ -102,12 +102,12 @@ final class UserPrivacyIntegrationTest extends TestCase
             'password' => 'Strong-Passw0rd!',
             'role' => 'admin',
         ])->assertCreated()
-            ->assertJsonPath('data.role', 'user');
+            ->assertJsonPath('data.role', null);
 
         $this->assertDatabaseHas('users', [
             'id' => $response->json('data.id'),
             'email' => 'role-injection@example.test',
-            'role' => 'user',
+            'role' => null,
         ]);
     }
 
@@ -123,12 +123,12 @@ final class UserPrivacyIntegrationTest extends TestCase
                 'password' => 'Strong-Passw0rd!',
                 'role' => 'admin',
             ])->assertCreated()
-                ->assertJsonPath('data.role', 'user');
+                ->assertJsonPath('data.role', null);
 
         $this->assertDatabaseHas('users', [
             'id' => $response->json('data.id'),
             'email' => 'api-created-user@example.test',
-            'role' => 'user',
+            'role' => null,
         ]);
     }
 
