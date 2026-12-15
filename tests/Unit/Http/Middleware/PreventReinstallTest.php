@@ -31,7 +31,7 @@ final class PreventReinstallTest extends TestCase
             );
 
             self::assertSame(302, $response->getStatusCode());
-            self::assertSame('/', parse_url((string) $response->headers->get('Location'), PHP_URL_PATH));
+            self::assertSame(url('/'), $response->headers->get('Location'));
         } finally {
             if ($markerExisted) {
                 File::put($marker, (string) $previousContents);
