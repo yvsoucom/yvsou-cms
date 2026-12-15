@@ -48,15 +48,25 @@ class UploadController extends Controller
         $year = now()->format('Y');
         $month = now()->format('m');
         $folder = "uploads/{$year}/{$month}";
+        $path = null;
+        $pathExistedBeforeUpload = false;
         try {
             $userid = auth()->user()->id;
             $extension = $file->getClientOriginalExtension();
             $md5filename = md5_file($file->getRealPath());
             $downloadfilename = basename($file->getClientOriginalName());
             $filename = $md5filename . '.' . $extension;
+            $targetPath = $folder . '/' . $filename;
+            $pathExistedBeforeUpload = Storage::disk('private')->exists($targetPath);
 
             //$resized = $manager->make($request->file('file'))->resize(300, 300);
             $path = $file->storeAs($folder, $filename, 'private');
+            if ($path === false) {
+                return response()->json([
+                    'success' => false,
+                    'error' => 'File could not be stored.',
+                ], 500);
+            }
 
             $uploadattach = DomainUploadAttach::create([
                 'userid' => $userid,
@@ -68,7 +78,12 @@ class UploadController extends Controller
             $url = url("protected/" . $path);
             //return response()->json(['success' => true, 'url' => Storage::url($path)]);
              return response()->json(['success' => true, 'url' => $url]);
-        } catch (\Exception $e) {
+        } catch (\\Throwable $e) {
+            // Preserve a pre-existing content-addressed file if a duplicate upload
+            // fails its unique metadata constraint.
+            if (is_string($path) && $path !== '' && !$pathExistedBeforeUpload) {
+                Storage::disk('private')->delete($path);
+            }
             report($e);
 
             return response()->json([
