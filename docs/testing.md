@@ -36,7 +36,8 @@ The dev-4 tree currently contains 159 files under tests/, including 155 PHP test
 - WebSocket authentication, event dispatch, disabled-by-default behavior, and network policy;
 - SMTP password encryption, blank-password preservation, and admin form redaction;
 - remote API endpoint authorization and HTTPS host allowlisting;
-- updater archive traversal, database backup, and preservation behavior.
+- updater archive traversal, database backup, and preservation behavior;
+- user registration persistence, password hashing, email-verification state, duplicate-email rejection, and password-confirmation validation.
 
 ## Reflection-smoke-test migration
 
@@ -55,6 +56,7 @@ A CI guard, scripts/check-test-quality.php, now rejects reintroduction of the kn
 ## Additional behavior coverage
 
 - User model and service tests cover role checks, secret-field serialization, password hashing, email verification reset, lookup, and deletion.
+- Registration feature tests verify successful persistence, hashed credentials, initially unverified email, authentication, duplicate-email rejection, and mismatched-password rejection.
 - Post, domain, and search service tests cover persisted metadata, localized values, child IDs, title/content matching, and author-scoped results.
 - Rights, comments, and locale tests cover permission-bit semantics, comment counts/ownership, reply counts, supported language IDs, and locale mapping.
 - Cache, WebSocket supervisor, and updater tests cover file removal boundaries, invalid/disabled drivers, supervisor configuration, release lookup, outdated-version decisions, and malformed release metadata.
@@ -76,16 +78,16 @@ Database-backed tests now exercise these persistence and key behaviors.
 
 ## CI verification status
 
-The expanded audit is now verified on dev-4 at commit `f938d98eecece516b7475e96183954124aae05e5` (15 December 2026):
+The expanded audit and registration-test improvements are verified on dev-4 at commit `42cd84332485a37dfe9ca0f86faa485661c32251` (15 December 2026):
 
-- Application test suite: passed. PHP syntax check, generated-test quality guard, route registration, and installation wizard checks all passed; PHPUnit completed with **390 tests passed and 1,122 assertions**.
+- Application test suite: passed. PHP syntax check, generated-test quality guard, route registration, and installation wizard checks all passed; PHPUnit completed with **392 tests passed and 1,138 assertions**.
 - Frontend job: passed. Frontend unit tests, production asset build, and **3 Playwright browser tests** passed.
 - Database installer compatibility: passed on **MySQL 8.4** and **PostgreSQL 17**.
 - SPDX header compliance: passed.
 
 Workflow evidence:
-- [Application test suite run 49482025998](https://github.com/yvsoucom/yvsou-cms/actions/runs/49482025998)
-- [Database compatibility run 49482025634](https://github.com/yvsoucom/yvsou-cms/actions/runs/49482025634)
-- [SPDX compliance run 49482025655](https://github.com/yvsoucom/yvsou-cms/actions/runs/49482025655)
+- [Application test suite run 49482657884](https://github.com/yvsoucom/yvsou-cms/actions/runs/49482657884)
+- [Database compatibility run 49482657759](https://github.com/yvsoucom/yvsou-cms/actions/runs/49482657759)
+- [SPDX compliance run 49482657853](https://github.com/yvsoucom/yvsou-cms/actions/runs/49482657853)
 
-The expanded suite is therefore verified at this commit. This is a test-suite and compatibility verification result; it does not imply that every product feature has exhaustive coverage. The browser suite uses file-backed sessions in CI so Laravel CSRF tokens survive browser login-form requests.
+This verification confirms the tests and compatibility checks executed by these workflows; it does not imply that every product feature has exhaustive coverage. The browser suite uses file-backed sessions in CI so Laravel CSRF tokens survive browser login-form requests.
