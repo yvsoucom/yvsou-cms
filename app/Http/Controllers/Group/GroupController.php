@@ -88,17 +88,32 @@ class GroupController extends Controller
     public function storeapprove(Request $request)
     {
         $validated = $request->validate([
-            'groupid' => 'required',
-            'selected_users' => 'required',
+            'groupid' => ['required', 'string', 'max:255'],
+            'selected_users' => ['required', 'array', 'min:1', 'max:100'],
+            'selected_users.*' => ['required', 'integer', 'distinct', 'exists:users,id'],
         ]);
-        $groupid = $request->groupid;
-        $seleuserids = $request->selected_users;
 
-        foreach ($seleuserids as $userid) {
+        $groupid = $validated['groupid'];
+        $userids = array_map('intval', $validated['selected_users']);
 
-            DomainName::approveGroup($groupid, $userid);
+        // Approve only pending requests. Blocked and already-active memberships
+        // remain unchanged, and the batch is applied in one transaction.
+        DB::transaction(function () use ($groupid, $userids): void {
+            $pendingMemberships = DomainName::query()
+                ->where('domainid', $groupid)
+                ->where('checked', 2)
+                ->whereIn('userid', $userids)
+                ->lockForUpdate()
+                ->get();
 
-        }
+            if ($pendingMemberships->isNotEmpty()) {
+                DomainName::query()
+                    ->where('domainid', $groupid)
+                    ->where('checked', 2)
+                    ->whereIn('userid', $pendingMemberships->pluck('userid'))
+                    ->update(['checked' => 0]);
+            }
+        });
 
         return redirect()->route('domainview.index', $groupid);
     }
