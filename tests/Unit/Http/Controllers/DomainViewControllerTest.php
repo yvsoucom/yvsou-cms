@@ -63,6 +63,64 @@ final class DomainViewControllerTest extends TestCase
             ->assertNotFound();
     }
 
+
+    public function test_subdomain_creation_is_rejected_when_the_selected_parent_is_trashed(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'trashed-parent-for-create',
+            'm_type' => 'c',
+            'owner_rights' => 2,
+            'bTrash' => true,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('domainview.storesub'), [
+                'groupid' => 'trashed-parent-for-create',
+                'titles' => ['en' => 'Must not be created'],
+                'descriptions' => ['en' => 'A trashed parent cannot receive children.'],
+            ])
+            ->assertNotFound();
+
+        $this->assertDatabaseMissing('domain_managers', [
+            'domainid' => 'trashed-parent-for-create.1',
+        ]);
+        $this->assertDatabaseCount('domain_dicts', 0);
+    }
+
+    public function test_subdomain_creation_remains_available_under_an_active_parent_with_add_child_right(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'active-parent-for-create',
+            'm_type' => 'c',
+            'owner_rights' => 2,
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('domainview.storesub'), [
+                'groupid' => 'active-parent-for-create',
+                'titles' => ['en' => 'Allowed child'],
+                'descriptions' => ['en' => 'Created under an active parent.'],
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => 'active-parent-for-create.1',
+            'userid' => $owner->id,
+            'bTrash' => false,
+        ]);
+        $this->assertDatabaseHas('domain_tree_child_ids', [
+            'domainid' => 'active-parent-for-create',
+            'child_id' => 1,
+        ]);
+    }
+
     public function test_authenticated_user_receives_the_create_subdomain_form(): void
     {
         $user = User::factory()->create(['role' => 'user']);
