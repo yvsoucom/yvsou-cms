@@ -262,7 +262,7 @@ final class BookingWorkflowTest extends TestCase
 
         DB::shouldReceive('transaction')
             ->once()
-            ->andThrow(new \\RuntimeException('Simulated booking persistence failure.'));
+            ->andThrow(new RuntimeException('Simulated booking persistence failure.'));
 
         $this->actingAs($provider)
             ->postJson("/book/bookings/{$booking->id}/upload", [
