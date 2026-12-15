@@ -9,10 +9,47 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
-final class RightsServiceTest extends ServiceContractTestCase
+use App\Services\RightsService;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+final class RightsServiceTest extends TestCase
 {
-    protected function serviceClass(): string
+    public static function permissionBits(): array
     {
-        return \App\Services\RightsService::class;
+        return [
+            'show directory uses bit zero' => [1, 'SHOWDIR'],
+            'add subdirectory uses bit one' => [2, 'ADDSUB'],
+            'read directory uses bit two' => [4, 'READDIR'],
+            'write directory uses bit three' => [8, 'WRITEDIR'],
+        ];
+    }
+
+    #[DataProvider('permissionBits')]
+    public function test_it_recognizes_each_domain_permission_bit(int $rights, string $permission): void
+    {
+        self::assertTrue((new RightsService())->checkPermition($rights, $permission));
+    }
+
+    #[DataProvider('permissionBits')]
+    public function test_a_permission_bit_does_not_grant_a_different_permission(int $rights, string $permission): void
+    {
+        $otherPermissions = ['SHOWDIR', 'ADDSUB', 'READDIR', 'WRITEDIR'];
+        foreach ($otherPermissions as $otherPermission) {
+            if ($otherPermission === $permission) {
+                continue;
+            }
+
+            self::assertFalse(
+                (new RightsService())->checkPermition($rights, $otherPermission),
+                sprintf('Bit for %s must not grant %s.', $permission, $otherPermission)
+            );
+        }
+    }
+
+    public function test_unknown_permission_types_are_denied(): void
+    {
+        self::assertFalse((new RightsService())->checkPermition(15, 'ADMIN'));
+        self::assertFalse((new RightsService())->checkPermition(15, ''));
     }
 }
