@@ -106,22 +106,22 @@ return new class extends Migration
 
     private function assertFitsLegacyType(string $table, string $column, string $legacyType): void
     {
-        $maximum = match ($legacyType) {
-            'integer' => '2147483647',
-            'unsignedInteger' => '4294967295',
-            'bigInteger' => '9223372036854775807',
+        [$minimum, $maximum] = match ($legacyType) {
+            'integer' => ['-2147483648', '2147483647'],
+            'unsignedInteger' => ['0', '4294967295'],
+            'bigInteger' => ['-9223372036854775808', '9223372036854775807'],
             default => throw new RuntimeException("Unsupported legacy column type: {$legacyType}"),
         };
 
         $query = DB::table($table);
 
-        if ($legacyType === 'unsignedInteger' && $query->where($column, '<', 0)->exists()) {
+        if ($query->where($column, '<', $minimum)->exists()) {
             throw new RuntimeException(
-                "Cannot roll back {$table}.{$column}: negative values do not fit unsignedInteger."
+                "Cannot roll back {$table}.{$column}: values are below the {$legacyType} range."
             );
         }
 
-        if (DB::table($table)->where($column, '>', $maximum)->exists()) {
+        if ($query->where($column, '>', $maximum)->exists()) {
             throw new RuntimeException(
                 "Cannot roll back {$table}.{$column}: values exceed the {$legacyType} range."
             );
