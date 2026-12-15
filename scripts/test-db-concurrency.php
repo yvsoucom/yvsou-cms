@@ -39,6 +39,35 @@ if (($argv[1] ?? null) === 'worker') {
         usleep(1000);
     }
 
+    if (isset($payload['association_operation'])) {
+        require dirname(__DIR__).'/vendor/autoload.php';
+        $app = require dirname(__DIR__).'/bootstrap/app.php';
+        $app->make(Kernel::class)->bootstrap();
+
+        try {
+            $service = app(PostDomainAssociationService::class);
+            if ($payload['association_operation'] === 'copy') {
+                $service->copy(
+                    (int) $payload['post_id'],
+                    $payload['source_group'],
+                    $payload['destination_group'],
+                    (int) $payload['user_id'],
+                    30,
+                );
+            } else {
+                $service->move(
+                    (int) $payload['post_id'],
+                    $payload['source_group'],
+                    $payload['destination_group'],
+                );
+            }
+            echo json_encode(['status' => 200], JSON_THROW_ON_ERROR);
+        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface $exception) {
+            echo json_encode(['status' => $exception->getStatusCode()], JSON_THROW_ON_ERROR);
+        }
+        exit(0);
+    }
+
     $handle = curl_init($payload['url']);
     curl_setopt_array($handle, [
         CURLOPT_CUSTOMREQUEST => $payload['method'],
@@ -113,6 +142,76 @@ function concurrentRequests(array $requests): array
     } finally {
         @unlink($barrier);
     }
+}
+
+function concurrentAssociationCalls(array $calls): array
+{
+    $barrier = tempnam(sys_get_temp_dir(), 'yvsou-association-race-');
+    if ($barrier === false) {
+        throw new RuntimeException('Unable to create association concurrency barrier.');
+    }
+    unlink($barrier);
+
+    $workers = [];
+    try {
+        foreach ($calls as $call) {
+            $call['barrier'] = $barrier;
+            $encoded = base64_encode(json_encode($call, JSON_THROW_ON_ERROR));
+            $process = new Process([PHP_BINARY, __FILE__, 'worker', $encoded]);
+            $process->start();
+            $workers[] = $process;
+        }
+
+        touch($barrier);
+        $results = [];
+        foreach ($workers as $process) {
+            $process->wait();
+            ensure($process->isSuccessful(), 'Association worker failed: '.$process->getErrorOutput());
+            $results[] = json_decode($process->getOutput(), true, 512, JSON_THROW_ON_ERROR);
+        }
+
+        return $results;
+    } finally {
+        @unlink($barrier);
+    }
+}
+
+function createConcurrencyTestPost(User $owner, string $groupId, string $title): DomainPost
+{
+    $content = '<p>Parallel association test</p>';
+    $post = DomainPost::query()->create([
+        'post_title' => $title,
+        'post_author' => $owner->id,
+        'post_content' => $content,
+        'post_date' => now(),
+        'post_status' => 0,
+        'ip' => '127.0.0.1',
+        'md5code' => md5($content),
+        'rights' => '44444',
+        'comment_rights' => '66666',
+    ]);
+
+    DomainPostId::query()->create([
+        'postid' => $post->id,
+        'groupid' => $groupId,
+        'lang' => 30,
+        'guserid' => $owner->id,
+        'gDate' => now(),
+        'isTrash' => false,
+    ]);
+
+    return $post;
+}
+
+function associationCall(string $operation, DomainPost $post, string $source, string $destination, int $userId): array
+{
+    return [
+        'association_operation' => $operation,
+        'post_id' => $post->id,
+        'source_group' => $source,
+        'destination_group' => $destination,
+        'user_id' => $userId,
+    ];
 }
 
 function assertSuccessfulResponses(array $responses, string $label): void
@@ -220,6 +319,63 @@ try {
     ensure($revoked !== null && (bool) $revoked->is_revoked, 'Concurrent revocation did not leave the token revoked.');
     ensure($tokenService->getScopes($revokedPlainToken) === [], 'A concurrently revoked token still exposes scopes.');
     echo "PASS: parallel token revocation (".implode(',', array_column($revokeResponses, 'status')).")\n";
+
+    // Concurrent copies to the same destination must yield one insert and one conflict.
+    $sourceGroup = 'parallel-post-source-'.bin2hex(random_bytes(5)).'.example';
+    $copyGroup = 'parallel-post-copy-'.bin2hex(random_bytes(5)).'.example';
+    $moveGroupA = 'parallel-post-move-a-'.bin2hex(random_bytes(5)).'.example';
+    $moveGroupB = 'parallel-post-move-b-'.bin2hex(random_bytes(5)).'.example';
+    foreach ([$sourceGroup, $copyGroup, $moveGroupA, $moveGroupB] as $id) {
+        DomainManager::query()->create([
+            'domainid' => $id,
+            'userid' => $owner->id,
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+    }
+
+    $copyPost = createConcurrencyTestPost($owner, $sourceGroup, 'Concurrent copy');
+    $copyCalls = [
+        associationCall('copy', $copyPost, $sourceGroup, $copyGroup, $owner->id),
+        associationCall('copy', $copyPost, $sourceGroup, $copyGroup, $owner->id),
+    ];
+    $copyRace = concurrentAssociationCalls($copyCalls);
+    sort($copyStatuses = array_column($copyRace, 'status'));
+    ensure($copyStatuses === [200, 409], 'Concurrent copies must produce one success and one HTTP 409; got '.json_encode($copyStatuses));
+    ensure(
+        DomainPostId::query()->where('postid', $copyPost->id)->where('groupid', $copyGroup)->count() === 1,
+        'Concurrent copies created duplicate destination associations.'
+    );
+    echo "PASS: concurrent duplicate post copy (".implode(',', $copyStatuses).")\n";
+
+    $movePost = createConcurrencyTestPost($owner, $sourceGroup, 'Concurrent move');
+    $moveCalls = [
+        associationCall('move', $movePost, $sourceGroup, $moveGroupA, $owner->id),
+        associationCall('move', $movePost, $sourceGroup, $moveGroupA, $owner->id),
+    ];
+    $moveRace = concurrentAssociationCalls($moveCalls);
+    $moveStatuses = array_column($moveRace, 'status');
+    sort($moveStatuses);
+    ensure($moveStatuses === [200, 404], 'Concurrent moves must produce one success and one HTTP 404; got '.json_encode($moveStatuses));
+    ensure(DomainPostId::query()->where('postid', $movePost->id)->count() === 1, 'Concurrent moves changed the number of post associations.');
+    ensure(DomainPostId::query()->where('postid', $movePost->id)->where('groupid', $moveGroupA)->exists(), 'Concurrent move did not leave the association at the destination.');
+    echo "PASS: concurrent duplicate post move (".implode(',', $moveStatuses).")\n";
+
+    $conflictingMovePost = createConcurrencyTestPost($owner, $sourceGroup, 'Conflicting concurrent moves');
+    $conflictingMoveRace = concurrentAssociationCalls([
+        associationCall('move', $conflictingMovePost, $sourceGroup, $moveGroupA, $owner->id),
+        associationCall('move', $conflictingMovePost, $sourceGroup, $moveGroupB, $owner->id),
+    ]);
+    $conflictingMoveStatuses = array_column($conflictingMoveRace, 'status');
+    sort($conflictingMoveStatuses);
+    ensure($conflictingMoveStatuses === [200, 404], 'Conflicting concurrent moves must select exactly one destination; got '.json_encode($conflictingMoveStatuses));
+    $finalAssociations = DomainPostId::query()->where('postid', $conflictingMovePost->id)->get();
+    ensure($finalAssociations->count() === 1, 'Conflicting concurrent moves left multiple associations.');
+    ensure(in_array($finalAssociations->first()->groupid, [$moveGroupA, $moveGroupB], true), 'Conflicting concurrent move ended at an unexpected destination.');
+    echo "PASS: conflicting concurrent post moves (".implode(',', $conflictingMoveStatuses).")\n";
 
     echo "All real parallel database contention checks passed on {$connection}.\n";
 } finally {
