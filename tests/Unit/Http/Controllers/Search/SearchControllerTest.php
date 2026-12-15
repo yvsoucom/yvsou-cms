@@ -27,4 +27,29 @@ final class SearchControllerTest extends TestCase
             ->assertViewHas('postlines', [])
             ->assertSee('Found 0 items');
     }
+
+    public function test_keyword_search_rejects_missing_or_blank_terms(): void
+    {
+        $this->from('/search')
+            ->post(route('search.search'), [
+                'action' => 'keyword',
+                'keyword' => '   ',
+            ])
+            ->assertRedirect('/search')
+            ->assertSessionHasErrors('keyword');
+    }
+
+    public function test_personal_search_actions_redirect_guests_to_login(): void
+    {
+        foreach (['mykeyword', 'mydir', 'mygroup'] as $action) {
+            $this->post(route('search.search'), ['action' => $action])
+                ->assertRedirect(route('login'));
+        }
+    }
+
+    public function test_unknown_search_action_returns_not_found(): void
+    {
+        $this->post(route('search.search'), ['action' => 'unknown'])
+            ->assertNotFound();
+    }
 }
