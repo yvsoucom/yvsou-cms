@@ -89,8 +89,8 @@ class InstallController extends Controller
         }
 
         $escaped = str_replace(
-            ['\\', '"', '$'],
-            ['\\\\', '\\"', '\\$'],
+            ['\', '"', '$'],
+            ['\\', '\"', '\$'],
             $value
         );
 
@@ -185,12 +185,12 @@ class InstallController extends Controller
     protected function refreshDatabaseConnectionConfig(string $connection): void
     {
         if (!in_array($connection, ['mysql', 'pgsql', 'sqlite'], true)) {
-            throw new \\InvalidArgumentException('Unsupported installer database connection.');
+            throw new \InvalidArgumentException('Unsupported installer database connection.');
         }
 
         $connectionConfig = Config::get("database.connections.{$connection}", []);
         if (!is_array($connectionConfig)) {
-            throw new \\RuntimeException("Missing database configuration for {$connection}.");
+            throw new \RuntimeException("Missing database configuration for {$connection}.");
         }
 
         // The installer writes explicit host/database credentials, so discard any
