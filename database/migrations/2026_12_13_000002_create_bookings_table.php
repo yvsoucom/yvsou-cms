@@ -18,17 +18,17 @@ return new class extends Migration
     public function up(): void
     {
         MigrationTableOwnership::createIfMissing(__FILE__, 'bookings', function (): void {
-        Schema::create('bookings', function (Blueprint $table): void {
-            $table->id();
-            $table->foreignId('post_id')->constrained('domain_posts')->cascadeOnDelete();
-            $table->foreignId('requester_id')->constrained('users')->cascadeOnDelete();
-            $table->string('status', 20)->default('pending');
-            $table->string('tmp_file', 500)->nullable();
-            $table->timestamps();
-
-            $table->index(['post_id', 'status']);
-            $table->index(['requester_id', 'status']);
-        });
+            Schema::create('bookings', function (Blueprint $table): void {
+                $table->id();
+                $table->foreignId('post_id')->constrained('domain_posts')->cascadeOnDelete();
+                $table->foreignId('requester_id')->constrained('users')->cascadeOnDelete();
+                $table->string('status', 20)->default('pending');
+                $table->string('tmp_file', 500)->nullable();
+                $table->timestamps();
+    
+                $table->index(['post_id', 'status']);
+                $table->index(['requester_id', 'status']);
+            });
         });
     }
 
