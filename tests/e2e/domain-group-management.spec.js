@@ -74,5 +74,25 @@ test('domain owner manages visibility and approves a private-group join request 
   await expect(memberPage.locator('form[action$="/group/' + groupId + '/quitgroup"]')).toBeVisible();
   await expect(memberPage.locator('form[action$="/group/' + groupId + '/joingroup"]')).toHaveCount(0);
 
+  // Exercise the manager's broadcast-message form through the group menu.
+  await page.locator('button').filter({ hasText: '👥' }).click();
+  await page.locator('form[action$="/group/groupmessage"] button[type="submit"]').click();
+  await expect(page.locator('form[action$="/group/castmessagestore"]')).toBeVisible();
+  await page.locator('#message').fill('E2E group broadcast message');
+  await page.locator('form[action$="/group/castmessagestore"] button[type="submit"]').click();
+  await expect(page.locator('body')).toContainText('Broadcast message sent!');
+
+  // Select the newly approved active member and send a direct group message.
+  await page.locator('button').filter({ hasText: '👥' }).click();
+  await page.locator('form[action$="/group/sendMessage2Users"] button[type="submit"]').click();
+  const activeMemberRow = page.locator('tr').filter({ hasText: 'e2e-member@example.test' });
+  await expect(activeMemberRow).toBeVisible();
+  await activeMemberRow.locator('input[name="selected_users[]"]').check();
+  await page.locator('form[action$="/group/editmessage"] button[type="submit"]').click();
+  await expect(page.locator('form[action$="/group/messagestore"]')).toBeVisible();
+  await page.locator('#message').fill('E2E direct group message');
+  await page.locator('form[action$="/group/messagestore"] button[type="submit"]').click();
+  await expect(page.locator('body')).toContainText('Broadcast message sent!');
+
   await memberContext.close();
 });
