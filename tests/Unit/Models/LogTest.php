@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Models;
+namespace Tests\Unit\Models;
 
-use App\\Models\\Log;
-use Carbon\\Carbon;
-use Tests\\TestCase;
+use App\Models\Log;
+use Carbon\Carbon;
+use Tests\TestCase;
 
 final class LogTest extends TestCase
 {
