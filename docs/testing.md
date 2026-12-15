@@ -564,5 +564,6 @@ Regression coverage added for:
 - Rejecting subdomain creation beneath a trashed parent without creating dictionary/domain rows.
 - Allowing subdomain creation beneath an active parent when the owner has `ADDSUB`.
 - Existing API test coverage that trashing a parent leaves its child untrashed.
+- Rejecting permanent deletion when a hierarchy link points to a missing descendant record, without partially deleting the selected domain or its dictionary.
 
 The broader table-reference review found additional global tables (message casts/reads, search indexes, and upload-attachment registry) that do not carry a domain key and therefore must not be indiscriminately deleted during a domain purge. Uploaded files and globally scoped attachment records remain intentionally retained until ownership can be proven. A separate unresolved item is the legacy convention that infers dictionary IDs from the final numeric segment of a domain ID; this needs further review against API-created domain IDs before changing cleanup behavior.
