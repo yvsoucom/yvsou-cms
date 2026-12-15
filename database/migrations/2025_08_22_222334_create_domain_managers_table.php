@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -35,7 +36,7 @@ return new class extends Migration {
 
     public function up(): void
     {
-        if (!Schema::hasTable('domain_managers')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'domain_managers', function (): void {
             Schema::create('domain_managers', function (Blueprint $table) {
 
                 $table->bigIncrements('id'); // auto-increment primary key
@@ -57,7 +58,7 @@ return new class extends Migration {
                 $table->unsignedInteger('sem')->default(0);
 
             });
-        }
+        });
 
     }
 
@@ -66,6 +67,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('domain_managers');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'domain_managers');
     }
 };
