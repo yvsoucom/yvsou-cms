@@ -10,15 +10,13 @@ declare(strict_types=1);
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        if (Schema::hasTable('demo_tasks')) {
-            return;
-        }
-
+        MigrationTableOwnership::createIfMissing(__FILE__, 'demo_tasks', function (): void {
         Schema::create('demo_tasks', function (Blueprint $table): void {
             $table->id();
             $table->string('title', 255);
@@ -29,14 +27,11 @@ return new class extends Migration
 
             $table->index(['status', 'created_at']);
         });
+        });
     }
 
     public function down(): void
     {
-        // The table may have existed before this migration and been preserved
-        // by up(). Without a durable ownership marker, dropping it here could
-        // destroy pre-existing application data during rollback.
-        // Preserve the table; operators can remove it explicitly after backup
-        // if they are certain it was created solely by this migration.
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'demo_tasks');
     }
 };
