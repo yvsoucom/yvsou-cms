@@ -390,3 +390,30 @@ CI:
 - [Database concurrency](https://github.com/yvsoucom/yvsou-cms/actions/runs/49532726633)
 - [SPDX compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/49532726575)
 
+## Administrator broadcasts and group-message creation — 15 December 2026
+
+Added ten feature tests in `tests/Feature/BroadcastMessageAuthorizationTest.php` for platform broadcast authorization and validation, group-owner authorization, group broadcasts, direct-to-member messages, recipient-selection validation, and invalid group/recipient boundaries.
+
+The administrator broadcast controller now validates that the message is a string of at most 60,000 characters. The group recipient-selection endpoint validates a distinct array of existing users and confirms that every selected recipient is an active member of the selected group.
+
+Group direct-message delivery now locks the active membership rows and inserts the full recipient batch within one database transaction. Pending, blocked, and unrelated users are rejected before any message is delivered. This also prevents a failed insert from leaving a partially delivered batch.
+
+The registered-user Playwright journey now confirms that a regular user cannot open the platform administrator broadcast form (HTTP 403).
+
+Verified at implementation commit `e4048bb05fbc5ed211a24c7e32bc4baa4eaa652d`:
+
+- PHPUnit: **515 passed, 1,730 assertions**.
+- Playwright: **7 passed**.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- MySQL 8.4 and PostgreSQL 17 installer compatibility passed.
+- MySQL 8.4 and PostgreSQL 17 independent-process concurrency integration passed.
+- SPDX compliance passed.
+
+CI:
+- [Application suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/49534575773)
+- [Installer compatibility](https://github.com/yvsoucom/yvsou-cms/actions/runs/49534575775)
+- [Database concurrency](https://github.com/yvsoucom/yvsou-cms/actions/runs/49534575814)
+- [SPDX compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/49534575735)
+
+The broader audit remains in progress. Seeded browser interactions for administrator/group message creation and delivery remain future work; the current browser test checks the regular-user authorization boundary.
+
