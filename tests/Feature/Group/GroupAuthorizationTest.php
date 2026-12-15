@@ -79,6 +79,93 @@ final class GroupAuthorizationTest extends TestCase
         ]);
     }
 
+    public function test_public_group_member_can_join_and_leave(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $this->createDomain($owner, 'public-group', false);
+
+        $this->actingAs($member)
+            ->patch(route('group.joingroup', ['groupid' => 'public-group']))
+            ->assertRedirect()
+            ->assertSessionHas('message', 'You have joined the group.');
+
+        $this->assertDatabaseHas('domain_names', [
+            'domainid' => 'public-group',
+            'userid' => $member->id,
+            'checked' => 0,
+        ]);
+
+        $this->patch(route('group.quitgroup', ['groupid' => 'public-group']))
+            ->assertRedirect()
+            ->assertSessionHas('message', 'You have left the group.');
+
+        $this->assertDatabaseMissing('domain_names', [
+            'domainid' => 'public-group',
+            'userid' => $member->id,
+        ]);
+    }
+
+    public function test_private_group_join_creates_one_pending_request_and_rejects_repeat_join(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $this->createDomain($owner, 'private-group', true);
+
+        $this->actingAs($member)
+            ->patch(route('group.joingroup', ['groupid' => 'private-group']))
+            ->assertRedirect()
+            ->assertSessionHas('message', 'Your request to join the group has been submitted.');
+
+        $this->patch(route('group.joingroup', ['groupid' => 'private-group']))
+            ->assertRedirect()
+            ->assertSessionHasErrors('group');
+
+        $this->assertDatabaseCount('domain_names', 1);
+        $this->assertDatabaseHas('domain_names', [
+            'domainid' => 'private-group',
+            'userid' => $member->id,
+            'checked' => 2,
+        ]);
+    }
+
+    public function test_blocked_member_cannot_create_another_join_request(): void
+    {
+        $owner = User::factory()->create();
+        $blocked = User::factory()->create();
+        $this->createDomain($owner, 'blocked-group', false);
+        DomainName::query()->create([
+            'domainid' => 'blocked-group',
+            'userid' => $blocked->id,
+            'checked' => 1,
+            'name4group' => 'Blocked',
+        ]);
+
+        $this->actingAs($blocked)
+            ->patch(route('group.joingroup', ['groupid' => 'blocked-group']))
+            ->assertRedirect()
+            ->assertSessionHasErrors('group');
+
+        $this->assertDatabaseCount('domain_names', 1);
+        $this->assertDatabaseHas('domain_names', [
+            'domainid' => 'blocked-group',
+            'userid' => $blocked->id,
+            'checked' => 1,
+        ]);
+    }
+
+    public function test_joining_an_unknown_group_does_not_create_a_membership(): void
+    {
+        $member = User::factory()->create();
+
+        $this->actingAs($member)
+            ->patch(route('group.joingroup', ['groupid' => 'missing-group']))
+            ->assertRedirect()
+            ->assertSessionHasErrors('group');
+
+        $this->assertDatabaseCount('domain_names', 0);
+    }
+
     public function test_group_approval_does_not_unblock_a_blocked_member(): void
     {
         $owner = User::factory()->create();
