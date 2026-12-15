@@ -66,6 +66,9 @@ test.describe('registered user browser journey', () => {
 
         const restrictedResponse = await page.goto('/admin/usercenter');
         expect(restrictedResponse.status()).toBe(403);
+
+        const broadcastResponse = await page.goto('/admin/castmsg/edit');
+        expect(broadcastResponse.status()).toBe(403);
     });
 
     test('keeps the login form usable at a narrow mobile viewport', async ({ page }) => {
