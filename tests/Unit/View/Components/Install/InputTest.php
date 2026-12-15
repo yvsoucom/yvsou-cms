@@ -39,8 +39,9 @@ final class InputTest extends TestCase
 
     public function test_it_uses_old_input_before_the_configured_default(): void
     {
-        $html = $this->withSession(['_old_input' => ['admin_name' => 'Restored Admin']])
-            ->view('components.install.input', [
+        session()->put('_old_input', ['admin_name' => 'Restored Admin']);
+
+        $html = view('components.install.input', [
                 'label' => 'Administrator',
                 'name' => 'admin_name',
                 'value' => 'Default Admin',
