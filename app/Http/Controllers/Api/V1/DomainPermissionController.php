@@ -23,7 +23,8 @@ class DomainPermissionController extends Controller
 {
     public function index(string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->where('m_type', 'c')->first();
+        $domain = DomainManager::query()->where('domainid', $domainId)
+            ->where('m_type', 'c')->where('bTrash', false)->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
@@ -39,7 +40,8 @@ class DomainPermissionController extends Controller
 
     public function store(Request $request, string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->where('m_type', 'c')->first();
+        $domain = DomainManager::query()->where('domainid', $domainId)
+            ->where('m_type', 'c')->where('bTrash', false)->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
@@ -50,7 +52,13 @@ class DomainPermissionController extends Controller
         $payload = $request->validate([
             'type' => ['required', 'in:user,group'],
             'user_id' => ['required_if:type,user', 'nullable', 'integer', 'exists:users,id'],
-            'group_id' => ['required_if:type,group', 'nullable', 'string', 'max:600', 'exists:domain_managers,domainid'],
+            'group_id' => [
+                'required_if:type,group',
+                'nullable',
+                'string',
+                'max:600',
+                'exists:domain_managers,domainid,m_type,c,bTrash,0',
+            ],
         ]);
 
         if ($payload['type'] === 'user') {
@@ -84,7 +92,8 @@ class DomainPermissionController extends Controller
 
     public function destroy(string $domainId, string $type, int $grantId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->where('m_type', 'c')->first();
+        $domain = DomainManager::query()->where('domainid', $domainId)
+            ->where('m_type', 'c')->where('bTrash', false)->first();
         if (!$domain) {
             return ApiResponse::error('Domain not found', null, 404);
         }
