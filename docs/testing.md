@@ -449,3 +449,31 @@ CI:
 
 Remaining work: seeded authenticated Playwright journeys for post create/edit/comment/revision/copy/move/restore, comment moderation, and file-library interactions. The broader application-wide controller audit remains in progress.
 
+
+
+## Authenticated post and comment browser journey — 15 December 2026
+
+Added an isolated E2EBrowserSeeder fixture and a dedicated Playwright journey in tests/e2e/post-comment-workflow.spec.js. The CI browser job seeds a known test-only owner, domain and initial post after migrating its disposable SQLite database; the seeder refuses to run outside the testing environment. No production seed data or real user account is created.
+
+The browser test signs in through the login form and uses the rendered interface to:
+- Open a seeded post from the domain's post listing.
+- Open the standard post creation page, fill in title and HTML content, submit the form, and verify the saved post content.
+- Open the post action menu, enter the editor, change the title and content, submit, and verify the updated content.
+- Open the comment form, submit a top-level comment, and verify that the saved comment appears on the post page.
+
+The first browser run exposed a test-selector issue rather than an application defect: Laravel's route() helper rendered absolute form action URLs, while the new test initially matched only relative paths. The selectors now match the stable URL suffix and the complete browser suite passes.
+
+Verified at commit 0cbfe3f26f714191a66a4a200146a5c565426325 on dev-4:
+- PHPUnit: **538 passed, 1,833 assertions**.
+- Playwright: **9 passed**, including the authenticated create/edit/comment journey.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete installer compatibility passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+- Independent-process database concurrency workflow was still running at the time of this documentation update; its result is tracked separately and is not claimed here.
+
+CI:
+- [Application test suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/49541308106)
+- [Database installer compatibility](https://github.com/yvsoucom/yvsou-cms/actions/runs/49541308127)
+- [SPDX compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/49541307997)
+
+Remaining browser coverage: comment moderation/approval if supported by the current UI, revision history and restore, copy/move, file-library upload/download, and end-to-end booking once a booking UI exists. The current booking feature is exposed through authenticated HTTP endpoints, so it remains covered by feature tests rather than a fictitious browser page.
