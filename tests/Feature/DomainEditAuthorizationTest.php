@@ -21,6 +21,49 @@ final class DomainEditAuthorizationTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
+    public function a_directory_writer_who_is_not_the_owner_cannot_open_the_domain_metadata_editor(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        $writer = User::factory()->create(['role' => 'user']);
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.123',
+            'm_type' => 'c',
+            'any_user_rights' => 8,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($writer)
+            ->get(route('domainview.editdomain', ['groupid' => 'root.123']))
+            ->assertForbidden();
+    }
+
+    #[Test]
+    public function domain_owner_can_open_the_domain_metadata_editor(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.123',
+            'm_type' => 'c',
+            'cDate' => now(),
+        ]);
+
+        DB::table('domain_trees')->insert([
+            'id' => 123,
+            'lang' => 1,
+            'domain_dict_name' => 'Owned domain',
+            'description' => 'Owned description',
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('domainview.editdomain', ['groupid' => 'root.123']))
+            ->assertOk();
+    }
+
+    #[Test]
     public function an_admin_cannot_change_a_different_dictionary_id_by_tampering_with_the_hidden_id(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
