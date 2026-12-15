@@ -249,6 +249,7 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Domain updated }
+        '404': { description: Domain not found or already trashed }
     patch:
       summary: Partially update an owned domain (domains.write)
       parameters:
@@ -258,6 +259,7 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Domain updated }
+        '404': { description: Domain not found or already trashed }
     delete:
       summary: Move an owned domain to trash (domains.write)
       parameters:
@@ -267,6 +269,7 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Domain moved to trash }
+        '404': { description: Domain not found or already trashed }
   /domains/{domainId}/grants:
     get:
       summary: List user and group grants (domains.permissions)
@@ -277,6 +280,7 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Domain grants }
+        '404': { description: Active primary domain not found }
     post:
       summary: Grant domain access to a user or group (domains.permissions)
       parameters:
@@ -302,6 +306,8 @@ paths:
                     group_id: { type: string }
       responses:
         '201': { description: Grant created }
+        '404': { description: Active primary source domain not found }
+        '422': { description: Invalid grant or group target is not an active primary domain }
   /domains/{domainId}/grants/{type}/{grantId}:
     delete:
       summary: Remove a user or group grant (domains.permissions)
@@ -320,6 +326,7 @@ paths:
           schema: { type: integer }
       responses:
         '200': { description: Grant removed }
+        '404': { description: Active primary domain or grant not found }
   /files:
     get:
       summary: List current user's uploaded files (files.read)
@@ -398,6 +405,7 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Paginated active members }
+        '404': { description: Active domain not found }
   /domains/{domainId}/membership-requests:
     get:
       summary: List pending membership requests (domains.members; owner/admin only)
@@ -408,6 +416,7 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Paginated membership requests }
+        '404': { description: Active domain not found }
   /domains/{domainId}/membership-requests/{userId}/approve:
     patch:
       summary: Approve a pending member (domains.members; owner/admin only)
@@ -422,6 +431,7 @@ paths:
           schema: { type: integer }
       responses:
         '200': { description: Membership approved }
+        '404': { description: Active domain or pending request not found }
   /domains/{domainId}/members/{userId}:
     delete:
       summary: Remove a member (domains.members; owner/admin only)
@@ -436,6 +446,7 @@ paths:
           schema: { type: integer }
       responses:
         '200': { description: Member removed }
+        '404': { description: Active domain or membership not found }
   /users:
     get:
       summary: List users (users.read; administrator only)
