@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 
-test('domain owner changes group visibility through the browser', async ({ page, browser }) => {
+test('domain owner manages visibility and approves a private-group join request in the browser', async ({ page, browser }) => {
   await page.goto('/login');
   await page.locator('#email').fill('e2e-owner@example.test');
   await page.locator('#password').fill('SecureE2EBrowserPass!2026');
@@ -27,8 +27,7 @@ test('domain owner changes group visibility through the browser', async ({ page,
   await expect(page.locator('body')).toContainText('You have setpublic.');
   await expect(page.locator('form[action$="/group/setprivate"] button[type="submit"]')).toBeVisible();
 
-  // A separate member account joins and leaves the now-public group in the browser.
-  // Use an isolated browser context so the member starts with a separate session.
+  // A separate member account exercises both public membership and private approval.
   const memberContext = await browser.newContext();
   const memberPage = await memberContext.newPage();
   await memberPage.goto('/login');
@@ -48,5 +47,32 @@ test('domain owner changes group visibility through the browser', async ({ page,
   await quitForm.locator('button[type="submit"]').click();
   await expect(memberPage.locator('body')).toContainText('You have left the group.');
   await expect(memberPage.locator('form[action$="/group/' + groupId + '/joingroup"]')).toBeVisible();
+
+  // Switch to private. A new member request must remain pending until the owner approves it.
+  await page.locator('form[action$="/group/setprivate"] button[type="submit"]').click();
+  await expect(page.locator('body')).toContainText('You have setprivate.');
+
+  await memberPage.goto('/domainview/' + groupId);
+  await memberPage.locator('form[action$="/group/' + groupId + '/joingroup"] button[type="submit"]').click();
+  await expect(memberPage.locator('body')).toContainText('Your request to join the group has been submitted.');
+
+  // The owner opens the approval queue through the actual group-management menu.
+  await page.locator('button').filter({ hasText: '👥' }).click();
+  const approvalLink = page.locator('form[action$="/group/approvegroup"] button[type="submit"]');
+  await expect(approvalLink).toBeVisible();
+  await approvalLink.click();
+  await expect(page).toHaveURL(/\/group\/approvegroup\?/);
+  await expect(page.locator('body')).toContainText('e2e-member@example.test');
+
+  const pendingMemberRow = page.locator('tr').filter({ hasText: 'e2e-member@example.test' });
+  await pendingMemberRow.locator('input[name="selected_users[]"]').check();
+  await page.locator('form[action$="/group/storeapprove"] button[type="submit"]').click();
+  await expect(page).toHaveURL(new RegExp('/domainview/' + groupId.replaceAll('.', '\\.').replaceAll('/', '\\/') + '$'));
+
+  // The member now sees an active membership and can leave; the pending state is gone.
+  await memberPage.goto('/domainview/' + groupId);
+  await expect(memberPage.locator('form[action$="/group/' + groupId + '/quitgroup"]')).toBeVisible();
+  await expect(memberPage.locator('form[action$="/group/' + groupId + '/joingroup"]')).toHaveCount(0);
+
   await memberContext.close();
 });
