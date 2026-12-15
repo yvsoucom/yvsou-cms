@@ -582,3 +582,21 @@ Implementation commits on `dev-4`:
 - Feature tests: `ce32494b9ef096b559888df3d52c675c5aba4546`
 
 CI results for these commits are pending and must be recorded after the GitHub Actions workflows complete.
+
+## Private-group approval browser workflow — 16 December 2026
+
+Extended `tests/e2e/domain-group-management.spec.js` to cover the complete private-group membership path using separate authenticated owner and member browser sessions:
+
+- The owner changes the domain group from public to private through the rendered management form.
+- The member submits a join request through the rendered domain page; the browser verifies the pending-request confirmation.
+- The owner opens the group-management menu and navigates to the actual approval queue.
+- The approval page renders the pending member's account row; the owner selects that row and submits the approval form.
+- The member reloads the domain page and sees the active-membership leave action, with the join action absent.
+
+This complements the feature-level tests for pending/active/blocked state transitions, invalid approval payloads, and manager authorization. The browser test exercises the rendered Blade page, menu interaction, form submission, redirects, session feedback, and the state transition as observed by a second user session.
+
+### Verification status
+
+The browser test change is committed on `dev-4` as `00046f09b137941cbdeeb3109f54d5bdd242172b`. CI has not yet completed for this commit; do not treat the new browser journey as verified until the application, installer, database, and compliance workflows finish.
+
+Remaining group-management browser gaps after this addition include blocked-member presentation/remediation and the broadcast/direct-message UI flows. The existing feature suite continues to cover authorization and validation for the currently audited group endpoints.
