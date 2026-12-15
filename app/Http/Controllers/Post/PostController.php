@@ -451,6 +451,7 @@ class PostController extends Controller
             'title' => 'required|string|max:255',
             'content' => 'required|string',
             'groupid' => 'required|string',
+            'local_file' => 'nullable|string|max:2048',
         ]);
 
         $groupid = $validated['groupid'];
@@ -481,6 +482,7 @@ class PostController extends Controller
                 'post_date' => $curtime,
                 'post_status' => $pubstatus,
                 'md5code' => $md5code,
+                'local_file' => $validated['local_file'] ?? null,
             ]);
             logger("create post store after");
             $pid = $post->id;
@@ -517,6 +519,11 @@ class PostController extends Controller
         return redirect()->route('post.index', compact(['groupid', 'pid']));
     }
 
+    public function localstore(Request $request)
+    {
+        return $this->store($request);
+    }
+
     public function edit($groupid, $postid)
     {
 
@@ -540,11 +547,14 @@ class PostController extends Controller
     }
     public function update(Request $request)
     {
-        $request->validate([
-            'title' => 'required',
-            'content' => 'required',
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'content' => ['required', 'string'],
+            'groupid' => ['required', 'string'],
+            'postid' => ['required', 'integer', 'exists:domain_posts,id'],
+            'local_file' => ['nullable', 'string', 'max:2048'],
         ]);
-        $post = DomainPost::findOrFail($request->postid);
+        $post = DomainPost::findOrFail($validated['postid']);
         $this->authorizePostManagement($post);
         $groupid = $request->groupid;
         $user = Auth::user();
@@ -561,8 +571,11 @@ class PostController extends Controller
 
         $oldContent = $post->post_content;
         $oldTitle = $post->post_title;
+        $localFile = array_key_exists('local_file', $validated)
+            ? $validated['local_file']
+            : $post->local_file;
 
-        if ($oldContent === $content && $oldTitle === $title) {
+        if ($oldContent === $content && $oldTitle === $title && $post->local_file === $localFile) {
             return back()->with('info', 'No changes detected.');
         }
 
@@ -632,6 +645,7 @@ class PostController extends Controller
                 'ip' => $ip,
                 'updated_at' => $curtime,
                 'md5code' => $md5code,
+                'local_file' => $localFile,
             ]);
             DB::commit();
         } catch (\Throwable $e) {
