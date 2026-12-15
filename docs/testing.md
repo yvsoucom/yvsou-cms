@@ -58,3 +58,21 @@ Code/test commit: `b20fc7f7dd013306743fd75538672f54d5f1faf4`.
 OpenAPI contract update: `f08354628e5e81459eff5fe84240d554d929b4a3`.
 
 CI for the code/test commit began before the OpenAPI documentation update. Final combined-branch CI evidence will be recorded after the application, database compatibility, and SPDX workflows complete.
+
+
+### Verified CI for comment API security changes
+
+The final code/test revision was verified at commit `566fe2ed66b38fa39d0f07dbb05058ccfefea880`; the CI workflow head also included the OpenAPI and testing-documentation updates at `468591c1e8a1c3580e1af02323ecc9cf478d36cd` on `dev-4`.
+
+- **467 PHPUnit tests passed, 1,473 assertions.** The new comment API security test class passed all three tests.
+- PHP syntax scan, generated-test quality guard, Laravel route registration, and complete installer wizard passed.
+- Frontend unit tests: **3 passed**; production asset build passed; Playwright browser tests: **3 passed**.
+- Complete installer and schema compatibility passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49502182360](https://github.com/yvsoucom/yvsou-cms/actions/runs/49502182360)
+- [Database installer compatibility run 49502182364](https://github.com/yvsoucom/yvsou-cms/actions/runs/49502182364)
+- [SPDX compliance run 49502182379](https://github.com/yvsoucom/yvsou-cms/actions/runs/49502182379)
+
+The earlier run `49501858170` exposed the legacy database default that marks comments approved; the API was changed to explicitly set pending moderation and the corrected run above passed. The earlier failure was fixed before the verified revision.
