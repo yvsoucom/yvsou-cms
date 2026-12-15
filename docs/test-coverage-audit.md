@@ -319,3 +319,23 @@ Latest CI evidence:
 - [SPDX compliance run 49545705506](https://github.com/yvsoucom/yvsou-cms/actions/runs/49545705506)
 
 The earlier 4005310... verification entry is superseded by this run. Remaining gaps are product/coverage work, not failed checks: a real comment moderation capability does not yet exist; local-file metadata editing and race-focused duplicate copy/move cases remain to be added. Booking has no browser-facing page, so no browser booking journey is claimed.
+
+
+### Latest verification — 15 December 2026
+
+The latest verified branch head is `789c8cebb32b6713518b9eaab3122352713ce47e` on `dev-4`. This supersedes earlier verification entries in this document.
+
+- PHPUnit: **538 passed, 1,833 assertions**.
+- Playwright: **10 passed** across two workers. Coverage includes authenticated post creation/editing, comment submission, revision history and restoration, cross-domain copy and move, and editor upload/file-library insertion with protected image rendering.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Database concurrency integration passed on MySQL and PostgreSQL.
+- SPDX header compliance passed.
+
+CI evidence:
+- [Application test suite run 49546336847](https://github.com/yvsoucom/yvsou-cms/actions/runs/49546336847)
+- [Database installer compatibility run 49546336908](https://github.com/yvsoucom/yvsou-cms/actions/runs/49546336908)
+- [Database concurrency integration run 49546336815](https://github.com/yvsoucom/yvsou-cms/actions/runs/49546336815)
+- [SPDX compliance run 49546336878](https://github.com/yvsoucom/yvsou-cms/actions/runs/49546336878)
+
+Remaining gaps: the application does not yet expose a moderator-facing comment approval/rejection workflow; local-file metadata editing still needs browser coverage; and race-focused duplicate copy/move tests remain separate from the existing contention suite. Booking browser coverage is not claimed because there is no browser-facing booking page.
