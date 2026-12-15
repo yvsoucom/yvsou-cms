@@ -41,25 +41,46 @@ class DomainService
     public function isActiveDomainPath(string $groupId): bool
     {
         $groupId = trim($groupId);
-        if ($groupId === '') {
+        if ($groupId === '' || str_starts_with($groupId, '.') || str_ends_with($groupId, '.')
+            || str_contains($groupId, '..')) {
             return false;
         }
 
-        $path = '';
-        foreach (explode('.', $groupId) as $segment) {
-            $segment = trim($segment);
-            if ($segment === '') {
-                return false;
+        $segments = array_map('trim', explode('.', $groupId));
+        if (in_array('', $segments, true)) {
+            return false;
+        }
+
+        // The requested node itself must exist and be active.
+        if (!DB::table('domain_managers')
+            ->whereRaw('TRIM(domainid) = ?', [$groupId])
+            ->where('m_type', 'c')
+            ->where('bTrash', false)
+            ->exists()) {
+            return false;
+        }
+
+        // Follow the explicit hierarchy table when it records parent links.
+        // This avoids treating dots in legacy domain identifiers as proof that
+        // every textual prefix is itself a separately registered domain.
+        $parentId = '';
+        foreach ($segments as $segment) {
+            if ($parentId !== '') {
+                $hasParentLink = DomainTreeChildId::query()
+                    ->where('domainid', $parentId)
+                    ->where('child_id', $segment)
+                    ->exists();
+
+                if ($hasParentLink && !DB::table('domain_managers')
+                    ->whereRaw('TRIM(domainid) = ?', [$parentId])
+                    ->where('m_type', 'c')
+                    ->where('bTrash', false)
+                    ->exists()) {
+                    return false;
+                }
             }
 
-            $path = $path === '' ? $segment : $path . '.' . $segment;
-            if (!DB::table('domain_managers')
-                ->whereRaw('TRIM(domainid) = ?', [$path])
-                ->where('m_type', 'c')
-                ->where('bTrash', false)
-                ->exists()) {
-                return false;
-            }
+            $parentId = $parentId === '' ? $segment : $parentId . '.' . $segment;
         }
 
         return true;
