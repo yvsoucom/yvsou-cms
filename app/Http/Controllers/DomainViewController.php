@@ -133,8 +133,16 @@ class DomainViewController extends Controller
         ]);
 
         $user = auth()->user();
+        $domainService = new DomainService();
 
-        // Optionally check if user is allowed
+        // A trashed parent (or a child hidden by a trashed ancestor) cannot
+        // receive new descendants. Existing children remain independently
+        // manageable through their own lifecycle actions.
+        abort_unless(
+            $validated['groupid'] === '0' || $domainService->isActiveDomainPath($validated['groupid']),
+            404,
+            'The parent domain is not active.'
+        );
 
         // Creating a child domain is governed by ADDSUB, not by the
         // directory's file-write permission (WRITEDIR).
@@ -145,7 +153,7 @@ class DomainViewController extends Controller
 
         // Store each language version
 
-        $groupid = (new DomainService())->insertDomainTree($validated['groupid'], $validated['titles'], $validated['descriptions']);
+        $groupid = $domainService->insertDomainTree($validated['groupid'], $validated['titles'], $validated['descriptions']);
         return redirect()->route('domainview.index', compact(['groupid']));
 
     }
