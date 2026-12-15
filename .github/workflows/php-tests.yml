@@ -22,7 +22,7 @@ jobs:
       SESSION_DRIVER: array
       QUEUE_CONNECTION: sync
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Verify preinstalled PHP and Composer
         run: php --version && composer --version
       - name: Validate Composer configuration
@@ -69,7 +69,7 @@ jobs:
       MAIL_FROM_NAME: YVSOU
       CI: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare Laravel test environment
