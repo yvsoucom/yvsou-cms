@@ -282,10 +282,14 @@ class DomainViewController extends Controller
             'All descendant domains must be moved to trash before deleting this domain.'
         );
 
-        // Deletion remains disabled until the selected domain's dictionary,
-        // memberships, grants, and shared-post associations can be cleaned up
-        // safely without touching child-domain data.
-        abort(501, 'Permanent domain deletion cleanup is not yet implemented.');
+        abort_unless(
+            $domainService->permanentlyDeleteDomain($groupid),
+            409,
+            'The domain or one of its descendants is no longer eligible for permanent deletion.'
+        );
+
+        return redirect()->route('home')
+            ->with('success', 'The domain and all trashed descendants were permanently deleted.');
     }
 
 
