@@ -47,7 +47,7 @@ final class FilterManagerTest extends TestCase
 
     public function test_nonexistent_global_callback_is_rejected_with_a_clear_exception(): void
     {
-        $this->expectException(\TypeError::class);
+        $this->expectException(\InvalidArgumentException::class);
 
         FilterManager::addFilter('title', 'function_that_does_not_exist_yvsou');
     }
