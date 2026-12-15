@@ -7,13 +7,14 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Api;
+namespace Tests\\Feature\\Api;
 
-use App\Services\ApiTokenService;
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
-use Tests\TestCase;
+use App\\Services\\ApiTokenService;
+use App\\Models\\ApiToken;
+use App\\Models\\User;
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Illuminate\\Support\\Facades\\Hash;
+use Tests\\TestCase;
 
 class ApiTokenSecurityIntegrationTest extends TestCase
 {
@@ -105,6 +106,128 @@ class ApiTokenSecurityIntegrationTest extends TestCase
 
         $this->assertNull($service->resolveUser($revokedToken));
         $this->assertSame([], $service->getScopes($revokedToken));
+    }
+
+    public function test_token_creation_rejects_invalid_scopes_duplicates_and_expiry_bounds(): void
+    {
+        $user = $this->makeUser();
+        $primaryToken = app(ApiTokenService::class)->issue(
+            $user,
+            'user',
+            ['users.read', 'tokens.manage'],
+            'primary'
+        );
+
+        $invalidPayloads = [
+            ['name' => 'unknown-scope', 'scopes' => ['admin.superuser']],
+            ['name' => 'duplicate-scope', 'scopes' => ['posts.read', 'posts.read']],
+            ['name' => 'empty-scopes', 'scopes' => []],
+            ['name' => 'zero-expiry', 'scopes' => ['posts.read'], 'expires_in_days' => 0],
+            ['name' => 'long-expiry', 'scopes' => ['posts.read'], 'expires_in_days' => 366],
+            ['name' => str_repeat('x', 101), 'scopes' => ['posts.read']],
+        ];
+
+        foreach ($invalidPayloads as $payload) {
+            $this->withToken($primaryToken)
+                ->postJson('/api/v1/tokens', $payload)
+                ->assertUnprocessable();
+        }
+
+        $this->assertSame(1, ApiToken::query()->where('user_id', $user->id)->count());
+    }
+
+    public function test_token_creation_accepts_expiry_boundary_values(): void
+    {
+        $user = $this->makeUser();
+        $primaryToken = app(ApiTokenService::class)->issue(
+            $user,
+            'user',
+            ['users.read', 'tokens.manage'],
+            'primary'
+        );
+
+        foreach ([1, 365] as $days) {
+            $this->withToken($primaryToken)
+                ->postJson('/api/v1/tokens', [
+                    'name' => 'expiry-'.$days,
+                    'scopes' => ['posts.read'],
+                    'expires_in_days' => $days,
+                ])
+                ->assertCreated()
+                ->assertJsonPath('data.expires_in_days', $days);
+        }
+
+        $this->assertSame(3, ApiToken::query()->where('user_id', $user->id)->count());
+    }
+
+    public function test_token_listing_exposes_only_the_current_users_metadata_not_secrets(): void
+    {
+        $owner = $this->makeUser();
+        $otherUser = $this->makeUser();
+        $service = app(ApiTokenService::class);
+
+        $ownerToken = $service->issue($owner, 'user', ['users.read', 'tokens.manage'], 'owner-primary');
+        $service->issue($owner, 'user', ['posts.read'], 'owner-secondary');
+        $service->issue($otherUser, 'user', ['posts.write'], 'other-user-token');
+
+        $response = $this->withToken($ownerToken)
+            ->getJson('/api/v1/tokens')
+            ->assertOk()
+            ->assertJsonFragment(['name' => 'owner-primary'])
+            ->assertJsonFragment(['name' => 'owner-secondary'])
+            ->assertJsonMissing(['name' => 'other-user-token'])
+            ->assertJsonMissingPath('data.0.token_hash')
+            ->assertJsonMissingPath('data.0.access_token');
+
+        $this->assertStringNotContainsString($ownerToken, $response->getContent());
+    }
+
+    public function test_primary_token_cannot_revoke_another_users_token(): void
+    {
+        $owner = $this->makeUser();
+        $otherUser = $this->makeUser();
+        $service = app(ApiTokenService::class);
+
+        $ownerToken = $service->issue($owner, 'user', ['users.read', 'tokens.manage'], 'owner-primary');
+        $otherUsersToken = $service->issue($otherUser, 'user', ['posts.read'], 'other-user-token');
+        $otherTokenId = ApiToken::query()
+            ->where('token_hash', hash('sha256', $otherUsersToken))
+            ->value('id');
+
+        $this->withToken($ownerToken)
+            ->deleteJson('/api/v1/tokens/'.$otherTokenId)
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('api_tokens', [
+            'id' => $otherTokenId,
+            'user_id' => $otherUser->id,
+            'is_revoked' => false,
+        ]);
+    }
+
+    public function test_primary_token_can_revoke_its_own_secondary_token(): void
+    {
+        $user = $this->makeUser();
+        $service = app(ApiTokenService::class);
+
+        $primaryToken = $service->issue($user, 'user', ['users.read', 'tokens.manage'], 'primary');
+        $secondaryToken = $service->issue($user, 'user', ['posts.read'], 'secondary');
+        $secondaryTokenId = ApiToken::query()
+            ->where('token_hash', hash('sha256', $secondaryToken))
+            ->value('id');
+
+        $this->withToken($primaryToken)
+            ->deleteJson('/api/v1/tokens/'.$secondaryTokenId)
+            ->assertOk()
+            ->assertJsonPath('data.id', $secondaryTokenId);
+
+        $this->assertDatabaseHas('api_tokens', [
+            'id' => $secondaryTokenId,
+            'user_id' => $user->id,
+            'is_revoked' => true,
+        ]);
+        $this->assertSame([], $service->getScopes($secondaryToken));
+        $this->assertNull($service->resolveUser($secondaryToken));
     }
 
     private function makeUser(): User
