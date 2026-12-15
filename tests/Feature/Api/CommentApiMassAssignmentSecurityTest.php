@@ -122,6 +122,46 @@ final class CommentApiMassAssignmentSecurityTest extends TestCase
         ]);
     }
 
+    public function test_public_comment_api_exposes_only_approved_comments(): void
+    {
+        $author = $this->makeUser('comment-visibility-author');
+        $pending = DomainComment::query()->create([
+            'postid' => 1,
+            'userid' => $author->id,
+            'comment_content' => 'Pending must stay private',
+            'comment_date' => now(),
+            'comment_approved' => DomainComment::STATUS_PENDING,
+            'comment_parent' => 0,
+            'comment_ip' => '127.0.0.1',
+        ]);
+        $approved = DomainComment::query()->create([
+            'postid' => 1,
+            'userid' => $author->id,
+            'comment_content' => 'Approved comment is public',
+            'comment_date' => now(),
+            'comment_approved' => DomainComment::STATUS_APPROVED,
+            'comment_parent' => 0,
+            'comment_ip' => '127.0.0.1',
+        ]);
+
+        $this->mock(ApiPostAccessService::class)
+            ->shouldReceive('canRead')
+            ->twice()
+            ->andReturn(true);
+
+        $this->getJson('/api/v1/comments')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $approved->id])
+            ->assertJsonMissing(['id' => $pending->id]);
+
+        $this->getJson('/api/v1/comments/'.$pending->id)
+            ->assertNotFound();
+
+        $this->getJson('/api/v1/comments/'.$approved->id)
+            ->assertOk()
+            ->assertJsonFragment(['id' => $approved->id]);
+    }
+
     private function makeUser(string $prefix): User
     {
         return User::query()->create([
