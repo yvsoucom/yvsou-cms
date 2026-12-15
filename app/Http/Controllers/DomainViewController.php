@@ -121,7 +121,7 @@ class DomainViewController extends Controller
 
         // Optional: validate the input
         $validated = $request->validate([
-            'groupid' => 'required',
+            'groupid' => 'required|string',
             'titles' => 'required|array',
             'descriptions' => 'required|array',
         ]);
@@ -132,14 +132,14 @@ class DomainViewController extends Controller
 
         // Creating a child domain is governed by ADDSUB, not by the
         // directory's file-write permission (WRITEDIR).
-        if (!$user || !$user->canDomainRights($request->groupid, 'ADDSUB')) {
+        if (!$user || !$user->canDomainRights($validated['groupid'], 'ADDSUB')) {
             abort(403, 'Unauthorized: only users with child-domain permission can create domains.');
         }
 
 
         // Store each language version
 
-        $groupid = (new DomainService())->insertDomainTree($request->groupid, $request->titles, $request->descriptions);
+        $groupid = (new DomainService())->insertDomainTree($validated['groupid'], $validated['titles'], $validated['descriptions']);
         return redirect()->route('domainview.index', compact(['groupid']));
 
     }
