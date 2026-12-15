@@ -97,6 +97,51 @@ final class MessageAuthorizationIntegrationTest extends TestCase
         $this->assertDatabaseMissing('domain_msg_centers', ['msgid' => $message->msgid]);
     }
 
+    public function test_administrator_with_message_write_scope_can_delete_any_direct_message(): void
+    {
+        $sender = User::factory()->create();
+        $recipient = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $message = $this->createMessage($sender, $recipient, 'Administrator moderation');
+
+        $this->withToken($this->token($admin, ['messages.write']))
+            ->deleteJson('/api/v1/messages/'.$message->msgid)
+            ->assertOk()
+            ->assertJsonPath('data.id', $message->msgid);
+
+        $this->assertDatabaseMissing('domain_msg_centers', ['msgid' => $message->msgid]);
+    }
+
+    public function test_message_creation_rejects_self_delivery_and_invalid_payloads(): void
+    {
+        $sender = User::factory()->create();
+        $token = $this->token($sender, ['messages.write']);
+
+        $this->withToken($token)
+            ->postJson('/api/v1/messages', [
+                'to_userid' => $sender->id,
+                'message' => 'Self delivery',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'You cannot send a message to yourself');
+
+        $this->withToken($token)
+            ->postJson('/api/v1/messages', [
+                'to_userid' => 999999,
+                'message' => 'Invalid recipient',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('to_userid');
+
+        $this->withToken($token)
+            ->postJson('/api/v1/messages', [
+                'to_userid' => User::factory()->create()->id,
+                'message' => str_repeat('x', 60001),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('message');
+    }
+
     public function test_message_sender_and_delivery_state_are_server_controlled(): void
     {
         $sender = User::factory()->create();
