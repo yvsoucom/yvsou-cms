@@ -394,7 +394,7 @@ class PostController extends Controller
 
 
             // Notifications
-            $route = "route('post.index', compact('groupid', 'pid'))";
+            $route = route('post.index', compact('groupid', 'pid'));
             Notification::route('mail', $user->email)
                 ->notify(new CommentPublished($user, $comment, $route));
 
