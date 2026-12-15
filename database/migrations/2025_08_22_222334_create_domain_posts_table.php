@@ -27,6 +27,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MigrationTableOwnership;
 
 return new class extends Migration {
     /**
@@ -34,7 +35,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('domain_posts')) {
+        MigrationTableOwnership::createIfMissing(__FILE__, 'domain_posts', function (): void {
             Schema::create('domain_posts', function (Blueprint $table) {
                 $table->bigIncrements('id');
                 $table->string('post_title', 220);
@@ -52,7 +53,7 @@ return new class extends Migration {
                 $table->string('comment_rights', 20)->default('66666');
                 $table->tinyInteger('canzip')->nullable();
             });
-        }
+        });
     }
 
     /**
@@ -60,6 +61,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('domain_posts');
+        MigrationTableOwnership::dropIfOwned(__FILE__, 'domain_posts');
     }
 };
