@@ -71,6 +71,36 @@ final class RegistrationTest extends TestCase
         self::assertDatabaseCount('users', 1);
     }
 
+    public function test_registration_rejects_malformed_email_addresses(): void
+    {
+        $response = $this->from('/register')->post('/register', [
+            'name' => 'Test User',
+            'email' => 'not-an-email',
+            'password' => 'Strong-Passw0rd!',
+            'password_confirmation' => 'Strong-Passw0rd!',
+        ]);
+
+        $response->assertRedirect('/register');
+        $response->assertSessionHasErrors('email');
+        self::assertGuest('web');
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_registration_rejects_passwords_below_the_default_minimum_length(): void
+    {
+        $response = $this->from('/register')->post('/register', [
+            'name' => 'Test User',
+            'email' => 'short-password@example.com',
+            'password' => 'short',
+            'password_confirmation' => 'short',
+        ]);
+
+        $response->assertRedirect('/register');
+        $response->assertSessionHasErrors('password');
+        self::assertGuest('web');
+        $this->assertDatabaseMissing('users', ['email' => 'short-password@example.com']);
+    }
+
     public function test_registration_rejects_mismatched_password_confirmation(): void
     {
         $response = $this->from('/register')->post('/register', [
