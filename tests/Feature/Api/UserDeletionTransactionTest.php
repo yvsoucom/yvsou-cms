@@ -23,7 +23,7 @@ final class UserDeletionTransactionTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_user_deletion_revokes_credentials_and_removes_access_relationships(): void
+    public function test_user_deletion_removes_credentials_and_access_relationships(): void
     {
         $user = $this->makeUser('delete-success');
         $token = app(ApiTokenService::class)->issue(
@@ -41,10 +41,9 @@ final class UserDeletionTransactionTest extends TestCase
         app(UserService::class)->delete($user);
 
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
-        $this->assertDatabaseHas('api_tokens', [
-            'id' => $tokenId,
-            'is_revoked' => true,
-        ]);
+        // The user foreign-key cascade removes credential rows after the
+        // service explicitly revokes them inside the same transaction.
+        $this->assertDatabaseMissing('api_tokens', ['id' => $tokenId]);
         $this->assertDatabaseMissing('domain_names', ['userid' => $user->id]);
         $this->assertDatabaseMissing('domain_grant_users', ['userid' => $user->id]);
         $this->assertNull(app(ApiTokenService::class)->resolveUser($token));
