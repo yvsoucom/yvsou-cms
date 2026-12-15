@@ -9,10 +9,17 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
-final class ConstantServiceTest extends ServiceContractTestCase
+use App\Services\ConstantService;
+use PHPUnit\Framework\TestCase;
+
+final class ConstantServiceTest extends TestCase
 {
-    protected function serviceClass(): string
+    public function test_supported_language_codes_map_to_stable_numeric_ids_and_native_names(): void
     {
-        return \App\Services\ConstantService::class;
+        self::assertSame(30, ConstantService::LANGUAGE_CONFIG['en']['id']);
+        self::assertSame('English', ConstantService::LANGUAGE_CONFIG['en']['native']);
+        self::assertSame(1, ConstantService::LANGUAGE_CONFIG['zh']['id']);
+        self::assertSame('简体中文', ConstantService::LANGUAGE_CONFIG['zh']['native']);
+        self::assertContains('en', ConstantService::SUPPORTEDLOCALES);
     }
 }
