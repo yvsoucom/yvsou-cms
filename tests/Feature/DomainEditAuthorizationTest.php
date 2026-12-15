@@ -52,6 +52,60 @@ final class DomainEditAuthorizationTest extends TestCase
     }
 
     #[Test]
+    public function an_owner_cannot_use_a_tampered_role_key_to_change_domain_manager_identity(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'owned-domain',
+            'm_type' => 'c',
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('domainview.rights.update', ['groupid' => 'owned-domain']), [
+                'role_key' => 'userid',
+                'write' => 1,
+                'read' => 1,
+                'addchild' => 1,
+                'showdir' => 1,
+            ])
+            ->assertUnprocessable();
+
+        self::assertSame(
+            $owner->id,
+            (int) DomainManager::query()->where('domainid', 'owned-domain')->value('userid')
+        );
+    }
+
+    #[Test]
+    public function an_owner_can_update_an_allowed_domain_rights_field(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'owned-domain',
+            'm_type' => 'c',
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('domainview.rights.update', ['groupid' => 'owned-domain']), [
+                'role_key' => 'owner_rights',
+                'write' => 1,
+                'read' => 1,
+                'addchild' => 0,
+                'showdir' => 1,
+            ])
+            ->assertRedirect(route('domainview.rights.show', ['groupid' => 'owned-domain']));
+
+        self::assertSame(
+            13,
+            (int) DomainManager::query()->where('domainid', 'owned-domain')->value('owner_rights')
+        );
+    }
+
+    #[Test]
     public function a_user_with_the_domain_write_bit_is_granted_the_legacy_write_permission_name(): void
     {
         $user = User::factory()->create(['role' => 'user']);
