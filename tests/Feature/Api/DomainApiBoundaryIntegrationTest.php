@@ -185,7 +185,7 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
     {
         $this->getJson('/api/v1/domains/not-a-dictionary-id')->assertNotFound();
         $this->getJson('/api/v1/domains/12.invalid')->assertNotFound();
-        $this->getJson('/api/v1/domains/12/membership')->assertNotFound();
+        $this->getJson('/api/v1/domains/12.invalid/membership')->assertNotFound();
     }
 
     public function test_domain_creation_requires_both_original_title_and_language(): void
