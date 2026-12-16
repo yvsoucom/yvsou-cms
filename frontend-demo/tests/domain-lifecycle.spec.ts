@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 type MockOptions = { domainOwnerId?: number; trashed?: string[]; writeDirectory?: boolean; scopes?: string[]; expiredToken?: boolean; nestedDomains?: boolean };
 
 async function mockCmsApi(page: Page, options: MockOptions = {}) {
-  const calls: Array<{ method: string; path: string; authorization: string | undefined }> = [];
+  const calls: Array<{ method: string; path: string; authorization: string | undefined; body?: unknown }> = [];
   await page.route('**/api/v1/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -18,6 +18,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       method,
       path,
       authorization: request.headers()['authorization'],
+      body: request.method() === 'POST' ? request.postDataJSON() : undefined,
     });
 
     const respond = (data: unknown, status = 200, message = 'OK') =>
@@ -41,6 +42,10 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
     if (path === '/search' && method === 'GET') return respond({ data: [{ id: 11, post_title: 'Public welcome', post_content: 'Publicly readable article', post_date: '2026-12-16', updated_at: '2026-12-16', post_status: 0, domain_id: '101' }] });
     if (path === '/domains' && method === 'GET') {
       return respond([{ domainid: '101', userid: options.domainOwnerId ?? 1, title: 'Root domain', title_lang: 30, original_title: 'Root domain', original_lang: 30, dictionary_id: 101 }, ...(options.nestedDomains ? [{ domainid: '101.102', userid: options.domainOwnerId ?? 1, title: 'Child domain', title_lang: 30, original_title: 'Child domain', original_lang: 30, dictionary_id: 102 }] : [])]);
+    }
+    if (path === '/domains' && method === 'POST') {
+      const payload = request.postDataJSON() as { parent_domainid: string; title: string; lang: number };
+      return respond({ domainid: payload.parent_domainid + '.103', userid: 1, title: payload.title, original_title: payload.title, original_lang: payload.lang, dictionary_id: 103 }, 201, 'Domain created');
     }
     if (path === '/auth/me' && method === 'GET') {
       return respond({ id: 1, name: 'Domain Owner', email: 'owner@example.test', role: 'user' });
@@ -258,4 +263,23 @@ test('domain tree displays localized names and indents visible child domains', a
   await child.click();
   await expect(page.locator('.domain-layout .panel').nth(1).getByRole('heading', { name: 'Child domain' })).toBeVisible();
   await expect(page.locator('.domain-layout .panel').nth(1).getByText('101.102')).toBeVisible();
+});
+
+test('domain explorer searches titles and creates a child under the selected numeric domain ID', async ({ page }) => {
+  const calls = await mockCmsApi(page, { nestedDomains: true });
+  await signIn(page);
+  await expect(page.getByPlaceholder('Search domain title or numeric ID...')).toBeVisible();
+  await page.getByPlaceholder('Search domain title or numeric ID...').fill('Child domain');
+  await expect(page.getByRole('button', { name: /Child domain/ })).toBeVisible();
+  await page.getByRole('button', { name: /Child domain/ }).click();
+  await expect(page.getByRole('heading', { name: 'Child domain' })).toBeVisible();
+  await expect(page.getByText('101.102', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Add subdirectory/ })).toBeVisible();
+  await page.getByRole('button', { name: /Add subdirectory/ }).click();
+  await expect(page.getByLabel('Parent domain')).toHaveValue('101.102');
+  await page.getByLabel('Original title').fill('Grandchild domain');
+  await page.locator('.modal-actions button.primary').click();
+  await expect(page.getByText('Subdirectory created.')).toBeVisible();
+  const createCall = calls.find(call => call.method === 'POST' && call.path === '/domains');
+  expect(createCall?.body).toMatchObject({ parent_domainid: '101.102', title: 'Grandchild domain' });
 });
