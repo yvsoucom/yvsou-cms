@@ -11,8 +11,8 @@
  */
 ?>
 <x-guest-layout>
-    <div class="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-900 transition-colors duration-200">
-        <div class="w-full max-w-md p-6 bg-white dark:bg-gray-800 rounded-lg shadow-md transition-colors duration-200">
+    <div class="auth-shell">
+        <div class="auth-card">
             <!-- Session Status -->
             <x-auth-session-status class="mb-4 text-gray-800 dark:text-gray-200" :status="session('status')" />
 
