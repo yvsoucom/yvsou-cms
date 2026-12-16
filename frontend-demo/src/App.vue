@@ -5,10 +5,12 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, type ApiUser } from './api';
+import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, getWriteToken, createWriteToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, updateDomain as apiUpdateDomain, type ApiUser } from './api';
 type Page='overview'|'domains'|'content'|'bookings'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('EN');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
+const postTitle=ref(''), postContent=ref(''), editingPostId=ref<number|null>(null), savingPost=ref(false);
+const domainCreateOpen=ref(false), domainTitle=ref(''), domainDescription=ref(''), domainParent=ref(''), domainLanguage=ref(30), savingDomain=ref(false);
 const apiConfigured=isApiConfigured(), apiConnected=ref(false), apiError=ref(''), apiUser=ref<ApiUser|null>(null), apiUsers=ref<ApiUser[]>([]);
 const domainRecords=ref<{domainid:string;userid?:number}[]>([]);
 const posts=ref([{id:1,title:'Welcome to the new website',domain:'Newsroom',status:'Published',updated:'Dec 15, 2026'},{id:2,title:'Getting started with YVSOU-CMS',domain:'Getting started',status:'Published',updated:'Dec 14, 2026'},{id:3,title:'Editorial guidelines',domain:'Documentation',status:'Draft',updated:'Dec 12, 2026'},{id:4,title:'Product roadmap',domain:'Newsroom',status:'Review',updated:'Dec 10, 2026'}]);
@@ -32,19 +34,53 @@ async function loadPublicData(){
  }catch(error){showApiError(error)}
 }
 async function loadAuthenticatedData(){const user=await currentUser();apiUser.value=user;apiUsers.value=user.role==='admin'?await listUsers():[];apiConnected.value=true}
+async function ensureWriteAccess(){if(!getWriteToken())await createWriteToken()}
 async function submitLogin(){
  loginBusy.value=true;
  try{
   const result=await apiLogin(loginEmail.value,loginPassword.value);saveApiToken(result.access_token);apiUser.value=result.user;loginPassword.value='';loginOpen.value=false;
   await loadPublicData();
-  try{await loadAuthenticatedData()}catch(error){apiError.value=error instanceof ApiError?error.message:'Some authenticated resources are unavailable.'}
+  try{await loadAuthenticatedData();await ensureWriteAccess()}catch(error){apiError.value=error instanceof ApiError?error.message:'Some authenticated resources are unavailable.'}
   notify('Connected as '+result.user.name+'.');
  }catch(error){showApiError(error)}finally{loginBusy.value=false}
 }
 async function disconnectApi(){try{if(getApiToken())await apiLogout()}catch{/* Clear expired local session too. */}clearApiToken();apiUser.value=null;apiUsers.value=[];notify('API session disconnected.')}
-function createDraft(){posts.value.unshift({id:Date.now(),title:'Untitled page',domain:selectedDomain.value,status:'Draft',updated:'Just now'});createOpen.value=false;page.value='content';notify('A draft was created locally in this demo.')}
+function openNewPost(){editingPostId.value=null;postTitle.value='';postContent.value='';createOpen.value=true}
+function openEditPost(post:{id:number;title:string}){editingPostId.value=post.id;postTitle.value=post.title;postContent.value='';createOpen.value=true}
+async function savePost(){
+ if(!postTitle.value.trim()||!postContent.value.trim()){notify('Title and content are required.');return}
+ savingPost.value=true;
+ try{
+  if(apiConfigured&&apiUser.value){
+   await ensureWriteAccess();
+   if(editingPostId.value!==null)await apiUpdatePost(editingPostId.value,{post_title:postTitle.value.trim(),post_content:postContent.value});
+   else{
+    const domain=domainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value)?.domainid;
+    if(!domain)throw new Error('Select a live domain before creating content.');
+    await apiCreatePost({groupid:domain,post_title:postTitle.value.trim(),post_content:postContent.value});
+   }
+   await loadPublicData();notify(editingPostId.value!==null?'Content updated.':'Content created.');
+  }else{posts.value.unshift({id:Date.now(),title:postTitle.value.trim(),domain:selectedDomain.value,status:'Draft',updated:'Just now'});notify('A draft was created locally in this demo.')}
+  createOpen.value=false;page.value='content';
+ }catch(error){showApiError(error)}finally{savingPost.value=false}
+}
+async function saveNewDomain(){
+ if(!domainTitle.value.trim()||!domainParent.value){notify('Parent domain and title are required.');return}
+ savingDomain.value=true;
+ try{
+  if(!apiConfigured||!apiUser.value)throw new Error('Sign in to create a domain.');
+  await ensureWriteAccess();
+  await apiCreateDomain({parent_domainid:domainParent.value,title:domainTitle.value.trim(),lang:domainLanguage.value,description:domainDescription.value.trim()||undefined});
+  await loadPublicData();domainCreateOpen.value=false;domainTitle.value='';domainDescription.value='';notify('Domain created.');
+ }catch(error){showApiError(error)}finally{savingDomain.value=false}
+}
+async function toggleDomainVisibility(){
+ const id=domainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value)?.domainid;
+ if(!id){notify('Select a live domain first.');return}
+ try{await ensureWriteAccess();await apiUpdateDomain(id,{bHide:false});notify('Domain visibility updated.');await loadPublicData()}catch(error){showApiError(error)}
+}
 function toggleBooking(id:string){const item=bookings.value.find(x=>x.id===id);if(item)item.status=item.status==='Pending'?'Confirmed':'Pending'}
-onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiToken()){try{await loadAuthenticatedData()}catch(error){clearApiToken();apiUser.value=null;showApiError(error)}}});
+onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiToken()){try{await loadAuthenticatedData();if(!getWriteToken())await ensureWriteAccess()}catch(error){clearApiToken();apiUser.value=null;showApiError(error)}}});
 </script>
 
 <template>
@@ -66,7 +102,7 @@ onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiTok
       <header class="topbar"><div class="crumb">Workspace <span>/</span> <b>{{ heading[page] }}</b></div><div class="top-actions"><span class="demo"><i></i> {{ apiConnected ? 'API CONNECTED' : 'DEMO MODE' }}</span><button v-if="apiConfigured && !apiUser" class="secondary api-connect" @click="loginOpen=true">Connect / sign in</button><button v-if="apiUser" class="secondary api-connect" @click="disconnectApi">Sign out</button><button class="round" @click="notify('Help center is a prototype placeholder.')">?</button><button class="round" @click="notify('You are all caught up.')">♧</button><button class="lang" @click="language=language==='EN'?'简体中文':'EN'">{{ language }}⌄</button></div></header>
       <div class="content">
         <template v-if="page==='overview'">
-          <div class="page-head"><div><p class="eyebrow">TUESDAY, DECEMBER 16, 2026</p><h1>Good morning, Admin <em>✦</em></h1><p class="muted">Here’s what’s happening across your content platform.</p></div><button class="primary" @click="createOpen=true">＋ Create content</button></div>
+          <div class="page-head"><div><p class="eyebrow">TUESDAY, DECEMBER 16, 2026</p><h1>Good morning, Admin <em>✦</em></h1><p class="muted">Here’s what’s happening across your content platform.</p></div><button class="primary" @click="openNewPost()">＋ Create content</button></div>
           <div class="metrics">
             <article class="metric"><div>Total domains <span class="metric-icon violet">⌘</span></div><strong>24</strong><small><b class="up">↑ 12%</b> from last month</small><div class="bars purple"><i v-for="n in 8" :key="n" :style="{height:(12+(n*13)%25)+'px'}"></i></div></article>
             <article class="metric"><div>Published content <span class="metric-icon blue">▤</span></div><strong>186</strong><small><b class="up">↑ 8.4%</b> from last month</small><div class="bars sky"><i v-for="n in 8" :key="n" :style="{height:(12+(n*17)%27)+'px'}"></i></div></article>
@@ -81,14 +117,14 @@ onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiTok
         </template>
 
         <template v-else-if="page==='domains'">
-          <div class="page-head"><div><p class="eyebrow">WORKSPACE / STRUCTURE</p><h1>Domain management</h1><p class="muted">Organize domains, translations and access boundaries.</p></div><button class="primary" @click="notify('Domain creation will be connected to Laravel later.')">＋ New domain</button></div>
+          <div class="page-head"><div><p class="eyebrow">WORKSPACE / STRUCTURE</p><h1>Domain management</h1><p class="muted">Organize domains, translations and access boundaries.</p></div><button class="primary" @click="domainCreateOpen=true">＋ New domain</button></div>
           <div class="domain-layout"><section class="panel"><div class="panel-head"><div><h2>Domain tree</h2><p>3 root domains · 6 child domains</p></div></div><div v-for="node in tree" :key="node.title" class="tree-group"><button class="tree-node" :class="{selected:selectedDomain===node.title}" @click="selectedDomain=node.title"><span>⌄</span><b>▰ {{ node.title }}</b></button><button v-for="child in node.children" :key="child" class="tree-node child" :class="{selected:selectedDomain===child}" @click="selectedDomain=child">└　▱ {{ child }}</button></div></section>
-            <section class="panel"><div class="panel-head"><div><p class="eyebrow">SELECTED DOMAIN</p><h2>{{ selectedDomain }}</h2></div><span class="status published">Active</span></div><dl class="details"><div><dt>Dictionary identity</dt><dd>{{ domainRecords.find(item => ('Domain ' + item.domainid) === selectedDomain)?.domainid || 'Demo' }}</dd></div><div><dt>Original title</dt><dd>{{ selectedDomain }}</dd></div><div><dt>Browser language</dt><dd>English (en)</dd></div><div><dt>Translation</dt><dd><span class="status published">Available</span></dd></div><div><dt>Access model</dt><dd>Creator + directory rights</dd></div></dl><div class="callout"><b>Permission boundary</b><p>Directory write permission allows file operations inside this domain. Updating the domain itself remains restricted to its creator.</p></div><button class="secondary" @click="notify('Domain editing is not connected in this prototype.')">Edit domain details</button></section></div>
+            <section class="panel"><div class="panel-head"><div><p class="eyebrow">SELECTED DOMAIN</p><h2>{{ selectedDomain }}</h2></div><span class="status published">Active</span></div><dl class="details"><div><dt>Dictionary identity</dt><dd>{{ domainRecords.find(item => ('Domain ' + item.domainid) === selectedDomain)?.domainid || 'Demo' }}</dd></div><div><dt>Original title</dt><dd>{{ selectedDomain }}</dd></div><div><dt>Browser language</dt><dd>English (en)</dd></div><div><dt>Translation</dt><dd><span class="status published">Available</span></dd></div><div><dt>Access model</dt><dd>Creator + directory rights</dd></div></dl><div class="callout"><b>Permission boundary</b><p>Directory write permission allows file operations inside this domain. Updating the domain itself remains restricted to its creator.</p></div><button class="secondary" @click="toggleDomainVisibility">Update domain visibility</button></section></div>
         </template>
 
         <template v-else-if="page==='content'">
           <div class="page-head"><div><p class="eyebrow">WORKSPACE / PUBLISHING</p><h1>Content</h1><p class="muted">Create, organize and publish pages across your domains.</p></div><button class="primary" @click="createOpen=true">＋ Create content</button></div>
-          <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search content..." /></label><button class="secondary" @click="notify('Additional filters are planned.')">☷ Filters</button></div><div class="table-scroll"><table><thead><tr><th>TITLE</th><th>DOMAIN</th><th>STATUS</th><th>LAST UPDATED</th><th></th></tr></thead><tbody><tr v-for="post in visiblePosts" :key="post.id"><td><span class="doc">▤</span><b>{{ post.title }}</b></td><td>{{ post.domain }}</td><td><span class="status" :class="post.status.toLowerCase()">{{ post.status }}</span></td><td>{{ post.updated }}</td><td><button class="link-button" @click="notify('The content editor is planned for the next iteration.')">···</button></td></tr><tr v-if="!visiblePosts.length"><td colspan="5" class="empty">No content matches your search.</td></tr></tbody></table></div></section>
+          <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search content..." /></label><button class="secondary" @click="notify('Additional filters are planned.')">☷ Filters</button></div><div class="table-scroll"><table><thead><tr><th>TITLE</th><th>DOMAIN</th><th>STATUS</th><th>LAST UPDATED</th><th></th></tr></thead><tbody><tr v-for="post in visiblePosts" :key="post.id"><td><span class="doc">▤</span><b>{{ post.title }}</b></td><td>{{ post.domain }}</td><td><span class="status" :class="post.status.toLowerCase()">{{ post.status }}</span></td><td>{{ post.updated }}</td><td><button class="link-button" @click="openEditPost(post)">···</button></td></tr><tr v-if="!visiblePosts.length"><td colspan="5" class="empty">No content matches your search.</td></tr></tbody></table></div></section>
         </template>
 
         <template v-else-if="page==='bookings'">
@@ -115,7 +151,8 @@ onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiTok
     </main>
 
     <div v-if="loginOpen" class="overlay" @click.self="loginOpen=false"><div class="modal"><button class="close" @click="loginOpen=false">×</button><p class="eyebrow">YVSOU-CMS API V1</p><h2>Connect your workspace</h2><p class="muted">Sign in with an existing CMS account. Your bearer token is stored in this browser only.</p><label>Email<input v-model="loginEmail" type="email" autocomplete="username" placeholder="you@example.com" /></label><label>Password<input v-model="loginPassword" type="password" autocomplete="current-password" @keyup.enter="submitLogin" /></label><p v-if="apiError" class="muted">{{ apiError }}</p><div class="modal-actions"><button class="secondary" @click="loginOpen=false">Cancel</button><button class="primary" :disabled="loginBusy || !loginEmail || !loginPassword" @click="submitLogin">{{ loginBusy ? 'Connecting…' : 'Sign in' }}</button></div></div></div>
-    <div v-if="createOpen" class="overlay" @click.self="createOpen=false"><div class="modal"><button class="close" @click="createOpen=false">×</button><p class="eyebrow">NEW CONTENT</p><h2>Create a page</h2><p class="muted">Start a new draft in your workspace.</p><label>Page title<input autofocus placeholder="Enter a page title"/></label><label>Domain<select v-model="selectedDomain"><option v-for="node in tree" :key="node.title">{{ node.title }}</option></select></label><div class="modal-actions"><button class="secondary" @click="createOpen=false">Cancel</button><button class="primary" @click="createDraft">Create draft</button></div></div></div>
+    <div v-if="createOpen" class="overlay" @click.self="createOpen=false"><div class="modal"><button class="close" @click="createOpen=false">×</button><p class="eyebrow">NEW CONTENT</p><h2>Create a page</h2><p class="muted">Start a new draft in your workspace.</p><label>Page title<input v-model="postTitle" autofocus placeholder="Enter a page title"/></label><label>Content<textarea v-model="postContent" rows="6" placeholder="Write your content..."></textarea></label><label>Domain<select v-model="selectedDomain"><option v-for="node in tree" :key="node.title">{{ node.title }}</option></select></label><div class="modal-actions"><button class="secondary" @click="createOpen=false">Cancel</button><button class="primary" :disabled="savingPost" @click="savePost">{{ savingPost?'Saving…':(editingPostId===null?'Create':'Save changes') }}</button></div></div></div>
+    <div v-if="domainCreateOpen" class="overlay" @click.self="domainCreateOpen=false"><div class="modal"><button class="close" @click="domainCreateOpen=false">×</button><p class="eyebrow">DOMAIN MANAGEMENT</p><h2>Create a domain</h2><label>Parent domain<select v-model="domainParent"><option value="">Select parent</option><option v-for="item in domainRecords" :key="item.domainid" :value="item.domainid">{{ 'Domain '+item.domainid }}</option></select></label><label>Original title<input v-model="domainTitle" placeholder="Domain title" /></label><label>Language<select v-model.number="domainLanguage"><option :value="30">English</option><option :value="1">简体中文</option><option :value="2">繁體中文</option><option :value="5">日本語</option><option :value="10">한국어</option></select></label><label>Description<textarea v-model="domainDescription" rows="3"></textarea></label><div class="modal-actions"><button class="secondary" @click="domainCreateOpen=false">Cancel</button><button class="primary" :disabled="savingDomain" @click="saveNewDomain">{{ savingDomain?'Creating…':'Create domain' }}</button></div></div></div>
     <div v-if="notice" class="toast">✓ {{ notice }}</div>
   </div>
 </template>
