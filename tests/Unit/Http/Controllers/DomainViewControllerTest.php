@@ -140,4 +140,39 @@ final class DomainViewControllerTest extends TestCase
             ->assertViewIs('domainview.createsub')
             ->assertViewHas('groupid', 'root.1');
     }
+
+    public function test_domain_workspace_shows_post_actions_but_hides_management_actions_from_a_directory_writer(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        $writer = User::factory()->create(['role' => 'user']);
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.123',
+            'm_type' => 'c',
+            'owner_rights' => 15,
+            'any_user_rights' => 8,
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+
+        $lang = app(\App\Services\LocaleService::class)->getcurlang();
+        \Illuminate\Support\Facades\DB::table('domain_dicts')->insert([
+            'id' => 123,
+            'title' => 'Writer-visible domain',
+            'lang' => $lang,
+            'description' => 'A domain used to test permission-aware controls.',
+        ]);
+
+        $this->actingAs($writer)
+            ->get(route('domainview.index', ['groupid' => 'root.123']))
+            ->assertOk()
+            ->assertSee('Writer-visible domain')
+            ->assertSee(route('post.create', ['groupid' => 'root.123']))
+            ->assertDontSee(route('domainview.createsub', ['groupid' => 'root.123']))
+            ->assertDontSee(route('domainview.editdomain', ['groupid' => 'root.123']))
+            ->assertDontSee(route('domainview.rights.show', ['groupid' => 'root.123']));
+    }
+
+
 }
