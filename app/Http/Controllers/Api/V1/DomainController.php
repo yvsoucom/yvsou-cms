@@ -20,6 +20,7 @@ use App\Services\DomainService;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 class DomainController extends Controller
@@ -143,6 +144,8 @@ class DomainController extends Controller
             return ApiResponse::success($domain, 'Domain created', 201);
         } catch (ValidationException $e) {
             return ApiResponse::error('Validation failed', $e->errors(), 422);
+        } catch (HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to create domain', null, 500);
