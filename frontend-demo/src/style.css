@@ -37,3 +37,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .domain-path{margin-left:auto;color:#a0a5b4;font-size:9px;font-weight:600;font-variant-numeric:tabular-nums}
 .tree-node{width:100%;text-align:left}
 .tree-node.selected{background:#f4f2ff;border-color:#e8e5ff}
+
+/* Search-first domain explorer and expandable root directory */
+.domain-search{width:100%;margin:0 0 12px}
+.domain-result{align-items:center;gap:10px;border-bottom:1px solid #f0f1f5;border-radius:7px;padding:12px 9px}
+.domain-result-copy{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
+.domain-result-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.domain-result-copy small{font-size:9px;color:#9a9eac}
+.root-entry{display:flex;align-items:center;justify-content:space-between;padding:12px 10px;margin:6px 0;background:#f7f7ff;border:1px solid #eeedff;border-radius:7px;color:#5e56c5;font-size:11px}
+.root-entry small{font-size:9px;color:#9995c5}
+.tree-expander{width:13px;color:#7168d8;font-weight:700}
