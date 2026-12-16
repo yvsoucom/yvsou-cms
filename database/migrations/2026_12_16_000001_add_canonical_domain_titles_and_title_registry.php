@@ -40,6 +40,16 @@ return new class extends Migration {
                 ->orderBy('lang')
                 ->get();
 
+            $descriptionWithoutTitle = $entries->first(
+                static fn ($entry): bool => trim((string) $entry->domain_dict_name) === ''
+                    && trim((string) $entry->description) !== ''
+            );
+            if ($descriptionWithoutTitle !== null) {
+                throw new RuntimeException(
+                    "Cannot migrate domain_dicts.id={$dict->id}: language {$descriptionWithoutTitle->lang} has a description but no title. Add a title or clear that description before retrying."
+                );
+            }
+
             $usable = $entries->filter(
                 static fn ($entry): bool => trim((string) $entry->domain_dict_name) !== ''
             );
@@ -111,6 +121,13 @@ return new class extends Migration {
             DB::table('domain_trees')
                 ->where('id', $domainId)
                 ->where('lang', $original->lang)
+                ->delete();
+
+            // Empty-title rows do not represent translations. Rows carrying a
+            // description without a title were rejected during preflight above.
+            DB::table('domain_trees')
+                ->where('id', $domainId)
+                ->whereRaw("TRIM(domain_dict_name) = ''")
                 ->delete();
 
             foreach ($data['translations'] as $translation) {
