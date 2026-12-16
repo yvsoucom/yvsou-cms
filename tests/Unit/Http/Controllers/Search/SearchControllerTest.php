@@ -39,6 +39,43 @@ final class SearchControllerTest extends TestCase
             ->assertSessionHasErrors('keyword');
     }
 
+    public function test_keyword_search_rejects_overlong_terms(): void
+    {
+        $this->from('/search')
+            ->post(route('search.search'), [
+                'action' => 'keyword',
+                'keyword' => str_repeat('x', 201),
+            ])
+            ->assertRedirect('/search')
+            ->assertSessionHasErrors('keyword');
+    }
+
+    public function test_authenticated_user_can_run_personal_keyword_search(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('search.search'), [
+            'action' => 'mykeyword',
+            'mykeyword' => 'term-with-no-matches-in-test-database',
+        ])
+            ->assertOk()
+            ->assertViewIs('search.searchmykeyword')
+            ->assertViewHas('postlines', []);
+    }
+
+    public function test_authenticated_personal_keyword_search_rejects_blank_terms(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->from('/search')
+            ->post(route('search.search'), [
+                'action' => 'mykeyword',
+                'mykeyword' => '   ',
+            ])
+            ->assertRedirect('/search')
+            ->assertSessionHasErrors('mykeyword');
+    }
+
     public function test_personal_search_actions_redirect_guests_to_login(): void
     {
         foreach (['mykeyword', 'mydir', 'mygroup'] as $action) {
