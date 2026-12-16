@@ -1,0 +1,36 @@
+name: Vue frontend demo
+
+on:
+  push:
+    branches: [dev-4]
+    paths:
+      - "frontend-demo/**"
+      - ".github/workflows/frontend-demo.yml"
+  pull_request:
+    branches: [dev-4]
+    paths:
+      - "frontend-demo/**"
+      - ".github/workflows/frontend-demo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Vue 3 typecheck and production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend-demo
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Typecheck and build
+        run: npm run build
