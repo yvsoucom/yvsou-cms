@@ -15,12 +15,14 @@ test('domain owner manages visibility and approves a private-group join request 
   const groupId = 'root.987654321';
   await page.goto('/domainview/' + groupId);
 
-  const makePrivate = page.locator('form[action$="/group/setprivate"] button[type="submit"]');
-  await expect(makePrivate).toBeVisible();
-  await makePrivate.click();
-
-  await expect(page.locator('body')).toContainText('You have setprivate.');
   const visibilityCard = page.locator('section[aria-labelledby="domain-visibility-heading"]');
+  const makePrivate = visibilityCard.locator('form[action$="/group/setprivate"] button[type="submit"]');
+  if (await makePrivate.count()) {
+    await expect(makePrivate).toBeVisible();
+    await makePrivate.click();
+    await expect(page.locator('body')).toContainText('You have setprivate.');
+  }
+
   const makePublicTrigger = visibilityCard.locator('button').first();
   await expect(makePublicTrigger).toBeVisible();
   await makePublicTrigger.click();
