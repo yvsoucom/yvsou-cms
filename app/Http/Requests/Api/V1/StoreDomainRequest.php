@@ -29,7 +29,7 @@ class StoreDomainRequest extends FormRequest
 
         return [
             'domainid' => ['prohibited'],
-            'parent_domainid' => ['required', 'string', 'max:600'],
+            'parent_domainid' => ['required', 'string', 'max:600', 'regex:/^(0|[0-9]+(?:\\.[0-9]+)*)$/'],
             'title' => ['required', 'string', 'min:1', 'max:200'],
             'lang' => ['required', 'integer', Rule::in($languageIds)],
             'description' => ['nullable', 'string'],
