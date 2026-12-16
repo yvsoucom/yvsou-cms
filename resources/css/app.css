@@ -213,6 +213,10 @@
   transition: background .15s ease, border-color .15s ease, transform .15s ease;
 }
 .domain-button:hover { transform: translateY(-1px); }
+.domain-button:focus-visible, .domain-menu-trigger:focus-visible, .domain-menu-link:focus-visible,
+.domain-form-input:focus-visible, .domain-rights-choice input:focus-visible {
+  outline: 2px solid #3b82f6; outline-offset: 2px;
+}
 .domain-button-primary { background: #2563eb; color: #fff; }
 .domain-button-primary:hover { background: #1d4ed8; color: #fff; }
 .domain-button-secondary { border-color: #cbd5e1; background: #fff; color: #334155; }
@@ -222,6 +226,7 @@
 .domain-alert { border-radius: .75rem; padding: .85rem 1rem; font-size: .875rem; }
 .domain-alert-info { border: 1px solid #bfdbfe; background: #eff6ff; color: #1e40af; }
 .domain-alert-success { border: 1px solid #bbf7d0; background: #f0fdf4; color: #166534; }
+.domain-alert-error { border: 1px solid #fecdd3; background: #fff1f2; color: #9f1239; }
 .domain-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .75rem; }
 .domain-menu { position: relative; }
 .domain-menu-trigger {
@@ -308,6 +313,7 @@
 .dark .domain-button-danger:hover { background: #881337; color: #ffe4e6; }
 .dark .domain-alert-info { border-color: #1e40af; background: #172554; color: #bfdbfe; }
 .dark .domain-alert-success { border-color: #166534; background: #052e16; color: #bbf7d0; }
+.dark .domain-alert-error { border-color: #9f1239; background: #4c0519; color: #fecdd3; }
 .dark .domain-menu-link { color: #cbd5e1; }
 .dark .domain-menu-link:hover { background: #334155; color: #bfdbfe; }
 .dark .domain-stat-card, .dark .domain-application-icon { border-color: #334155; background: #1e293b; }
