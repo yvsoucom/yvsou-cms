@@ -48,6 +48,7 @@ async function disconnectApi(){try{if(getApiToken())await apiLogout()}catch{/* C
 function openNewPost(){editingPostId.value=null;postTitle.value='';postContent.value='';createOpen.value=true}
 function openEditPost(post:{id:number;title:string;content:string}){editingPostId.value=post.id;postTitle.value=post.title;postContent.value=post.content;createOpen.value=true}
 async function savePost(){
+ if(apiConfigured&&!apiUser.value){loginOpen.value=true;notify('Sign in before writing to the connected CMS.');return}
  if(!postTitle.value.trim()||!postContent.value.trim()){notify('Title and content are required.');return}
  savingPost.value=true;
  try{
