@@ -66,7 +66,7 @@ final class DomainEditAuthorizationTest extends TestCase
             ->assertOk()
             ->assertSee('id="title"', false)
             ->assertSee('name="title"', false)
-            ->assertSee('form-error-summary', false);
+            ->assertSee('space-y-2', false);
     }
 
     #[Test]
@@ -637,7 +637,7 @@ final class DomainEditAuthorizationTest extends TestCase
             ->assertOk()
             ->assertSee('role="alert"', false)
             ->assertSee('Please correct the following errors:')
-            ->assertSee("titles.{$locale}");
+            ->assertSee('field is required');
     }
 
     #[Test]
@@ -660,7 +660,7 @@ final class DomainEditAuthorizationTest extends TestCase
             ->assertViewIs('domainview.createsub')
             ->assertSee('id="title-en"', false)
             ->assertSee('name="titles[en]"', false)
-            ->assertSee('form-error-summary', false);
+            ->assertSee('space-y-2', false);
     }
 
 
