@@ -12,8 +12,8 @@ hiding a link is never an authorization boundary.
 - `layouts.app`: existing public-site frame, global verification gate, flash messages,
   public header/footer, and Vite/fallback asset loading.
 - `layouts.admin`: authenticated management workspace, sidebar, context bar, and
-  responsive content area. It extends `layouts.app` to preserve existing application
-  behavior and shared navigation.
+  responsive content area. It extends `layouts.base` directly and intentionally does not
+  render the public header/footer inside the management shell.
 - `admin/*` pages: page-specific content rendered in `admin-content`.
 
 ## Visual patterns
@@ -53,8 +53,9 @@ hiding a link is never an authorization boundary.
 - Profile, user center, plugin manager, mail settings, custom-page settings, and platform
   broadcast pages use the shared administration layout.
 - Keep the default public-site header and footer unchanged on non-administration routes.
-- The Playwright suite includes mobile menu behavior and a narrow-viewport check for the
-  management workspace.
+- The Playwright suite includes a narrow-viewport administration journey covering the
+  dashboard, profile, plugin manager, mail settings, custom-page settings, broadcast, and
+  user-center screens. Mobile menu behavior remains a separate public-header test to add.
 
 ## Shared page heading component\n\n- Management pages use the shared `x-admin.page-heading` component for consistent\n  page titles, explanatory text, and optional action content.\n- Keep page-specific forms and data tables in their page templates; share presentation\n  primitives without moving business logic into Blade components.\n\n## Domain workspace reference screen
 
