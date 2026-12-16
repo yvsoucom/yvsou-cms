@@ -8,28 +8,30 @@
 @section('admin-breadcrumb', __('profile.title'))
 
 @section('admin-content')
-    <x-admin.page-heading
-        :title="__('profile.title')"
-        :description="__('Manage your account information, password, and account settings.')"
-    />
+    <x-ui.page>
+        <x-admin.page-heading
+            :title="__('profile.title')"
+            :description="__('Manage your account information, password, and account settings.')"
+        />
 
-    <div class="max-w-4xl space-y-5">
-        <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-            <div class="max-w-xl">
-                @include('profile.partials.update-profile-information-form')
-            </div>
-        </section>
+        <div class="max-w-4xl space-y-5">
+            <x-ui.panel>
+                <div class="max-w-xl">
+                    @include('profile.partials.update-profile-information-form')
+                </div>
+            </x-ui.panel>
 
-        <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-            <div class="max-w-xl">
-                @include('profile.partials.update-password-form')
-            </div>
-        </section>
+            <x-ui.panel>
+                <div class="max-w-xl">
+                    @include('profile.partials.update-password-form')
+                </div>
+            </x-ui.panel>
 
-        <section class="rounded-xl border border-red-200 bg-white p-5 shadow-sm dark:border-red-950 dark:bg-slate-900 sm:p-6">
-            <div class="max-w-xl">
-                @include('profile.partials.delete-user-form')
-            </div>
-        </section>
-    </div>
+            <x-ui.panel>
+                <div class="max-w-xl">
+                    @include('profile.partials.delete-user-form')
+                </div>
+            </x-ui.panel>
+        </div>
+    </x-ui.page>
 @endsection
