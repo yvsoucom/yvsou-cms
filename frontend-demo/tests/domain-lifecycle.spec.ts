@@ -127,7 +127,9 @@ test('domain owner can request permanent deletion from trash after confirmation'
   const deleteCall = calls.find(call => call.method === 'DELETE' && call.path === '/domains/202/permanent');
   expect(deleteCall).toBeTruthy();
   expect(deleteCall?.authorization).toBe('Bearer primary-test-token');
-  expect(calls.some(call => call.path === '/tokens')).toBeFalsy();
+  expect(calls.some(call => call.method === 'POST' && call.path === '/tokens')).toBeFalsy();
+  expect(calls.find(call => call.method === 'GET' && call.path === '/tokens')?.authorization).toBe('Bearer primary-test-token');
+  expect(calls.find(call => call.method === 'DELETE' && call.path === '/tokens/9')?.authorization).toBe('Bearer primary-test-token');
 });
 
 test('a non-owner does not see domain trash controls for an active domain', async ({ page }) => {
