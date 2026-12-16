@@ -61,6 +61,8 @@ async function signIn(page: Page) {
   await page.getByLabel('Password').fill('test-password');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByText('Connected as Domain Owner.')).toBeVisible();
+  await page.getByRole('button', { name: 'Domains', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Domain management' })).toBeVisible();
 }
 
 test('domain owner can restore a trashed domain without changing its children', async ({ page }) => {
