@@ -54,10 +54,10 @@ final class DomainEditAuthorizationTest extends TestCase
 
         $lang = app(LocaleService::class)->getcurlang();
 
-        DB::table('domain_trees')->insert([
+        DB::table('domain_dicts')->insert([
             'id' => 123,
+            'title' => 'Owned domain',
             'lang' => $lang,
-            'domain_dict_name' => 'Owned domain',
             'description' => 'Owned description',
         ]);
 
@@ -99,7 +99,7 @@ final class DomainEditAuthorizationTest extends TestCase
             ->post(route('domainview.updatedomain'), [
                 'groupid' => 'root.123',
                 'id' => 456,
-                'lang' => 1,
+                'lang' => app(LocaleService::class)->getcurlang(),
                 'title' => 'Tampered title',
                 'description' => 'Tampered description',
             ])
@@ -122,7 +122,7 @@ final class DomainEditAuthorizationTest extends TestCase
             ->post(route('domainview.updatedomain'), [
                 'groupid' => 'root.123',
                 'id' => 123,
-                'lang' => 1,
+                'lang' => app(LocaleService::class)->getcurlang(),
                 'title' => 'Missing translation',
                 'description' => null,
             ])
@@ -142,10 +142,11 @@ final class DomainEditAuthorizationTest extends TestCase
             'cDate' => now(),
         ]);
 
-        DB::table('domain_trees')->insert([
+        $lang = app(LocaleService::class)->getcurlang();
+        DB::table('domain_dicts')->insert([
             'id' => 123,
-            'lang' => 1,
-            'domain_dict_name' => 'Original title',
+            'title' => 'Original title',
+            'lang' => $lang,
             'description' => 'Original description',
         ]);
 
@@ -156,16 +157,16 @@ final class DomainEditAuthorizationTest extends TestCase
             ->post(route('domainview.updatedomain'), [
                 'groupid' => 'root.123',
                 'id' => 123,
-                'lang' => 1,
+                'lang' => $lang,
                 'title' => 'Unauthorized title',
                 'description' => 'Unauthorized description',
             ])
             ->assertForbidden();
 
-        $this->assertDatabaseHas('domain_trees', [
+        $this->assertDatabaseHas('domain_dicts', [
             'id' => 123,
-            'lang' => 1,
-            'domain_dict_name' => 'Original title',
+            'lang' => $lang,
+            'title' => 'Original title',
             'description' => 'Original description',
         ]);
     }
@@ -181,10 +182,11 @@ final class DomainEditAuthorizationTest extends TestCase
             'cDate' => now(),
         ]);
 
-        DB::table('domain_trees')->insert([
+        $lang = app(LocaleService::class)->getcurlang();
+        DB::table('domain_dicts')->insert([
             'id' => 123,
-            'lang' => 1,
-            'domain_dict_name' => 'Original title',
+            'title' => 'Original title',
+            'lang' => $lang,
             'description' => 'Original description',
         ]);
 
@@ -192,16 +194,16 @@ final class DomainEditAuthorizationTest extends TestCase
             ->post(route('domainview.updatedomain'), [
                 'groupid' => 'root.123',
                 'id' => 123,
-                'lang' => 1,
+                'lang' => $lang,
                 'title' => 'Updated title',
                 'description' => 'Updated description',
             ])
             ->assertRedirect(route('domainview.index', ['groupid' => 'root.123']));
 
-        $this->assertDatabaseHas('domain_trees', [
+        $this->assertDatabaseHas('domain_dicts', [
             'id' => 123,
-            'lang' => 1,
-            'domain_dict_name' => 'Updated title',
+            'lang' => $lang,
+            'title' => 'Updated title',
             'description' => 'Updated description',
         ]);
     }
