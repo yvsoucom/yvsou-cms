@@ -465,6 +465,30 @@ final class BookingWorkflowTest extends TestCase
     }
 
     #[Test]
+    public function download_rejects_path_traversal_inside_the_booking_directory_prefix(): void
+    {
+        Storage::fake('local');
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider);
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'relay',
+            'tmp_file' => null,
+        ]);
+
+        // Flysystem may normalize ".." segments. A string-prefix check alone
+        // must not let a booking path escape its own storage directory.
+        Storage::disk('local')->put('bookings/outside.pdf', 'outside booking data');
+        $booking->update(['tmp_file' => "bookings/{$booking->id}/../outside.pdf"]);
+
+        $this->actingAs($requester)
+            ->get("/book/bookings/{$booking->id}/download")
+            ->assertNotFound();
+    }
+
+    #[Test]
     public function post_owner_cannot_request_their_own_file(): void
     {
         $owner = User::factory()->create(['role' => 'user']);
