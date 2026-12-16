@@ -10,7 +10,7 @@
 ?>
 
 @php
-    $items = app(\\App\\Services\\PagelineService::class)->showNewDirs();
+    $items = app(\App\Services\PagelineService::class)->showNewDirs();
 @endphp
 
 <div>
