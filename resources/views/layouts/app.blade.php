@@ -38,7 +38,7 @@
 
 </head>
 
-@php($isAdminArea = request()->routeIs('dashboard', 'admin.*'))
+@php($isAdminArea = request()->is('dashboard', 'admin/*'))
 
 <body class="{{ $isAdminArea ? 'bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen' : 'bg-[#FDFDFC] dark:bg-[#0a0a0a] text-[#1b1b18] p-6 lg:p-8 min-h-screen' }}">
 
