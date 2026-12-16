@@ -200,10 +200,7 @@ class SearchService
 
     public function getMyALLDirs(): array
     {
-        $langid = (new LocaleService())->getcurlang();
-
         $dirlines = [];
-        $rightsService = new RightsService();
         $domainService = new DomainService();
 
         $currentUserId = Auth::id();
