@@ -488,8 +488,8 @@ final class DomainEditAuthorizationTest extends TestCase
             ])
             ->assertForbidden();
 
-        $this->assertDatabaseMissing('domain_trees', [
-            'domain_dict_name' => 'Unauthorized child',
+        $this->assertDatabaseMissing('domain_dicts', [
+            'title' => 'Unauthorized child',
         ]);
     }
 
@@ -520,9 +520,10 @@ final class DomainEditAuthorizationTest extends TestCase
             ->first();
 
         $this->assertNotNull($child);
-        $this->assertDatabaseHas('domain_trees', [
+        $this->assertDatabaseHas('domain_dicts', [
             'id' => (int) substr($child->domainid, strrpos($child->domainid, '.') + 1),
-            'domain_dict_name' => 'Authorized child',
+            'title' => 'Authorized child',
+            'lang' => app(LocaleService::class)->getcurlang(),
         ]);
     }
 
