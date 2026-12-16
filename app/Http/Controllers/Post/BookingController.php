@@ -93,15 +93,27 @@ final class BookingController extends Controller
         $isProvider = $actorId === (int) $booking->post->post_author;
 
         abort_unless($isRequester || $isProvider, 404);
-        abort_unless(
-            $booking->status === 'relay'
-                && is_string($booking->tmp_file)
-                && str_starts_with($booking->tmp_file, 'bookings/' . $booking->id . '/'),
-            404
-        );
+        abort_unless($booking->status === 'relay' && $this->hasSafeBookingFilePath($booking), 404);
         abort_unless(Storage::disk('local')->exists($booking->tmp_file), 404);
 
         return Storage::disk('local')->download($booking->tmp_file);
+    }
+
+    private function hasSafeBookingFilePath(Booking $booking): bool
+    {
+        if (!is_string($booking->tmp_file) || str_contains($booking->tmp_file, chr(0))) {
+            return false;
+        }
+
+        $segments = explode('/', $booking->tmp_file);
+
+        return count($segments) === 3
+            && $segments[0] === 'bookings'
+            && $segments[1] === (string) $booking->id
+            && $segments[2] !== ''
+            && $segments[2] !== '.'
+            && $segments[2] !== '..'
+            && !str_contains($segments[2], '\\\\');
     }
 
     private function hasActivePostDomain(DomainPost $post): bool
