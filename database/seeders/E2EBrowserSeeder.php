@@ -131,7 +131,7 @@ final class E2EBrowserSeeder extends Seeder
         );
 
         $bookingContent = '<p>Seeded booking workflow content.</p>';
-        $bookingPost = DomainPost::query()->firstOrCreate(
+        $bookingPost = DomainPost::query()->updateOrCreate(
             ['post_title' => 'E2E booking seeded post', 'post_author' => $owner->id],
             [
                 'post_content' => $bookingContent,
@@ -144,7 +144,7 @@ final class E2EBrowserSeeder extends Seeder
             ],
         );
 
-        DomainPostId::query()->firstOrCreate(
+        DomainPostId::query()->updateOrCreate(
             ['postid' => $bookingPost->id, 'groupid' => $bookingGroupId],
             [
                 'lang' => 30,
