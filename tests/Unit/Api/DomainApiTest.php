@@ -43,14 +43,17 @@ class DomainApiTest extends TestCase
         $validator = Validator::make([], (new StoreDomainRequest())->rules());
 
         $this->assertTrue($validator->fails());
-        $this->assertArrayHasKey('domainid', $validator->errors()->toArray());
+        $this->assertArrayHasKey('parent_domainid', $validator->errors()->toArray());
+        $this->assertArrayHasKey('title', $validator->errors()->toArray());
+        $this->assertArrayHasKey('lang', $validator->errors()->toArray());
     }
 
     public function test_store_domain_validation_success_case(): void
     {
         $validator = Validator::make([
-            'domainid' => 'group-1',
-            'm_type' => 'c',
+            'parent_domainid' => '0',
+            'title' => 'Root domain',
+            'lang' => 30,
         ], (new StoreDomainRequest())->rules());
 
         $this->assertFalse($validator->fails());
