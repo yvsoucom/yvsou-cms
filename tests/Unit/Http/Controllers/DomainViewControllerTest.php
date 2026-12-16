@@ -121,9 +121,18 @@ final class DomainViewControllerTest extends TestCase
         ]);
     }
 
-    public function test_authenticated_user_receives_the_create_subdomain_form(): void
+    public function test_user_with_add_child_permission_receives_the_create_subdomain_form(): void
     {
         $user = User::factory()->create(['role' => 'user']);
+
+        DomainManager::query()->create([
+            'userid' => $user->id,
+            'domainid' => 'root.1',
+            'm_type' => 'c',
+            'owner_rights' => 2,
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
 
         $this->actingAs($user)
             ->get(route('domainview.createsub', ['groupid' => 'root.1']))
