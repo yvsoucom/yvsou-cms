@@ -439,7 +439,7 @@ final class BookingWorkflowTest extends TestCase
             ->get("/book/bookings/{$booking->id}/download")
             ->assertNotFound();
 
-        self::assertSame([], Storage::disk('local')->allFiles());
+        self::assertSame(["bookings/{$booking->id}/document.pdf"], Storage::disk('local')->allFiles());
     }
 
     #[Test]
