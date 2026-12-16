@@ -92,13 +92,29 @@ class CommentRightsController extends Controller
 
     public function update(Request $request, $pid)
     {
+        $validated = $request->validate([
+            'groupid' => ['required', 'string', 'max:600'],
+            'charorder' => ['required', 'integer', 'between:0,4'],
+            'mwrite' => ['sometimes', 'boolean'],
+            'mread' => ['sometimes', 'boolean'],
+            'mexecute' => ['sometimes', 'boolean'],
+            'maudit' => ['sometimes', 'boolean'],
+        ]);
+
+        $groupid = $validated['groupid'];
+        $this->authorizeActivePostDomain((string) $groupid, (string) $pid);
+
         $user = Auth::user();
+        if (!$user || !$user->isPaperOwner($pid)) {
+            abort(403, 'Unauthorized');
+        }
+
         $post = DomainPost::findOrFail($pid);
         $charorder = (int) $validated['charorder'];
-        $mwrite = $request->input('mwrite', 0);
-        $mread = $request->input('mread', 0);
-        $mexecute = $request->input('mexecute', 0);
-        $maudit = $request->input('maudit', 0);
+        $mwrite = $validated['mwrite'] ?? false;
+        $mread = $validated['mread'] ?? false;
+        $mexecute = $validated['mexecute'] ?? false;
+        $maudit = $validated['maudit'] ?? false;
 
         $value = 0;
         $value += $mexecute ? 1 : 0;
