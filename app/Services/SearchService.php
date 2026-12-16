@@ -122,8 +122,7 @@ class SearchService
     {
         $domainName = str_replace(' ', '', strtoupper(trim($likeitem)));
 
-        // First search titles explicitly translated into the active browser
-        // language. These are the titles users see for translated domains.
+        // Search translated titles for the active browser language first.
         $translationIds = DB::table('domain_trees')
             ->where('lang', $lang)
             ->whereRaw("REPLACE(UPPER(TRIM(domain_dict_name)), ' ', '') LIKE ?", ["%{$domainName}%"])
@@ -131,10 +130,9 @@ class SearchService
             ->limit(200)
             ->pluck('id');
 
-        // The canonical title is the display fallback only when this domain
-        // has no translation row for the active language. Search those domains
-        // second, without allowing a hidden original title to override a
-        // different translated title in the current language.
+        // Then search canonical/original titles as well, including domains that
+        // have a translation in the active language. Translation matches retain
+        // priority; canonical matches are appended and duplicate IDs removed.
         $remaining = max(0, 200 - $translationIds->count());
         if ($remaining === 0) {
             return $translationIds
@@ -144,13 +142,7 @@ class SearchService
 
         $canonicalIds = DB::table('domain_dicts as dictionaries')
             ->whereRaw("REPLACE(UPPER(TRIM(dictionaries.title)), ' ', '') LIKE ?", ["%{$domainName}%"])
-            ->whereNotExists(function ($query) use ($lang): void {
-                $query->selectRaw('1')
-                    ->from('domain_trees as translations')
-                    ->whereColumn('translations.id', 'dictionaries.id')
-                    ->where('translations.lang', $lang)
-                    ->whereRaw("TRIM(translations.domain_dict_name) <> ''");
-            })
+            ->whereNotIn('dictionaries.id', $translationIds)
             ->orderBy('dictionaries.id')
             ->limit($remaining)
             ->pluck('dictionaries.id');
@@ -255,4 +247,3 @@ class SearchService
     }
 
 }
-
