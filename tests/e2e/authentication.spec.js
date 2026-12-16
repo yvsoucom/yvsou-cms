@@ -47,7 +47,11 @@ test.describe('human verification browser journey', () => {
 
         expect(response).not.toBeNull();
         expect(response.status()).toBe(200);
-        await expect(page.locator('img[alt="CAPTCHA challenge"]')).toBeVisible();
+        const captchaImage = page.locator('img[alt="CAPTCHA challenge"]');
+        await expect(captchaImage).toBeVisible();
+        const initialCaptchaSource = await captchaImage.getAttribute('src');
+        await page.getByRole('button', { name: 'Reload' }).click();
+        await expect(captchaImage).not.toHaveAttribute('src', initialCaptchaSource);
 
         const answer = page.locator('input[name="captcha"]');
         const dragConfirmation = page.locator('input[name="drag_verified"]');
