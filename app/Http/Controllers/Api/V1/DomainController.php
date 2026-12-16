@@ -16,6 +16,12 @@ use App\Http\Controllers\Controller;
 use App\Models\DomainManager;
 use App\Models\DomainName;
 use App\Models\DomainGrantUser;
+use App\Models\DomainDict;
+use App\Models\DomainTree;
+use App\Services\ConstantService;
+use App\Services\LocaleService;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use App\Services\DomainService;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
@@ -25,8 +31,10 @@ use Throwable;
 
 class DomainController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        $lang = $this->resolveDisplayLanguage($request);
+
         try {
             $query = DomainManager::query()
                 ->select(['domainid', 'userid', 'm_type', 'cDate', 'sem'])
@@ -59,6 +67,16 @@ class DomainController extends Controller
                 )
                 ->values();
 
+            $dictionaryIds = $visibleDomains
+                ->map(fn (DomainManager $domain): int => (int) basename(str_replace('.', '/', (string) $domain->domainid)))
+                ->unique()->values();
+            $dictionaries = DomainDict::query()->whereIn('id', $dictionaryIds)->get()->keyBy('id');
+            $translations = DomainTree::query()->whereIn('id', $dictionaryIds)->where('lang', $lang)->get()->keyBy('id');
+            $visibleDomains = $visibleDomains->map(function (DomainManager $domain) use ($dictionaries, $translations, $lang): DomainManager {
+                $dictionaryId = (int) basename(str_replace('.', '/', (string) $domain->domainid));
+                return $this->appendDictionaryMetadata($domain, $dictionaryId, $lang, $dictionaries->get($dictionaryId), $translations->get($dictionaryId));
+            });
+
             $perPage = 20;
             $page = max(1, LengthAwarePaginator::resolveCurrentPage());
             $domainsPage = new LengthAwarePaginator(
@@ -76,8 +94,10 @@ class DomainController extends Controller
         }
     }
 
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
+        $lang = $this->resolveDisplayLanguage($request);
+
         try {
             $domain = DomainManager::query()
                 ->select(['domainid', 'userid', 'm_type', 'cDate', 'sem', 'bHide', 'bTrash'])
@@ -105,6 +125,10 @@ class DomainController extends Controller
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
 
+            $dictionaryId = (int) basename(str_replace('.', '/', $id));
+            $dictionary = DomainDict::query()->find($dictionaryId);
+            $translation = DomainTree::query()->where('id', $dictionaryId)->where('lang', $lang)->first();
+            $this->appendDictionaryMetadata($domain, $dictionaryId, $lang, $dictionary, $translation);
             $domain->makeHidden(['bHide', 'bTrash']);
             return ApiResponse::success($domain, 'Domain fetched');
         } catch (Throwable $e) {
@@ -296,6 +320,44 @@ class DomainController extends Controller
             report($e);
             return ApiResponse::error('Failed to permanently delete domain', null, 500);
         }
+    }
+
+    private function resolveDisplayLanguage(Request $request): int
+    {
+        $languageIds = array_values(array_map(
+            static fn (array $language): int => (int) $language['id'],
+            ConstantService::LANGUAGE_CONFIG
+        ));
+        $validated = $request->validate([
+            'lang' => ['sometimes', 'integer', Rule::in($languageIds)],
+        ]);
+
+        return (int) ($validated['lang'] ?? app(LocaleService::class)->getcurlang());
+    }
+
+    /**
+     * Add localized display fields without changing the canonical numeric path.
+     * A missing translation falls back to the original dictionary title.
+     */
+    private function appendDictionaryMetadata(
+        DomainManager $domain,
+        int $dictionaryId,
+        int $lang,
+        ?DomainDict $dictionary,
+        ?DomainTree $translation
+    ): DomainManager {
+        $translatedTitle = trim((string) ($translation?->domain_dict_name ?? ''));
+        $originalTitle = trim((string) ($dictionary?->title ?? ''));
+        $hasTranslation = $translatedTitle !== '';
+
+        $domain->setAttribute('dictionary_id', $dictionaryId);
+        $domain->setAttribute('title', $hasTranslation ? $translatedTitle : $originalTitle);
+        $domain->setAttribute('title_lang', $hasTranslation ? $lang : ($dictionary ? (int) $dictionary->lang : null));
+        $domain->setAttribute('original_title', $originalTitle);
+        $domain->setAttribute('original_lang', $dictionary ? (int) $dictionary->lang : null);
+        $domain->setAttribute('description', $translation?->description ?? $dictionary?->description);
+
+        return $domain;
     }
 
     private function canManage(DomainManager $domain): bool
