@@ -7,14 +7,18 @@
 
 @section('content')
     <main class="domain-workspace">
-        <header class="domain-form-header">
-            <div>
+        <header class="domain-page-header">
+            <div class="domain-title-block">
                 <p class="domain-eyebrow">{{ __('Domain workspace') }}</p>
                 <h1 class="domain-title">{{ __('domain.createdomaintitledescription') }}</h1>
                 <p class="domain-description">{{ __('Create a child domain and provide its title in the available languages.') }}</p>
+                <div class="domain-id-row">
+                    <span>{{ __('Parent domain ID') }}</span>
+                    <code>{{ $groupid }}</code>
+                </div>
             </div>
             <a href="{{ route('domainview.index', ['groupid' => $groupid]) }}" class="domain-button domain-button-secondary">
-                ← {{ __('Back to domain') }}
+                <span aria-hidden="true">←</span>{{ __('Back to domain') }}
             </a>
         </header>
 
