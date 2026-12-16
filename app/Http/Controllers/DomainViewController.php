@@ -177,6 +177,7 @@ class DomainViewController extends Controller
         $user = Auth::user();
 
         abort_unless($user && $user->canUpdateDomainRights((string) $groupid), 403);
+        abort_unless((new DomainService())->isActiveDomainPath((string) $groupid), 404, 'The domain is not active.');
 
         $id = (int) (new DomainService())->get_id_from_groupid((string) $groupid);
         $dict = DomainDict::query()->findOrFail($id);
@@ -237,7 +238,8 @@ class DomainViewController extends Controller
         if (!$user || !$user->canUpdateDomainRights($validated['groupid'])) {
             abort(403, 'Unauthorized: only the domain owner or an authorized administrator can edit domain metadata.');
         }
-
+        abort_unless($domainService = new DomainService(), 500);
+        abort_unless($domainService->isActiveDomainPath($validated['groupid']), 404, 'The domain is not active.');
 
         // Bind the submitted dictionary ID to the authorized group path so a
         // user cannot edit an unrelated dictionary by tampering with hidden fields.
