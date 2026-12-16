@@ -12,6 +12,8 @@
 ?>
 
 @extends('layouts.admin')
+@section('admin-breadcrumb', __('dashboard.custompagesettings'))
+
 @section('admin-content')
 
     <h1 class="text-2xl font-bold mb-4">{{__('setpages.editpages')}} </h1>
