@@ -1,10 +1,12 @@
 <!--
 SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
 SPDX-FileContributor: Lican Huang
-SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+SPDX-License-Identifier: MIT
 -->
 
 # YVSOU-CMS Vue 3 frontend demo
+
+**License: MIT.** This directory is an independently licensed component of the YVSOU-CMS repository. The MIT license applies only to the original code and documentation in `frontend-demo/`; it does not relicense the Laravel CMS core, other repository files, or third-party dependencies. See [LICENSE](./LICENSE) for the complete MIT terms and the repository root for the CMS core licensing terms.
 
 This is an isolated frontend prototype for YVSOU-CMS. It does not replace or alter the current Laravel Blade/Alpine frontend and does not require a running Laravel backend.
 
