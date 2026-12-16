@@ -30,8 +30,9 @@ final class HeaderTest extends TestCase
         self::assertStringContainsString(route('help.menu'), $html);
         self::assertStringContainsString(route('login'), $html);
         self::assertStringContainsString(route('message.index'), $html);
-        self::assertStringContainsString('id="mobile-menu-button"', $html);
-        self::assertStringContainsString('id="mobile-menu"', $html);
+        self::assertStringContainsString('id="mobile-navigation"', $html);
+        self::assertStringContainsString('id="mobile-primary-navigation"', $html);
+        self::assertStringContainsString('aria-controls="mobile-primary-navigation"', $html);
         self::assertStringContainsString('English', $html);
     }
 }
