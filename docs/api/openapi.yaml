@@ -265,7 +265,7 @@ paths:
               properties:
                 parent_domainid: { type: string, maxLength: 600, description: Use '0' for a root domain or an existing active numeric domain path }
                 title: { type: string, minLength: 1, maxLength: 200, description: Mandatory canonical original title }
-                lang: { type: integer, enum: [1, 2, 3, 4, 5, 6, 7, 10, 30], description: Original language ID }
+                lang: { type: integer, enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 30], description: Original language ID }
                 description: { type: [string, 'null'] }
                 domainid: { not: {}, description: Caller-supplied identity is prohibited; the server generates the numeric dictionary ID }
                 owner_rights: { type: [integer, 'null'], minimum: 0, maximum: 255 }
