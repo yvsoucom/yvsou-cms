@@ -667,3 +667,14 @@ The administrator plugin manager now uses the shared alert, error-summary, respo
 The plugin delete dialog is rendered only for a plugin that is not the protected default theme, is disabled, and is not the currently active theme. The active-theme condition matches the controller's existing server-side prohibition. The upload field and submit action preserve the existing `plugin_zip` field, ZIP validation, multipart form, and route.
 
 Feature coverage verifies the admin page's accessible success announcement, labelled responsive table, upload label/control, and the DELETE confirmation dialog for a disabled non-active plugin. Existing controller tests continue to verify that unauthorized users cannot access plugin management and that enabled, default, and active plugins cannot be deleted.
+
+
+Verified at implementation commit `5ea0b05117d9095e39afe1ac8d2c2098ce177ea1` on `dev-4`:
+
+- PHPUnit: **665 passed, 2,375 assertions**.
+- Playwright: **33 passed**.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- PHP syntax and route registration passed.
+- SPDX header compliance passed.
+
+The installer compatibility workflow was retried, but both database jobs were blocked during container initialization by Docker Hub HTTP 429 rate limiting while pulling the `php:8.4-cli` image. The installer test commands were skipped before application setup; this is an external image-registry availability issue, not an installer test failure. The concurrency workflow remains outside this UI phase, as previously deferred.
