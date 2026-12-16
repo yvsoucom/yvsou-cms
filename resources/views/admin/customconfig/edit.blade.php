@@ -8,12 +8,10 @@
 @section('admin-breadcrumb', __('dashboard.custompagesettings'))
 
 @section('admin-content')
-    <div class="admin-page-heading">
-        <div>
-            <h1 class="admin-page-title">{{ __('setpages.editpages') }}</h1>
-            <p class="admin-page-description">{{ __('Edit the public information pages displayed by your site.') }}</p>
-        </div>
-    </div>
+    <x-admin.page-heading
+        :title="__('setpages.editpages')"
+        :description="__('Edit the public information pages displayed by your site.')"
+    />
 
     @if (session('success'))
         <div role="status" class="mb-5 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200">
