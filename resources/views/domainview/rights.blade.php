@@ -23,21 +23,12 @@
         </header>
 
         @if (session('success'))
-            <div role="status" class="domain-alert domain-alert-success">{{ session('success') }}</div>
+            <x-alert type="success">{{ session('success') }}</x-alert>
         @endif
-        @if ($errors->any())
-            <div role="alert" class="domain-alert domain-alert-error">
-                <p class="font-semibold">{{ __('Please correct the following errors:') }}</p>
-                <ul class="mt-2 list-inside list-disc">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+        <x-form-error-summary />
 
         <section class="domain-card" aria-label="{{ __('Domain role permissions') }}">
-            <div class="domain-table-scroll">
+            <x-responsive-table :label="__('Domain role permissions table')" class="domain-table-scroll">
                 <table class="domain-rights-table">
                     <thead>
                         <tr>
