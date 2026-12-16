@@ -14,10 +14,9 @@
     />
 
     @if (session('success'))
-        <div role="status" class="mb-5 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200">
-            {{ session('success') }}
-        </div>
+        <x-alert type="success" class="mb-5">{{ session('success') }}</x-alert>
     @endif
+    <x-form-error-summary />
 
     <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800 sm:px-6">
@@ -25,7 +24,7 @@
             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ count($plugins) }} {{ __('plugins registered') }}</p>
         </div>
 
-        <div class="overflow-x-auto">
+        <x-responsive-table :label="__('Installed plugins table')">
             <table class="w-full min-w-[52rem] divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
                 <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
                     <tr>
@@ -81,14 +80,16 @@
                                         </form>
                                     @endif
 
-                                    @if ($plugin['name'] !== 'DefaultTheme' && !$plugin['enabled'])
-                                        <form action="{{ route('admin.plugins.destroy', $plugin['name']) }}" method="POST">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-sm font-semibold text-red-600 hover:underline dark:text-red-400">
-                                                {{ __('plugin.Delete') }}
-                                            </button>
-                                        </form>
+                                    @if ($plugin['name'] !== 'DefaultTheme' && !$plugin['enabled'] && !$plugin['activated'])
+                                        <x-confirm-dialog
+                                            :name="'plugin-delete-' . md5($plugin['name'])"
+                                            :action="route('admin.plugins.destroy', $plugin['name'])"
+                                            method="DELETE"
+                                            :title="__('plugin.Delete')"
+                                            :message="__('Are you sure you want to permanently delete this plugin?')"
+                                            :trigger-label="__('plugin.Delete')"
+                                            :confirm-label="__('plugin.Delete')"
+                                        />
                                     @endif
                                 </div>
                             </td>
@@ -102,7 +103,7 @@
                     @endforelse
                 </tbody>
             </table>
-        </div>
+        </x-responsive-table>
     </section>
 
     <section class="mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
@@ -113,18 +114,12 @@
 
         <form action="{{ route('admin.plugins.upload') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
             @csrf
-            <div>
-                <label for="plugin_zip" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('plugin.Plugin ZIP File') }}</label>
+            <x-form-field id="plugin_zip" :label="__('plugin.Plugin ZIP File')" error-key="plugin_zip" :required="true">
                 <input id="plugin_zip" type="file" name="plugin_zip" accept=".zip,application/zip" required
                     class="block w-full rounded-lg border border-slate-300 bg-white text-sm text-slate-700 file:mr-4 file:border-0 file:bg-slate-100 file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:file:bg-slate-700 dark:file:text-slate-100">
-                @error('plugin_zip')
-                    <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
-                @enderror
-            </div>
+            </x-form-field>
             <div class="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
-                <button type="submit" class="inline-flex items-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900">
-                    {{ __('plugin.Upload ZIP') }}
-                </button>
+                <x-primary-button type="submit">{{ __('plugin.Upload ZIP') }}</x-primary-button>
             </div>
         </form>
     </section>
