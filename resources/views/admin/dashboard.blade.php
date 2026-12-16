@@ -12,13 +12,11 @@
         @include('version.version-banner')
     @endcan
 
-    <div class="admin-page-heading">
-        <div>
-            <p class="admin-eyebrow">{{ config('app.name', 'yvsou-cms') }}</p>
-            <h1 class="admin-page-title">{{ __('dashboard.dashboard') }}</h1>
-            <p class="admin-page-description">{{ __('Manage your workspace and site settings.') }}</p>
-        </div>
-    </div>
+    <x-admin.page-heading
+        :title="__('dashboard.dashboard')"
+        :description="__('Manage your workspace and site settings.')"
+        :eyebrow="config('app.name', 'yvsou-cms')"
+    />
 
     <section class="admin-card-grid" aria-label="{{ __('Quick access') }}">
         <a href="{{ route('domainview.index', ['groupid' => '0']) }}" class="admin-feature-card">
