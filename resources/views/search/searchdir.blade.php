@@ -12,7 +12,7 @@
 ?>
 @extends('layouts.app')
 @section('content')
-    <main class="content-workspace">
+    <x-ui.page class="content-workspace">
         <header class="content-page-header">
             <div>
                 <p class="content-eyebrow">{{ __('Directory search') }}</p>
@@ -25,7 +25,7 @@
             </div>
         </header>
 
-        <section class="content-panel">
+        <x-ui.panel class="content-panel">
             <ul class="content-result-list">
                 @forelse ($dirlines as $item)
                     <li class="content-result-item">
@@ -39,6 +39,6 @@
                     <li class="content-empty-state">No matching directories found.</li>
                 @endforelse
             </ul>
-        </section>
-    </main>
+        </x-ui.panel>
+    </x-ui.page>
 @endsection
