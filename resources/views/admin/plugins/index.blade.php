@@ -13,6 +13,12 @@
         :description="__('Review installed extensions, manage their status, and upload a plugin package.')"
     />
 
+    @if (session('success'))
+        <div role="status" class="mb-5 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200">
+            {{ session('success') }}
+        </div>
+    @endif
+
     <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800 sm:px-6">
             <h2 class="text-base font-semibold text-slate-900 dark:text-white">{{ __('Installed plugins') }}</h2>
