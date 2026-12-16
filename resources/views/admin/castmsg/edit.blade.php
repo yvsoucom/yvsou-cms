@@ -19,7 +19,7 @@
         @csrf
 
         <div>
-            <label for="message" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+            <label for="message" class="ui-form-label">
                 {{ __('message.message') }}
             </label>
             <textarea id="message" name="message" rows="6"
@@ -30,7 +30,7 @@
             @enderror
         </div>
 
-        <div class="flex justify-end border-t border-slate-100 pt-5 dark:border-slate-800">
+        <div class="flex justify-end border-t border-[var(--ui-border)] pt-5">
             <x-primary-button>
                 {{ __('message.savemessage') }}
             </x-primary-button>
