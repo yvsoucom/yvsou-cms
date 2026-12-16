@@ -109,6 +109,11 @@ test('anonymous visitor can browse public domains and published posts without a 
   await expect(page.getByRole('heading', { name: 'Welcome to YVSOU-CMS' })).toBeVisible();
   await expect(page.getByText('Public welcome')).toBeVisible();
   await expect(page.getByText('Public visitor · read-only')).toBeVisible();
+  await expect(page.locator('.profile').getByText('Public visitor')).toBeVisible();
+  await expect(page.locator('.profile').getByText('Read-only access')).toBeVisible();
+  await expect(page.locator('.sidebar .nav-item').filter({ hasText: 'Bookings' })).toHaveCount(0);
+  await expect(page.locator('.sidebar .nav-item').filter({ hasText: 'Users & rights' })).toHaveCount(0);
+  await expect(page.locator('.sidebar .nav-item').filter({ hasText: 'Settings' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '＋ Create content' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '＋ New domain' })).toHaveCount(0);
   expect(calls.filter(call => call.method === 'GET' && ['/posts', '/domains'].includes(call.path)).every(call => call.authorization === undefined)).toBeTruthy();
