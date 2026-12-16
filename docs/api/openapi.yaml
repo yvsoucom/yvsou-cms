@@ -30,7 +30,7 @@ paths:
   /auth/login:
     post:
       security: []
-      summary: Authenticate and receive a bearer token
+      summary: Authenticate and receive one primary bearer token for all domains; resource permissions are checked by the core on each request
       requestBody:
         required: true
         content:
