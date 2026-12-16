@@ -15,7 +15,6 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Tests\TestCase;
@@ -297,9 +296,11 @@ final class BookingWorkflowTest extends TestCase
             'status' => 'pending',
         ]);
 
-        DB::shouldReceive('transaction')
-            ->once()
-            ->andThrow(new RuntimeException('Simulated booking persistence failure.'));
+        Booking::updating(function (Booking $updatingBooking) use ($booking): void {
+            if ($updatingBooking->is($booking)) {
+                throw new RuntimeException('Simulated booking persistence failure.');
+            }
+        });
 
         $this->actingAs($provider)
             ->postJson("/book/bookings/{$booking->id}/upload", [
