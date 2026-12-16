@@ -65,27 +65,27 @@ class ApiPostAccessService
     public function canRead(DomainPost $post): bool
     {
         $user = auth()->user();
-        if ($user && ($user->isAdmin() || $user->isAuthorOfPost((string) $post->id))) {
-            return true;
-        }
-
-        if ((int) $post->post_status !== 0) {
-            return false;
-        }
-
         $groupIds = DomainPostId::query()
             ->where('postid', $post->id)
             ->where('isTrash', false)
             ->pluck('groupid');
 
-        $rights = app(RightsService::class);
-
+        // Privileged readers may bypass content rights, but never the lifecycle
+        // boundary: at least one active association in an active domain is required.
         foreach ($groupIds as $groupId) {
             if (!$this->canAccessDomain((string) $groupId)) {
                 continue;
             }
 
-            if ($rights->checkFileAccess((string) $groupId, (string) $post->id)) {
+            if ($user && ($user->isAdmin() || $user->isAuthorOfPost((string) $post->id))) {
+                return true;
+            }
+
+            if ((int) $post->post_status !== 0) {
+                continue;
+            }
+
+            if (app(RightsService::class)->checkFileAccess((string) $groupId, (string) $post->id)) {
                 return true;
             }
         }
@@ -122,6 +122,10 @@ class ApiPostAccessService
 
     private function canAccessDomain(string $groupId): bool
     {
+        if (!(new DomainService())->isActiveDomainPath($groupId)) {
+            return false;
+        }
+
         $domain = DomainManager::query()->where('domainid', $groupId)->first();
         if ($domain === null || (bool) $domain->bTrash) {
             return false;
