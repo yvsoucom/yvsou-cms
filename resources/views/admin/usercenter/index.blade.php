@@ -8,12 +8,10 @@
 @section('admin-breadcrumb', __('dashboard.usercenter'))
 
 @section('admin-content')
-    <div class="admin-page-heading">
-        <div>
-            <h1 class="admin-page-title">{{ __('dashboard.usercenter') }}</h1>
-            <p class="admin-page-description">{{ __('Manage user accounts and access to administration tools.') }}</p>
-        </div>
-    </div>
+    <x-admin.page-heading
+        :title="__('dashboard.usercenter')"
+        :description="__('Manage user accounts and access to administration tools.')"
+    />
 
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
         <ul class="space-y-3">
