@@ -117,6 +117,43 @@ final class E2EBrowserSeeder extends Seeder
             ],
         );
 
+        // Keep booking E2E fixtures separate from the domain mutated by group/post browser journeys.
+        $bookingGroupId = 'root.987654323';
+        DomainManager::query()->updateOrCreate(
+            ['domainid' => $bookingGroupId, 'm_type' => 'c'],
+            [
+                'userid' => $owner->id,
+                'any_user_rights' => 12,
+                'cDate' => now(),
+                'bHide' => false,
+                'bTrash' => false,
+            ],
+        );
+
+        $bookingContent = '<p>Seeded booking workflow content.</p>';
+        $bookingPost = DomainPost::query()->firstOrCreate(
+            ['post_title' => 'E2E booking seeded post', 'post_author' => $owner->id],
+            [
+                'post_content' => $bookingContent,
+                'post_date' => now(),
+                'post_status' => 0,
+                'ip' => '127.0.0.1',
+                'md5code' => md5($bookingContent),
+                'rights' => '44444',
+                'comment_rights' => '66666',
+            ],
+        );
+
+        DomainPostId::query()->firstOrCreate(
+            ['postid' => $bookingPost->id, 'groupid' => $bookingGroupId],
+            [
+                'lang' => 30,
+                'guserid' => $owner->id,
+                'gDate' => now(),
+                'isTrash' => false,
+            ],
+        );
+
         // A second owner-managed destination domain supports copy/move journeys.
         DomainManager::query()->updateOrCreate(
             ['domainid' => 'root.987654322', 'm_type' => 'c'],
