@@ -12,7 +12,7 @@ test('administrator opens the user center while a regular user is denied', async
     await page.locator('form[method="POST"] button[type="submit"]').click();
     await expect(page).toHaveURL(/dashboard$/);
 
-    const userCenterLink = page.locator('a[href$="/admin/usercenter"]');
+    const userCenterLink = page.getByRole('link', { name: 'User center', exact: true });
     await expect(userCenterLink).toBeVisible();
     await userCenterLink.click();
     await expect(page).toHaveURL(/\/admin\/usercenter$/);
