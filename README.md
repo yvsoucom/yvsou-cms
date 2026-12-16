@@ -75,7 +75,7 @@ For local development, start the Laravel server and Vite development server usin
 
 ## Vue 3 frontend demo
 
-An isolated Vue 3 + TypeScript prototype is available in [frontend-demo/](./frontend-demo/). It currently uses mock data and does not replace the existing Laravel Blade/Alpine frontend.
+An isolated Vue 3 + TypeScript prototype is available in [frontend-demo/](./frontend-demo/). **The `frontend-demo/` directory is independently licensed under MIT** to encourage reuse and development of alternative frontends, including commercial use. This MIT grant applies only to that directory's original code and documentation; it does not change the licensing of the Laravel CMS core, other repository components, or third-party dependencies. The demo currently uses mock data and does not replace the existing Laravel Blade/Alpine frontend.
 
 To run it locally:
 
@@ -96,7 +96,7 @@ Plugins and third-party themes are optional extensions and are installed separat
 
 ## License
 
-YVSOU-CMS is dual-licensed under:
+YVSOU-CMS core is dual-licensed under:
 
 - [GPL-3.0-or-later](./LICENSE)
 - [Commercial License](./COMMERCIAL-LICENSE.md)
