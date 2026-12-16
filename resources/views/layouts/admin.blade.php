@@ -26,34 +26,39 @@
                 @can('admin')
                     <div class="admin-nav-section">{{ __('Administration') }}</div>
                     <a href="{{ route('admin.usercenter.index') }}"
-                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.usercenter.*')])>
+                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.usercenter.*')])
+                       @if(request()->routeIs('admin.usercenter.*')) aria-current="page" @endif>
                         <span class="admin-nav-icon" aria-hidden="true">♙</span>
                         <span>{{ __('dashboard.usercenter') }}</span>
                     </a>
                     <a href="{{ route('admin.plugins.index') }}"
-                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.plugins.*')])>
+                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.plugins.*')])
+                       @if(request()->routeIs('admin.plugins.*')) aria-current="page" @endif>
                         <span class="admin-nav-icon" aria-hidden="true">◇</span>
                         <span>{{ __('dashboard.plugins') }}</span>
                     </a>
                     <a href="{{ route('admin.setmail.edit') }}"
-                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.setmail.*')])>
+                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.setmail.*')])
+                       @if(request()->routeIs('admin.setmail.*')) aria-current="page" @endif>
                         <span class="admin-nav-icon" aria-hidden="true">✉</span>
                         <span>{{ __('dashboard.mailsettings') }}</span>
                     </a>
                     <a href="{{ route('admin.setcustomconfig.edit') }}"
-                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.setcustomconfig.*')])>
+                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.setcustomconfig.*')])
+                       @if(request()->routeIs('admin.setcustomconfig.*')) aria-current="page" @endif>
                         <span class="admin-nav-icon" aria-hidden="true">⚙</span>
                         <span>{{ __('dashboard.custompagesettings') }}</span>
                     </a>
                     <a href="{{ route('admin.castmsg.edit') }}"
-                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.castmsg.*')])>
+                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.castmsg.*')])
+                       @if(request()->routeIs('admin.castmsg.*')) aria-current="page" @endif>
                         <span class="admin-nav-icon" aria-hidden="true">▤</span>
                         <span>{{ __('dashboard.castmsg') }}</span>
                     </a>
                 @endcan
 
                 <div class="admin-nav-divider"></div>
-                <a href="{{ route('domainview.index', ['groupid' => '0']) }}" class="admin-nav-link">
+                <a href="{{ route('domainview.index', ['groupid' => '0']) }}" @class(['admin-nav-link', 'is-active' => request()->routeIs('domainview.*')]) @if(request()->routeIs('domainview.*')) aria-current="page" @endif>
                     <span class="admin-nav-icon" aria-hidden="true">▦</span>
                     <span>{{ __('header.rootdomaintool') }}</span>
                 </a>
