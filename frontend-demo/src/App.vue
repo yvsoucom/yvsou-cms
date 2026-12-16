@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, getWriteToken, createWriteToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, updateDomain as apiUpdateDomain, type ApiUser } from './api';
+import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, getWriteToken, createWriteToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, type ApiUser } from './api';
 type Page='overview'|'domains'|'content'|'bookings'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('EN');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
@@ -13,7 +13,7 @@ const postTitle=ref(''), postContent=ref(''), editingPostId=ref<number|null>(nul
 const domainCreateOpen=ref(false), domainTitle=ref(''), domainDescription=ref(''), domainParent=ref(''), domainLanguage=ref(30), savingDomain=ref(false);
 const apiConfigured=isApiConfigured(), apiConnected=ref(false), apiError=ref(''), apiUser=ref<ApiUser|null>(null), apiUsers=ref<ApiUser[]>([]);
 const domainRecords=ref<{domainid:string;userid?:number}[]>([]);
-const posts=ref([{id:1,title:'Welcome to the new website',domain:'Newsroom',status:'Published',updated:'Dec 15, 2026'},{id:2,title:'Getting started with YVSOU-CMS',domain:'Getting started',status:'Published',updated:'Dec 14, 2026'},{id:3,title:'Editorial guidelines',domain:'Documentation',status:'Draft',updated:'Dec 12, 2026'},{id:4,title:'Product roadmap',domain:'Newsroom',status:'Review',updated:'Dec 10, 2026'}]);
+const posts=ref([{id:1,title:'Welcome to the new website',content:'Welcome to YVSOU-CMS.',domain:'Newsroom',status:'Published',updated:'Dec 15, 2026'},{id:2,title:'Getting started with YVSOU-CMS',content:'A quick introduction.',domain:'Getting started',status:'Published',updated:'Dec 14, 2026'},{id:3,title:'Editorial guidelines',content:'Editorial guidelines.',domain:'Documentation',status:'Draft',updated:'Dec 12, 2026'},{id:4,title:'Product roadmap',content:'Product roadmap.',domain:'Newsroom',status:'Review',updated:'Dec 10, 2026'}]);
 const bookings=ref([{id:'BK-2026-0184',customer:'Olivia Chen',service:'Consultation',date:'Dec 18, 2026',status:'Confirmed'},{id:'BK-2026-0183',customer:'Noah Williams',service:'Demo session',date:'Dec 19, 2026',status:'Pending'},{id:'BK-2026-0182',customer:'Ava Patel',service:'Consultation',date:'Dec 20, 2026',status:'Confirmed'}]);
 const tree=ref([{title:'Company',children:['About us','Newsroom','Contact']},{title:'Knowledge base',children:['Getting started','Documentation']},{title:'Resources',children:['Downloads']}]);
 const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'},{id:'domains',label:'Domains',icon:'⌘'},{id:'content',label:'Content',icon:'▤'},{id:'bookings',label:'Bookings',icon:'▣'}]},{group:'MANAGEMENT',items:[{id:'users',label:'Users & rights',icon:'♙'},{id:'settings',label:'Settings',icon:'⚙'}]}];
@@ -26,7 +26,7 @@ function showApiError(error:unknown){apiError.value=error instanceof ApiError?er
 async function loadPublicData(){
  try{
   const [remotePosts,remoteDomains]=await Promise.all([listPosts(),listDomains()]);
-  posts.value=remotePosts.map(post=>({id:post.id,title:post.post_title,domain:post.domain_id?'Domain '+post.domain_id:'—',status:post.post_status===0?'Published':'Draft',updated:post.updated_at||post.post_date||'—'}));
+  posts.value=remotePosts.map(post=>({id:post.id,title:post.post_title,content:post.post_content||'',domain:post.domain_id?'Domain '+post.domain_id:'—',status:post.post_status===0?'Published':'Draft',updated:post.updated_at||post.post_date||'—'}));
   domainRecords.value=remoteDomains.map(domain=>({domainid:domain.domainid,userid:domain.userid}));
   tree.value=remoteDomains.map(domain=>({title:'Domain '+domain.domainid,children:[]}));
   if(tree.value.length&&!tree.value.some(item=>item.title===selectedDomain.value))selectedDomain.value=tree.value[0].title;
@@ -46,7 +46,7 @@ async function submitLogin(){
 }
 async function disconnectApi(){try{if(getApiToken())await apiLogout()}catch{/* Clear expired local session too. */}clearApiToken();apiUser.value=null;apiUsers.value=[];notify('API session disconnected.')}
 function openNewPost(){editingPostId.value=null;postTitle.value='';postContent.value='';createOpen.value=true}
-function openEditPost(post:{id:number;title:string}){editingPostId.value=post.id;postTitle.value=post.title;postContent.value='';createOpen.value=true}
+function openEditPost(post:{id:number;title:string;content:string}){editingPostId.value=post.id;postTitle.value=post.title;postContent.value=post.content;createOpen.value=true}
 async function savePost(){
  if(!postTitle.value.trim()||!postContent.value.trim()){notify('Title and content are required.');return}
  savingPost.value=true;
@@ -60,7 +60,7 @@ async function savePost(){
     await apiCreatePost({groupid:domain,post_title:postTitle.value.trim(),post_content:postContent.value});
    }
    await loadPublicData();notify(editingPostId.value!==null?'Content updated.':'Content created.');
-  }else{posts.value.unshift({id:Date.now(),title:postTitle.value.trim(),domain:selectedDomain.value,status:'Draft',updated:'Just now'});notify('A draft was created locally in this demo.')}
+  }else{posts.value.unshift({id:Date.now(),title:postTitle.value.trim(),content:postContent.value,domain:selectedDomain.value,status:'Draft',updated:'Just now'});notify('A draft was created locally in this demo.')}
   createOpen.value=false;page.value='content';
  }catch(error){showApiError(error)}finally{savingPost.value=false}
 }
@@ -74,11 +74,7 @@ async function saveNewDomain(){
   await loadPublicData();domainCreateOpen.value=false;domainTitle.value='';domainDescription.value='';notify('Domain created.');
  }catch(error){showApiError(error)}finally{savingDomain.value=false}
 }
-async function toggleDomainVisibility(){
- const id=domainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value)?.domainid;
- if(!id){notify('Select a live domain first.');return}
- try{await ensureWriteAccess();await apiUpdateDomain(id,{bHide:false});notify('Domain visibility updated.');await loadPublicData()}catch(error){showApiError(error)}
-}
+
 function toggleBooking(id:string){const item=bookings.value.find(x=>x.id===id);if(item)item.status=item.status==='Pending'?'Confirmed':'Pending'}
 onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiToken()){try{await loadAuthenticatedData();if(!getWriteToken())await ensureWriteAccess()}catch(error){clearApiToken();apiUser.value=null;showApiError(error)}}});
 </script>
@@ -119,7 +115,7 @@ onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiTok
         <template v-else-if="page==='domains'">
           <div class="page-head"><div><p class="eyebrow">WORKSPACE / STRUCTURE</p><h1>Domain management</h1><p class="muted">Organize domains, translations and access boundaries.</p></div><button class="primary" @click="domainCreateOpen=true">＋ New domain</button></div>
           <div class="domain-layout"><section class="panel"><div class="panel-head"><div><h2>Domain tree</h2><p>3 root domains · 6 child domains</p></div></div><div v-for="node in tree" :key="node.title" class="tree-group"><button class="tree-node" :class="{selected:selectedDomain===node.title}" @click="selectedDomain=node.title"><span>⌄</span><b>▰ {{ node.title }}</b></button><button v-for="child in node.children" :key="child" class="tree-node child" :class="{selected:selectedDomain===child}" @click="selectedDomain=child">└　▱ {{ child }}</button></div></section>
-            <section class="panel"><div class="panel-head"><div><p class="eyebrow">SELECTED DOMAIN</p><h2>{{ selectedDomain }}</h2></div><span class="status published">Active</span></div><dl class="details"><div><dt>Dictionary identity</dt><dd>{{ domainRecords.find(item => ('Domain ' + item.domainid) === selectedDomain)?.domainid || 'Demo' }}</dd></div><div><dt>Original title</dt><dd>{{ selectedDomain }}</dd></div><div><dt>Browser language</dt><dd>English (en)</dd></div><div><dt>Translation</dt><dd><span class="status published">Available</span></dd></div><div><dt>Access model</dt><dd>Creator + directory rights</dd></div></dl><div class="callout"><b>Permission boundary</b><p>Directory write permission allows file operations inside this domain. Updating the domain itself remains restricted to its creator.</p></div><button class="secondary" @click="toggleDomainVisibility">Update domain visibility</button></section></div>
+            <section class="panel"><div class="panel-head"><div><p class="eyebrow">SELECTED DOMAIN</p><h2>{{ selectedDomain }}</h2></div><span class="status published">Active</span></div><dl class="details"><div><dt>Dictionary identity</dt><dd>{{ domainRecords.find(item => ('Domain ' + item.domainid) === selectedDomain)?.domainid || 'Demo' }}</dd></div><div><dt>Original title</dt><dd>{{ selectedDomain }}</dd></div><div><dt>Browser language</dt><dd>English (en)</dd></div><div><dt>Translation</dt><dd><span class="status published">Available</span></dd></div><div><dt>Access model</dt><dd>Creator + directory rights</dd></div></dl><div class="callout"><b>Permission boundary</b><p>Directory write permission allows file operations inside this domain. Updating the domain itself remains restricted to its creator.</p></div><button class="secondary" @click="notify('Domain updates are limited to creator/admin rights and will be added with the domain editor.')">Domain details</button></section></div>
         </template>
 
         <template v-else-if="page==='content'">
