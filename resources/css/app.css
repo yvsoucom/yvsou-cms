@@ -773,3 +773,16 @@ del {
 
 .ui-button-danger { background:#e11d48; color:#fff; }
 .ui-button-danger:hover { background:#be123c; }
+
+
+/* Admin dashboard cards use the same theme tokens as the shared UI. */
+.admin-feature-card {
+  border-color: var(--ui-border);
+  background: var(--ui-surface);
+  box-shadow: 0 1px 3px rgb(15 23 42 / .05);
+}
+.admin-feature-card:hover { border-color: var(--ui-accent); }
+.admin-feature-icon { background: var(--ui-surface-muted); color: var(--ui-text); }
+.admin-feature-title { color: var(--ui-text); }
+.admin-feature-description { color: var(--ui-text-muted); }
+.admin-feature-action { color: var(--ui-accent); }
