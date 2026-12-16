@@ -139,10 +139,9 @@ test('directory writer sees file-write permission but not domain-management cont
   await signIn(page);
 
   await expect(page.getByRole('button', { name: 'Move domain to trash' })).toHaveCount(0);
-  await page.locator('.nav-item').filter({ hasText: 'Users & rights' }).click();
-  await expect(page.getByText('Write directory')).toBeVisible();
-  await expect(page.getByText('Manage domain')).toBeVisible();
-  const details = page.locator('.details');
+  const details = page.locator('.domain-layout .details').nth(1);
+  await expect(details.getByText('Write directory')).toBeVisible();
+  await expect(details.getByText('Manage domain')).toBeVisible();
   await expect(details.getByText('Allowed')).toHaveCount(3);
-  await expect(details.getByText('Not allowed')).toHaveCount(2);
+  await expect(details.getByText('Not allowed')).toHaveCount(3);
 });
