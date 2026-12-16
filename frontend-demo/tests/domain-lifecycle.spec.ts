@@ -18,7 +18,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       method,
       path,
       authorization: request.headers()['authorization'],
-      body: request.method() === 'POST' ? request.postDataJSON() : undefined,
+      body: request.method() === 'POST' && path === '/domains' ? request.postDataJSON() : undefined,
     });
 
     const respond = (data: unknown, status = 200, message = 'OK') =>
