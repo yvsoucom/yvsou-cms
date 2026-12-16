@@ -6,7 +6,7 @@ The domain dictionary now stores the mandatory original title, original language
 
 - New domain creation requires a non-empty title in the current interface language. Other language titles and descriptions are optional.
 - Editing the original language updates the canonical dictionary record. Editing another language inserts or updates a translation row for the same dictionary ID.
-- Display lookup uses the requested-language translation when present and otherwise falls back to the domain's original title. Domain search also searches canonical titles because they remain visible as fallbacks in every interface language.
+- Display lookup uses the requested-language translation when present and otherwise falls back to the domain's original title. Domain search is language-aware: it searches non-empty translations for the active browser language first, then searches canonical original titles only for domains without a translation in that language. This mirrors the title actually displayed to the user and keeps translation matches ahead of fallback matches.
 - A title is unique within its language across canonical titles and translations. The current domain ID is excluded when editing, so saving an unchanged title is valid. Identical text in different languages is allowed.
 - `domain_title_registry` maintains a database unique constraint on language plus normalized title. The domain service checks both source tables and writes the registry in the same transaction.
 - The migration selects the configured default-language title for existing records when available, otherwise the first non-empty localized title. It preserves other non-empty translations. It stops before schema changes if a dictionary has no usable title, if orphan translation rows exist, if a description has no title, or if a same-language duplicate exists.
@@ -16,7 +16,7 @@ Coverage added:
 - `DomainServiceFirstTitleTest`: canonical title lookup.
 - `DomainServiceUpdateTreeTest`: canonical edits, adding missing translations, cross-table duplicate rejection, cross-language allowance, unchanged-title saves, and missing dictionaries.
 - `DomainServiceCreateTreeTest`: required original title, omission of empty translations, and duplicate rejection on creation.
-- `SearchServiceDomainTitleTest`: search by canonical fallback title and by a localized translation.
+- `SearchServiceDomainTitleTest`: active-language translation priority, canonical fallback for untranslated domains, and exclusion of hidden original titles when a translation exists.
 
 ### Verified CI
 
