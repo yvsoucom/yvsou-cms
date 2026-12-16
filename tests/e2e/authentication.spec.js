@@ -169,21 +169,22 @@ test.describe('administration workspace browser journey', () => {
         await expect(page.locator('.admin-main')).toBeVisible();
 
         const adminPages = [
-            ['/admin/profile/edit', 'Profile'],
-            ['/admin/plugins', 'Plugin Manager'],
-            ['/admin/setmail/edit', 'Mail Settings'],
-            ['/admin/setcustomconfig/edit', 'Edit Pages'],
-            ['/admin/castmsg/edit', 'New Platform Broadcast'],
-            ['/admin/usercenter', 'User Center'],
+            '/admin/profile/edit',
+            '/admin/plugins',
+            '/admin/setmail/edit',
+            '/admin/setcustomconfig/edit',
+            '/admin/castmsg/edit',
+            '/admin/usercenter',
         ];
 
-        for (const [path, heading] of adminPages) {
+        for (const path of adminPages) {
             const response = await page.goto(path);
             expect(response, `the ${path} route should return an HTTP response`).not.toBeNull();
             expect(response.status()).toBe(200);
             await expect(page.locator('.admin-shell')).toBeVisible();
             await expect(page.locator('.admin-topbar')).toBeVisible();
             await expect(page.locator('.admin-main h1').first()).toBeVisible();
+            await expect(page.locator('.admin-nav-link.is-active')).toBeVisible();
         }
 
         const dimensions = await page.evaluate(() => ({
