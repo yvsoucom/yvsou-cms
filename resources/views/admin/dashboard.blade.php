@@ -8,6 +8,7 @@
 @section('admin-breadcrumb', __('dashboard.dashboard'))
 
 @section('admin-content')
+    <x-ui.page>
     @can('admin')
         @include('version.version-banner')
     @endcan
@@ -60,4 +61,5 @@
             </a>
         @endcan
     </section>
+    </x-ui.page>
 @endsection
