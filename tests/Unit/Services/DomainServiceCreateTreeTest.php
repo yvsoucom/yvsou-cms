@@ -70,12 +70,12 @@ final class DomainServiceCreateTreeTest extends TestCase
         DB::table('domain_trees')->insert([
             'id' => $existingId,
             'domain_dict_name' => 'Duplicate',
-            'lang' => 1,
+            'lang' => 30,
             'description' => null,
         ]);
 
         try {
-            (new DomainService())->insertDomainTree('0', ['zh' => 'Duplicate'], []);
+            (new DomainService())->insertDomainTree('0', ['en' => 'Duplicate'], []);
             self::fail('A title already used by another domain must be rejected.');
         } catch (ValidationException $exception) {
             self::assertArrayHasKey('title', $exception->errors());
