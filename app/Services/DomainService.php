@@ -434,7 +434,12 @@ class DomainService
 
         $id = trim($this->get_id_from_groupid($groupid));
 
-        $rtitle = $this->get_jointitle_by_id($id);
+        // Keep the tree label in the current UI language. If no title exists
+        // for that language, the numeric dictionary ID is a sufficient label;
+        // do not expose a title from a different language as a UI fallback.
+        $lang = (new LocaleService())->getcurlang();
+        $localizedTitle = trim((string) $this->get_title_by_id((int) $id, (int) $lang));
+        $rtitle = $localizedTitle !== '' ? $localizedTitle : $id;
 
         // Correctly call route() function
         $url = route('domainview.index', ['groupid' => $groupid]);
