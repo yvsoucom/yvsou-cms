@@ -8,12 +8,10 @@
 @section('admin-breadcrumb', __('dashboard.mailsettings'))
 
 @section('admin-content')
-    <div class="admin-page-heading">
-        <div>
-            <h1 class="admin-page-title">{{ __('mail.Mail Settings') }}</h1>
-            <p class="admin-page-description">{{ __('Configure the outgoing mail transport used by the application.') }}</p>
-        </div>
-    </div>
+    <x-admin.page-heading
+        :title="__('mail.Mail Settings')"
+        :description="__('Configure the outgoing mail transport used by the application.')"
+    />
 
     @if (session('success'))
         <div role="status" class="mb-5 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200">
