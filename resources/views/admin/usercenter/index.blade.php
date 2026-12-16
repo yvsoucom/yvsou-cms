@@ -16,6 +16,12 @@
 @section('admin-breadcrumb', __('dashboard.usercenter'))
 
 @section('admin-content')
+    <div class="admin-page-heading">
+        <div>
+            <h1 class="admin-page-title">{{ __('dashboard.usercenter') }}</h1>
+            <p class="admin-page-description">{{ __('Manage user accounts and access to administration tools.') }}</p>
+        </div>
+    </div>
 
 
     <div class="min-h-screen flex flex-col gap-4 bg-gray-50 dark:bg-gray-900 transition-colors duration-200 p-4">
