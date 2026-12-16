@@ -16,9 +16,10 @@ The current API base path is `/api/v1`. Existing browser-facing web routes are s
 ## Authentication
 
 1. Register using `POST /api/v1/auth/register`, or authenticate an existing account with `POST /api/v1/auth/login`.
-2. Send the returned opaque token in the `Authorization: Bearer <token>` header.
-3. Create a purpose-specific token using `POST /api/v1/tokens`. Only the primary login token carries `tokens.manage`; the scope is reserved and cannot be delegated when creating secondary tokens.
-4. Request only the scopes needed by the integration. Revoke unused tokens and never commit tokens to source control.
+2. Keep the single returned primary token for the signed-in user and send it in the `Authorization: Bearer <token>` header for the interactive application.
+3. Use this same token across all domains. Do not create or store a token per domain. The token contains API endpoint scopes, not domain IDs or domain grants.
+4. The core checks the token scope and then evaluates the user's actual rights for the requested domain/resource on every protected operation. A user may have different rights in different domains while using the same token.
+5. Secondary tokens are optional and intended only for separate integrations that need a narrower scope set. Only the primary login token carries `tokens.manage`; this scope cannot be delegated to secondary tokens.
 
 Public content reads can be called without a token. If a bearer token is supplied to a public read endpoint, it must be valid and include that endpoint's read scope.
 
