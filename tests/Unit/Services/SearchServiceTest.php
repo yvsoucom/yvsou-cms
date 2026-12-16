@@ -65,30 +65,62 @@ final class SearchServiceTest extends TestCase
         self::assertSame([81001], array_map('intval', $results));
     }
 
-    public function test_directory_keyword_search_also_matches_original_title_when_translation_exists(): void
+    public function test_directory_keyword_search_uses_original_titles_only_when_translation_search_has_no_matches(): void
     {
-        $dictionaryId = (int) DB::table('domain_dicts')->insertGetId([
-            'title' => 'Canonical Original Directory',
+        $canonicalOnlyMatch = (int) DB::table('domain_dicts')->insertGetId([
+            'title' => 'Canonical Alpha Directory',
+            'lang' => 1,
+            'description' => null,
+        ]);
+        $localizedMatch = (int) DB::table('domain_dicts')->insertGetId([
+            'title' => 'Unrelated Original Directory',
+            'lang' => 1,
+            'description' => null,
+        ]);
+        $fallbackWithOtherTranslation = (int) DB::table('domain_dicts')->insertGetId([
+            'title' => 'Fallback Target Directory',
             'lang' => 1,
             'description' => null,
         ]);
 
         DB::table('domain_trees')->insert([
-            'id' => $dictionaryId,
-            'domain_dict_name' => 'Localized Directory Name',
-            'lang' => 1,
-            'description' => null,
+            [
+                'id' => $canonicalOnlyMatch,
+                'domain_dict_name' => 'Different Localized Name',
+                'lang' => 1,
+                'description' => null,
+            ],
+            [
+                'id' => $localizedMatch,
+                'domain_dict_name' => 'Localized Alpha Directory',
+                'lang' => 1,
+                'description' => null,
+            ],
+            [
+                'id' => $fallbackWithOtherTranslation,
+                'domain_dict_name' => 'Another Translation',
+                'lang' => 1,
+                'description' => null,
+            ],
         ]);
 
         $service = new SearchService();
 
+        // A translated-title hit suppresses canonical-title matches entirely.
         self::assertSame(
-            [$dictionaryId],
-            $service->getDomainIdsFromDirkey('localized directory', 1)
+            [$localizedMatch],
+            $service->getDomainIdsFromDirkey('alpha directory', 1)
+        );
+
+        // If translated-title search has no hits, original titles are searched,
+        // even when the matching domain has a different translation row.
+        self::assertSame(
+            [$canonicalOnlyMatch],
+            $service->getDomainIdsFromDirkey('canonical alpha', 1)
         );
         self::assertSame(
-            [$dictionaryId],
-            $service->getDomainIdsFromDirkey('canonical original', 1)
+            [$fallbackWithOtherTranslation],
+            $service->getDomainIdsFromDirkey('fallback target', 1)
         );
     }
 
