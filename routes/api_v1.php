@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\ApiTokenController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\ApiUsageController;
 use App\Http\Controllers\Api\V1\CommentController;
+use App\Http\Controllers\Api\V1\CurrentUserPermissionsController;
 use App\Http\Controllers\Api\V1\DomainMembershipController;
 use App\Http\Controllers\Api\V1\DomainPermissionController;
 use App\Http\Controllers\Api\V1\FileController;
@@ -66,7 +67,8 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
 
     // All writes and private user endpoints require a bearer token.
     Route::middleware([ApiTokenMiddleware::class])->group(function (): void {
-        Route::get('/auth/me', [UserController::class, 'me']);\n        Route::get('/auth/permissions', [CurrentUserPermissionsController::class, 'show']);
+        Route::get('/auth/me', [UserController::class, 'me']);
+        Route::get('/auth/permissions', [CurrentUserPermissionsController::class, 'show']);
         Route::post('/auth/logout', [UserController::class, 'logout']);
 
         // Only primary token-management credentials may mint or revoke scoped tokens.
