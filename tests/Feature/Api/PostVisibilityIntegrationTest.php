@@ -92,6 +92,14 @@ class PostVisibilityIntegrationTest extends TestCase
         $this->actingAs($member)->getJson('/api/v1/posts/'.$post->id)->assertOk();
     }
 
+    public function test_post_author_can_read_an_active_private_domain_post_without_membership(): void
+    {
+        [, $post] = $this->makePostFixture('private-author.example', true);
+        $author = User::query()->findOrFail($post->post_author);
+
+        $this->actingAs($author)->getJson('/api/v1/posts/'.$post->id)->assertOk();
+    }
+
     public function test_private_domain_post_is_visible_to_domain_owner(): void
     {
         [$owner, $post] = $this->makePostFixture('owner.example', true);
