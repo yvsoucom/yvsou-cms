@@ -20,20 +20,21 @@ test('public header mobile navigation opens and closes accessibly', async ({ pag
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
 
-    const toggle = page.getByRole('button', { name: /toggle navigation/i });
+    const disclosure = page.locator('#mobile-navigation');
+    const toggle = disclosure.locator('summary');
     const menu = page.locator('#mobile-primary-navigation');
 
     await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(disclosure).not.toHaveAttribute('open', '');
     await expect(menu).toBeHidden();
 
     await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(disclosure).toHaveAttribute('open', '');
     await expect(menu).toBeVisible();
     await expect(menu.locator('a[href*="/domainview/"], a[href*="/domainview?"]').first()).toBeVisible();
 
     await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(disclosure).not.toHaveAttribute('open', '');
     await expect(menu).toBeHidden();
 
     const dimensions = await page.evaluate(() => ({
