@@ -33,7 +33,7 @@ test('owner creates, edits, comments, restores, copies, and moves posts through 
   await page.locator('form[action$="/post/update"] button[type="submit"]').click();
   await expect(page.locator('body')).toContainText('Updated through the browser editor.');
 
-  await page.getByRole('button', { name: /Reply/i }).click();
+  await page.getByRole('button', { name: 'Reply', exact: true }).click();
   const commentForm = page.locator('.comment-reply-form');
   await expect(commentForm).toBeVisible();
   await commentForm.locator('textarea[name="comment_content"]').fill('A browser-submitted comment.');
@@ -53,7 +53,7 @@ test('owner creates, edits, comments, restores, copies, and moves posts through 
   await expect(page.locator('body')).toContainText('A browser-submitted comment.');
 
   // A second pending comment can be rejected and must remain hidden publicly.
-  await page.getByRole('button', { name: /Reply/i }).first().click();
+  await page.getByRole('button', { name: 'Reply', exact: true }).first().click();
   const rejectedForm = page.locator('.comment-reply-form').first();
   await rejectedForm.locator('textarea[name="comment_content"]').fill('A browser-rejected comment.');
   await rejectedForm.getByRole('button', { name: /submit/i }).click();
