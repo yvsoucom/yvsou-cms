@@ -658,3 +658,12 @@ The existing action semantics are preserved:
 - The confirmation dialogs retain the existing localized prompt and action labels.
 
 A feature test renders the post detail view in both active and trashed states, checking the accessible responsive-table region, unique dialog names, correct action URLs, DELETE method override, and absence of native `confirm()` handlers.
+
+
+## Plugin administration shared UI adoption — 17 December 2026
+
+The administrator plugin manager now uses the shared alert, error-summary, responsive-table, form-field, primary-button, and confirmation-dialog components.
+
+The plugin delete dialog is rendered only for a plugin that is not the protected default theme, is disabled, and is not the currently active theme. The active-theme condition matches the controller's existing server-side prohibition. The upload field and submit action preserve the existing `plugin_zip` field, ZIP validation, multipart form, and route.
+
+Feature coverage verifies the admin page's accessible success announcement, labelled responsive table, upload label/control, and the DELETE confirmation dialog for a disabled non-active plugin. Existing controller tests continue to verify that unauthorized users cannot access plugin management and that enabled, default, and active plugins cannot be deleted.
