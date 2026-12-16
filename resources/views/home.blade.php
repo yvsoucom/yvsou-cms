@@ -16,35 +16,38 @@
 @extends('layouts.app')
  
 @section('content')
-    <div class="p-2 md:p-8 text-gray-900 dark:text-gray-200">
-       
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {{-- Left panel: scrollable on desktop --}}
-            <div class="space-y-2 md:col-span-1 md:h-[calc(100vh-6rem)] md:overflow-y-auto md:sticky md:top-16">
-                {{-- Search Box --}}
-                <div class="bg-white dark:bg-gray-800 shadow dark:shadow-gray-700/50 rounded-2xl p-4">
+    <div class="domain-home min-h-[calc(100dvh-4rem)] px-3 py-5 text-slate-900 dark:text-slate-100 sm:px-6 lg:px-8">
+        <div class="mx-auto grid max-w-7xl grid-cols-1 items-start gap-5 xl:grid-cols-12">
+            <aside class="space-y-5 xl:sticky xl:top-20 xl:col-span-5">
+                <section class="domain-home-card">
+                    <div class="domain-home-section-heading">
+                        <div>
+                            <p class="domain-home-eyebrow">{{ __('search.keywordsearch') }}</p>
+                            <h1 class="domain-home-title">{{ __('search.directorysearch') }}</h1>
+                        </div>
+                    </div>
                     @include('search.search')
-                </div>
+                </section>
 
-                {{-- Domain Tree --}}
-                <div class="bg-white dark:bg-gray-800 shadow dark:shadow-gray-700/50 rounded-2xl p-4 overflow-x-auto">
-                    <h2 class="text-lg md:text-xl font-semibold mb-4 dark:text-gray-100">{{__('domain.domaintree')}}</h2>
+                <section class="domain-home-card">
+                    <div class="domain-home-section-heading">
+                        <div>
+                            <p class="domain-home-eyebrow">{{ __('domain.domaintree') }}</p>
+                            <h2 class="domain-home-title">{{ __('domain.domaintree') }}</h2>
+                        </div>
+                    </div>
                     @livewire('show-domain-tree')
-                </div>
-            </div>
+                </section>
+            </aside>
 
-            {{-- Right panel --}}
-            <div class="space-y-4 md:col-span-2">
-                {{-- New Page --}}
-                <div class="bg-white dark:bg-gray-800 shadow dark:shadow-gray-700/50 rounded-2xl p-4">
+            <main class="space-y-5 xl:col-span-7" aria-label="{{ __('headline.newposts') }}">
+                <section class="domain-home-card">
                     @include('newpage')
-                </div>
-
-                {{-- New Directory --}}
-                <div class="bg-white dark:bg-gray-800 shadow dark:shadow-gray-700/50 rounded-2xl p-4">
+                </section>
+                <section class="domain-home-card">
                     @include('newdir')
-                </div>
-            </div>
+                </section>
+            </main>
         </div>
     </div>
  
