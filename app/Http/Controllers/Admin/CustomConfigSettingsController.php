@@ -37,7 +37,20 @@ final class CustomConfigSettingsController extends Controller
             404
         );
 
-        return $directory . DIRECTORY_SEPARATOR . 'pages.php';
+        $file = $directory . DIRECTORY_SEPARATOR . 'pages.php';
+
+        // Never include or overwrite a locale file that redirects outside the
+        // configured language directory through a symbolic link.
+        abort_if(is_link($file), 404);
+
+        $realFile = realpath($file);
+        abort_unless(
+            $realFile === false
+                || str_starts_with($realFile, $directory . DIRECTORY_SEPARATOR),
+            404
+        );
+
+        return $file;
     }
 
     public function edit()
