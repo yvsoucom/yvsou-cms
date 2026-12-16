@@ -526,14 +526,14 @@ final class DomainEditAuthorizationTest extends TestCase
     }
 
     #[Test]
-    public function directory_write_permission_alone_cannot_create_a_child_domain(): void
+    public function directory_read_and_write_permissions_do_not_grant_child_creation(): void
     {
         $writer = User::factory()->create(['role' => 'user']);
         DomainManager::query()->create([
             'userid' => User::factory()->create()->id,
             'domainid' => 'parent-domain',
             'm_type' => 'c',
-            'any_user_rights' => 8,
+            'any_user_rights' => 12,
             'cDate' => now(),
         ]);
 
