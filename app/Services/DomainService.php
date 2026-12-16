@@ -621,7 +621,7 @@ class DomainService
                 ? (string) $dictId
                 : $parentDomainId . '.' . $dictId;
 
-            \\App\\Models\\DomainManager::query()->create(array_merge(
+            \App\Models\DomainManager::query()->create(array_merge(
                 $managerAttributes,
                 [
                     'userid' => $userId,
