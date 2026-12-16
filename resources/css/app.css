@@ -19,11 +19,11 @@
 
 @layer components {
   .admin-shell {
-    @apply flex min-h-[calc(100vh-8rem)] flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 lg:flex-row;
+    @apply flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 lg:flex-row;
   }
 
   .admin-sidebar {
-    @apply flex w-full shrink-0 flex-col border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:min-h-[calc(100vh-8rem)] lg:w-64 lg:border-b-0 lg:border-r;
+    @apply flex w-full shrink-0 flex-col border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:min-h-screen lg:w-64 lg:border-b-0 lg:border-r;
   }
 
   .admin-sidebar-heading {
