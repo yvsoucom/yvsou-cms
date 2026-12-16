@@ -1,11 +1,9 @@
 <?php
-// SPDX-FileCopyrightText: Laravel auto generate
-//
-// SPDX-License-Identifier: MIT
-?> 
- 
-@props(['value'])
-
-<label {{ $attributes->merge(['class' => 'block font-medium text-sm text-gray-700']) }}>
+// SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+// SPDX-FileContributor: Lican Huang
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+?>
+@props(['value' => null])
+<label {{ $attributes->merge(['class' => 'ui-form-label']) }}>
     {{ $value ?? $slot }}
 </label>
