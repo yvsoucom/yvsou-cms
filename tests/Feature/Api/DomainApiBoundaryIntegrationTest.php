@@ -160,6 +160,10 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
 
         $childId = (string) $childResponse->json('data.domainid');
         $this->assertMatchesRegularExpression('/^' . preg_quote((string) $parent, '/') . '\\.[0-9]+$/', $childId);
+        $this->withToken($token)->getJson('/api/v1/domains/' . $childId)
+            ->assertOk()
+            ->assertJsonPath('data.domainid', $childId);
+
         $this->assertDatabaseHas('domain_tree_child_ids', [
             'domainid' => $parent,
             'child_id' => (int) substr($childId, strrpos($childId, '.') + 1),
