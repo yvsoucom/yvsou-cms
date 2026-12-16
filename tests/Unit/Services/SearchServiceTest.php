@@ -65,6 +65,33 @@ final class SearchServiceTest extends TestCase
         self::assertSame([81001], array_map('intval', $results));
     }
 
+    public function test_directory_keyword_search_also_matches_original_title_when_translation_exists(): void
+    {
+        $dictionaryId = (int) DB::table('domain_dicts')->insertGetId([
+            'title' => 'Canonical Original Directory',
+            'lang' => 1,
+            'description' => null,
+        ]);
+
+        DB::table('domain_trees')->insert([
+            'id' => $dictionaryId,
+            'domain_dict_name' => 'Localized Directory Name',
+            'lang' => 1,
+            'description' => null,
+        ]);
+
+        $service = new SearchService();
+
+        self::assertSame(
+            [$dictionaryId],
+            $service->getDomainIdsFromDirkey('localized directory', 1)
+        );
+        self::assertSame(
+            [$dictionaryId],
+            $service->getDomainIdsFromDirkey('canonical original', 1)
+        );
+    }
+
     private function insertPost(string $title, string $content, int $authorId): int
     {
         return (int) DB::table('domain_posts')->insertGetId([
