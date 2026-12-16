@@ -57,6 +57,7 @@ async function loadSelectedDomainPermissions(){
  const match=selectedDomain.value.match(/^Domain (\d+(?:\.\d+)*)$/);
  const requestVersion=++permissionRequestVersion;
  if(!apiUser.value||domainTrashMode.value||!match){selectedDomainPermissions.value=null;permissionLoading.value=false;return}
+ selectedDomainPermissions.value=null;
  permissionLoading.value=true;
  try{const snapshot=await currentPermissions(match[1]);if(requestVersion===permissionRequestVersion)selectedDomainPermissions.value=snapshot.domain}
  catch(error){if(requestVersion===permissionRequestVersion){selectedDomainPermissions.value=null;if(error instanceof ApiError&&error.status===401){clearApiToken();apiUser.value=null;permissionSnapshot.value=null}showApiError(error)}}
