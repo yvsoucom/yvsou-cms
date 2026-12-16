@@ -463,15 +463,7 @@ del {
 
 /* Home / domain explorer polish */
 .domain-home { background: transparent; }
-.domain-home-card {
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid #e2e8f0;
-  border-radius: 1rem;
-  background: #fff;
-  padding: 1rem;
-  box-shadow: 0 1px 3px rgb(15 23 42 / .06), 0 8px 24px rgb(15 23 42 / .035);
-}
+.domain-home-card { min-width: 0; overflow: hidden; }
 .domain-home-section-heading {
   display: flex;
   align-items: flex-start;
@@ -479,21 +471,8 @@ del {
   gap: .75rem;
   margin-bottom: 1rem;
 }
-.domain-home-eyebrow {
-  margin: 0 0 .2rem;
-  color: #64748b;
-  font-size: .68rem;
-  font-weight: 750;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-.domain-home-title {
-  margin: 0;
-  color: #0f172a;
-  font-size: 1.05rem;
-  font-weight: 750;
-  letter-spacing: -.02em;
-}
+.domain-home-eyebrow { margin: 0 0 .2rem; color: var(--ui-text-muted); font-size: .68rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+.domain-home-title { margin: 0; color: var(--ui-text); font-size: 1.05rem; font-weight: 750; letter-spacing: -.02em; }
 .domain-search-form {
   max-width: none;
   margin: 0;
@@ -510,9 +489,9 @@ del {
   max-height: min(58vh, 38rem);
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ui-border);
   border-radius: .75rem;
-  background: #f8fafc;
+  background: var(--ui-surface-muted);
   padding: .75rem;
   scrollbar-width: thin;
 }
@@ -555,10 +534,10 @@ del {
   padding-left: .65rem;
 }
 .domain-tree-empty { margin: 0; color: #64748b; font-size: .875rem; }
-.dark .domain-home-card { border-color: #1e293b; background: #0f172a; }
-.dark .domain-home-eyebrow { color: #94a3b8; }
-.dark .domain-home-title { color: #f8fafc; }
-.dark .domain-tree { border-color: #334155; background: #111c32; }
+.dark .domain-home-card { background: var(--ui-surface); }
+.dark .domain-home-eyebrow { color: var(--ui-text-muted); }
+.dark .domain-home-title { color: var(--ui-text); }
+.dark .domain-tree { border-color: var(--ui-border); background: var(--ui-surface-muted); }
 .dark .domain-tree-row:hover { background: #1e293b; }
 .dark .domain-tree-toggle { border-color: #475569; background: #1e293b; color: #cbd5e1; }
 .dark .domain-tree-toggle:hover { border-color: #3b82f6; background: #172554; color: #bfdbfe; }
