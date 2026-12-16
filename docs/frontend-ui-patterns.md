@@ -129,3 +129,12 @@ hiding a link is never an authorization boundary.
 - Post trash and permanent deletion use `x-confirm-dialog` instead of browser-native `confirm()` prompts. Trash retains PATCH; permanent deletion retains DELETE and Laravel's CSRF/method-spoofing behavior.
 - Each dialog uses a post-specific name so its Alpine modal events cannot collide with another post action in the same page.
 - The confirmation text continues to come from the existing translation keys. The shared component owns the dialog presentation; the existing controller remains responsible for ownership, mapping, and trash-state validation.
+
+
+## Administration plugin manager adoption — 17 December 2026
+
+- The plugin manager uses `x-alert` for successful operation feedback and `x-form-error-summary` for upload validation failures.
+- The installed-plugin listing uses `x-responsive-table` with a descriptive accessible region label.
+- ZIP upload uses `x-form-field` and `x-primary-button`, retaining the existing file input name, accepted MIME/extensions, required state, upload route, and multipart encoding.
+- Deleting a disabled, non-active plugin uses `x-confirm-dialog` with a plugin-specific modal name and the existing DELETE route. The UI now also hides deletion for the active theme, matching the controller's existing 403 rule.
+- Enable/disable and theme activation remain direct actions because they are reversible state changes; permanent deletion alone requires explicit confirmation.
