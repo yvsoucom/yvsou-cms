@@ -791,3 +791,6 @@ del {
 .ui-table-scroll { width:100%; overflow-x:auto; border:1px solid var(--ui-border); border-radius:var(--ui-radius-control); }
 @media (min-width:640px) { .ui-page { padding:1.5rem .5rem 3rem; } .ui-panel { padding:1.5rem; } }
 @media (prefers-reduced-motion:reduce) { .ui-button { transition:none; } }
+
+.ui-button-danger { background:#e11d48; color:#fff; }
+.ui-button-danger:hover { background:#be123c; }
