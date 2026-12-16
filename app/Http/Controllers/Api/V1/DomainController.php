@@ -19,6 +19,7 @@ use App\Models\DomainGrantUser;
 use App\Services\DomainService;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class DomainController extends Controller
@@ -140,6 +141,8 @@ class DomainController extends Controller
 
             $domain = DomainManager::query()->where('domainid', $domainId)->firstOrFail();
             return ApiResponse::success($domain, 'Domain created', 201);
+        } catch (ValidationException $e) {
+            return ApiResponse::error('Validation failed', $e->errors(), 422);
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to create domain', null, 500);
