@@ -157,6 +157,7 @@ test('Vue hides navigation and write controls when the token lacks API scopes', 
   await signIn(page);
 
   await expect(page.locator('.nav-item').filter({ hasText: 'Domains' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '＋ New domain' })).toHaveCount(0);
   await expect(page.locator('.nav-item').filter({ hasText: 'Content' })).toBeVisible();
   await expect(page.locator('.nav-item').filter({ hasText: 'Bookings' })).toBeHidden();
 
