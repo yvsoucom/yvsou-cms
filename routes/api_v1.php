@@ -95,9 +95,9 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
                 ->whereNumber('grantId')->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
         });
         Route::middleware(['scope:domains.members'])->group(function (): void {
-            Route::get('/domains/{domainId}/membership', [DomainMembershipController::class, 'status']);
-            Route::post('/domains/{domainId}/membership', [DomainMembershipController::class, 'join']);
-            Route::delete('/domains/{domainId}/membership', [DomainMembershipController::class, 'leave']);
+            Route::get('/domains/{domainId}/membership', [DomainMembershipController::class, 'status'])->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
+            Route::post('/domains/{domainId}/membership', [DomainMembershipController::class, 'join'])->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
+            Route::delete('/domains/{domainId}/membership', [DomainMembershipController::class, 'leave'])->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
             Route::get('/domains/{domainId}/members', [DomainMembershipController::class, 'members'] )->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
             Route::get('/domains/{domainId}/membership-requests', [DomainMembershipController::class, 'requests'] )->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
             Route::patch('/domains/{domainId}/membership-requests/{userId}/approve', [DomainMembershipController::class, 'approve'])
