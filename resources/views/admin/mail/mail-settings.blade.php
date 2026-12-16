@@ -8,18 +8,20 @@
 @section('admin-breadcrumb', __('dashboard.mailsettings'))
 
 @section('admin-content')
+    <x-ui.page>
     <x-admin.page-heading
         :title="__('mail.Mail Settings')"
         :description="__('Configure the outgoing mail transport used by the application.')"
     />
 
     @if (session('success'))
-        <div role="status" class="mb-5 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200">
+        <x-alert type="success" class="mb-5">
             {{ session('success') }}
-        </div>
+        </x-alert>
     @endif
 
-    <form method="POST" action="{{ route('admin.setmail.update') }}" class="max-w-3xl space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+    <x-ui.panel class="max-w-3xl">
+    <form method="POST" action="{{ route('admin.setmail.update') }}" class="space-y-5">
         @csrf
 
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -34,7 +36,7 @@
                         name="{{ $field }}"
                         value="{{ $field === 'password' ? '' : old($field, $settings[$field] ?? '') }}"
                         @if ($field === 'password') autocomplete="new-password" placeholder="{{ __('Leave blank to keep the current password') }}" @else autocomplete="off" @endif
-                        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        class="ui-form-control"
                     >
                     @error($field)
                         <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
@@ -44,9 +46,11 @@
         </div>
 
         <div class="flex justify-end border-t border-slate-100 pt-5 dark:border-slate-800">
-            <button type="submit" class="inline-flex items-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900">
+            <x-primary-button>
                 {{ __('mail.Save Settings') }}
-            </button>
+            </x-primary-button>
         </div>
     </form>
+    </x-ui.panel>
+    </x-ui.page>
 @endsection
