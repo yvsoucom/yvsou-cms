@@ -8,12 +8,13 @@
 @section('admin-breadcrumb', __('dashboard.usercenter'))
 
 @section('admin-content')
+    <x-ui.page>
     <x-admin.page-heading
         :title="__('dashboard.usercenter')"
         :description="__('Manage user accounts and access to administration tools.')"
     />
 
-    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+    <x-ui.panel>
         <ul class="space-y-3">
             @forelse (get_all_plugins() as $plugin)
                 @if (!empty($plugin['menus']))
@@ -36,5 +37,6 @@
                 </li>
             @endforelse
         </ul>
-    </div>
+    </x-ui.panel>
+    </x-ui.page>
 @endsection
