@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, getWriteToken, getWriteTokenId, clearWriteToken, listTokens, revokeToken, revokeWriteToken, createWriteToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser } from './api';
+import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, getWriteToken, getWriteTokenId, clearWriteToken, listTokens, revokeToken, revokeWriteToken, createWriteToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser } from './api';
 type Page='overview'|'domains'|'content'|'bookings'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('EN');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
@@ -13,6 +13,8 @@ const postTitle=ref(''), postContent=ref(''), editingPostId=ref<number|null>(nul
 const domainCreateOpen=ref(false), domainTitle=ref(''), domainDescription=ref(''), domainParent=ref(''), domainLanguage=ref(30), savingDomain=ref(false);
 const apiConfigured=isApiConfigured(), apiConnected=ref(false), apiError=ref(''), apiUser=ref<ApiUser|null>(null), apiUsers=ref<ApiUser[]>([]);
 const domainRecords=ref<{domainid:string;userid?:number}[]>([]);
+const trashedDomainRecords=ref<{domainid:string;userid?:number}[]>([]);
+const domainTrashMode=ref(false);
 const posts=ref([{id:1,title:'Welcome to the new website',content:'Welcome to YVSOU-CMS.',domain:'Newsroom',status:'Published',updated:'Dec 15, 2026'},{id:2,title:'Getting started with YVSOU-CMS',content:'A quick introduction.',domain:'Getting started',status:'Published',updated:'Dec 14, 2026'},{id:3,title:'Editorial guidelines',content:'Editorial guidelines.',domain:'Documentation',status:'Draft',updated:'Dec 12, 2026'},{id:4,title:'Product roadmap',content:'Product roadmap.',domain:'Newsroom',status:'Review',updated:'Dec 10, 2026'}]);
 const bookings=ref<{id:string;customer:string;service:string;date:string;status:string;providerId?:number;requesterId?:number;rawStatus?:string}[]>([{id:'BK-2026-0184',customer:'Olivia Chen',service:'Consultation',date:'Dec 18, 2026',status:'Confirmed'},{id:'BK-2026-0183',customer:'Noah Williams',service:'Demo session',date:'Dec 19, 2026',status:'Pending'},{id:'BK-2026-0182',customer:'Ava Patel',service:'Consultation',date:'Dec 20, 2026',status:'Confirmed'}]);
 const tree=ref([{title:'Company',children:['About us','Newsroom','Contact']},{title:'Knowledge base',children:['Getting started','Documentation']},{title:'Resources',children:['Downloads']}]);
@@ -22,6 +24,8 @@ const visiblePosts=computed(()=>posts.value.filter(x=>(x.title+x.domain+x.status
 const visibleBookings=computed(()=>bookings.value.filter(x=>(x.id+x.customer+x.service+x.status).toLowerCase().includes(search.value.toLowerCase())));
 const selectedDomainRecord=computed(()=>domainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value));
 const mayManageSelectedDomain=computed(()=>!!apiUser.value&&!!selectedDomainRecord.value&&(apiUser.value.role==='admin'||selectedDomainRecord.value.userid===apiUser.value.id));
+const selectedTrashedDomainRecord=computed(()=>trashedDomainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value));
+const mayManageSelectedTrashedDomain=computed(()=>!!apiUser.value&&!!selectedTrashedDomainRecord.value&&(apiUser.value.role==='admin'||selectedTrashedDomainRecord.value.userid===apiUser.value.id));
 function notify(message:string){notice.value=message;window.setTimeout(()=>notice.value='',2600)}
 function go(target:string){page.value=target as Page;search.value=''}
 function showApiError(error:unknown){apiError.value=error instanceof ApiError?error.message:'The API request failed.';notify(apiError.value)}
@@ -36,6 +40,7 @@ async function loadPublicData(){
  }catch(error){showApiError(error)}
 }
 async function loadAuthenticatedData(){const user=await currentUser();apiUser.value=user;apiUsers.value=user.role==='admin'?await listUsers():[];apiConnected.value=true}
+async function loadTrashedDomains(){trashedDomainRecords.value=await listTrashedDomains()}
 async function loadBookings(){const items=await listBookings();bookings.value=items.map(item=>({id:String(item.id),customer:'User #'+item.requester_id,service:item.post_title||('Post #'+item.post_id),date:new Date(item.created_at).toLocaleDateString(),status:item.status==='relay'?'Confirmed':'Pending',providerId:item.provider_id,requesterId:item.requester_id,rawStatus:item.status}))}
 async function ensureWriteAccess(){if(getWriteToken()&&getWriteTokenId()!==null)return;const oldTokens=await listTokens();for(const token of oldTokens.filter(item=>item.name==='Vue frontend demo'&&!item.is_revoked))await revokeToken(token.id);clearWriteToken();await createWriteToken()}
 async function submitLogin(){
@@ -75,6 +80,26 @@ async function trashSelectedDomain(){
  if(!mayManageSelectedDomain.value){notify('Only the domain creator or an administrator may move this domain to trash.');return}
  if(!window.confirm('Move '+selectedDomain.value+' to trash? Its child domains will not be trashed.'))return;
  try{await ensureWriteAccess();await apiTrashDomain(domain.domainid);await loadPublicData();notify('Domain moved to trash. Child domains were left unchanged.')}catch(error){showApiError(error)}
+}
+
+async function showDomainTrash(){
+ if(!apiUser.value){loginOpen.value=true;notify('Sign in to view your trashed domains.');return}
+ try{await ensureWriteAccess();await loadTrashedDomains();domainTrashMode.value=true;const first=trashedDomainRecords.value[0];if(first)selectedDomain.value='Domain '+first.domainid}catch(error){showApiError(error)}
+}
+async function showActiveDomains(){domainTrashMode.value=false;const first=domainRecords.value[0];if(first)selectedDomain.value='Domain '+first.domainid}
+async function restoreSelectedDomain(){
+ const domain=selectedTrashedDomainRecord.value;
+ if(!domain){notify('Select a trashed domain first.');return}
+ if(!mayManageSelectedTrashedDomain.value){notify('Only the domain creator or an administrator may restore this domain.');return}
+ if(!window.confirm('Restore '+selectedDomain.value+'? Its children will remain in their current trash state.'))return;
+ try{await ensureWriteAccess();await apiRestoreDomain(domain.domainid);await loadPublicData();await loadTrashedDomains();await showActiveDomains();notify('Domain restored. Children were not changed.')}catch(error){showApiError(error)}
+}
+async function permanentlyDeleteSelectedDomain(){
+ const domain=selectedTrashedDomainRecord.value;
+ if(!domain){notify('Select a trashed domain first.');return}
+ if(!mayManageSelectedTrashedDomain.value){notify('Only the domain creator or an administrator may permanently delete this domain.');return}
+ if(!window.confirm('Permanently delete '+selectedDomain.value+' and its descendants? Every descendant must already be trashed. This cannot be undone.'))return;
+ try{await ensureWriteAccess();await apiPermanentlyDeleteDomain(domain.domainid);await loadTrashedDomains();const first=trashedDomainRecords.value[0];selectedDomain.value=first?'Domain '+first.domainid:'Company';notify('Domain subtree permanently deleted.')}catch(error){showApiError(error)}
 }
 
 async function saveNewDomain(){
@@ -139,8 +164,8 @@ onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiTok
 
         <template v-else-if="page==='domains'">
           <div class="page-head"><div><p class="eyebrow">WORKSPACE / STRUCTURE</p><h1>Domain management</h1><p class="muted">Organize domains, translations and access boundaries.</p></div><button class="primary" @click="domainCreateOpen=true">＋ New domain</button></div>
-          <div class="domain-layout"><section class="panel"><div class="panel-head"><div><h2>Domain tree</h2><p>3 root domains · 6 child domains</p></div></div><div v-for="node in tree" :key="node.title" class="tree-group"><button class="tree-node" :class="{selected:selectedDomain===node.title}" @click="selectedDomain=node.title"><span>⌄</span><b>▰ {{ node.title }}</b></button><button v-for="child in node.children" :key="child" class="tree-node child" :class="{selected:selectedDomain===child}" @click="selectedDomain=child">└　▱ {{ child }}</button></div></section>
-            <section class="panel"><div class="panel-head"><div><p class="eyebrow">SELECTED DOMAIN</p><h2>{{ selectedDomain }}</h2></div><span class="status published">Active</span></div><dl class="details"><div><dt>Dictionary identity</dt><dd>{{ domainRecords.find(item => ('Domain ' + item.domainid) === selectedDomain)?.domainid || 'Demo' }}</dd></div><div><dt>Original title</dt><dd>{{ selectedDomain }}</dd></div><div><dt>Browser language</dt><dd>English (en)</dd></div><div><dt>Translation</dt><dd><span class="status published">Available</span></dd></div><div><dt>Access model</dt><dd>Creator + directory rights</dd></div></dl><div class="callout"><b>Permission boundary</b><p>Directory write permission allows file operations inside this domain. Updating the domain itself remains restricted to its creator.</p></div><div class="domain-actions"><button v-if="mayManageSelectedDomain" class="secondary danger-outline" @click="trashSelectedDomain">Move domain to trash</button><span v-else class="muted">Only the creator or an administrator can manage this domain.</span></div></section></div>
+          <div class="domain-layout"><section class="panel"><div class="panel-head"><div><h2>Domain tree</h2><p>{{ domainTrashMode ? 'Trashed domains owned by you' : 'Active domains' }}</p></div><div class="domain-mode"><button class="secondary" :class="{active:!domainTrashMode}" @click="showActiveDomains">Active</button><button class="secondary" :class="{active:domainTrashMode}" @click="showDomainTrash">Trash</button></div></div><template v-if="!domainTrashMode"><div v-for="node in tree" :key="node.title" class="tree-group"><button class="tree-node" :class="{selected:selectedDomain===node.title}" @click="selectedDomain=node.title"><span>⌄</span><b>▰ {{ node.title }}</b></button><button v-for="child in node.children" :key="child" class="tree-node child" :class="{selected:selectedDomain===child}" @click="selectedDomain=child">└　▱ {{ child }}</button></div><p v-if="!tree.length" class="empty">No active domains available.</p></template><template v-else><button v-for="domain in trashedDomainRecords" :key="domain.domainid" class="tree-node" :class="{selected:selectedDomain==='Domain '+domain.domainid}" @click="selectedDomain='Domain '+domain.domainid"><b>▰ Domain {{ domain.domainid }}</b><span class="status draft">Trash</span></button><p v-if="!trashedDomainRecords.length" class="empty">Trash is empty.</p></template></section>
+            <section class="panel"><div class="panel-head"><div><p class="eyebrow">SELECTED DOMAIN</p><h2>{{ selectedDomain }}</h2></div><span class="status" :class="domainTrashMode?'draft':'published'">{{ domainTrashMode?'Trashed':'Active' }}</span></div><dl class="details"><div><dt>Dictionary identity</dt><dd>{{ (domainTrashMode ? selectedTrashedDomainRecord?.domainid : selectedDomainRecord?.domainid) || '—' }}</dd></div><div><dt>Original title</dt><dd>{{ selectedDomain }}</dd></div><div><dt>Access model</dt><dd>Creator + directory rights</dd></div></dl><div class="callout"><b>Permission boundary</b><p>Directory write permission allows file operations inside this domain. Domain lifecycle actions are restricted to its creator or an administrator.</p></div><div class="domain-actions" v-if="!domainTrashMode"><button v-if="mayManageSelectedDomain" class="secondary danger-outline" @click="trashSelectedDomain">Move domain to trash</button><span v-else class="muted">Only the creator or an administrator can manage this domain.</span></div><div class="domain-actions" v-else><button v-if="mayManageSelectedTrashedDomain" class="secondary" @click="restoreSelectedDomain">Restore domain</button><button v-if="mayManageSelectedTrashedDomain" class="secondary danger-outline" @click="permanentlyDeleteSelectedDomain">Permanently delete</button><span v-else class="muted">Only the creator or an administrator can manage this domain.</span></div></section></div>
         </template>
 
         <template v-else-if="page==='content'">
