@@ -77,9 +77,12 @@
                                         @csrf
                                         <input type="hidden" name="groupid" value="{{ $groupid }}">
                                         <input type="hidden" name="role_key" value="{{ $role['key'] }}">
-                                        <button type="submit" aria-label="{{ __('Save permissions for :role', ['role' => __('right.' . $role['label'])]) }}" class="domain-button domain-button-primary domain-rights-save">
+                                        <x-primary-button
+                                            aria-label="{{ __('Save permissions for :role', ['role' => __('right.' . $role['label'])]) }}"
+                                            class="domain-rights-save"
+                                        >
                                             {{ __('right.save') }}
-                                        </button>
+                                        </x-primary-button>
                                     </form>
                                 </td>
                             </tr>
