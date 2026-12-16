@@ -263,4 +263,118 @@ final class ProtectedFileAccessSecurityTest extends TestCase
         }
     }
 
+    #[Test]
+    public function an_uploader_cannot_download_their_attachment_through_a_trashed_domain(): void
+    {
+        $uploader = User::factory()->create();
+        $relativePath = 'uploads/security-test/owner-trashed-domain.txt';
+        $absolutePath = storage_path('app/private/' . $relativePath);
+        @mkdir(dirname($absolutePath), 0755, true);
+        file_put_contents($absolutePath, 'private attachment');
+
+        $post = DomainPost::query()->create([
+            'post_title' => 'Trashed domain post',
+            'post_author' => $uploader->id,
+            'post_content' => 'Post content',
+            'post_date' => now(),
+            'ip' => '127.0.0.1',
+            'md5code' => md5('Post content'),
+            'post_status' => 0,
+        ]);
+
+        DomainManager::query()->create([
+            'userid' => $uploader->id,
+            'domainid' => 'owner-trashed-domain',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => true,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => 'owner-trashed-domain',
+            'lang' => 1,
+            'guserid' => $uploader->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        DomainUploadAttach::query()->create([
+            'userid' => $uploader->id,
+            'md5filename' => 'owner-trashed-domain-file',
+            'filedownloadname' => 'private.txt',
+            'realfilename' => $relativePath,
+            'extention' => 'txt',
+        ]);
+
+        try {
+            $this->actingAs($uploader)
+                ->get('/protected/' . $relativePath . '?groupid=owner-trashed-domain&pid=' . $post->id)
+                ->assertNotFound();
+        } finally {
+            @unlink($absolutePath);
+            @rmdir(dirname($absolutePath));
+            @rmdir(dirname(dirname($absolutePath)));
+        }
+    }
+
+    #[Test]
+    public function an_uploader_cannot_download_their_attachment_through_a_trashed_post_association(): void
+    {
+        $uploader = User::factory()->create();
+        $relativePath = 'uploads/security-test/owner-trashed-association.txt';
+        $absolutePath = storage_path('app/private/' . $relativePath);
+        @mkdir(dirname($absolutePath), 0755, true);
+        file_put_contents($absolutePath, 'private attachment');
+
+        $post = DomainPost::query()->create([
+            'post_title' => 'Trashed association post',
+            'post_author' => $uploader->id,
+            'post_content' => 'Post content',
+            'post_date' => now(),
+            'ip' => '127.0.0.1',
+            'md5code' => md5('Post content'),
+            'post_status' => 0,
+        ]);
+
+        DomainManager::query()->create([
+            'userid' => $uploader->id,
+            'domainid' => 'owner-trashed-association',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => 'owner-trashed-association',
+            'lang' => 1,
+            'guserid' => $uploader->id,
+            'gDate' => now(),
+            'isTrash' => true,
+        ]);
+
+        DomainUploadAttach::query()->create([
+            'userid' => $uploader->id,
+            'md5filename' => 'owner-trashed-association-file',
+            'filedownloadname' => 'private.txt',
+            'realfilename' => $relativePath,
+            'extention' => 'txt',
+        ]);
+
+        try {
+            $this->actingAs($uploader)
+                ->get('/protected/' . $relativePath . '?groupid=owner-trashed-association&pid=' . $post->id)
+                ->assertNotFound();
+        } finally {
+            @unlink($absolutePath);
+            @rmdir(dirname($absolutePath));
+            @rmdir(dirname(dirname($absolutePath)));
+        }
+    }
+
 }
