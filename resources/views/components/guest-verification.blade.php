@@ -25,7 +25,7 @@
                 <div class="mb-4">
                     <label class="block font-medium mb-1">Math CAPTCHA:</label>
                     <div class="flex items-center space-x-3">
-                        <span>{!! captcha_img('math') !!}</span>
+                        <img id="guest-captcha-image" src="{{ captcha_src('math') }}" alt="CAPTCHA challenge">
                         <button type="button" onclick="refreshCaptcha()" class="text-sm text-blue-600">Reload</button>
                     </div>
                     <input type="text" name="captcha" class="w-full mt-2 border rounded p-2" required>
@@ -56,9 +56,14 @@
         </div>
         <script>
             function refreshCaptcha() {
-                fetch("captcha/math")
-                    .then(res => res.text())
-                    .then(html => document.querySelector('span').innerHTML = html);
+                const image = document.getElementById('guest-captcha-image');
+                if (!image) {
+                    return;
+                }
+
+                const refreshUrl = new URL(image.src, window.location.href);
+                refreshUrl.searchParams.set('_refresh', Date.now().toString());
+                image.src = refreshUrl.toString();
             }
 
             document.addEventListener('DOMContentLoaded', () => {
