@@ -68,7 +68,7 @@ class DomainApiTest extends TestCase
     public function test_public_routes_are_accessible_without_auth_middleware(): void
     {
         $indexRoute = $this->resolveRoute('GET', '/api/v1/domains');
-        $showRoute = $this->resolveRoute('GET', '/api/v1/domains/group-1');
+        $showRoute = $this->resolveRoute('GET', '/api/v1/domains/1');
 
         $this->assertNotContains(ApiTokenMiddleware::class, $indexRoute->gatherMiddleware());
         $this->assertNotContains(ApiTokenMiddleware::class, $showRoute->gatherMiddleware());
@@ -77,8 +77,8 @@ class DomainApiTest extends TestCase
     public function test_write_routes_require_auth_middleware(): void
     {
         $storeRoute = $this->resolveRoute('POST', '/api/v1/domains');
-        $updateRoute = $this->resolveRoute('PUT', '/api/v1/domains/group-1');
-        $destroyRoute = $this->resolveRoute('DELETE', '/api/v1/domains/group-1');
+        $updateRoute = $this->resolveRoute('PUT', '/api/v1/domains/1');
+        $destroyRoute = $this->resolveRoute('DELETE', '/api/v1/domains/1');
 
         $this->assertContains(ApiTokenMiddleware::class, $storeRoute->gatherMiddleware());
         $this->assertContains(ApiTokenMiddleware::class, $updateRoute->gatherMiddleware());
