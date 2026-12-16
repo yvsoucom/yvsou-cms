@@ -16,7 +16,6 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 use ZipArchive;
-use Tests\TestCase;
 
 final class PluginControllerTest extends TestCase
 {
