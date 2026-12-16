@@ -30,7 +30,7 @@ final class AppLayoutTest extends TestCase
         self::assertStringContainsString('<!DOCTYPE html>', $html);
         self::assertStringContainsString('<html lang="en">', $html);
         self::assertStringContainsString('name="csrf-token"', $html);
-        self::assertStringContainsString('id="mobile-menu"', $html);
+        self::assertStringContainsString('id="mobile-primary-navigation"', $html);
         self::assertStringContainsString(route('privacy'), $html);
     }
 
