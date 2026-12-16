@@ -58,7 +58,7 @@ Route::get('/protected/{filename}', [ProtectedFileController::class, 'show'])
     ->where('filename', '.*');  // allow slashes in filename
 
 Route::get('/verify', [CaptchaController::class, 'show']);
-Route::post('/verify', [CaptchaController::class, 'verify'])->name('verify');
+Route::post('/verify', [CaptchaController::class, 'verify'])->middleware('throttle:10,1')->name('verify');
 
 
 
