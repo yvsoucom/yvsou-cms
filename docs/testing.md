@@ -645,3 +645,16 @@ Applied the new components to the domain overview and rights editor:
 - Rights-page success and validation feedback use the shared alert and error-summary components.
 
 Regression coverage verifies alert severity semantics, confirmation form fields and dialog labels, responsive table rendering, and the browser confirmation/cancel flow. Frontend presentation does not replace server-side authorization.
+
+
+## Post lifecycle confirmation and responsive table UI — 17 December 2026
+
+The post detail view now uses the shared `x-responsive-table` wrapper for its information table and `x-confirm-dialog` for trash and permanent deletion. The native JavaScript confirmation prompts were removed.
+
+The existing action semantics are preserved:
+- Trash submits to the existing post trash route using PATCH.
+- Permanent deletion submits to the existing destroy route using DELETE.
+- CSRF protection and method spoofing remain provided by the shared confirmation component.
+- The confirmation dialogs retain the existing localized prompt and action labels.
+
+A feature test renders the post detail view in both active and trashed states, checking the accessible responsive-table region, unique dialog names, correct action URLs, DELETE method override, and absence of native `confirm()` handlers.
