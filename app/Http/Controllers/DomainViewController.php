@@ -128,11 +128,22 @@ class DomainViewController extends Controller
     {
 
         $locale = app()->getLocale();
+        $languageCodes = config('yvsou_config.LANGUAGESET', []);
+        $titleRules = ['required', 'array'];
+        $descriptionRules = ['nullable', 'array'];
+        if ($languageCodes !== []) {
+            $allowedKeys = 'array:' . implode(',', $languageCodes);
+            $titleRules[] = $allowedKeys;
+            $descriptionRules[] = $allowedKeys;
+        }
+
         $validated = $request->validate([
             'groupid' => ['required', 'string'],
-            'titles' => ['required', 'array'],
+            'titles' => $titleRules,
+            'titles.*' => ['nullable', 'string', 'max:200'],
             "titles.{$locale}" => ['required', 'string', 'max:200'],
-            'descriptions' => ['nullable', 'array'],
+            'descriptions' => $descriptionRules,
+            'descriptions.*' => ['nullable', 'string'],
         ]);
 
         $user = auth()->user();
@@ -215,8 +226,11 @@ class DomainViewController extends Controller
         ]);
 
         $user = auth()->user();
-
-        // Optionally check if user is allowed
+        abort_unless(
+            (int) $validated['lang'] === (new LocaleService())->getcurlang(),
+            422,
+            'The edited language must match the currently selected interface language.'
+        );
 
         // Changing domain metadata is an owner operation. Directory
         // WRITEDIR permission only applies to files/posts inside the domain.
