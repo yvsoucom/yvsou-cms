@@ -33,3 +33,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .tree-node{display:flex;align-items:center;gap:8px}.tree-node b{font-weight:600}.admin-subsection{border-top-color:#e9ebf2}.grant-row{border-bottom-color:#f0f1f6}
 .empty{border:1px dashed #e5e7ef;border-radius:9px;margin:12px 0}.search:focus-within{border-color:#a49ef0;box-shadow:0 0 0 3px #6258d914}
 @media(max-width:720px){.public-welcome{grid-template-columns:1fr;padding:24px 19px;gap:18px}.welcome-stat{min-height:125px}.visitor-pill{display:none}.welcome-actions>*{flex:1;justify-content:center}.page-head{flex-wrap:wrap}}
+
+.domain-path{margin-left:auto;color:#a0a5b4;font-size:9px;font-weight:600;font-variant-numeric:tabular-nums}
+.tree-node{width:100%;text-align:left}
+.tree-node.selected{background:#f4f2ff;border-color:#e8e5ff}
