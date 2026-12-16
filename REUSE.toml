@@ -27,6 +27,7 @@ path = [
   "frontend-demo/package.json",
   "frontend-demo/tsconfig.json",
   "frontend-demo/LICENSE",
+  "frontend-demo/.env.example",
 ]
 SPDX-FileCopyrightText = "2026 Hangzhou Domain Zones Technology Co., Ltd."
 SPDX-FileContributor = "Lican Huang"
