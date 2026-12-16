@@ -12,7 +12,7 @@
 ?>
 @extends('layouts.app')
 @section('content')
-    <main class="content-workspace">
+    <x-ui.page class="content-workspace">
         <header class="content-page-header">
             <div class="min-w-0">
                 <p class="content-eyebrow">{{ __('postview.postview4domain') }}</p>
@@ -35,7 +35,7 @@
             {!! $domain_links !!}
         </nav>
 
-        <section class="content-panel">
+        <x-ui.panel class="content-panel">
             <div class="content-panel-heading">
                 <h2>{{ __('postview.postview4domain') }}</h2>
                 <form method="POST" action="{{ route('toggle.alist') }}">
@@ -58,6 +58,6 @@
                     <li class="content-empty-state">{{ __('No posts found in this domain.') }}</li>
                 @endforelse
             </ul>
-        </section>
-    </main>
+        </x-ui.panel>
+    </x-ui.page>
 @endsection
