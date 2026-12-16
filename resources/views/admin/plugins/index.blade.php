@@ -8,6 +8,7 @@
 @section('admin-breadcrumb', __('dashboard.plugins'))
 
 @section('admin-content')
+    <x-ui.page>
     <x-admin.page-heading
         :title="__('plugin.Plugin Manager')"
         :description="__('Review installed extensions, manage their status, and upload a plugin package.')"
@@ -18,7 +19,7 @@
     @endif
     <x-form-error-summary />
 
-    <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <x-ui.panel class="overflow-hidden p-0">
         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800 sm:px-6">
             <h2 class="text-base font-semibold text-slate-900 dark:text-white">{{ __('Installed plugins') }}</h2>
             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ count($plugins) }} {{ __('plugins registered') }}</p>
@@ -104,9 +105,9 @@
                 </tbody>
             </table>
         </x-responsive-table>
-    </section>
+    </x-ui.panel>
 
-    <section class="mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+    <x-ui.panel class="mt-6 max-w-2xl">
         <div class="mb-5">
             <h2 class="text-base font-semibold text-slate-900 dark:text-white">{{ __('plugin.Upload Plugin') }}</h2>
             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ __('Upload a plugin package in ZIP format.') }}</p>
@@ -122,5 +123,6 @@
                 <x-primary-button type="submit">{{ __('plugin.Upload ZIP') }}</x-primary-button>
             </div>
         </form>
-    </section>
+    </x-ui.panel>
+    </x-ui.page>
 @endsection
