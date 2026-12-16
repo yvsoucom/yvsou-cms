@@ -63,7 +63,10 @@ final class DomainEditAuthorizationTest extends TestCase
 
         $this->actingAs($owner)
             ->get(route('domainview.editdomain', ['groupid' => 'root.123']))
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('id="title"', false)
+            ->assertSee('name="title"', false)
+            ->assertSee('form-error-summary', false);
     }
 
     #[Test]
@@ -605,6 +608,39 @@ final class DomainEditAuthorizationTest extends TestCase
     }
 
     #[Test]
+    public function child_domain_form_uses_the_shared_validation_summary_after_invalid_submission(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        $creator = User::factory()->create(['role' => 'user']);
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'parent-validation',
+            'm_type' => 'c',
+            'any_user_rights' => 2,
+            'cDate' => now(),
+        ]);
+
+        $formUrl = route('domainview.createsub', ['groupid' => 'parent-validation']);
+        $locale = app()->getLocale();
+
+        $response = $this->actingAs($creator)
+            ->from($formUrl)
+            ->post(route('domainview.storesub'), [
+                'groupid' => 'parent-validation',
+                'titles' => [],
+            ]);
+
+        $response->assertRedirect($formUrl)->assertSessionHasErrors("titles.{$locale}");
+
+        $this->get($formUrl)
+            ->assertOk()
+            ->assertSee('role="alert"', false)
+            ->assertSee('Please correct the following errors:')
+            ->assertSee("titles.{$locale}");
+    }
+
+    #[Test]
     public function a_user_with_addsub_can_open_the_child_domain_form(): void
     {
         $owner = User::factory()->create(['role' => 'user']);
@@ -621,7 +657,10 @@ final class DomainEditAuthorizationTest extends TestCase
         $this->actingAs($creator)
             ->get(route('domainview.createsub', ['groupid' => 'parent-addsub']))
             ->assertOk()
-            ->assertViewIs('domainview.createsub');
+            ->assertViewIs('domainview.createsub')
+            ->assertSee('id="title-en"', false)
+            ->assertSee('name="titles[en]"', false)
+            ->assertSee('form-error-summary', false);
     }
 
 
