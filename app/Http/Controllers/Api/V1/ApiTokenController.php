@@ -61,8 +61,12 @@ class ApiTokenController extends Controller
             $payload['name'],
             $expiresIn
         );
+        $tokenId = ApiToken::query()
+            ->where('token_hash', hash('sha256', $plainToken))
+            ->value('id');
 
         return ApiResponse::success([
+            'id' => $tokenId,
             'token_type' => 'Bearer',
             'access_token' => $plainToken,
             'name' => $payload['name'],
