@@ -117,12 +117,12 @@ export function logout(): Promise<null> {
 }
 
 export async function listPosts(): Promise<ApiPost[]> {
-  const result = await request<{ data?: ApiPost[] } | ApiPost[]>('/posts', {}, false);
+  const result = await request<{ data?: ApiPost[] } | ApiPost[]>('/posts', {}, null);
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
 export async function listDomains(): Promise<ApiDomain[]> {
-  const result = await request<{ data?: ApiDomain[] } | ApiDomain[]>('/domains', {}, false);
+  const result = await request<{ data?: ApiDomain[] } | ApiDomain[]>('/domains', {}, null);
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
