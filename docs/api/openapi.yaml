@@ -286,7 +286,7 @@ paths:
         - in: path
           name: id
           required: true
-          schema: { type: string }
+          schema: { type: string, pattern: '^[0-9]+(\\.[0-9]+)*
       responses:
         '200': { description: Domain }
         '404': { description: Not found or not visible }
@@ -366,6 +366,412 @@ paths:
           name: domainId
           required: true
           schema: { type: string }
+        - in: path
+          name: type
+          required: true
+          schema: { type: string, enum: [user, group] }
+        - in: path
+          name: grantId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Grant removed }
+        '404': { description: Active primary domain or grant not found }
+ }
+      responses:
+        '200': { description: Domain }
+        '404': { description: Not found or not visible }
+    put:
+      summary: Update an owned domain (domains.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[0-9]+(\\.[0-9]+)*
+      responses:
+        '200': { description: Domain updated }
+        '404': { description: Domain not found or already trashed }
+    patch:
+      summary: Partially update an owned domain (domains.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Domain updated }
+        '404': { description: Domain not found or already trashed }
+    delete:
+      summary: Move an owned domain to trash (domains.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Domain moved to trash }
+        '404': { description: Domain not found or already trashed }
+  /domains/{domainId}/grants:
+    get:
+      summary: List user and group grants (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Domain grants }
+        '404': { description: Active primary domain not found }
+    post:
+      summary: Grant domain access to a user or group (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [type, user_id]
+                  properties:
+                    type: { const: user }
+                    user_id: { type: integer }
+                - type: object
+                  required: [type, group_id]
+                  properties:
+                    type: { const: group }
+                    group_id: { type: string }
+      responses:
+        '201': { description: Grant created }
+        '404': { description: Active primary source domain not found }
+        '422': { description: Invalid grant or group target is not an active primary domain }
+  /domains/{domainId}/grants/{type}/{grantId}:
+    delete:
+      summary: Remove a user or group grant (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+        - in: path
+          name: type
+          required: true
+          schema: { type: string, enum: [user, group] }
+        - in: path
+          name: grantId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Grant removed }
+        '404': { description: Active primary domain or grant not found }
+ }
+      responses:
+        '200': { description: Domain updated }
+        '404': { description: Domain not found or already trashed }
+    patch:
+      summary: Partially update an owned domain (domains.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[0-9]+(\\.[0-9]+)*
+      responses:
+        '200': { description: Domain updated }
+        '404': { description: Domain not found or already trashed }
+    delete:
+      summary: Move an owned domain to trash (domains.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Domain moved to trash }
+        '404': { description: Domain not found or already trashed }
+  /domains/{domainId}/grants:
+    get:
+      summary: List user and group grants (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Domain grants }
+        '404': { description: Active primary domain not found }
+    post:
+      summary: Grant domain access to a user or group (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [type, user_id]
+                  properties:
+                    type: { const: user }
+                    user_id: { type: integer }
+                - type: object
+                  required: [type, group_id]
+                  properties:
+                    type: { const: group }
+                    group_id: { type: string }
+      responses:
+        '201': { description: Grant created }
+        '404': { description: Active primary source domain not found }
+        '422': { description: Invalid grant or group target is not an active primary domain }
+  /domains/{domainId}/grants/{type}/{grantId}:
+    delete:
+      summary: Remove a user or group grant (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+        - in: path
+          name: type
+          required: true
+          schema: { type: string, enum: [user, group] }
+        - in: path
+          name: grantId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Grant removed }
+        '404': { description: Active primary domain or grant not found }
+ }
+      responses:
+        '200': { description: Domain updated }
+        '404': { description: Domain not found or already trashed }
+    delete:
+      summary: Move an owned domain to trash (domains.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[0-9]+(\\.[0-9]+)*
+      responses:
+        '200': { description: Domain moved to trash }
+        '404': { description: Domain not found or already trashed }
+  /domains/{domainId}/grants:
+    get:
+      summary: List user and group grants (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Domain grants }
+        '404': { description: Active primary domain not found }
+    post:
+      summary: Grant domain access to a user or group (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [type, user_id]
+                  properties:
+                    type: { const: user }
+                    user_id: { type: integer }
+                - type: object
+                  required: [type, group_id]
+                  properties:
+                    type: { const: group }
+                    group_id: { type: string }
+      responses:
+        '201': { description: Grant created }
+        '404': { description: Active primary source domain not found }
+        '422': { description: Invalid grant or group target is not an active primary domain }
+  /domains/{domainId}/grants/{type}/{grantId}:
+    delete:
+      summary: Remove a user or group grant (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+        - in: path
+          name: type
+          required: true
+          schema: { type: string, enum: [user, group] }
+        - in: path
+          name: grantId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Grant removed }
+        '404': { description: Active primary domain or grant not found }
+ }
+      responses:
+        '200': { description: Domain moved to trash }
+        '404': { description: Domain not found or already trashed }
+  /domains/{domainId}/grants:
+    get:
+      summary: List user and group grants (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string, pattern: '^[0-9]+(\\.[0-9]+)*
+      responses:
+        '200': { description: Domain grants }
+        '404': { description: Active primary domain not found }
+    post:
+      summary: Grant domain access to a user or group (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [type, user_id]
+                  properties:
+                    type: { const: user }
+                    user_id: { type: integer }
+                - type: object
+                  required: [type, group_id]
+                  properties:
+                    type: { const: group }
+                    group_id: { type: string }
+      responses:
+        '201': { description: Grant created }
+        '404': { description: Active primary source domain not found }
+        '422': { description: Invalid grant or group target is not an active primary domain }
+  /domains/{domainId}/grants/{type}/{grantId}:
+    delete:
+      summary: Remove a user or group grant (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+        - in: path
+          name: type
+          required: true
+          schema: { type: string, enum: [user, group] }
+        - in: path
+          name: grantId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Grant removed }
+        '404': { description: Active primary domain or grant not found }
+ }
+      responses:
+        '200': { description: Domain grants }
+        '404': { description: Active primary domain not found }
+    post:
+      summary: Grant domain access to a user or group (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string, pattern: '^[0-9]+(\\.[0-9]+)*
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [type, user_id]
+                  properties:
+                    type: { const: user }
+                    user_id: { type: integer }
+                - type: object
+                  required: [type, group_id]
+                  properties:
+                    type: { const: group }
+                    group_id: { type: string }
+      responses:
+        '201': { description: Grant created }
+        '404': { description: Active primary source domain not found }
+        '422': { description: Invalid grant or group target is not an active primary domain }
+  /domains/{domainId}/grants/{type}/{grantId}:
+    delete:
+      summary: Remove a user or group grant (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string }
+        - in: path
+          name: type
+          required: true
+          schema: { type: string, enum: [user, group] }
+        - in: path
+          name: grantId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Grant removed }
+        '404': { description: Active primary domain or grant not found }
+ }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [type, user_id]
+                  properties:
+                    type: { const: user }
+                    user_id: { type: integer }
+                - type: object
+                  required: [type, group_id]
+                  properties:
+                    type: { const: group }
+                    group_id: { type: string }
+      responses:
+        '201': { description: Grant created }
+        '404': { description: Active primary source domain not found }
+        '422': { description: Invalid grant or group target is not an active primary domain }
+  /domains/{domainId}/grants/{type}/{grantId}:
+    delete:
+      summary: Remove a user or group grant (domains.permissions)
+      parameters:
+        - in: path
+          name: domainId
+          required: true
+          schema: { type: string, pattern: '^[0-9]+(\\.[0-9]+)*
+        - in: path
+          name: type
+          required: true
+          schema: { type: string, enum: [user, group] }
+        - in: path
+          name: grantId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Grant removed }
+        '404': { description: Active primary domain or grant not found }
+ }
         - in: path
           name: type
           required: true
