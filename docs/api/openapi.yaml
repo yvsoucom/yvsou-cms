@@ -173,6 +173,71 @@ paths:
           schema: { type: integer }
       responses:
         '200': { description: Post trashed }
+  /bookings:
+    get:
+      summary: List bookings where the caller is requester or post owner (bookings.read)
+      parameters:
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200': { description: Paginated participant bookings; storage paths are excluded }
+        '401': { description: Unauthorized }
+        '403': { description: bookings.read scope required }
+  /posts/{post}/bookings:
+    post:
+      summary: Request a file from the owner of a readable published post (bookings.write)
+      parameters:
+        - in: path
+          name: post
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '201': { description: Pending booking created }
+        '404': { description: Post not found or not readable }
+        '409': { description: Authors cannot request their own files }
+        '403': { description: bookings.write scope required }
+  /bookings/{booking}/upload:
+    post:
+      summary: Upload the requested file as the post owner (bookings.write)
+      parameters:
+        - in: path
+          name: booking
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF, DOC, DOCX, TXT, RTF, PNG or JPEG; maximum 20 MiB
+      responses:
+        '200': { description: File stored and booking moved to relay status }
+        '403': { description: Only the post owner may upload }
+        '409': { description: Booking is no longer pending }
+        '422': { description: Unsupported file or file too large }
+  /bookings/{booking}/download:
+    get:
+      summary: Download a relayed file as the requester or post owner (bookings.read)
+      parameters:
+        - in: path
+          name: booking
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Relayed file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '404': { description: Booking, file, or participant access not found }
+        '403': { description: bookings.read scope required }
   /comments:
     get:
       security:
