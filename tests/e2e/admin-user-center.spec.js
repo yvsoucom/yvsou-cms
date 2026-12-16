@@ -66,3 +66,31 @@ test('administrator updates mail settings without exposing the saved SMTP passwo
     await expect(form.locator('[name="password"]')).toHaveValue('');
     await expect(page.locator('body')).not.toContainText('BrowserOnlySecret!2026');
 });
+
+
+test('administrator can open the plugin manager while a regular user is denied', async ({ page, browser }) => {
+    await page.goto('/login');
+    await page.locator('#email').fill('e2e-admin@example.test');
+    await page.locator('#password').fill('SecureE2EBrowserPass!2026');
+    await page.locator('form[method="POST"] button[type="submit"]').click();
+    await expect(page).toHaveURL(/dashboard$/);
+
+    await page.goto('/admin/plugins');
+    await expect(page.getByRole('heading', { name: /Plugin Manager/i })).toBeVisible();
+    await expect(page.locator('form[action$="/admin/plugins/upload"]')).toBeVisible();
+
+    const memberContext = await browser.newContext();
+    try {
+        const memberPage = await memberContext.newPage();
+        await memberPage.goto('/login');
+        await memberPage.locator('#email').fill('e2e-member@example.test');
+        await memberPage.locator('#password').fill('SecureE2EBrowserPass!2026');
+        await memberPage.locator('form[method="POST"] button[type="submit"]').click();
+        await expect(memberPage).toHaveURL(/dashboard$/);
+
+        const denied = await memberPage.goto('/admin/plugins');
+        expect(denied.status()).toBe(403);
+    } finally {
+        await memberContext.close();
+    }
+});
