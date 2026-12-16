@@ -25,8 +25,8 @@ const visibleBookings=computed(()=>bookings.value.filter(x=>(x.id+x.customer+x.s
 const selectedDomainRecord=computed(()=>domainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value));
 const mayManageSelectedDomain=computed(()=>!!selectedDomainRecord.value&&!!selectedDomainPermissions.value?.manage_domain);
 const selectedTrashedDomainRecord=computed(()=>trashedDomainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value));
-const canCreateChildDomain=computed(()=>!apiConfigured||!apiUser.value||(hasApiScope('domains.write')&&(apiUser.value.role==='admin'||!!selectedDomainPermissions.value?.add_child)));
-const canWriteContent=computed(()=>!apiConfigured||!apiUser.value||hasApiScope('posts.write'));
+const canCreateChildDomain=computed(()=>!apiConfigured||(!!apiUser.value&&hasApiScope('domains.write')&&(apiUser.value.role==='admin'||!!selectedDomainPermissions.value?.add_child)));
+const canWriteContent=computed(()=>!apiConfigured||!apiUser.value||(hasApiScope('posts.write')&&!!selectedDomainPermissions.value?.write_directory));
 let permissionRequestVersion=0;
 const mayManageSelectedTrashedDomain=computed(()=>!!apiUser.value&&!!selectedTrashedDomainRecord.value&&(apiUser.value.role==='admin'||selectedTrashedDomainRecord.value.userid===apiUser.value.id));
 function notify(message:string){notice.value=message;window.setTimeout(()=>notice.value='',2600)}
@@ -49,7 +49,7 @@ function hasApiScope(scope:string){return !!permissionSnapshot.value?.api_scopes
 async function loadSelectedDomainPermissions(){
  const match=selectedDomain.value.match(/^Domain (\d+(?:\.\d+)*)$/);
  const requestVersion=++permissionRequestVersion;
- if(!apiUser.value||domainTrashMode.value||!match){selectedDomainPermissions.value=null;return}
+ if(!apiUser.value||domainTrashMode.value||!match){selectedDomainPermissions.value=null;permissionLoading.value=false;return}
  permissionLoading.value=true;
  try{const snapshot=await currentPermissions(match[1]);if(requestVersion===permissionRequestVersion)selectedDomainPermissions.value=snapshot.domain}
  catch(error){if(requestVersion===permissionRequestVersion){selectedDomainPermissions.value=null;if(error instanceof ApiError&&error.status===401){clearApiToken();apiUser.value=null;permissionSnapshot.value=null}showApiError(error)}}
