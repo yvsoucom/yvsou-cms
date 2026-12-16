@@ -1,34 +1,16 @@
 <?php
-// SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileCopyrightText: 2025  
+// SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
-
-/**
- * This program is dual-licensed under GPLv3 or a commercial license.
- * See the GPLv3 license at: https://www.gnu.org/licenses/gpl-3.0.html
- * For commercial use, contact: yvsoucom@gmail.com
- */
 ?>
-<!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}">
+@extends('layouts.install')
 
-<head>
-    <meta charset="UTF-8" />
-    <title>{{ __('installer.title') }}</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@3.4.1/dist/tailwind.min.css" rel="stylesheet" />
-</head>
-
-<body class="bg-gray-100 min-h-screen flex items-center justify-center px-4 py-8">
-
-    <div class="container mx-auto py-12 text-center">
-
-        <!-- 🌐 Language Switcher -->
-        <form method="POST" action="{{ route('install.setLocale') }}" class="mb-6">
+@section('content')
+    <section class="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-10">
+        <form method="POST" action="{{ route('install.setLocale') }}" class="mb-8 flex flex-wrap items-center justify-between gap-3">
             @csrf
-            <label for="locale" class="block text-gray-700 font-semibold mb-2">{{ __('installer.choose_lang') }}</label>
-            <select name="locale" id="locale" onchange="this.form.submit()" class="p-2 border rounded">
+            <label for="locale" class="text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('installer.choose_lang') }}</label>
+            <select name="locale" id="locale" onchange="this.form.submit()" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800">
                 <option value="en" {{ app()->getLocale() === 'en' ? 'selected' : '' }}>English</option>
                 <option value="zh" {{ app()->getLocale() === 'zh' ? 'selected' : '' }}>简体中文</option>
                 <option value="ja" {{ app()->getLocale() === 'ja' ? 'selected' : '' }}>日本語</option>
@@ -36,23 +18,19 @@
             </select>
         </form>
 
-        <h1 class="text-4xl font-bold mb-6">{{ __('installer.welcome') }}</h1>
-        <p class="text-lg mb-8">{{ __('installer.description') }}</p>
+        <div class="text-center">
+            <h2 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ __('installer.welcome') }}</h2>
+            <p class="mx-auto mt-4 max-w-xl leading-7 text-slate-600 dark:text-slate-300">{{ __('installer.description') }}</p>
 
-        @if (session('message'))
-            <div class="mb-4 text-green-600 font-semibold">
-                {{ session('message') }}
-            </div>
-        @endif
+            @if (session('message'))
+                <p class="mt-5 rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200" role="status">
+                    {{ session('message') }}
+                </p>
+            @endif
 
-        <a href="{{ route('install.envForm') }}"
-            class="inline-block px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 transition">
-            {{ __('installer.start') }}
-        </a>
-    </div>
-
-</body>
-
-</html>
-
- 
+            <a href="{{ route('install.envForm') }}" class="mt-8 inline-flex items-center justify-center rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900">
+                {{ __('installer.start') }}
+            </a>
+        </div>
+    </section>
+@endsection
