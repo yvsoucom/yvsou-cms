@@ -13,6 +13,7 @@ use App\Models\DomainManager;
 use App\Models\User;
 use App\Services\LocaleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -661,6 +662,68 @@ final class DomainEditAuthorizationTest extends TestCase
             ->assertSee('id="title-en"', false)
             ->assertSee('name="titles[en]"', false)
             ->assertSee('space-y-2', false);
+    }
+
+
+
+    #[Test]
+    public function the_domain_rights_page_uses_the_shared_responsive_table_and_alert_components(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'rights-ui',
+            'm_type' => 'c',
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('domainview.rights.show', ['groupid' => 'rights-ui']))
+            ->assertOk()
+            ->assertSee('role="region"', false)
+            ->assertSee('Domain role permissions table')
+            ->assertSee('<table', false);
+    }
+
+    #[Test]
+    public function reusable_confirmation_dialog_preserves_form_fields_and_accessible_dialog_semantics(): void
+    {
+        $html = Blade::render(<<<'BLADE'
+            <x-confirm-dialog
+                name="confirm-test"
+                action="/domains/42/public"
+                title="Make this domain public?"
+                message="This changes domain visibility."
+                trigger-label="Make public"
+                confirm-label="Confirm"
+            >
+                <x-slot:fields>
+                    <input type="hidden" name="groupid" value="root.42">
+                </x-slot:fields>
+            </x-confirm-dialog>
+        BLADE);
+
+        self::assertStringContainsString('action="/domains/42/public"', $html);
+        self::assertStringContainsString('method="POST"', $html);
+        self::assertStringContainsString('name="groupid"', $html);
+        self::assertStringContainsString('value="root.42"', $html);
+        self::assertStringContainsString('role="dialog"', $html);
+        self::assertStringContainsString('aria-modal="true"', $html);
+        self::assertStringContainsString('aria-label="Make this domain public?"', $html);
+    }
+
+    #[Test]
+    public function shared_alert_component_uses_status_and_alert_roles_according_to_severity(): void
+    {
+        $success = Blade::render('<x-alert type="success">Saved.</x-alert>');
+        $error = Blade::render('<x-alert type="error">Could not save.</x-alert>');
+
+        self::assertStringContainsString('role="status"', $success);
+        self::assertStringContainsString('aria-live="polite"', $success);
+        self::assertStringContainsString('Saved.', $success);
+        self::assertStringContainsString('role="alert"', $error);
+        self::assertStringContainsString('aria-live="assertive"', $error);
+        self::assertStringContainsString('Could not save.', $error);
     }
 
 
