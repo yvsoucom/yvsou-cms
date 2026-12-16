@@ -13,6 +13,8 @@
 
 @extends('layouts.admin')
 
+@section('admin-breadcrumb', __('dashboard.usercenter'))
+
 @section('admin-content')
 
 
