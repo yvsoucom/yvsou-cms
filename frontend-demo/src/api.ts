@@ -48,8 +48,8 @@ export type ApiLogin = {
 
 const configuredBase = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/$/, '');
 const TOKEN_KEY = 'yvsou-cms-api-token';
-const WRITE_TOKEN_KEY = 'yvsou-cms-write-token';
-const WRITE_TOKEN_ID_KEY = 'yvsou-cms-write-token-id';
+const WRITE_TOKEN_KEY = 'yvsou-cms-write-token-v2';
+const WRITE_TOKEN_ID_KEY = 'yvsou-cms-write-token-id-v2';
 
 export function isApiConfigured(): boolean {
   return configuredBase.length > 0;
@@ -88,7 +88,7 @@ async function request<T>(path: string, init: RequestInit = {}, authToken: strin
 
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const token = authToken === undefined ? getApiToken() : authToken;
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
@@ -149,7 +149,7 @@ export function revokeToken(id: number): Promise<null> {
 export async function createWriteToken(): Promise<string> {
   const result = await request<{ id: number; access_token: string }>('/tokens', {
     method: 'POST',
-    body: JSON.stringify({ name: 'Vue frontend demo', scopes: ['posts.write', 'domains.write'], expires_in_days: 30 }),
+    body: JSON.stringify({ name: 'Vue frontend demo', scopes: ['posts.write', 'domains.write', 'bookings.read', 'bookings.write'], expires_in_days: 30 }),
   });
   saveWriteToken(result.access_token, result.id);
   return result.access_token;
@@ -181,4 +181,49 @@ export async function revokeWriteToken(): Promise<void> {
     }
   }
   clearWriteToken();
+}
+
+export type ApiBooking = {
+  id: number;
+  post_id: number;
+  post_title: string | null;
+  provider_id: number;
+  requester_id: number;
+  status: 'pending' | 'relay';
+  created_at: string;
+  updated_at: string;
+};
+
+export async function listBookings(): Promise<ApiBooking[]> {
+  const result = await request<{ data?: ApiBooking[] } | ApiBooking[]>('/bookings', {}, getWriteToken());
+  return Array.isArray(result) ? result : (result.data ?? []);
+}
+
+export function requestBooking(postId: number): Promise<ApiBooking> {
+  return request<ApiBooking>(`/posts/${postId}/bookings`, { method: 'POST' }, getWriteToken());
+}
+
+export function uploadBookingFile(bookingId: number, file: File): Promise<ApiBooking> {
+  const form = new FormData();
+  form.append('file', file);
+  return request<ApiBooking>(`/bookings/${bookingId}/upload`, { method: 'POST', body: form }, getWriteToken());
+}
+
+export async function downloadBookingFile(bookingId: number): Promise<Blob> {
+  if (!isApiConfigured()) throw new ApiError('API is not configured.', 0);
+  const token = getWriteToken();
+  if (!token) throw new ApiError('Sign in to download booking files.', 401);
+  let response: Response;
+  try {
+    response = await fetch(`${configuredBase}/bookings/${bookingId}/download`, {
+      headers: { Accept: 'application/octet-stream', Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new ApiError('Cannot reach the API server.', 0);
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as ApiEnvelope<unknown> | null;
+    throw new ApiError(payload?.message || `Download failed (HTTP ${response.status}).`, response.status);
+  }
+  return response.blob();
 }
