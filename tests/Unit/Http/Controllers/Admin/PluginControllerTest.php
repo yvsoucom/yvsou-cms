@@ -40,10 +40,45 @@ final class PluginControllerTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)
+            ->withSession(['success' => 'Plugin settings saved.'])
             ->get(route('admin.plugins.index'))
             ->assertOk()
             ->assertViewIs('admin.plugins.index')
-            ->assertViewHas('plugins');
+            ->assertViewHas('plugins')
+            ->assertSee('role="status"', false)
+            ->assertSee('Plugin settings saved.')
+            ->assertSee('role="region"', false)
+            ->assertSee('Installed plugins table')
+            ->assertSee('for="plugin_zip"', false)
+            ->assertSee('id="plugin_zip"', false);
+    }
+
+    public function test_disabled_non_active_plugin_uses_the_shared_delete_confirmation_dialog(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plugin = 'DeleteDialogTest' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+
+        try {
+            $this->actingAs($admin)
+                ->get(route('admin.plugins.index'))
+                ->assertOk()
+                ->assertSee($plugin)
+                ->assertSee('plugin-delete-' . md5($plugin))
+                ->assertSee(route('admin.plugins.destroy', $plugin), false)
+                ->assertSee('Are you sure you want to permanently delete this plugin?')
+                ->assertSee('value="DELETE"', false)
+                ->assertSee('role="dialog"', false);
+        } finally {
+            File::deleteDirectory($directory);
+        }
     }
 
     public function test_regular_user_cannot_mutate_plugins(): void
