@@ -125,11 +125,12 @@ class DomainViewController extends Controller
     public function storesub(Request $request)
     {
 
-        // Optional: validate the input
+        $locale = app()->getLocale();
         $validated = $request->validate([
-            'groupid' => 'required|string',
-            'titles' => 'required|array',
-            'descriptions' => 'required|array',
+            'groupid' => ['required', 'string'],
+            'titles' => ['required', 'array'],
+            "titles.{$locale}" => ['required', 'string', 'max:200'],
+            'descriptions' => ['nullable', 'array'],
         ]);
 
         $user = auth()->user();
@@ -164,8 +165,27 @@ class DomainViewController extends Controller
 
         abort_unless($user && $user->canUpdateDomainRights((string) $groupid), 403);
 
-        $domainproperty = DomainTree::getProperties($groupid);
-        abort_if($domainproperty->isEmpty(), 404, 'The requested localized domain entry does not exist.');
+        $id = (int) (new DomainService())->get_id_from_groupid((string) $groupid);
+        $dict = DomainDict::query()->findOrFail($id);
+        $lang = (new LocaleService())->getcurlang();
+
+        $translation = DomainTree::query()
+            ->where('id', $id)
+            ->where('lang', $lang)
+            ->first();
+
+        // Original language edits update domain_dicts. Other languages may be
+        // added here for the first time; an absent translation is not an error.
+        $domainproperty = collect([(object) [
+            'id' => $id,
+            'lang' => $lang,
+            'domain_dict_name' => (int) $dict->lang === $lang
+                ? $dict->title
+                : ($translation->domain_dict_name ?? ''),
+            'description' => (int) $dict->lang === $lang
+                ? $dict->description
+                : ($translation->description ?? null),
+        ]]);
 
         return view('domainview.editsub', compact(['groupid', 'domainproperty']));
     }
@@ -218,7 +238,7 @@ class DomainViewController extends Controller
             (int) $validated['lang']
         );
 
-        abort_unless($updated, 404, 'The requested localized domain entry does not exist.');
+        abort_unless($updated, 404, 'The requested domain does not exist.');
 
         return redirect()->route('domainview.index', ['groupid' => $validated['groupid']]);
 
