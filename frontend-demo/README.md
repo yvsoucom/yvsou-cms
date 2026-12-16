@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 
 **License: MIT.** This directory is an independently licensed component of the YVSOU-CMS repository. The MIT license applies only to the original code and documentation in `frontend-demo/`; it does not relicense the Laravel CMS core, other repository files, or third-party dependencies. See [LICENSE](./LICENSE) for the complete MIT terms and the repository root for the CMS core licensing terms.
 
-This is an isolated frontend prototype for YVSOU-CMS. It does not replace or alter the current Laravel Blade/Alpine frontend and does not require a running Laravel backend.
+This is an independently runnable Vue 3 frontend for YVSOU-CMS. It does not replace or alter the current Laravel Blade/Alpine frontend. It can run in mock-data mode or connect to an existing Laravel API v1 deployment.
 
 ## Stack
 
@@ -26,7 +26,7 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite.
+To use mock data, open the local URL printed by Vite. To connect to a Laravel server, copy `.env.example` to `.env`, set `VITE_API_BASE_URL` to the server's `/api/v1` URL, then restart Vite.
 
 ## Build
 
@@ -47,7 +47,7 @@ The production demo bundle is written to `frontend-demo/dist/`.
 - Basic workspace settings
 - Public website preview
 
-All records are mock data held in browser memory. Actions that would change server data display a demo notice or update only local prototype state. No Laravel API calls, authentication, persistence, or real booking operations are performed.
+Without `VITE_API_BASE_URL`, the demo uses local mock data. When configured, the demo loads published posts and publicly visible domains from `GET /posts` and `GET /domains`. The sign-in dialog uses `POST /auth/login`; the bearer token is stored in browser local storage and used for `GET /auth/me`. Administrator accounts can also load the user list through `GET /users`. Public post/domain reads deliberately omit the login token because the login-issued token does not include `posts.read` or `domains.read` scopes. The current UI remains read-only against the API: draft creation is local, and no API write is sent.
 
 ## Integration direction
 
