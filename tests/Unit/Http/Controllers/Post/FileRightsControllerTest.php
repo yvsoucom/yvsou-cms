@@ -128,6 +128,16 @@ final class FileRightsControllerTest extends TestCase
                 'pid' => $post->id,
             ]))
             ->assertNotFound();
+
+        $this->actingAs($owner)
+            ->post(route('post.file-rights.update', ['id' => $post->id]), [
+                'groupid' => 'root.2',
+                'charorder' => 4,
+                'mwrite' => 1,
+            ])
+            ->assertNotFound();
+
+        self::assertSame('00000', $post->fresh()->rights);
     }
 
     private function makePost(User $owner): DomainPost
