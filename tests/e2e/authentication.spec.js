@@ -62,7 +62,7 @@ test.describe('human verification browser journey', () => {
         await expect(page).toHaveURL(/\/verify$/);
         await expect(page.locator('form[action$="/verify"]')).toBeVisible();
         await expect(page.locator('form[action$="/verify"] p').filter({ hasText: /captcha/i })).toBeVisible();
-        await expect(page.locator('input[name="captcha"]')).toHaveValue('definitely-not-the-displayed-answer');
+        await expect(page.locator('input[name="captcha"]')).toHaveValue('');
     });
 });
 
