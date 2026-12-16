@@ -445,3 +445,17 @@ del {
   .admin-nav-link, .admin-feature-card, .admin-text-link { transition: none; }
   .admin-feature-card:hover { transform: none; }
 }
+.admin-skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -5rem;
+  z-index: 100;
+  border-radius: .5rem;
+  background: #1d4ed8;
+  padding: .65rem .9rem;
+  color: #fff;
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.admin-skip-link:focus { top: 1rem; color: #fff; outline: 2px solid #93c5fd; outline-offset: 2px; }
