@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Http\Controllers\Post;
 
 use App\Models\DomainPost;
+use App\Models\DomainManager;
+use App\Models\DomainPostId;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -83,7 +85,7 @@ final class FileRightsControllerTest extends TestCase
 
     private function makePost(User $owner): DomainPost
     {
-        return DomainPost::query()->create([
+        $post = DomainPost::query()->create([
             'post_title' => 'Rights controller test',
             'post_author' => $owner->id,
             'revised_author' => $owner->id,
@@ -94,5 +96,26 @@ final class FileRightsControllerTest extends TestCase
             'rights' => '00000',
             'comment_rights' => '00000',
         ]);
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.1',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => 'root.1',
+            'lang' => 1,
+            'guserid' => $owner->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        return $post;
     }
 }
