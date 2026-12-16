@@ -1,16 +1,8 @@
 <?php
-// SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileCopyrightText: 2025  
+// SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
-
-/**
- * This program is dual-licensed under GPLv3 or a commercial license.
- * See the GPLv3 license at: https://www.gnu.org/licenses/gpl-3.0.html
- * For commercial use, contact: yvsoucom@gmail.com
- */
 ?>
-
 @extends('layouts.admin')
 
 @section('admin-breadcrumb', __('dashboard.usercenter'))
@@ -23,30 +15,28 @@
         </div>
     </div>
 
-
-    <div class="min-h-screen flex flex-col gap-4 bg-gray-50 dark:bg-gray-900 transition-colors duration-200 p-4">
-         
-        @foreach (get_all_plugins() as $plugin)
-            <div class="card p-4 rounded shadow">
-
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <ul class="space-y-3">
+            @forelse (get_all_plugins() as $plugin)
                 @if (!empty($plugin['menus']))
                     @php
                         $menu = $plugin['menus'];
-
                         $icon = $menu['icon'] ?? '🧩';
-                       // $name = $menu['name'] ?? '🧩';
-                
                         $name = __($plugin['slug'] . '::menu.' . $menu['name']);
-
-                        $route = "plugins." . $plugin['slug'] . ".index";
-                        $url = route($route);
-                        echo "<li>$icon <a href='{$url}'><strong>" . htmlspecialchars($name) . "</strong></a> — <code>/</code></li>";
+                        $routeName = 'plugins.' . $plugin['slug'] . '.index';
                     @endphp
+                    <li class="flex items-center gap-3 rounded-lg border border-slate-100 p-3 text-sm dark:border-slate-800">
+                        <span class="text-xl" aria-hidden="true">{{ $icon }}</span>
+                        <a href="{{ route($routeName) }}" class="font-semibold text-slate-800 no-underline hover:text-blue-700 dark:text-slate-100 dark:hover:text-blue-300">
+                            {{ $name }}
+                        </a>
+                    </li>
                 @endif
-
-            </div>
-        @endforeach
- 
+            @empty
+                <li class="rounded-lg bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                    {{ __('No administration tools are currently available.') }}
+                </li>
+            @endforelse
+        </ul>
     </div>
-
 @endsection
