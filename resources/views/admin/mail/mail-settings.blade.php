@@ -27,7 +27,7 @@
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             @foreach (['host', 'port', 'encryption', 'username', 'password', 'from_address', 'from_name'] as $field)
                 <div class="{{ in_array($field, ['host', 'username', 'password', 'from_address', 'from_name'], true) ? 'sm:col-span-2' : '' }}">
-                    <label for="mail-{{ $field }}" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+                    <label for="mail-{{ $field }}" class="ui-form-label">
                         {{ __('mail.' . str_replace('_', ' ', $field)) }}
                     </label>
                     <input
@@ -45,7 +45,7 @@
             @endforeach
         </div>
 
-        <div class="flex justify-end border-t border-slate-100 pt-5 dark:border-slate-800">
+        <div class="flex justify-end border-t border-[var(--ui-border)] pt-5">
             <x-primary-button>
                 {{ __('mail.Save Settings') }}
             </x-primary-button>
