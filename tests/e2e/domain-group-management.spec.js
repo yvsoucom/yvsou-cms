@@ -117,3 +117,29 @@ test('member with a restricted group membership sees status without join or leav
 
   await restrictedContext.close();
 });
+
+test('domain workspace presents a responsive overview and preserves domain actions', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/login');
+  await page.locator('#email').fill('e2e-owner@example.test');
+  await page.locator('#password').fill('SecureE2EBrowserPass!2026');
+  await page.locator('form[method="POST"] button[type="submit"]').click();
+  await expect(page).toHaveURL(/dashboard$/);
+
+  await page.goto('/domainview/root.987654321');
+
+  await expect(page.locator('.domain-workspace')).toBeVisible();
+  await expect(page.locator('.domain-title')).toBeVisible();
+  await expect(page.locator('.domain-id-row')).toContainText('root.987654321');
+  await expect(page.locator('#view-post-form')).toBeVisible();
+  await expect(page.locator('#create-post-form')).toBeVisible();
+  await expect(page.locator('.domain-stat-grid')).toBeVisible();
+  await expect(page.locator('.domain-toolbar .domain-menu-trigger')).toHaveCount(2);
+  await expect(page.locator('#domain-subdomains-heading')).toBeVisible();
+
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    content: document.documentElement.scrollWidth,
+  }));
+  expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
+});
