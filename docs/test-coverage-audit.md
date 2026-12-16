@@ -655,3 +655,42 @@ CI evidence:
 - [Database installer compatibility run 49658560647](https://github.com/yvsoucom/yvsou-cms/actions/runs/49658560647)
 - [Database concurrency integration run 49658560674](https://github.com/yvsoucom/yvsou-cms/actions/runs/49658560674)
 - [SPDX header compliance run 49658560719](https://github.com/yvsoucom/yvsou-cms/actions/runs/49658560719)
+
+## Administration settings, plugin manager, and locale-file security — 16 December 2026
+
+### Findings and remediation
+
+The administration audit added real-browser coverage for the admin-only user center, mail settings, and plugin manager. The browser tests use separate administrator and ordinary-member sessions, verify the actual rendered page/form, and check direct-route denial for the member.
+
+The mail-settings browser journey submits SMTP settings through the visible form and verifies that the values persist after redirect while the saved SMTP password is blank in the re-rendered form and absent from the page body.
+
+The custom-page settings audit found that a locale's `pages.php` could be a symbolic link to a file outside `resources/lang/<locale>`. Because the controller includes this file for display and writes to it on update, a planted link could cause an out-of-directory PHP include or overwrite. The controller now rejects a symbolic link and checks the resolved file path remains within the validated locale directory. A regression test creates a temporary allowed locale whose `pages.php` points to an external temporary file and verifies that the controller rejects it.
+
+### Current admin coverage and remaining gaps
+
+- Mail settings: controller validation/persistence tests, encrypted-setting tests, and browser save/reload/password-redaction journey.
+- Custom page settings: controller authorization/validation tests, locale allowlist/path security tests, and symlink-escape regression test. A browser save journey is still outstanding.
+- Platform broadcast: controller authorization/validation/persistence tests exist; a browser submission journey is still outstanding.
+- Plugin manager: route/controller role-boundary tests and browser admin-view/member-denial journey exist. Upload archive validation, enable/disable, theme switching, deletion, migration failure and rollback still need focused behavioral tests.
+- Updater: controller role-boundary and release-check tests plus archive-safety, backup and preservation service tests exist. A full browser update/confirmation journey is not yet covered; update execution must remain isolated from production-like environments.
+- User center: admin/member route access is covered in Playwright; the current controller returns an empty placeholder collection, so there is no substantive user-management workflow to exercise yet.
+
+### Verified CI
+
+At branch head `0fef44bef8e277b5f6390092924449f87b9c0dc0` on `dev-4`:
+
+- **612 PHPUnit tests passed, 2,110 assertions.**
+- **18 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL; no new concurrency implementation was added.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49705712375](https://github.com/yvsoucom/yvsou-cms/actions/runs/49705712375)
+- [Database installer compatibility run 49705712339](https://github.com/yvsoucom/yvsou-cms/actions/runs/49705712339)
+- [Database concurrency integration run 49705712373](https://github.com/yvsoucom/yvsou-cms/actions/runs/49705712373)
+- [SPDX compliance run 49705712312](https://github.com/yvsoucom/yvsou-cms/actions/runs/49705712312)
+
+Next administration work: add isolated tests for plugin ZIP upload and lifecycle actions, then test platform broadcast and custom-page settings through the browser. Continue the route-to-controller audit for remaining admin and public controllers.
+
