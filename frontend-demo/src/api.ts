@@ -67,6 +67,8 @@ export function clearApiToken(): void {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(WRITE_TOKEN_KEY);
   localStorage.removeItem(WRITE_TOKEN_ID_KEY);
+  localStorage.removeItem('yvsou-cms-write-token');
+  localStorage.removeItem('yvsou-cms-write-token-id');
 }
 
 export function getWriteToken(): string | null { return localStorage.getItem(WRITE_TOKEN_KEY); }
