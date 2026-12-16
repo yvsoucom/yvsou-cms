@@ -73,6 +73,20 @@ npm run build
 
 For local development, start the Laravel server and Vite development server using the scripts appropriate to your environment. Do not use legacy `install.sql` or `install57.sql` instructions; schema changes belong in versioned Laravel migrations.
 
+## Vue 3 frontend demo
+
+An isolated Vue 3 + TypeScript prototype is available in [frontend-demo/](./frontend-demo/). It currently uses mock data and does not replace the existing Laravel Blade/Alpine frontend.
+
+To run it locally:
+
+```bash
+cd frontend-demo
+npm install
+npm run dev
+```
+
+See [frontend-demo/README.md](./frontend-demo/README.md) for the prototype scope and build instructions.
+
 ## Plugins and themes
 
 Plugins and third-party themes are optional extensions and are installed separately by the site administrator. They are not bundled as Git submodules in the core CMS release. The core application must remain usable when optional extensions are not installed.
