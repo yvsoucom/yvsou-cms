@@ -786,3 +786,108 @@ del {
 .admin-feature-title { color: var(--ui-text); }
 .admin-feature-description { color: var(--ui-text-muted); }
 .admin-feature-action { color: var(--ui-accent); }
+
+/* Domain workspace: align the existing domain-specific layout with shared UI tokens. */
+.domain-workspace {
+  width: 100%;
+  max-width: var(--ui-page-width);
+  padding-inline: .25rem;
+}
+.domain-page-header,
+.domain-card,
+.domain-form-card {
+  border-color: var(--ui-border);
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-surface);
+}
+.domain-page-header {
+  background: linear-gradient(135deg, var(--ui-surface) 0%, var(--ui-surface-muted) 100%);
+}
+.domain-title,
+.domain-card-heading h2,
+.domain-stat-value,
+.domain-subdomain-title {
+  color: var(--ui-text);
+}
+.domain-eyebrow,
+.domain-description,
+.domain-id-row,
+.domain-stat-label,
+.domain-card-heading p,
+.domain-muted-text,
+.domain-subdomain-owner {
+  color: var(--ui-text-muted);
+}
+.domain-id-row code,
+.domain-stat-card,
+.domain-rights-table th {
+  border-color: var(--ui-border);
+  background: var(--ui-surface-muted);
+  color: var(--ui-text-muted);
+}
+.domain-form-input {
+  border-color: var(--ui-border);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+.domain-form-input:focus {
+  border-color: var(--ui-accent);
+  outline-color: var(--ui-accent);
+}
+.domain-rights-table td,
+.domain-rights-table tbody th {
+  border-color: var(--ui-border);
+  color: var(--ui-text);
+}
+.domain-rights-table tbody th {
+  background: var(--ui-surface);
+}
+.domain-button:focus-visible,
+.domain-menu-trigger:focus-visible,
+.domain-menu-link:focus-visible,
+.domain-application-link:focus-visible,
+.domain-subdomain-title:focus-visible,
+.domain-subdomain-post-link:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+.dark .domain-page-header,
+.dark .domain-card,
+.dark .domain-form-card {
+  border-color: var(--ui-border);
+  background: var(--ui-surface);
+}
+.dark .domain-page-header {
+  background: linear-gradient(135deg, var(--ui-surface) 0%, var(--ui-surface-muted) 100%);
+}
+.dark .domain-title,
+.dark .domain-card-heading h2,
+.dark .domain-stat-value,
+.dark .domain-subdomain-title,
+.dark .domain-rights-table td,
+.dark .domain-rights-table tbody th {
+  color: var(--ui-text);
+}
+.dark .domain-eyebrow,
+.dark .domain-description,
+.dark .domain-id-row,
+.dark .domain-stat-label,
+.dark .domain-card-heading p,
+.dark .domain-muted-text,
+.dark .domain-subdomain-owner {
+  color: var(--ui-text-muted);
+}
+.dark .domain-id-row code,
+.dark .domain-stat-card,
+.dark .domain-rights-table th {
+  border-color: var(--ui-border);
+  background: var(--ui-surface-muted);
+  color: var(--ui-text-muted);
+}
+.dark .domain-form-input,
+.dark .domain-rights-table tbody th {
+  border-color: var(--ui-border);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
