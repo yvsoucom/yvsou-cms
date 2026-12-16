@@ -180,6 +180,32 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
         $this->assertDatabaseMissing('domain_dicts', ['title' => 'Forbidden root']);
     }
 
+
+    public function test_domain_endpoints_reject_non_numeric_dictionary_path_segments(): void
+    {
+        $this->getJson('/api/v1/domains/not-a-dictionary-id')->assertNotFound();
+        $this->getJson('/api/v1/domains/12.invalid')->assertNotFound();
+        $this->getJson('/api/v1/domains/12/membership')->assertNotFound();
+    }
+
+    public function test_domain_creation_requires_both_original_title_and_language(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $token = $this->token($admin);
+
+        $this->withToken($token)->postJson('/api/v1/domains', [
+            'parent_domainid' => '0',
+            'lang' => 30,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['title']);
+
+        $this->withToken($token)->postJson('/api/v1/domains', [
+            'parent_domainid' => '0',
+            'title' => 'Missing language',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['lang']);
+
+        $this->assertDatabaseCount('domain_dicts', 0);
+    }
+
     private function makeDomain(User $owner, string $title): DomainManager
     {
         $dict = DomainDict::query()->create([
