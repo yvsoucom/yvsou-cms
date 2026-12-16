@@ -393,3 +393,55 @@ del {
   opacity: 0.9;
   filter: brightness(0.9) contrast(1.1);
 }
+
+/* Admin workspace refinement */
+.admin-shell { min-height: 100dvh; }
+.admin-sidebar { position: relative; z-index: 30; }
+.admin-sidebar-heading { display: flex; flex-direction: column; justify-content: center; min-height: 5.5rem; }
+.admin-nav { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+.admin-nav-link { flex: 0 0 auto; white-space: nowrap; }
+.admin-nav-link:focus-visible,
+.admin-text-link:focus-visible,
+.admin-text-button:focus-visible,
+.admin-feature-card:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 3px;
+}
+.admin-feature-card:focus-visible { border-color: #3b82f6; }
+.admin-topbar { position: sticky; top: 0; z-index: 20; min-height: 4.25rem; backdrop-filter: blur(12px); }
+.admin-main { min-height: calc(100dvh - 4.25rem); }
+.admin-page-heading { align-items: flex-start; }
+.admin-feature-card { border-radius: 1rem; }
+
+@media (max-width: 1023px) {
+  .admin-sidebar { gap: 0; }
+  .admin-sidebar-heading { min-height: auto; padding: 1rem 1.25rem .75rem; }
+  .admin-sidebar-heading h2 { margin-top: .15rem; }
+  .admin-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: .35rem;
+    padding: .5rem 1rem .85rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .admin-nav-link { min-height: 2.5rem; padding: .5rem .7rem; }
+  .admin-nav-icon { height: 1.75rem; width: 1.75rem; }
+  .admin-nav-section, .admin-nav-divider { display: none; }
+  .admin-sidebar-footer { display: none; }
+}
+
+@media (max-width: 639px) {
+  .admin-topbar { align-items: flex-start; padding: .75rem 1rem; }
+  .admin-topbar-actions { width: 100%; justify-content: flex-start; gap: 1rem; }
+  .admin-main { padding: 1.5rem 1rem 2.5rem; }
+  .admin-page-title { font-size: 1.65rem; }
+  .admin-feature-card { min-height: 12rem; padding: 1.1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-nav-link, .admin-feature-card, .admin-text-link { transition: none; }
+  .admin-feature-card:hover { transform: none; }
+}
