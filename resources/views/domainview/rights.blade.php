@@ -7,18 +7,21 @@
 
 @section('content')
     <main class="domain-workspace">
-        <header class="domain-form-header">
-            <div>
+        <header class="domain-page-header">
+            <div class="domain-title-block">
                 <p class="domain-eyebrow">{{ __('Domain workspace') }}</p>
                 <h1 class="domain-title">{{ __('right.editdomainright') }}</h1>
-                <p class="domain-description">{{ __('Configure the rights available to each role in this domain.') }} {{ __('Directory read/write, child creation, and directory visibility are separate permissions.') }}</p>
+                <p class="domain-description">
+                    {{ __('Configure the rights available to each role in this domain.') }}
+                    {{ __('Directory read/write, child creation, and directory visibility are separate permissions.') }}
+                </p>
                 <div class="domain-id-row">
                     <span>{{ __('Domain ID') }}</span>
                     <code>{{ $groupid }}</code>
                 </div>
             </div>
             <a href="{{ route('domainview.index', ['groupid' => $groupid]) }}" class="domain-button domain-button-secondary">
-                ← {{ __('Back to domain') }}
+                <span aria-hidden="true">←</span>{{ __('Back to domain') }}
             </a>
         </header>
 
@@ -27,7 +30,14 @@
         @endif
         <x-form-error-summary />
 
-        <section class="domain-card" aria-label="{{ __('Domain role permissions') }}">
+        <section class="domain-card" aria-labelledby="domain-rights-heading">
+            <div class="domain-card-heading">
+                <div>
+                    <h2 id="domain-rights-heading">{{ __('Domain role permissions') }}</h2>
+                    <p>{{ __('Choose each permission for a role, then save that role’s settings.') }}</p>
+                </div>
+            </div>
+
             <x-responsive-table :label="__('Domain role permissions table')" class="domain-table-scroll">
                 <table class="domain-rights-table">
                     <thead>
@@ -45,31 +55,32 @@
                             @php
                                 $value = $role['value'];
                                 $formId = 'domain-rights-' . $loop->index;
+                                $roleLabel = __('right.' . $role['label']);
                             @endphp
                             <tr>
-                                <th scope="row">{{ __('right.' . $role['label']) }}</th>
+                                <th scope="row">{{ $roleLabel }}</th>
                                 <td>
-                                    <div class="domain-rights-choice" aria-label="{{ __('right.writedir') }} — {{ __('right.' . $role['label']) }}">
-                                        <label><input form="{{ $formId }}" type="radio" name="write" value="1" {{ ($value >> 3) & 1 ? 'checked' : '' }}> Yes</label>
-                                        <label><input form="{{ $formId }}" type="radio" name="write" value="0" {{ ((($value >> 3) & 1) == 0) ? 'checked' : '' }}> No</label>
+                                    <div class="domain-rights-choice" aria-label="{{ __('right.writedir') }} — {{ $roleLabel }}">
+                                        <label><input form="{{ $formId }}" type="radio" name="write" value="1" {{ ($value >> 3) & 1 ? 'checked' : '' }}> {{ __('Yes') }}</label>
+                                        <label><input form="{{ $formId }}" type="radio" name="write" value="0" {{ ((($value >> 3) & 1) == 0) ? 'checked' : '' }}> {{ __('No') }}</label>
                                     </div>
                                 </td>
                                 <td>
-                                    <div class="domain-rights-choice" aria-label="{{ __('right.readdir') }} — {{ __('right.' . $role['label']) }}">
-                                        <label><input form="{{ $formId }}" type="radio" name="read" value="1" {{ ($value >> 2) & 1 ? 'checked' : '' }}> Yes</label>
-                                        <label><input form="{{ $formId }}" type="radio" name="read" value="0" {{ ((($value >> 2) & 1) == 0) ? 'checked' : '' }}> No</label>
+                                    <div class="domain-rights-choice" aria-label="{{ __('right.readdir') }} — {{ $roleLabel }}">
+                                        <label><input form="{{ $formId }}" type="radio" name="read" value="1" {{ ($value >> 2) & 1 ? 'checked' : '' }}> {{ __('Yes') }}</label>
+                                        <label><input form="{{ $formId }}" type="radio" name="read" value="0" {{ ((($value >> 2) & 1) == 0) ? 'checked' : '' }}> {{ __('No') }}</label>
                                     </div>
                                 </td>
                                 <td>
-                                    <div class="domain-rights-choice" aria-label="{{ __('right.adddir') }} — {{ __('right.' . $role['label']) }}">
-                                        <label><input form="{{ $formId }}" type="radio" name="addchild" value="1" {{ ($value >> 1) & 1 ? 'checked' : '' }}> Yes</label>
-                                        <label><input form="{{ $formId }}" type="radio" name="addchild" value="0" {{ ((($value >> 1) & 1) == 0) ? 'checked' : '' }}> No</label>
+                                    <div class="domain-rights-choice" aria-label="{{ __('right.adddir') }} — {{ $roleLabel }}">
+                                        <label><input form="{{ $formId }}" type="radio" name="addchild" value="1" {{ ($value >> 1) & 1 ? 'checked' : '' }}> {{ __('Yes') }}</label>
+                                        <label><input form="{{ $formId }}" type="radio" name="addchild" value="0" {{ ((($value >> 1) & 1) == 0) ? 'checked' : '' }}> {{ __('No') }}</label>
                                     </div>
                                 </td>
                                 <td>
-                                    <div class="domain-rights-choice" aria-label="{{ __('right.showdir') }} — {{ __('right.' . $role['label']) }}">
-                                        <label><input form="{{ $formId }}" type="radio" name="showdir" value="1" {{ ($value >> 0) & 1 ? 'checked' : '' }}> Yes</label>
-                                        <label><input form="{{ $formId }}" type="radio" name="showdir" value="0" {{ ((($value >> 0) & 1) == 0) ? 'checked' : '' }}> No</label>
+                                    <div class="domain-rights-choice" aria-label="{{ __('right.showdir') }} — {{ $roleLabel }}">
+                                        <label><input form="{{ $formId }}" type="radio" name="showdir" value="1" {{ ($value >> 0) & 1 ? 'checked' : '' }}> {{ __('Yes') }}</label>
+                                        <label><input form="{{ $formId }}" type="radio" name="showdir" value="0" {{ ((($value >> 0) & 1) == 0) ? 'checked' : '' }}> {{ __('No') }}</label>
                                     </div>
                                 </td>
                                 <td>
@@ -78,7 +89,7 @@
                                         <input type="hidden" name="groupid" value="{{ $groupid }}">
                                         <input type="hidden" name="role_key" value="{{ $role['key'] }}">
                                         <x-primary-button
-                                            aria-label="{{ __('Save permissions for :role', ['role' => __('right.' . $role['label'])]) }}"
+                                            aria-label="{{ __('Save permissions for :role', ['role' => $roleLabel]) }}"
                                             class="domain-rights-save"
                                         >
                                             {{ __('right.save') }}
