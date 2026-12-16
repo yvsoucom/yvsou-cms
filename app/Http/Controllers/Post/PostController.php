@@ -476,7 +476,7 @@ class PostController extends Controller
 
         $groupid = $validated['groupid'];
         $user = Auth::user();
-        abort_unless($user && $user->canDomainRights($groupid, 'WRITEDIR'), 403);
+        $this->authorizeDomainWrite($groupid);
         $ip = $request->ip();
         $pubstatus = 0;  //'publish' 
 
@@ -1001,6 +1001,7 @@ class PostController extends Controller
 
     private function authorizeDomainWrite(string $groupid): void
     {
+        abort_unless((new \\App\\Services\\DomainService())->isActiveDomainPath($groupid), 404, 'The domain is not active.');
         abort_unless(Auth::user() && Auth::user()->canDomainRights($groupid, 'WRITEDIR'), 403);
     }
 
