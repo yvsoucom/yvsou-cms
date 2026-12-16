@@ -605,3 +605,22 @@ Regression coverage added for:
 - Rejecting permanent deletion when a hierarchy link points to a missing descendant record, without partially deleting the selected domain or its dictionary.
 
 The broader table-reference review found additional global tables (message casts/reads, search indexes, and upload-attachment registry) that do not carry a domain key and therefore must not be indiscriminately deleted during a domain purge. Uploaded files and globally scoped attachment records remain intentionally retained until ownership can be proven. A separate unresolved item is the legacy convention that infers dictionary IDs from the final numeric segment of a domain ID; this needs further review against API-created domain IDs before changing cleanup behavior.
+
+## Domain workspace UI and permission-aware controls — 16 December 2026
+
+The Laravel domain overview now presents actions according to the current user's effective domain rights. Post creation requires `WRITEDIR`; child-domain creation requires `ADDSUB`; metadata editing, rights management, group-management actions, and visibility changes require domain-management authority. The child-domain form GET endpoint now enforces `ADDSUB` and rejects inactive parent paths, matching the existing store endpoint.
+
+The domain forms display validation summaries, the rights editor labels each permission group for assistive technology, and keyboard focus indicators are visible in both light and dark themes.
+
+Coverage added:
+- Feature tests for directory writers without `ADDSUB`, users with `ADDSUB`, and the separation of read/write permissions from child creation.
+- Domain overview rendering test confirming that a writer can create posts but does not receive domain-management links.
+- Playwright coverage for the domain overview at a 390px viewport, writer-visible post actions, and owner-visible management controls.
+
+Verified on `dev-4` at commit `7bedd1e0e4ddc62c69b25d649972e3930fc5def6`:
+- PHPUnit: **658 passed, 2,308 assertions**.
+- Playwright: **33 passed**.
+- Frontend unit tests and production asset build: passed.
+- PHP syntax and route registration: passed.
+- SPDX header compliance: passed.
+- Complete installer compatibility: MySQL 8.4 and PostgreSQL 17 passed.
