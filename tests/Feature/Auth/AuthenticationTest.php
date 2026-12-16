@@ -33,6 +33,19 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 
+    public function test_login_regeneration_preserves_a_completed_guest_verification(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->withSession(['human_verified' => true])->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticated();
+        $response->assertSessionHas('human_verified', true);
+    }
+
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
         $user = User::factory()->create();
