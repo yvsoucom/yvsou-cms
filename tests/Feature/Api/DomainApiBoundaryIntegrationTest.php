@@ -135,6 +135,51 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
         ]);
     }
 
+    public function test_api_child_domain_uses_numeric_final_segment_and_same_language_title_uniqueness(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $token = $this->token($admin);
+
+        $parent = $this->withToken($token)->postJson('/api/v1/domains', [
+            'parent_domainid' => '0',
+            'title' => 'API parent',
+            'lang' => 30,
+        ])->assertCreated()->json('data.domainid');
+
+        $this->withToken($token)->postJson('/api/v1/domains', [
+            'parent_domainid' => '0',
+            'title' => 'API parent',
+            'lang' => 30,
+        ])->assertUnprocessable();
+
+        $childResponse = $this->withToken($token)->postJson('/api/v1/domains', [
+            'parent_domainid' => $parent,
+            'title' => 'API child',
+            'lang' => 30,
+        ])->assertCreated();
+
+        $childId = (string) $childResponse->json('data.domainid');
+        $this->assertMatchesRegularExpression('/^' . preg_quote((string) $parent, '/') . '\\.[0-9]+$/', $childId);
+        $this->assertDatabaseHas('domain_tree_child_ids', [
+            'domainid' => $parent,
+            'child_id' => (int) substr($childId, strrpos($childId, '.') + 1),
+        ]);
+    }
+
+    public function test_non_admin_cannot_create_a_root_domain_through_the_api(): void
+    {
+        $user = User::factory()->create(['role' => 'user']);
+        $token = $this->token($user);
+
+        $this->withToken($token)->postJson('/api/v1/domains', [
+            'parent_domainid' => '0',
+            'title' => 'Forbidden root',
+            'lang' => 30,
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('domain_dicts', ['title' => 'Forbidden root']);
+    }
+
     private function makeDomain(User $owner, string $title): DomainManager
     {
         $dict = DomainDict::query()->create([
