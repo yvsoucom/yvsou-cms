@@ -63,6 +63,7 @@ paths:
       responses:
         '200': { description: Current token scopes and effective domain rights when domain_id is supplied }
         '401': { description: Unauthorized }
+        '403': { description: The current token lacks domains.read for domain-specific permissions }
         '404': { description: Domain not found or not visible }
         '422': { description: Invalid domain_id }
   /auth/logout:
