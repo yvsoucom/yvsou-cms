@@ -86,7 +86,7 @@
                         @endforeach
                     </tbody>
                 </table>
-            </div>
+            </x-responsive-table>
         </section>
     </main>
 @endsection
