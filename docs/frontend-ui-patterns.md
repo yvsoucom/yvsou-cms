@@ -102,3 +102,13 @@ hiding a link is never an authorization boundary.
 - `x-form-error-summary` renders an accessible summary only when validation messages exist. It accepts an optional message list and heading, so it can also be reused for non-default error bags.
 - Domain child creation and metadata editing now use the shared field and summary components. Their field names, hidden domain identity values, routes, methods, and validation rules are unchanged.
 - Keep controls and business rules in the page/controller; shared components own presentation and accessibility only.
+
+## Shared action, feedback, and table components
+
+- Keep using `x-primary-button`, `x-secondary-button`, and `x-danger-button`; their original component names and default button types remain compatible, while their visual treatment is standardized for blue primary, neutral secondary, and rose danger actions. Caller-supplied classes continue to override or extend defaults.
+- Use `x-alert` for inline feedback. Its `type` is `info`, `success`, `warning`, or `error`; informational/success messages use a polite status announcement, while warning/error messages use an assertive alert announcement.
+- Use `x-responsive-table` around wide tables. It provides a horizontally scrollable, keyboard-focusable region with an accessible label; table structure and row actions remain owned by the page.
+- Use `x-confirm-dialog` when an action should require an explicit confirmation. It renders a trigger and accessible modal, protects the submission with CSRF, supports POST plus method spoofing, and accepts a named `fields` slot for hidden inputs. It does not replace backend authorization or validation.
+- The existing `x-modal` now exposes dialog semantics (`role=dialog`, `aria-modal=true`, and an accessible label). Existing modal call sites remain supported.
+- The domain overview uses shared alerts and confirmation dialogs for leaving a domain and changing a public domain's visibility. The rights editor uses the shared alert, error-summary, and responsive-table components.
+- Confirmation is intentionally applied to state-changing/destructive actions; routine navigation and reversible low-impact actions should not receive unnecessary dialogs.
