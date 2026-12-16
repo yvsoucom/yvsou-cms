@@ -50,7 +50,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
     Route::get('/comments', [CommentController::class, 'index'])->middleware('optional-api:comments.read');
     Route::get('/comments/{id}', [CommentController::class, 'show'])->whereNumber('id')->middleware('optional-api:comments.read');
     Route::get('/domains', [DomainController::class, 'index'])->middleware('optional-api:domains.read');
-    Route::get('/domains/{id}', [DomainController::class, 'show'])->middleware('optional-api:domains.read');
+    Route::get('/domains/{id}', [DomainController::class, 'show'])->where('id', '(?:[0-9]+\\.)*[0-9]+')->middleware('optional-api:domains.read');
 
     // Demo resource: public reads; writes require a scoped API token.
     Route::get('/demo/tasks', [DemoTaskController::class, 'index'])->middleware([EnsureDemoTasksTable::class, 'optional-api:demo.tasks.read']);
@@ -85,23 +85,23 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
 
         Route::middleware(['scope:domains.write'])->group(function (): void {
             Route::post('/domains', [DomainController::class, 'store']);
-            Route::match(['put', 'patch'], '/domains/{id}', [DomainController::class, 'update']);
-            Route::delete('/domains/{id}', [DomainController::class, 'destroy']);
+            Route::match(['put', 'patch'], '/domains/{id}', [DomainController::class, 'update'])->where('id', '(?:[0-9]+\\.)*[0-9]+');
+            Route::delete('/domains/{id}', [DomainController::class, 'destroy'])->where('id', '(?:[0-9]+\\.)*[0-9]+');
         });
         Route::middleware(['scope:domains.permissions'])->group(function (): void {
-            Route::get('/domains/{domainId}/grants', [DomainPermissionController::class, 'index']);
-            Route::post('/domains/{domainId}/grants', [DomainPermissionController::class, 'store']);
+            Route::get('/domains/{domainId}/grants', [DomainPermissionController::class, 'index'])->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
+            Route::post('/domains/{domainId}/grants', [DomainPermissionController::class, 'store'])->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
             Route::delete('/domains/{domainId}/grants/{type}/{grantId}', [DomainPermissionController::class, 'destroy'])
-                ->whereNumber('grantId');
+                ->whereNumber('grantId')->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
         });
         Route::middleware(['scope:domains.members'])->group(function (): void {
             Route::get('/domains/{domainId}/membership', [DomainMembershipController::class, 'status']);
             Route::post('/domains/{domainId}/membership', [DomainMembershipController::class, 'join']);
             Route::delete('/domains/{domainId}/membership', [DomainMembershipController::class, 'leave']);
-            Route::get('/domains/{domainId}/members', [DomainMembershipController::class, 'members']);
-            Route::get('/domains/{domainId}/membership-requests', [DomainMembershipController::class, 'requests']);
+            Route::get('/domains/{domainId}/members', [DomainMembershipController::class, 'members'] )->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
+            Route::get('/domains/{domainId}/membership-requests', [DomainMembershipController::class, 'requests'] )->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
             Route::patch('/domains/{domainId}/membership-requests/{userId}/approve', [DomainMembershipController::class, 'approve'])
-                ->whereNumber('userId');
+                ->whereNumber('userId')->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
             Route::delete('/domains/{domainId}/members/{userId}', [DomainMembershipController::class, 'remove'])
                 ->whereNumber('userId');
         });
