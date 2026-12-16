@@ -6,13 +6,13 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Services;
+namespace Tests\Unit\Services;
 
-use App\\Services\\DomainService;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\DB;
-use PHPUnit\\Framework\\Attributes\\Test;
-use Tests\\TestCase;
+use App\Services\DomainService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
 
 final class DomainServiceFirstTitleTest extends TestCase
 {
