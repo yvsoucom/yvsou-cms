@@ -293,56 +293,47 @@ class DomainService
 
 
 
-    function get_title_by_id(int $id, int $lang): ?string
+    public function get_title_by_id(int $id, int $lang): ?string
     {
-
-        return DomainTree::where('lang', $lang)
-            ->where('id', $id)
+        $translation = DomainTree::where('id', $id)
+            ->where('lang', $lang)
             ->value('domain_dict_name');
+
+        if (is_string($translation) && trim($translation) !== '') {
+            return $translation;
+        }
+
+        $dict = DomainDict::find($id);
+        return $dict && (int) $dict->lang === $lang ? $dict->title : null;
     }
 
-
-    function get_first_title_by_id($id)
+    public function get_first_title_by_id($id): string
     {
         if (!is_numeric($id)) {
-            return "";
+            return '';
         }
 
-        // $record = DomainTree::find($id);
-        logger($id);
-        $domaindict = DomainDict::find($id);
-        if ($domaindict === null) {
-            return "";
+        return (string) (DomainDict::whereKey((int) $id)->value('title') ?? '');
+    }
+
+    public function get_titledescription_by_id($id, $lang): ?string
+    {
+        $translation = DomainTree::where('id', $id)->where('lang', $lang)->value('description');
+        if ($translation !== null && trim((string) $translation) !== '') {
+            return $translation;
         }
 
-        // Each dictionary can have one entry per language. Select a stable first
-        // entry through the relation rather than relying on an undefined property.
-        $record = $domaindict->entries()->orderBy('lang')->first();
-
-        return $record ? $record->domain_dict_name : "";
+        $dict = DomainDict::find((int) $id);
+        return $dict && (int) $dict->lang === (int) $lang ? $dict->description : null;
     }
 
-    function get_titledescription_by_id($id, $lang)
+    public function get_first_titledescription_by_id($id): string
     {
+        if (!is_numeric($id)) {
+            return '';
+        }
 
-        return DomainTree::where('lang', $lang)
-            ->where('id', $id)
-            ->value('description');
-
-    }
-
-
-
-    function get_first_titledescription_by_id($id)
-    {
-        if (!is_numeric($id))
-            return "";
-
-        $record = DomainTree::where('id', $id)
-            ->first();
-
-
-        return $record ? $record->description : "";
+        return (string) (DomainDict::whereKey((int) $id)->value('description') ?? '');
     }
 
     function get_jointitle_by_id($id)
@@ -500,39 +491,49 @@ class DomainService
 
 
 
-    function insertDomainTree($groupid, $titles, $descriptions)
+    public function insertDomainTree($groupid, $titles, $descriptions): string
     {
-        // A new child must never be created below a trashed or inaccessible
-        // parent path. Root creation remains governed by the controller's
-        // explicit administrator check for groupid "0".
         abort_unless(
             (string) $groupid === '0' || $this->isActiveDomainPath((string) $groupid),
             404,
             'The parent domain is not active.'
         );
 
-        $userid = auth()->user()->id;
-        $newGroupId = $groupid;
+        $userid = auth()->id();
+        abort_unless($userid !== null, 401);
 
-        DB::transaction(function () use ($groupid, $titles, $descriptions, $userid) {
+        $locale = (new LocaleService())->getcurlangcode();
+        $originalLang = (new LocaleService())->getlangID($locale);
+        $originalTitle = trim((string) ($titles[$locale] ?? ''));
+        abort_if($originalTitle === '', 422, 'The original domain title is required.');
 
+        $newGroupId = (string) $groupid;
+        DB::transaction(function () use ($groupid, $titles, $descriptions, $userid, $locale, $originalLang, $originalTitle, &$newGroupId): void {
             $dict = new DomainDict();
+            $dict->title = $originalTitle;
+            $dict->lang = $originalLang;
+            $dict->description = $descriptions[$locale] ?? null;
             $dict->save();
-            $dictId = $dict->id;
 
-            $inserts = [];
-            foreach ($titles as $lang => $title) {
-                $langid = (new LocaleService)->getlangID($lang);
-                $inserts[] = [
+            $dictId = (int) $dict->id;
+            $this->reserveDomainTitle($dictId, $originalLang, $originalTitle);
+
+            foreach ($titles as $code => $rawTitle) {
+                if ($code === $locale || trim((string) $rawTitle) === '') {
+                    continue;
+                }
+
+                $langId = (new LocaleService())->getlangID($code);
+                $title = trim((string) $rawTitle);
+                $this->assertDomainTitleAvailable($dictId, $langId, $title);
+                DB::table('domain_trees')->insert([
                     'id' => $dictId,
                     'domain_dict_name' => $title,
-                    'lang' => $langid,
-                    'description' => $descriptions[$lang] ?? null,
-                ];
+                    'lang' => $langId,
+                    'description' => $descriptions[$code] ?? null,
+                ]);
+                $this->reserveDomainTitle($dictId, $langId, $title);
             }
-
-            DB::table('domain_trees')->insert($inserts);
-
 
             DB::table('domain_id_manages')->insert([
                 'userid' => $userid,
@@ -540,43 +541,89 @@ class DomainService
                 'm_type' => 'c',
             ]);
 
-            if ($groupid === "0")
-                $newGroupId = $dictId;
-            else
-                $newGroupId = $groupid . '.' . $dictId;
+            $newGroupId = (string) $groupid === '0' ? (string) $dictId : $groupid . '.' . $dictId;
 
             DB::table('domain_managers')->insert([
                 'userid' => $userid,
                 'domainid' => $newGroupId,
                 'm_type' => 'c',
-                'cDate' => now()
-
+                'cDate' => now(),
             ]);
 
             DB::table('domain_tree_child_ids')->insert([
                 'domainid' => $groupid,
                 'child_id' => $dictId,
             ]);
-        });
+        }, 3);
+
         return $newGroupId;
     }
 
+    /**
+     * Reject a title already assigned to another domain in the same language.
+     * The registry's unique index provides the final database-level guard.
+     */
+    private function assertDomainTitleAvailable(int $domainId, int $lang, string $title): void
+    {
+        $normalized = mb_strtolower(trim($title), 'UTF-8');
+        $canonicalConflict = DB::table('domain_dicts')
+            ->where('lang', $lang)
+            ->whereRaw('LOWER(TRIM(title)) = ?', [$normalized])
+            ->where('id', '<>', $domainId)
+            ->exists();
+        $translationConflict = DB::table('domain_trees')
+            ->where('lang', $lang)
+            ->whereRaw('LOWER(TRIM(domain_dict_name)) = ?', [$normalized])
+            ->where('id', '<>', $domainId)
+            ->exists();
 
+        if ($canonicalConflict || $translationConflict) {
+            throw \\Illuminate\\Validation\\ValidationException::withMessages([
+                'title' => 'This title is already used by another domain in this language.',
+            ]);
+        }
+    }
+
+    private function reserveDomainTitle(int $domainId, int $lang, string $title): void
+    {
+        $normalized = mb_strtolower(trim($title), 'UTF-8');
+        DB::table('domain_title_registry')->updateOrInsert(
+            ['domain_id' => $domainId, 'lang' => $lang],
+            ['title' => trim($title), 'normalized_title' => $normalized]
+        );
+    }
 
     public function updateDomainTree(string $title, ?string $description, int $id, int $lang): bool
     {
-        DB::table('domain_trees')
-            ->where('id', $id)
-            ->where('lang', $lang)
-            ->update([
-                'domain_dict_name' => $title,
-                'description' => $description,
+        $title = trim($title);
+        if ($title === '' || mb_strlen($title) > 200) {
+            throw \\Illuminate\\Validation\\ValidationException::withMessages([
+                'title' => 'A title of 1 to 200 characters is required.',
             ]);
+        }
 
-        return DB::table('domain_trees')
-            ->where('id', $id)
-            ->where('lang', $lang)
-            ->exists();
+        return DB::transaction(function () use ($title, $description, $id, $lang): bool {
+            $dict = DomainDict::query()->whereKey($id)->lockForUpdate()->first();
+            if ($dict === null) {
+                return false;
+            }
+
+            $this->assertDomainTitleAvailable($id, $lang, $title);
+
+            if ((int) $dict->lang === $lang) {
+                $dict->title = $title;
+                $dict->description = $description;
+                $dict->save();
+            } else {
+                DB::table('domain_trees')->updateOrInsert(
+                    ['id' => $id, 'lang' => $lang],
+                    ['domain_dict_name' => $title, 'description' => $description]
+                );
+            }
+
+            $this->reserveDomainTitle($id, $lang, $title);
+            return true;
+        }, 3);
     }
 
 
