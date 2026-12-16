@@ -57,7 +57,16 @@ paths:
         - in: query
           name: domain_id
           required: false
-          schema: { type: string, pattern: '^[0-9]+(\\.[0-9]+)*    post:
+          schema:
+            type: string
+            description: Full numeric domain path, for example 12.34
+      responses:
+        '200': { description: Current token scopes and effective domain rights when domain_id is supplied }
+        '401': { description: Unauthorized }
+        '404': { description: Domain not found or not visible }
+        '422': { description: Invalid domain_id }
+  /auth/logout:
+    post:
       summary: Revoke current bearer token
       responses:
         '200': { description: Token revoked }
