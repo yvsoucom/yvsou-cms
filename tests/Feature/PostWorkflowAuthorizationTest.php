@@ -756,6 +756,35 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertSame('<p>Original body</p>', $post->fresh()->post_content);
     }
 
+    public function test_post_trash_and_permanent_delete_use_shared_confirmation_dialogs(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+
+        $this->actingAs($owner)
+            ->get(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertOk()
+            ->assertSee('post-trash-' . $post->id)
+            ->assertSee(route('post.trash', ['groupid' => $groupId, 'pid' => $post->id]), false)
+            ->assertSee('Are you sure you want to trash this post?')
+            ->assertSee('role="dialog"', false)
+            ->assertDontSee('onsubmit="return confirm', false);
+
+        $post->update(['post_status' => 2]);
+        DomainPostId::query()
+            ->where('postid', $post->id)
+            ->where('groupid', $groupId)
+            ->update(['isTrash' => true]);
+
+        $this->get(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertOk()
+            ->assertSee('post-delete-' . $post->id)
+            ->assertSee(route('post.destroy', ['groupid' => $groupId, 'pid' => $post->id]), false)
+            ->assertSee('Are you sure you want to permanently delete this post?')
+            ->assertSee('value="DELETE"', false)
+            ->assertDontSee('onsubmit="return confirm', false);
+    }
+
     private function makeGroup(array $attributes = []): array
     {
         $owner = User::factory()->create(['role' => 'user']);
