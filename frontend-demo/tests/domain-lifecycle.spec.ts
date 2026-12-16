@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-type MockOptions = { domainOwnerId?: number; trashed?: string[]; writeDirectory?: boolean };
+type MockOptions = { domainOwnerId?: number; trashed?: string[]; writeDirectory?: boolean; scopes?: string[] };
 
 async function mockCmsApi(page: Page, options: MockOptions = {}) {
   const calls: Array<{ method: string; path: string; authorization: string | undefined }> = [];
@@ -46,7 +46,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       const isOwner = options.domainOwnerId !== undefined ? options.domainOwnerId === 1 : true;
       return respond({
         user: { id: 1, role: 'user', is_admin: false },
-        api_scopes: ['domains.read', 'domains.write', 'posts.read', 'posts.write', 'bookings.read', 'bookings.write'],
+        api_scopes: options.scopes ?? ['domains.read', 'domains.write', 'posts.read', 'posts.write', 'bookings.read', 'bookings.write'],
         domain: domainId ? {
           id: domainId,
           is_owner: isOwner,
@@ -144,4 +144,17 @@ test('directory writer sees file-write permission but not domain-management cont
   await expect(details.getByText('Manage domain')).toBeVisible();
   await expect(details.getByText('Allowed')).toHaveCount(2);
   await expect(details.getByText('Not allowed')).toHaveCount(4);
+});
+
+test('Vue hides navigation and write controls when the token lacks API scopes', async ({ page }) => {
+  await mockCmsApi(page, { scopes: ['domains.read', 'posts.read'] });
+  await signIn(page);
+
+  await expect(page.locator('.nav-item').filter({ hasText: 'Domains' })).toBeVisible();
+  await expect(page.locator('.nav-item').filter({ hasText: 'Content' })).toBeVisible();
+  await expect(page.locator('.nav-item').filter({ hasText: 'Bookings' })).toBeHidden();
+
+  await page.locator('.nav-item').filter({ hasText: 'Content' }).click();
+  await expect(page.getByRole('heading', { name: 'Content' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '＋ Create content' })).toHaveCount(0);
 });
