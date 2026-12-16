@@ -66,7 +66,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
 
     // All writes and private user endpoints require a bearer token.
     Route::middleware([ApiTokenMiddleware::class])->group(function (): void {
-        Route::get('/auth/me', [UserController::class, 'me']);
+        Route::get('/auth/me', [UserController::class, 'me']);\n        Route::get('/auth/permissions', [CurrentUserPermissionsController::class, 'show']);
         Route::post('/auth/logout', [UserController::class, 'logout']);
 
         // Only primary token-management credentials may mint or revoke scoped tokens.
