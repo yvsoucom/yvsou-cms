@@ -595,7 +595,7 @@ final class DomainEditAuthorizationTest extends TestCase
             'userid' => $owner->id,
             'domainid' => 'parent-writable',
             'm_type' => 'c',
-            'any_user_rights' => 8,
+            'any_user_rights' => 12,
             'cDate' => now(),
         ]);
 
