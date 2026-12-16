@@ -125,14 +125,23 @@ class SearchService
     {
         $domainName = str_replace(' ', '', strtoupper(trim($likeitem)));
 
-        $results = DB::table('domain_trees')
+        $translationIds = DB::table('domain_trees')
             ->select('id')
             ->where('lang', $lang)
-            ->whereRaw("REPLACE(UPPER(TRIM(domain_dict_name)), ' ', '') LIKE ?", ["%{$domainName}%"])
-            ->limit(200)
-            ->pluck('id');
+            ->whereRaw("REPLACE(UPPER(TRIM(domain_dict_name)), ' ', '') LIKE ?", ["%{$domainName}%"]);
 
-        return $results->toArray(); // returns plain array
+        // Canonical titles are searchable in every interface language because
+        // they are the fallback displayed when a translation is unavailable.
+        $canonicalIds = DB::table('domain_dicts')
+            ->select('id')
+            ->whereRaw("REPLACE(UPPER(TRIM(title)), ' ', '') LIKE ?", ["%{$domainName}%"]);
+
+        return $translationIds
+            ->union($canonicalIds)
+            ->limit(200)
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
     }
 
     public function getKeywordDirs($keyword): array
