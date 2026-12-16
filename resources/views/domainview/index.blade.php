@@ -30,7 +30,7 @@
                     </form>
                 @endif
 
-                @if (isset($createpost))
+                @if ($createpost !== null)
                     <form id="create-post-form" action="{{ route('post.create', compact('groupid')) }}" method="GET">
                         @csrf
                         <input type="hidden" name="groupid" value="{{ $groupid }}">
@@ -40,7 +40,7 @@
                     </form>
                 @endif
 
-                @if (isset($createlocalpost))
+                @if ($createlocalpost !== null)
                     <form id="create-local-post-form" action="{{ route('post.localcreate', compact('groupid')) }}" method="GET">
                         @csrf
                         <input type="hidden" name="groupid" value="{{ $groupid }}">
@@ -60,6 +60,7 @@
         @endif
 
         <section class="domain-toolbar" aria-label="{{ __('Domain actions') }}">
+            @if ($canCreateChild || $canManageDomain)
             <div x-data="{ open: false }" class="domain-menu">
                 <button type="button" @click="open = !open" @click.outside="open = false"
                     :aria-expanded="open.toString()" aria-haspopup="true"
@@ -70,22 +71,28 @@
                     </svg>
                 </button>
                 <div x-show="open" x-transition x-cloak class="domain-menu-panel">
-                    <a href="{{ route('domainview.createsub', ['groupid' => $groupid]) }}" class="domain-menu-link">
-                        ✏️ {{ __('domain.createsub') }}
-                    </a>
-                    <a href="{{ route('domainview.editdomain', ['groupid' => $groupid]) }}" class="domain-menu-link">
-                        ✏️ {{ __('domain.editdomain') }}
-                    </a>
-                    <form method="GET" action="{{ route('domainview.rights.show', compact('groupid')) }}">
-                        @csrf
-                        <input type="hidden" name="groupid" value="{{ $groupid }}">
-                        <button type="submit" class="domain-menu-link domain-menu-button">
-                            🛡️ {{ __('domain.editrights') }}
-                        </button>
-                    </form>
+                    @if ($canCreateChild)
+                        <a href="{{ route('domainview.createsub', ['groupid' => $groupid]) }}" class="domain-menu-link">
+                            ✏️ {{ __('domain.createsub') }}
+                        </a>
+                    @endif
+                    @if ($canManageDomain)
+                        <a href="{{ route('domainview.editdomain', ['groupid' => $groupid]) }}" class="domain-menu-link">
+                            ✏️ {{ __('domain.editdomain') }}
+                        </a>
+                        <form method="GET" action="{{ route('domainview.rights.show', compact('groupid')) }}">
+                            @csrf
+                            <input type="hidden" name="groupid" value="{{ $groupid }}">
+                            <button type="submit" class="domain-menu-link domain-menu-button">
+                                🛡️ {{ __('domain.editrights') }}
+                            </button>
+                        </form>
+                    @endif
                 </div>
             </div>
+            @endif
 
+            @if ($canManageDomain)
             <div x-data="{ open: false }" class="domain-menu">
                 <button type="button" @click="open = !open" @click.outside="open = false"
                     :aria-expanded="open.toString()" aria-haspopup="true"
@@ -114,6 +121,7 @@
                     @endforeach
                 </div>
             </div>
+            @endif
         </section>
 
         <div class="domain-overview-grid">
@@ -180,7 +188,7 @@
                     </div>
                 </div>
 
-                @if (auth()->check())
+                @if ($canManageDomain)
                     @if (!auth()->user()->withDomainPublicStatus($groupid))
                         <form method="POST" action="{{ route('group.setprivate') }}">
                             @csrf
@@ -195,7 +203,7 @@
                         </form>
                     @endif
                 @else
-                    <p class="domain-muted-text">{{ __('Sign in to manage group visibility.') }}</p>
+                    <p class="domain-muted-text">{{ __('Only the domain owner or an administrator can change visibility.') }}</p>
                 @endif
             </section>
         </div>
