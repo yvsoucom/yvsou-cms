@@ -41,7 +41,7 @@ The production demo bundle is written to `frontend-demo/dist/`.
 
 - Overview dashboard with sample metrics and recent content
 - Domain tree and domain detail panel
-- Content listing, search and local draft creation
+- Content listing, search, API-backed post creation and editing
 - Booking listing and local status toggle
 - Illustrative users and rights model
 - Basic workspace settings
@@ -49,6 +49,6 @@ The production demo bundle is written to `frontend-demo/dist/`.
 
 Without `VITE_API_BASE_URL`, the demo uses local mock data. When configured, the demo loads published posts and publicly visible domains from `GET /posts` and `GET /domains`. The sign-in dialog uses `POST /auth/login`; the bearer token is stored in browser local storage and used for `GET /auth/me`. Administrator accounts can also load the user list through `GET /users`. Public post/domain reads deliberately omit the login token because the login-issued token does not include `posts.read` or `domains.read` scopes. The demo can create and update posts through `POST /posts` and `PATCH /posts/{id}`, and create child domains through `POST /domains`. On sign-in it uses the primary login token only to mint a separate 30-day token scoped to `posts.write` and `domains.write`; the primary token is not broadened. Server-side CMS ownership and domain-right checks remain authoritative. Without an API configuration, content creation remains a local mock action. Domain editing, trash/restore, grants, membership administration, bookings, dashboard aggregates, and public-site rendering are not yet connected.
 
-## Integration direction
+## Integration boundary
 
-The prototype is intentionally isolated from the root Vite configuration and root npm dependencies. Once the UI and information architecture are approved, we can define typed API clients and connect selected screens to the existing Laravel routes. The existing Blade/Alpine application remains the production interface until that migration is explicitly planned and tested.
+The prototype is isolated from the root Vite configuration and root npm dependencies. It reuses the existing Laravel API v1 contract; it does not create a competing backend API. The existing Blade/Alpine application remains the production interface unless a separate migration is explicitly planned and tested.
