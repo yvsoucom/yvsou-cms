@@ -40,7 +40,7 @@ test('member requests a file, owner relays it, and only the booking parties can 
   const postLink = memberPage.getByRole('link', { name: 'E2E seeded post' });
   await expect(postLink).toBeVisible();
   const href = await postLink.getAttribute('href');
-  const postId = href.match(/\\/(\\d+)(?:\\?.*)?$/)?.[1];
+  const postId = href.match(/\/(\d+)(?:\?.*)?$/)?.[1];
   expect(postId).toBeTruthy();
 
   const ownRequest = await postJson(memberPage, '/book/posts/' + postId + '/book');
