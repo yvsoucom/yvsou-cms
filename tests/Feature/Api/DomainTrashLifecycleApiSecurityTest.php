@@ -83,7 +83,7 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
     {
         $owner = User::factory()->create();
         $parent = $this->makeDomain($owner, '601');
-        $child = $this->makeDomain($owner, '602');
+        $child = $this->makeDomain($owner, '601.602');
         DB::table('domain_tree_child_ids')->insert([
             'domainid' => $parent->domainid,
             'child_id' => '602',
@@ -132,13 +132,13 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
     {
         $owner = User::factory()->create();
         $parent = $this->makeDomain($owner, '604');
-        $child = $this->makeDomain($owner, '605');
+        $child = $this->makeDomain($owner, '604.605');
         $parent->bTrash = true;
         $parent->save();
 
         DB::table('domain_tree_child_ids')->insert([
             'domainid' => '604',
-            'child_id' => '602',
+            'child_id' => '605',
         ]);
 
         $token = $this->token($owner);
