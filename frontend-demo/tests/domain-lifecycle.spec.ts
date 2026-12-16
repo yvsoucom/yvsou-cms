@@ -57,7 +57,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
           show_directory: true,
           read_directory: true,
           write_directory: options.writeDirectory ?? true,
-          add_child: true,
+          add_child: isOwner,
           manage_domain: isOwner,
           manage_members: isOwner,
           manage_permissions: isOwner,
@@ -142,6 +142,6 @@ test('directory writer sees file-write permission but not domain-management cont
   const details = page.locator('.domain-layout .details').nth(1);
   await expect(details.getByText('Write directory')).toBeVisible();
   await expect(details.getByText('Manage domain')).toBeVisible();
-  await expect(details.getByText('Allowed')).toHaveCount(3);
-  await expect(details.getByText('Not allowed')).toHaveCount(3);
+  await expect(details.getByText('Allowed')).toHaveCount(2);
+  await expect(details.getByText('Not allowed')).toHaveCount(4);
 });
