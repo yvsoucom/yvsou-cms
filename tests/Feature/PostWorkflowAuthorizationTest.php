@@ -60,6 +60,28 @@ final class PostWorkflowAuthorizationTest extends TestCase
         $this->assertDatabaseCount('domain_posts', 0);
     }
 
+    public function test_directory_write_permission_cannot_create_posts_in_a_trashed_domain(): void
+    {
+        [, $groupId] = $this->makeGroup([
+            'any_user_rights' => 8,
+            'bTrash' => true,
+        ]);
+        $writer = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($writer)
+            ->get(route('post.create', ['groupid' => $groupId]))
+            ->assertNotFound();
+
+        $this->post(route('post.store'), [
+            'groupid' => $groupId,
+            'title' => 'Must not be created',
+            'content' => '<p>Trashed domain</p>',
+        ])->assertNotFound();
+
+        $this->assertDatabaseCount('domain_posts', 0);
+        $this->assertDatabaseCount('domain_post_ids', 0);
+    }
+
     public function test_domain_writer_can_create_a_sanitized_post_and_domain_mapping(): void
     {
         [, $groupId] = $this->makeGroup(['any_user_rights' => 8]);
