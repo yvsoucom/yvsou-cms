@@ -125,22 +125,44 @@ class SearchService
     {
         $domainName = str_replace(' ', '', strtoupper(trim($likeitem)));
 
+        // First search titles explicitly translated into the active browser
+        // language. These are the titles users see for translated domains.
         $translationIds = DB::table('domain_trees')
-            ->select('id')
             ->where('lang', $lang)
-            ->whereRaw("REPLACE(UPPER(TRIM(domain_dict_name)), ' ', '') LIKE ?", ["%{$domainName}%"]);
+            ->whereRaw("REPLACE(UPPER(TRIM(domain_dict_name)), ' ', '') LIKE ?", ["%{$domainName}%"])
+            ->orderBy('id')
+            ->limit(200)
+            ->pluck('id');
 
-        // Canonical titles are searchable in every interface language because
-        // they are the fallback displayed when a translation is unavailable.
-        $canonicalIds = DB::table('domain_dicts')
-            ->select('id')
-            ->whereRaw("REPLACE(UPPER(TRIM(title)), ' ', '') LIKE ?", ["%{$domainName}%"]);
+        // The canonical title is the display fallback only when this domain
+        // has no translation row for the active language. Search those domains
+        // second, without allowing a hidden original title to override a
+        // different translated title in the current language.
+        $remaining = max(0, 200 - $translationIds->count());
+        if ($remaining === 0) {
+            return $translationIds
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+        }
+
+        $canonicalIds = DB::table('domain_dicts as dictionaries')
+            ->whereRaw("REPLACE(UPPER(TRIM(dictionaries.title)), ' ', '') LIKE ?", ["%{$domainName}%"])
+            ->whereNotExists(function ($query) use ($lang): void {
+                $query->selectRaw('1')
+                    ->from('domain_trees as translations')
+                    ->whereColumn('translations.id', 'dictionaries.id')
+                    ->where('translations.lang', $lang)
+                    ->whereRaw("TRIM(translations.domain_dict_name) <> ''");
+            })
+            ->orderBy('dictionaries.id')
+            ->limit($remaining)
+            ->pluck('dictionaries.id');
 
         return $translationIds
-            ->union($canonicalIds)
-            ->limit(200)
-            ->pluck('id')
+            ->concat($canonicalIds)
+            ->unique()
             ->map(static fn ($id): int => (int) $id)
+            ->values()
             ->all();
     }
 
