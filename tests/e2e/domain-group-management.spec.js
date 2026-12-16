@@ -52,7 +52,12 @@ test('domain owner manages visibility and approves a private-group join request 
   await joinForm.locator('button[type="submit"]').click();
   await expect(memberPage.locator('body')).toContainText('You have joined the group.');
 
-  const quitForm = memberPage.locator('form[action$="/group/' + groupId + '/quitgroup"]');
+  const leaveTrigger = memberPage.locator('.domain-membership-actions button[type="button"]');
+  await expect(leaveTrigger).toBeVisible();
+  await leaveTrigger.click();
+  const leaveDialog = memberPage.getByRole('dialog', { name: 'Leave this domain?' });
+  await expect(leaveDialog).toBeVisible();
+  const quitForm = leaveDialog.locator('form[action$="/group/' + groupId + '/quitgroup"]');
   await expect(quitForm).toBeVisible();
   await quitForm.locator('button[type="submit"]').click();
   await expect(memberPage.locator('body')).toContainText('You have left the group.');
@@ -84,7 +89,7 @@ test('domain owner manages visibility and approves a private-group join request 
 
   // The member now sees an active membership and can leave; the pending state is gone.
   await memberPage.goto('/domainview/' + groupId);
-  await expect(memberPage.locator('form[action$="/group/' + groupId + '/quitgroup"]')).toBeVisible();
+  await expect(memberPage.locator('.domain-membership-actions button[type="button"]')).toBeVisible();
   await expect(memberPage.locator('form[action$="/group/' + groupId + '/joingroup"]')).toHaveCount(0);
 
   // Exercise the manager's broadcast-message form through the group menu.
