@@ -42,3 +42,15 @@ hiding a link is never an authorization boundary.
 3. Redesign the domain-management page as a separate domain-workspace pattern, preserving
    its public browsing behavior and current domain authorization semantics.
 4. Add browser-level responsive and navigation tests before applying the patterns to Vue.
+
+## Responsive navigation and administration rollout
+
+- The public header uses a structured desktop navigation and an Alpine-controlled mobile
+  navigation panel. The mobile toggle exposes `aria-expanded` and `aria-controls`.
+- The public header and footer are not rendered inside authenticated administration routes;
+  the management shell provides its own account actions and navigation.
+- Profile, user center, plugin manager, mail settings, custom-page settings, and platform
+  broadcast pages use the shared administration layout.
+- Keep the default public-site header and footer unchanged on non-administration routes.
+- The Playwright suite includes mobile menu behavior and a narrow-viewport check for the
+  management workspace.
