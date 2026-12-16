@@ -15,9 +15,9 @@
 
 
 @section('content')
-  <div class="space-y-4  dark:bg-gray-900 dark:text-gray-200 min-h-screen pt-4 pb-4">
+  <main class="post-detail-workspace min-h-screen">
     @include('post.page')
     @include('comment.comment')
     @include('post.history')
-  </div>
+  </main>
 @endsection
