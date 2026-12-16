@@ -13,8 +13,8 @@
 @endphp
 
 @if (count($summaryMessages) > 0)
-    <div {{ $attributes->class(['domain-alert domain-alert-error']) }} role="alert" aria-labelledby="form-error-summary-title">
-        <p id="form-error-summary-title" class="font-semibold">
+    <div {{ $attributes->class(['domain-alert domain-alert-error']) }} role="alert" aria-live="assertive">
+        <p class="font-semibold">
             {{ $title ?? __('Please correct the following errors:') }}
         </p>
         <ul class="mt-2 list-inside list-disc space-y-1">
