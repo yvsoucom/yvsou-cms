@@ -94,6 +94,11 @@ class FileRightsController extends Controller
         $post = DomainPost::findOrFail($pid);
         $validated = $request->validate([
             'groupid' => ['required', 'string'],
+            'charorder' => ['required', 'integer', 'between:0,4'],
+            'mwrite' => ['sometimes', 'boolean'],
+            'mread' => ['sometimes', 'boolean'],
+            'mexecute' => ['sometimes', 'boolean'],
+            'maudit' => ['sometimes', 'boolean'],
         ]);
         $groupid = $validated['groupid'];
         $this->authorizeActivePostDomain((string) $groupid, (string) $pid);
@@ -101,15 +106,6 @@ class FileRightsController extends Controller
         if (!$user->isPaperOwner($pid)) {
             abort(403, 'Unauthorized');
         }
-
-        $validated = $request->validate([
-            'groupid' => ['required', 'string'],
-            'charorder' => ['required', 'integer', 'between:0,4'],
-            'mwrite' => ['sometimes', 'boolean'],
-            'mread' => ['sometimes', 'boolean'],
-            'mexecute' => ['sometimes', 'boolean'],
-            'maudit' => ['sometimes', 'boolean'],
-        ]);
 
         $charorder = (int) $validated['charorder'];
         $mwrite = $request->input('mwrite', 0);
