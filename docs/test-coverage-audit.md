@@ -694,3 +694,33 @@ Workflow evidence:
 
 Next administration work: add isolated tests for plugin ZIP upload and lifecycle actions, then test platform broadcast and custom-page settings through the browser. Continue the route-to-controller audit for remaining admin and public controllers.
 
+## Plugin lifecycle and archive security tests — 16 December 2026
+
+Expanded `tests/Unit/Http/Controllers/Admin/PluginControllerTest.php` beyond manager-page access and role checks. New behavior tests verify:
+
+- Regular users cannot toggle, delete, switch, or upload plugins.
+- The built-in `DefaultTheme` cannot be disabled or deleted.
+- An enabled plugin cannot be deleted.
+- A disabled theme cannot be activated.
+- An administrator can enable an installed plugin, and the controller clears the config, route, and view caches after the state change.
+- A ZIP archive containing a path-traversal entry is rejected before extraction; no escaped file or plugin directory is created.
+
+The tests use isolated temporary plugin directories and archives and clean them up after each case. They do not execute uploaded plugin code or run plugin migrations. Remaining gaps include successful theme switching, successful deletion of a disabled plugin, symlink archive rejection, migration failure/partial-schema recovery, and a full successful plugin installation flow.
+
+### Verified CI
+
+At branch head `b1d7394672830281341a721f54750d4e955403c2` on `dev-4`:
+
+- **618 PHPUnit tests passed, 2,133 assertions.**
+- **18 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49706035678](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706035678)
+- [Database installer compatibility run 49706035722](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706035722)
+- [Database concurrency integration run 49706035700](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706035700)
+- [SPDX compliance run 49706035697](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706035697)
+
