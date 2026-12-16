@@ -22,7 +22,7 @@
                 {{ session('message') }}
             </div>
         @endif
-        @if ($errors->any())
+        @if (isset($errors) && $errors->any())
             <div class="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200" role="alert">
                 <p class="mb-2 font-semibold">{{ __('Please correct the following errors:') }}</p>
                 <ul class="list-disc space-y-1 pl-5">
