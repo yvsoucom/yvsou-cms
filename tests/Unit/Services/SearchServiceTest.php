@@ -137,15 +137,17 @@ final class SearchServiceTest extends TestCase
         ]);
     }
 
-    public function test_keyword_search_does_not_log_unfiltered_post_content(): void
+    public function test_my_keyword_search_does_not_log_private_post_data(): void
     {
-        $this->insertPost('Private marker title', 'Private marker body must not be logged', 999);
+        $author = User::factory()->create();
+        $this->insertPost('Private marker title', 'Private marker body must not be logged', $author->id);
+        Auth::login($author);
 
         Log::spy();
 
-        (new SearchService())->getKeywordPosts('Private marker');
+        (new SearchService())->getMyKeywordPosts('Private marker');
 
-        Log::shouldNotHaveReceived('info');
+        Log::shouldNotHaveReceived('debug');
     }
 
     public function test_personal_directory_search_omits_trashed_domains(): void
