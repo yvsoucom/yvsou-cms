@@ -765,3 +765,33 @@ Workflow evidence:
 
 Next: add browser-level personal search and CAPTCHA/BLOCKBOT journeys, then continue route/controller coverage for remaining public and user-facing endpoints.
 
+## Personal-search browser journey — 16 December 2026
+
+Added a Playwright journey covering the rendered search form with separate guest and authenticated-member states:
+
+- A guest sees public keyword and directory search controls, but not personal keyword or personal directory/group actions.
+- A guest submits a public keyword search and sees the empty-results state.
+- A signed-in member sees the personal search controls and can submit a personal keyword search.
+- The member can open the personal directory and personal group result pages through the visible form actions.
+
+This complements the service tests for private-content log safety and active-domain filtering, and controller tests for guest redirects, invalid terms and unknown actions. It does not yet verify seeded search hits and clickable result navigation across multiple access levels.
+
+### Verified CI
+
+At branch head `298a41553dcf655ec11176cd9894562de0ae5a6a` on `dev-4`:
+
+- **622 PHPUnit tests passed, 2,141 assertions.**
+- **20 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49707254986](https://github.com/yvsoucom/yvsou-cms/actions/runs/49707254986)
+- [Database installer compatibility run 49707255056](https://github.com/yvsoucom/yvsou-cms/actions/runs/49707255056)
+- [Database concurrency integration run 49707255000](https://github.com/yvsoucom/yvsou-cms/actions/runs/49707255000)
+- [SPDX compliance run 49707255071](https://github.com/yvsoucom/yvsou-cms/actions/runs/49707255071)
+
+Next: add seeded search-result browser journeys and exercise the guest-verification/BLOCKBOT flow, including CAPTCHA failure, success, refresh and session-state behavior.
+
