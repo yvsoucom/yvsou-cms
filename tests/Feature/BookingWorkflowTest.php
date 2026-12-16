@@ -412,7 +412,9 @@ final class BookingWorkflowTest extends TestCase
     public function post_owner_cannot_request_their_own_file(): void
     {
         $owner = User::factory()->create(['role' => 'user']);
-        $post = $this->makePost($owner);
+        // The booking request must first pass the active-domain visibility
+        // gate before the controller can return the own-post conflict response.
+        $post = $this->makeReadablePost($owner);
 
         $this->actingAs($owner)
             ->postJson("/book/posts/{$post->id}/book")
