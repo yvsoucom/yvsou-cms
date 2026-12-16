@@ -3,7 +3,7 @@
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 ?>
-<div class="ui-page">
+<x-ui.page>
     <x-admin.page-heading :title="$formTitle" :eyebrow="__('post.postcontent')" />
 
     <x-ui.panel>
@@ -26,10 +26,10 @@
             </x-form-field>
 
             @if ($isLocal)
-                <x-form-field id="local_file" :label="__('post.localfile')" required>
+                <x-form-field id="local_file" :label="__('post.localfile')">
                     <x-text-input id="local_file" name="local_file" type="text"
                         :value="old('local_file', $isEdit ? $post->local_file : '')"
-                        placeholder="{{ __('post.localfile') }}" required />
+                        placeholder="{{ __('post.localfile') }}" />
                 </x-form-field>
             @else
                 <div id="fileLibraryModal"
@@ -48,4 +48,4 @@
             </div>
         </form>
     </x-ui.panel>
-</div>
+</x-ui.page>
