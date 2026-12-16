@@ -8,12 +8,10 @@
 @section('admin-breadcrumb', __('dashboard.plugins'))
 
 @section('admin-content')
-    <div class="admin-page-heading">
-        <div>
-            <h1 class="admin-page-title">{{ __('plugin.Plugin Manager') }}</h1>
-            <p class="admin-page-description">{{ __('Review installed extensions, manage their status, and upload a plugin package.') }}</p>
-        </div>
-    </div>
+    <x-admin.page-heading
+        :title="__('plugin.Plugin Manager')"
+        :description="__('Review installed extensions, manage their status, and upload a plugin package.')"
+    />
 
     <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800 sm:px-6">
