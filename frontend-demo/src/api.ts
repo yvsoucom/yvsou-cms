@@ -58,6 +58,10 @@ export type ApiPermissions = {
   };
 };
 
+export type ApiDomainMember = { id: number; name: string; alias_name?: string | null; name4group?: string | null };
+export type ApiDomainGrant = { id: number; domainid: string; userid?: number; grant_domain?: string };
+export type ApiMembershipStatus = { domain_id: string; status: number; state: 'member' | 'blocked' | 'pending' | 'not_a_member' };
+
 export type ApiLogin = {
   token_type: 'Bearer';
   access_token: string;
@@ -248,4 +252,53 @@ export async function downloadBookingFile(bookingId: number): Promise<Blob> {
     throw new ApiError(payload?.message || `Download failed (HTTP ${response.status}).`, response.status);
   }
   return response.blob();
+}
+
+async function listPaginated<T>(path: string): Promise<T[]> {
+  const result = await request<{ data?: T[] } | T[]>(path);
+  return Array.isArray(result) ? result : (result.data ?? []);
+}
+
+export function getDomainMembership(domainId: string): Promise<ApiMembershipStatus> {
+  return request<ApiMembershipStatus>(`/domains/${encodeURIComponent(domainId)}/membership`);
+}
+
+export function joinDomain(domainId: string): Promise<ApiMembershipStatus> {
+  return request<ApiMembershipStatus>(`/domains/${encodeURIComponent(domainId)}/membership`, { method: 'POST' });
+}
+
+export function leaveDomain(domainId: string): Promise<{ domain_id: string }> {
+  return request<{ domain_id: string }>(`/domains/${encodeURIComponent(domainId)}/membership`, { method: 'DELETE' });
+}
+
+export function listDomainMembers(domainId: string): Promise<ApiDomainMember[]> {
+  return listPaginated<ApiDomainMember>(`/domains/${encodeURIComponent(domainId)}/members`);
+}
+
+export function listDomainMembershipRequests(domainId: string): Promise<ApiDomainMember[]> {
+  return listPaginated<ApiDomainMember>(`/domains/${encodeURIComponent(domainId)}/membership-requests`);
+}
+
+export function approveDomainMembership(domainId: string, userId: number): Promise<unknown> {
+  return request(`/domains/${encodeURIComponent(domainId)}/membership-requests/${userId}/approve`, { method: 'PATCH' });
+}
+
+export function removeDomainMember(domainId: string, userId: number): Promise<unknown> {
+  return request(`/domains/${encodeURIComponent(domainId)}/members/${userId}`, { method: 'DELETE' });
+}
+
+export async function listDomainGrants(domainId: string): Promise<{ users: ApiDomainGrant[]; groups: ApiDomainGrant[] }> {
+  return request(`/domains/${encodeURIComponent(domainId)}/grants`);
+}
+
+export function addDomainUserGrant(domainId: string, userId: number): Promise<unknown> {
+  return request(`/domains/${encodeURIComponent(domainId)}/grants`, { method: 'POST', body: JSON.stringify({ type: 'user', user_id: userId }) });
+}
+
+export function addDomainGroupGrant(domainId: string, groupId: string): Promise<unknown> {
+  return request(`/domains/${encodeURIComponent(domainId)}/grants`, { method: 'POST', body: JSON.stringify({ type: 'group', group_id: groupId }) });
+}
+
+export function removeDomainGrant(domainId: string, type: 'user' | 'group', grantId: number): Promise<unknown> {
+  return request(`/domains/${encodeURIComponent(domainId)}/grants/${type}/${grantId}`, { method: 'DELETE' });
 }
