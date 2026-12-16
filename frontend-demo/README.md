@@ -40,7 +40,8 @@ The production demo bundle is written to `frontend-demo/dist/`.
 ## Current prototype screens
 
 - Overview dashboard with sample metrics and recent content
-- Domain tree, domain details, creator/admin trash, restore, and permanent-delete controls
+- Search-first domain explorer (localized/original title and numeric ID), root-directory tree browsing, domain details, creator/admin trash, restore, and permanent-delete controls
+- Selected-domain actions for creating child domains and posting content, with permissions loaded from the core API
 - Content listing, search, API-backed post creation and editing
 - Booking listing, file requests, provider uploads and participant downloads
 - Illustrative users and rights model
