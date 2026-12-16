@@ -47,6 +47,7 @@ export type ApiLogin = {
 const configuredBase = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/$/, '');
 const TOKEN_KEY = 'yvsou-cms-api-token';
 const WRITE_TOKEN_KEY = 'yvsou-cms-write-token';
+const WRITE_TOKEN_ID_KEY = 'yvsou-cms-write-token-id';
 
 export function isApiConfigured(): boolean {
   return configuredBase.length > 0;
@@ -63,10 +64,13 @@ export function saveApiToken(token: string): void {
 export function clearApiToken(): void {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(WRITE_TOKEN_KEY);
+  localStorage.removeItem(WRITE_TOKEN_ID_KEY);
 }
 
 export function getWriteToken(): string | null { return localStorage.getItem(WRITE_TOKEN_KEY); }
-export function saveWriteToken(token: string): void { localStorage.setItem(WRITE_TOKEN_KEY, token); }
+export function getWriteTokenId(): number | null { const value = localStorage.getItem(WRITE_TOKEN_ID_KEY); return value ? Number(value) : null; }
+export function saveWriteToken(token: string, id: number): void { localStorage.setItem(WRITE_TOKEN_KEY, token); localStorage.setItem(WRITE_TOKEN_ID_KEY, String(id)); }
+export function clearWriteToken(): void { localStorage.removeItem(WRITE_TOKEN_KEY); localStorage.removeItem(WRITE_TOKEN_ID_KEY); }
 
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number, public readonly details?: unknown) {
@@ -132,11 +136,11 @@ export async function listUsers(): Promise<ApiUser[]> {
 }
 
 export async function createWriteToken(): Promise<string> {
-  const result = await request<{ access_token: string }>('/tokens', {
+  const result = await request<{ id: number; access_token: string }>('/tokens', {
     method: 'POST',
     body: JSON.stringify({ name: 'Vue frontend demo', scopes: ['posts.write', 'domains.write'], expires_in_days: 30 }),
   });
-  saveWriteToken(result.access_token);
+  saveWriteToken(result.access_token, result.id);
   return result.access_token;
 }
 
@@ -154,4 +158,10 @@ export function createDomain(payload: ApiDomainCreate): Promise<ApiDomain> {
 
 export function updateDomain(id: string, payload: { bHide?: boolean }): Promise<ApiDomain> {
   return request<ApiDomain>(`/domains/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }, getWriteToken());
+}
+
+export async function revokeWriteToken(): Promise<void> {
+  const id = getWriteTokenId();
+  if (id !== null) await request<null>(`/tokens/${id}`, { method: 'DELETE' });
+  clearWriteToken();
 }
