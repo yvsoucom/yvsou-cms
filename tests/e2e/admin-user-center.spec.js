@@ -134,3 +134,41 @@ test('administrator opens custom page settings and submits a platform broadcast'
         await memberContext.close();
     }
 });
+
+
+test('guest and member see only their permitted search controls', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#keyword')).toBeVisible();
+    await expect(page.locator('#dir')).toBeVisible();
+    await expect(page.locator('#mykeyword')).toHaveCount(0);
+    await expect(page.locator('button[name="action"][value="mydir"]')).toHaveCount(0);
+
+    await page.locator('#keyword').fill('no-public-search-result-unique');
+    await page.locator('button[name="action"][value="keyword"]').click();
+    await expect(page.getByRole('heading', { name: 'Found articles' })).toBeVisible();
+    await expect(page.locator('body')).toContainText('Found 0 items');
+
+    await page.goto('/login');
+    await page.locator('#email').fill('e2e-member@example.test');
+    await page.locator('#password').fill('SecureE2EBrowserPass!2026');
+    await page.locator('form[method="POST"] button[type="submit"]').click();
+    await expect(page).toHaveURL(/dashboard$/);
+
+    await page.goto('/');
+    await expect(page.locator('#mykeyword')).toBeVisible();
+    await expect(page.locator('button[name="action"][value="mydir"]')).toBeVisible();
+    await expect(page.locator('button[name="action"][value="mygroup"]')).toBeVisible();
+
+    await page.locator('#mykeyword').fill('no-personal-search-result-unique');
+    await page.locator('button[name="action"][value="mykeyword"]').click();
+    await expect(page.getByRole('heading', { name: 'Found my articles' })).toBeVisible();
+    await expect(page.locator('body')).toContainText('Found 0 items');
+
+    await page.goto('/');
+    await page.locator('button[name="action"][value="mydir"]').click();
+    await expect(page.getByRole('heading', { name: 'Found my directories' })).toBeVisible();
+
+    await page.goto('/');
+    await page.locator('button[name="action"][value="mygroup"]').click();
+    await expect(page.getByRole('heading', { name: 'Found my groups' })).toBeVisible();
+});
