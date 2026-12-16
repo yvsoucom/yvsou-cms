@@ -86,9 +86,43 @@
             </div>
         </form>
     </section>
+
+    <script>
+        document.getElementById('db_connection').addEventListener('change', function () {
+            const hostInput = document.getElementById('db_host');
+            const portInput = document.getElementById('db_port');
+            const dbusernameInput = document.getElementById('db_username');
+            const dbpasswordInput = document.getElementById('db_password');
+            switch (this.value) {
+                case 'mysql':
+                    portInput.value = 3306;
+                    portInput.disabled = false;
+                    hostInput.disabled = false;
+                    dbusernameInput.disabled = false;
+                    dbpasswordInput.disabled = false;
+                    break;
+                case 'pgsql':
+                    portInput.value = 5432;
+                    portInput.disabled = false;
+                    hostInput.disabled = false;
+                    dbusernameInput.disabled = false;
+                    dbpasswordInput.disabled = false;
+                    break;
+                case 'sqlite':
+                    portInput.value = '';
+                    portInput.disabled = true;
+                    hostInput.value = '';
+                    hostInput.disabled = true;
+                    dbusernameInput.value = '';
+                    dbusernameInput.disabled = true;
+                    dbpasswordInput.value = '';
+                    dbpasswordInput.disabled = true;
+                    break;
+            }
+        });
+    </script>
 @endsection
 
-<script>
     document.getElementById('db_connection').addEventListener('change', function () {
         const hostInput = document.getElementById('db_host');
         const portInput = document.getElementById('db_port');
