@@ -23,7 +23,7 @@ class OpenApiDocumentTest extends TestCase
             '/comments' => ['requestBody:', 'comment_content:', 'maxLength: 60000'],
             '/domains' => ['requestBody:', 'parent_domainid:', 'title:', 'lang:', 'maxLength: 200'],
             '/domains/trash' => ['trashed domains owned by the caller', 'admins can list all'],
-            '/domains/{id}/restore' => ['Restore only the selected trashed domain', 'descendants are unchanged'],
+            '/domains/{id}/restore' => ['Restore only the selected trashed domain', 'descendants remain unchanged'],
             '/domains/{id}/permanent' => ['Every descendant must already be trashed', 'Missing or active descendants block deletion', "'409'"],
             '/users' => ['requestBody:', 'password:', 'minLength: 8', 'role is assigned by the server'],
             '/messages' => ['requestBody:', 'to_userid:', 'message:', 'maxLength: 60000', 'self-delivery is rejected', "'422'"],
