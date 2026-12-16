@@ -1,3 +1,24 @@
+## Canonical domain titles and optional translations — 16 December 2026
+
+### Data model and validation
+
+The domain dictionary now stores the mandatory original title, original language, and original description. The localized tree table stores only translations; a language without a translation has no row. Changing the interface language does not change the dictionary ID or original language.
+
+- New domain creation requires a non-empty title in the current interface language. Other language titles and descriptions are optional.
+- Editing the original language updates the canonical dictionary record. Editing another language inserts or updates a translation row for the same dictionary ID.
+- Display lookup uses the requested-language translation when present and otherwise falls back to the domain's original title.
+- A title is unique within its language across canonical titles and translations. The current domain ID is excluded when editing, so saving an unchanged title is valid. Identical text in different languages is allowed.
+- `domain_title_registry` maintains a database unique constraint on language plus normalized title. The domain service checks both source tables and writes the registry in the same transaction.
+- The migration selects the configured default-language title for existing records when available, otherwise the first non-empty localized title. It preserves other non-empty translations. It stops before schema changes if a dictionary has no usable title, if orphan translation rows exist, if a description has no title, or if a same-language duplicate exists.
+- Empty-title rows are not retained as translations. The migration restores canonical rows to the legacy translation table on rollback.
+
+Coverage added:
+- `DomainServiceFirstTitleTest`: canonical title lookup.
+- `DomainServiceUpdateTreeTest`: canonical edits, adding missing translations, cross-table duplicate rejection, cross-language allowance, unchanged-title saves, and missing dictionaries.
+- `DomainServiceCreateTreeTest`: required original title, omission of empty translations, and duplicate rejection on creation.
+
+CI for this change is pending; do not treat the test suite or database compatibility as verified until the workflows for the final branch head complete successfully.
+
 
 
 ## API domain trash lifecycle and grant-target audit — 15 December 2026
