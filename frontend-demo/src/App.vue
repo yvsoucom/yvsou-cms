@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, getWriteToken, getWriteTokenId, clearWriteToken, listTokens, revokeToken, revokeWriteToken, createWriteToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, type ApiUser } from './api';
+import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, getWriteToken, getWriteTokenId, clearWriteToken, listTokens, revokeToken, revokeWriteToken, createWriteToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser } from './api';
 type Page='overview'|'domains'|'content'|'bookings'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('EN');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
@@ -14,7 +14,7 @@ const domainCreateOpen=ref(false), domainTitle=ref(''), domainDescription=ref(''
 const apiConfigured=isApiConfigured(), apiConnected=ref(false), apiError=ref(''), apiUser=ref<ApiUser|null>(null), apiUsers=ref<ApiUser[]>([]);
 const domainRecords=ref<{domainid:string;userid?:number}[]>([]);
 const posts=ref([{id:1,title:'Welcome to the new website',content:'Welcome to YVSOU-CMS.',domain:'Newsroom',status:'Published',updated:'Dec 15, 2026'},{id:2,title:'Getting started with YVSOU-CMS',content:'A quick introduction.',domain:'Getting started',status:'Published',updated:'Dec 14, 2026'},{id:3,title:'Editorial guidelines',content:'Editorial guidelines.',domain:'Documentation',status:'Draft',updated:'Dec 12, 2026'},{id:4,title:'Product roadmap',content:'Product roadmap.',domain:'Newsroom',status:'Review',updated:'Dec 10, 2026'}]);
-const bookings=ref([{id:'BK-2026-0184',customer:'Olivia Chen',service:'Consultation',date:'Dec 18, 2026',status:'Confirmed'},{id:'BK-2026-0183',customer:'Noah Williams',service:'Demo session',date:'Dec 19, 2026',status:'Pending'},{id:'BK-2026-0182',customer:'Ava Patel',service:'Consultation',date:'Dec 20, 2026',status:'Confirmed'}]);
+const bookings=ref<{id:string;customer:string;service:string;date:string;status:string;providerId?:number;requesterId?:number;rawStatus?:string}[]>([{id:'BK-2026-0184',customer:'Olivia Chen',service:'Consultation',date:'Dec 18, 2026',status:'Confirmed'},{id:'BK-2026-0183',customer:'Noah Williams',service:'Demo session',date:'Dec 19, 2026',status:'Pending'},{id:'BK-2026-0182',customer:'Ava Patel',service:'Consultation',date:'Dec 20, 2026',status:'Confirmed'}]);
 const tree=ref([{title:'Company',children:['About us','Newsroom','Contact']},{title:'Knowledge base',children:['Getting started','Documentation']},{title:'Resources',children:['Downloads']}]);
 const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'},{id:'domains',label:'Domains',icon:'⌘'},{id:'content',label:'Content',icon:'▤'},{id:'bookings',label:'Bookings',icon:'▣'}]},{group:'MANAGEMENT',items:[{id:'users',label:'Users & rights',icon:'♙'},{id:'settings',label:'Settings',icon:'⚙'}]}];
 const heading:Record<Page,string>={overview:'Overview',domains:'Domain management',content:'Content',bookings:'Bookings',users:'Users & rights',settings:'Settings',website:'Website preview'};
@@ -34,13 +34,14 @@ async function loadPublicData(){
  }catch(error){showApiError(error)}
 }
 async function loadAuthenticatedData(){const user=await currentUser();apiUser.value=user;apiUsers.value=user.role==='admin'?await listUsers():[];apiConnected.value=true}
-async function ensureWriteAccess(){if(getWriteToken()&&getWriteTokenId()!==null)return;if(getWriteToken()&&getWriteTokenId()===null){const oldTokens=await listTokens();for(const token of oldTokens.filter(item=>item.name==='Vue frontend demo'&&!item.is_revoked))await revokeToken(token.id);clearWriteToken()}if(!getWriteToken())await createWriteToken()}
+async function loadBookings(){const items=await listBookings();bookings.value=items.map(item=>({id:String(item.id),customer:'User #'+item.requester_id,service:item.post_title||('Post #'+item.post_id),date:new Date(item.created_at).toLocaleDateString(),status:item.status==='relay'?'Confirmed':'Pending',providerId:item.provider_id,requesterId:item.requester_id,rawStatus:item.status}))}
+async function ensureWriteAccess(){if(getWriteToken()&&getWriteTokenId()!==null)return;const oldTokens=await listTokens();for(const token of oldTokens.filter(item=>item.name==='Vue frontend demo'&&!item.is_revoked))await revokeToken(token.id);clearWriteToken();await createWriteToken()}
 async function submitLogin(){
  loginBusy.value=true;
  try{
   const result=await apiLogin(loginEmail.value,loginPassword.value);saveApiToken(result.access_token);apiUser.value=result.user;loginPassword.value='';loginOpen.value=false;
   await loadPublicData();
-  try{await loadAuthenticatedData();await ensureWriteAccess()}catch(error){apiError.value=error instanceof ApiError?error.message:'Some authenticated resources are unavailable.'}
+  try{await loadAuthenticatedData();await ensureWriteAccess();await loadBookings()}catch(error){apiError.value=error instanceof ApiError?error.message:'Some authenticated resources are unavailable.'}
   notify('Connected as '+result.user.name+'.');
  }catch(error){showApiError(error)}finally{loginBusy.value=false}
 }
@@ -76,8 +77,20 @@ async function saveNewDomain(){
  }catch(error){showApiError(error)}finally{savingDomain.value=false}
 }
 
+async function requestFile(postId:number){
+ if(!apiConfigured){notify('File requests require a connected CMS API.');return}
+ if(!apiUser.value){loginOpen.value=true;notify('Sign in to request a file.');return}
+ try{await ensureWriteAccess();await apiRequestBooking(postId);await loadBookings();go('bookings');notify('File request sent to the post owner.')}catch(error){showApiError(error)}
+}
+async function uploadBooking(event:Event,bookingId:string){
+ const input=event.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;
+ try{await ensureWriteAccess();await uploadBookingFile(Number(bookingId),file);await loadBookings();notify('File uploaded for the requester.')}catch(error){showApiError(error)}finally{input.value=''}
+}
+async function downloadBooking(bookingId:string){
+ try{const blob=await downloadBookingFile(Number(bookingId));const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='booking-'+bookingId+'-file';link.click();URL.revokeObjectURL(url)}catch(error){showApiError(error)}
+}
 function toggleBooking(id:string){const item=bookings.value.find(x=>x.id===id);if(item)item.status=item.status==='Pending'?'Confirmed':'Pending'}
-onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiToken()){try{await loadAuthenticatedData();if(!getWriteToken())await ensureWriteAccess()}catch(error){clearApiToken();apiUser.value=null;showApiError(error)}}});
+onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiToken()){try{await loadAuthenticatedData();await ensureWriteAccess();await loadBookings()}catch(error){clearApiToken();apiUser.value=null;showApiError(error)}}});
 </script>
 
 <template>
@@ -121,13 +134,13 @@ onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiTok
 
         <template v-else-if="page==='content'">
           <div class="page-head"><div><p class="eyebrow">WORKSPACE / PUBLISHING</p><h1>Content</h1><p class="muted">Create, organize and publish pages across your domains.</p></div><button class="primary" @click="createOpen=true">＋ Create content</button></div>
-          <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search content..." /></label><button class="secondary" @click="notify('Additional filters are planned.')">☷ Filters</button></div><div class="table-scroll"><table><thead><tr><th>TITLE</th><th>DOMAIN</th><th>STATUS</th><th>LAST UPDATED</th><th></th></tr></thead><tbody><tr v-for="post in visiblePosts" :key="post.id"><td><span class="doc">▤</span><b>{{ post.title }}</b></td><td>{{ post.domain }}</td><td><span class="status" :class="post.status.toLowerCase()">{{ post.status }}</span></td><td>{{ post.updated }}</td><td><button class="link-button" @click="openEditPost(post)">···</button></td></tr><tr v-if="!visiblePosts.length"><td colspan="5" class="empty">No content matches your search.</td></tr></tbody></table></div></section>
+          <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search content..." /></label><button class="secondary" @click="notify('Additional filters are planned.')">☷ Filters</button></div><div class="table-scroll"><table><thead><tr><th>TITLE</th><th>DOMAIN</th><th>STATUS</th><th>LAST UPDATED</th><th></th></tr></thead><tbody><tr v-for="post in visiblePosts" :key="post.id"><td><span class="doc">▤</span><b>{{ post.title }}</b></td><td>{{ post.domain }}</td><td><span class="status" :class="post.status.toLowerCase()">{{ post.status }}</span></td><td>{{ post.updated }}</td><td><button class="link-button" @click="openEditPost(post)">Edit</button><button class="link-button" @click="requestFile(post.id)">Request file</button></td></tr><tr v-if="!visiblePosts.length"><td colspan="5" class="empty">No content matches your search.</td></tr></tbody></table></div></section>
         </template>
 
         <template v-else-if="page==='bookings'">
           <div class="page-head"><div><p class="eyebrow">MANAGEMENT / OPERATIONS</p><h1>Bookings</h1><p class="muted">Review requests and manage booking status.</p></div><button class="secondary" @click="notify('Export is not connected in demo mode.')">↓ Export</button></div>
           <div class="metrics three"><article class="metric"><div>Total this month</div><strong>42</strong><small>Across all services</small></article><article class="metric"><div>Pending review</div><strong>8</strong><small>Require your attention</small></article><article class="metric"><div>Confirmed</div><strong>31</strong><small>Ready to proceed</small></article></div>
-          <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search bookings..." /></label><button class="secondary" @click="notify('Date filters will be added later.')">▦ Date range</button></div><div class="table-scroll"><table><thead><tr><th>BOOKING ID</th><th>CUSTOMER</th><th>SERVICE</th><th>DATE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody><tr v-for="item in visibleBookings" :key="item.id"><td><b>{{ item.id }}</b></td><td>{{ item.customer }}</td><td>{{ item.service }}</td><td>{{ item.date }}</td><td><span class="status" :class="item.status.toLowerCase()">{{ item.status }}</span></td><td><button class="link-button" @click="toggleBooking(item.id)">{{ item.status==='Pending'?'Confirm':'Reopen' }}</button></td></tr><tr v-if="!visibleBookings.length"><td colspan="6" class="empty">No bookings match your search.</td></tr></tbody></table></div></section>
+          <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search bookings..." /></label><button class="secondary" @click="notify('Date filters will be added later.')">▦ Date range</button></div><div class="table-scroll"><table><thead><tr><th>BOOKING ID</th><th>CUSTOMER</th><th>SERVICE</th><th>DATE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody><tr v-for="item in visibleBookings" :key="item.id"><td><b>{{ item.id }}</b></td><td>{{ item.customer }}</td><td>{{ item.service }}</td><td>{{ item.date }}</td><td><span class="status" :class="item.status.toLowerCase()">{{ item.status }}</span></td><td><template v-if="apiConfigured && apiUser"><button v-if="item.rawStatus==='relay'" class="link-button" @click="downloadBooking(item.id)">Download file</button><label v-else-if="item.providerId===apiUser.id" class="link-button upload-action">Upload file<input type="file" accept=".pdf,.doc,.docx,.txt,.rtf,.png,.jpg,.jpeg" @change="uploadBooking($event,item.id)" /></label><span v-else>Waiting for owner</span></template><button v-else class="link-button" @click="toggleBooking(item.id)">{{ item.status==='Pending'?'Confirm':'Reopen' }}</button></td></tr><tr v-if="!visibleBookings.length"><td colspan="6" class="empty">No bookings match your search.</td></tr></tbody></table></div></section>
         </template>
 
         <template v-else-if="page==='users'">
