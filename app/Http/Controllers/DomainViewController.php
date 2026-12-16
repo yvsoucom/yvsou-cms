@@ -127,6 +127,8 @@ class DomainViewController extends Controller
 
     public function createsub($groupid)
     {
+        // The form GET and store POST share the same ADDSUB boundary: a user
+        // who can write posts in a domain is not automatically a domain creator.
         $user = Auth::user();
         abort_unless($user && $user->canDomainRights((string) $groupid, 'ADDSUB'), 403);
         abort_unless(
