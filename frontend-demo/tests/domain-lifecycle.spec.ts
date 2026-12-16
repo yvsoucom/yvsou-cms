@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-type MockOptions = { domainOwnerId?: number; trashed?: string[]; writeDirectory?: boolean; scopes?: string[]; expiredToken?: boolean };
+type MockOptions = { domainOwnerId?: number; trashed?: string[]; writeDirectory?: boolean; scopes?: string[]; expiredToken?: boolean; nestedDomains?: boolean };
 
 async function mockCmsApi(page: Page, options: MockOptions = {}) {
   const calls: Array<{ method: string; path: string; authorization: string | undefined }> = [];
@@ -40,7 +40,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
     if (path === '/posts' && method === 'GET') return respond([{ id: 11, post_title: 'Public welcome', post_content: 'Publicly readable article', post_date: '2026-12-16', updated_at: '2026-12-16', post_status: 0, domain_id: '101' }]);
     if (path === '/search' && method === 'GET') return respond({ data: [{ id: 11, post_title: 'Public welcome', post_content: 'Publicly readable article', post_date: '2026-12-16', updated_at: '2026-12-16', post_status: 0, domain_id: '101' }] });
     if (path === '/domains' && method === 'GET') {
-      return respond([{ domainid: '101', userid: options.domainOwnerId ?? 1, title: 'Public domain title', title_lang: 30, original_title: 'Original domain title', original_lang: 30, dictionary_id: 101, description: 'A public domain description' }]);
+      return respond([{ domainid: '101', userid: options.domainOwnerId ?? 1, title: 'Root domain', title_lang: 30, original_title: 'Root domain', original_lang: 30, dictionary_id: 101 }, ...(options.nestedDomains ? [{ domainid: '101.102', userid: options.domainOwnerId ?? 1, title: 'Child domain', title_lang: 30, original_title: 'Child domain', original_lang: 30, dictionary_id: 102 }] : [])]);
     }
     if (path === '/auth/me' && method === 'GET') {
       return respond({ id: 1, name: 'Domain Owner', email: 'owner@example.test', role: 'user' });
@@ -241,4 +241,21 @@ test('directory writer cannot administer members or permission grants', async ({
   await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Permission grants' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Move domain to trash' })).toHaveCount(0);
+});
+
+test('domain tree displays localized names and indents visible child domains', async ({ page }) => {
+  await mockCmsApi(page, { nestedDomains: true });
+  await signIn(page);
+
+  const root = page.getByRole('button', { name: /Root domain/ });
+  const child = page.getByRole('button', { name: /Child domain/ });
+  await expect(root).toBeVisible();
+  await expect(child).toBeVisible();
+  const rootIndent = await root.evaluate(element => Number.parseFloat(getComputedStyle(element.parentElement!).marginLeft) || 0);
+  const childIndent = await child.evaluate(element => Number.parseFloat(getComputedStyle(element.parentElement!).marginLeft) || 0);
+  expect(childIndent).toBeGreaterThan(rootIndent);
+
+  await child.click();
+  await expect(page.locator('.domain-layout .panel').nth(1).getByRole('heading', { name: 'Child domain' })).toBeVisible();
+  await expect(page.locator('.domain-layout .panel').nth(1).getByText('101.102')).toBeVisible();
 });
