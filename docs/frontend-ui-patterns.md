@@ -45,8 +45,9 @@ hiding a link is never an authorization boundary.
 
 ## Responsive navigation and administration rollout
 
-- The public header uses a structured desktop navigation and an Alpine-controlled mobile
-  navigation panel. The mobile toggle exposes `aria-expanded` and `aria-controls`.
+- The public header uses a structured desktop navigation and a native HTML `details`/`summary`
+  mobile disclosure, so the mobile menu remains functional even when JavaScript assets are
+  unavailable. The disclosure labels its controlled navigation region with `aria-controls`.
 - The public header and footer are not rendered inside authenticated administration routes;
   the management shell provides its own account actions and navigation.
 - Profile, user center, plugin manager, mail settings, custom-page settings, and platform
