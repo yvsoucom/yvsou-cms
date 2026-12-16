@@ -68,7 +68,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, authenticated = true): Promise<T> {
   if (!isApiConfigured()) {
     throw new ApiError('Set VITE_API_BASE_URL to connect this demo to a YVSOU-CMS server.', 0);
   }
@@ -76,7 +76,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  const token = getApiToken();
+  const token = authenticated ? getApiToken() : null;
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
   let response: Response;
@@ -110,12 +110,12 @@ export function logout(): Promise<null> {
 }
 
 export async function listPosts(): Promise<ApiPost[]> {
-  const result = await request<{ data?: ApiPost[] } | ApiPost[]>('/posts');
+  const result = await request<{ data?: ApiPost[] } | ApiPost[]>('/posts', {}, false);
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
 export async function listDomains(): Promise<ApiDomain[]> {
-  const result = await request<{ data?: ApiDomain[] } | ApiDomain[]>('/domains');
+  const result = await request<{ data?: ApiDomain[] } | ApiDomain[]>('/domains', {}, false);
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
