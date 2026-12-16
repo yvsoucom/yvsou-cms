@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\DomainGrantUser;
 use App\Models\DomainManager;
 use App\Models\DomainName;
 use App\Services\ApiTokenService;
@@ -72,9 +71,7 @@ class CurrentUserPermissionsController extends Controller
         $isAdmin = $user->isAdmin();
         $isMember = DomainName::query()->where('domainid', $domainId)
             ->where('userid', (int) $user->id)->where('checked', 0)->exists();
-        $isGrantedUser = $user->isGrantUser((string) $domainId)
-            || DomainGrantUser::query()->where('domainid', $domainId)
-                ->where('userid', (int) $user->id)->exists();
+        $isGrantedUser = $user->isGrantUser((string) $domainId);
         $isGrantedGroup = $user->withingrantgroup((string) $domainId);
         $canView = !(bool) $domain->bHide
             || $isAdmin || $isOwner || $isMember || $isGrantedUser || $isGrantedGroup;
