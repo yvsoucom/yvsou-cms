@@ -48,6 +48,8 @@ jobs:
           cache: npm
       - name: Install repository Playwright dependencies
         run: npm ci --no-audit --no-fund
+      - name: Install Vue demo dependencies
+        run: npm --prefix frontend-demo install --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Run Vue domain lifecycle browser tests
