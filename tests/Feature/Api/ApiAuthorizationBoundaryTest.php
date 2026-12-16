@@ -29,7 +29,7 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         $outsider = $this->makeUser();
         DomainManager::query()->create([
             'userid' => $owner->id,
-            'domainid' => 'group-api-1',
+            'domainid' => '400',
             'm_type' => 'c',
             'bHide' => false,
             'bTrash' => false,
@@ -50,12 +50,12 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         );
 
         $this->withToken($ownerToken)
-            ->getJson('/api/v1/domains/group-api-1/grants')
+            ->getJson('/api/v1/domains/400/grants')
             ->assertOk()
             ->assertJsonPath('message', 'Domain grants fetched');
 
         $this->withToken($outsiderToken)
-            ->getJson('/api/v1/domains/group-api-1/grants')
+            ->getJson('/api/v1/domains/400/grants')
             ->assertForbidden();
     }
 
