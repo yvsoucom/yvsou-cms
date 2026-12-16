@@ -46,6 +46,9 @@ final class AppLayoutTest extends TestCase
 
         self::assertStringContainsString('Please complete human verification above to view content.', $html);
         self::assertStringContainsString('Math CAPTCHA:', $html);
+        self::assertStringContainsString('id="guest-captcha-image"', $html);
+        self::assertStringContainsString('new URL(image.src, window.location.href)', $html);
+        self::assertStringNotContainsString('fetch("captcha/math")', $html);
         self::assertStringNotContainsString('BLOCKBOT_PROTECTED_CONTENT', $html);
     }
 
