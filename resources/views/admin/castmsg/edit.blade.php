@@ -12,6 +12,8 @@
 ?> 
 @extends('layouts.admin')
 
+@section('admin-breadcrumb', __('dashboard.castmsg'))
+
 @section('admin-content')
     <form action="{{ route('admin.castmsg.update') }}" method="POST"
         class="max-w-xl mx-auto bg-white p-6 rounded-xl shadow space-y-4">
