@@ -67,7 +67,7 @@ async function submitLogin(){
  try{
   const result=await apiLogin(loginEmail.value,loginPassword.value);saveApiToken(result.access_token);apiUser.value=result.user;loginPassword.value='';loginOpen.value=false;
   await loadPublicData();
-  try{await loadAuthenticatedData();await revokeLegacyDemoTokens();await loadBookings()}catch(error){apiError.value=error instanceof ApiError?error.message:'Some authenticated resources are unavailable.'}
+  try{await loadAuthenticatedData();if(hasApiScope('tokens.manage'))await revokeLegacyDemoTokens();await loadBookings()}catch(error){apiError.value=error instanceof ApiError?error.message:'Some authenticated resources are unavailable.'}
   notify('Connected as '+result.user.name+'.');
  }catch(error){showApiError(error)}finally{loginBusy.value=false}
 }
