@@ -46,7 +46,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       const isOwner = options.domainOwnerId !== undefined ? options.domainOwnerId === 1 : true;
       return respond({
         user: { id: 1, role: 'user', is_admin: false },
-        api_scopes: options.scopes ?? ['domains.read', 'domains.write', 'posts.read', 'posts.write', 'bookings.read', 'bookings.write'],
+        api_scopes: options.scopes ?? ['domains.read', 'domains.write', 'posts.read', 'posts.write', 'bookings.read', 'bookings.write', 'tokens.manage'],
         domain: domainId ? {
           id: domainId,
           is_owner: isOwner,
@@ -148,8 +148,8 @@ test('directory writer sees file-write permission but not domain-management cont
   const details = page.locator('.domain-layout .details').nth(1);
   await expect(details.getByText('Write directory')).toBeVisible();
   await expect(details.getByText('Manage domain')).toBeVisible();
-  await expect(details.getByText('Allowed')).toHaveCount(2);
-  await expect(details.getByText('Not allowed')).toHaveCount(4);
+  await expect(details.getByText('Allowed', { exact: true })).toHaveCount(2);
+  await expect(details.getByText('Not allowed', { exact: true })).toHaveCount(4);
 });
 
 test('Vue hides navigation and write controls when the token lacks API scopes', async ({ page }) => {
