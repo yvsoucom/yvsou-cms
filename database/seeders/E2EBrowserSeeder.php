@@ -81,7 +81,7 @@ final class E2EBrowserSeeder extends Seeder
             ['domainid' => $groupId, 'm_type' => 'c'],
             [
                 'userid' => $owner->id,
-                'any_user_rights' => 8,
+                'any_user_rights' => 12,
                 'cDate' => now(),
                 'bHide' => false,
                 'bTrash' => false,
@@ -122,7 +122,7 @@ final class E2EBrowserSeeder extends Seeder
             ['domainid' => 'root.987654322', 'm_type' => 'c'],
             [
                 'userid' => $owner->id,
-                'any_user_rights' => 8,
+                'any_user_rights' => 12,
                 'cDate' => now(),
                 'bHide' => false,
                 'bTrash' => false,
