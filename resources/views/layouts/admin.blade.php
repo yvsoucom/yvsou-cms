@@ -3,9 +3,7 @@
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 ?>
-@extends('layouts.app')
-
-@section('admin-layout', '1')
+@extends('layouts.app', ['isAdminArea' => true])
 
 @section('content')
     <div class="admin-shell">
