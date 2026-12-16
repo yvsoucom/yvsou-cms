@@ -30,9 +30,10 @@ test.describe('domain workspace browser journey', () => {
         await expect(page.locator('#create-post-form')).toBeVisible();
 
         // WRITEDIR permits posts, but does not grant domain-management actions.
-        await expect(page.locator('.domain-menu-trigger')).toHaveCount(0);
         await expect(page.locator('a[href*="/domainview/createsub/"]')).toHaveCount(0);
         await expect(page.locator('a[href*="/domainview/editdomain/"]')).toHaveCount(0);
+        await expect(page.locator(`form[action$="/domainview/${domainId}/rights"]`)).toHaveCount(0);
+        await expect(page.locator('form[action*="/group/groupmessage"], form[action*="/group/sendMessage2Users"], form[action*="/group/approvegroup"]')).toHaveCount(0);
         await expect(page.locator('form[action$="/group/setprivate"]')).toHaveCount(0);
         await expect(page.locator('form[action$="/group/setpublic"]')).toHaveCount(0);
 
