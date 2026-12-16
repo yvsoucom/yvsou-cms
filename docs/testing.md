@@ -18,7 +18,23 @@ Coverage added:
 - `DomainServiceCreateTreeTest`: required original title, omission of empty translations, and duplicate rejection on creation.
 - `SearchServiceDomainTitleTest`: search by canonical fallback title and by a localized translation.
 
-CI for this change is pending; do not treat the test suite or database compatibility as verified until the workflows for the final branch head complete successfully.
+### Verified CI
+
+Code and tests were verified at commit `f79cdbfdb6235a483dcd88440ee150cc00a828ad` on `dev-4`:
+
+- **588 PHPUnit tests passed, 2,031 assertions**.
+- PHP syntax scan, generated-test quality guard, and Laravel route registration passed.
+- Frontend unit tests and production asset build passed.
+- Playwright browser tests: **15 passed**.
+- Complete installer and schema/index/key compatibility passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49688791091](https://github.com/yvsoucom/yvsou-cms/actions/runs/49688791091)
+- [Database installer compatibility run 49688791215](https://github.com/yvsoucom/yvsou-cms/actions/runs/49688791215)
+- [SPDX compliance run 49688791082](https://github.com/yvsoucom/yvsou-cms/actions/runs/49688791082)
+
+The documentation-only update follows the verified code/test commit; the cited workflows tested the implementation and tests at the code/test commit above.
 
 
 
