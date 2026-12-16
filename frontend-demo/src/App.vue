@@ -56,13 +56,27 @@ async function loadAuthenticatedData(){const [user,permissions]=await Promise.al
 async function loadTrashedDomains(){trashedDomainRecords.value=await listTrashedDomains()}
 async function loadBookings(){const items=await listBookings();bookings.value=items.map(item=>({id:String(item.id),customer:'User #'+item.requester_id,service:item.post_title||('Post #'+item.post_id),date:new Date(item.created_at).toLocaleDateString(),status:item.status==='relay'?'Confirmed':'Pending',providerId:item.provider_id,requesterId:item.requester_id,rawStatus:item.status}))}
 function hasApiScope(scope:string){return !!permissionSnapshot.value?.api_scopes.includes(scope)}
+async function loadDomainAdministration(domainId:string, canMembers:boolean, canPermissions:boolean){
+ membershipStatus.value=null;domainMembers.value=[];membershipRequests.value=[];domainGrants.value={users:[],groups:[]};
+ const tasks:Promise<unknown>[]=[];
+ if(hasApiScope('domains.members'))tasks.push(getDomainMembership(domainId).then(value=>membershipStatus.value=value).catch(()=>{}));
+ if(canMembers&&hasApiScope('domains.members')){tasks.push(listDomainMembers(domainId).then(value=>domainMembers.value=value).catch(()=>{}));tasks.push(listDomainMembershipRequests(domainId).then(value=>membershipRequests.value=value).catch(()=>{}));}
+ if(canPermissions&&hasApiScope('domains.permissions'))tasks.push(listDomainGrants(domainId).then(value=>domainGrants.value=value).catch(()=>{}));
+ await Promise.all(tasks);
+}
+async function refreshDomainAdministration(){const id=selectedDomainRecord.value?.domainid;if(id)await loadDomainAdministration(id,!!selectedDomainPermissions.value?.manage_members,!!selectedDomainPermissions.value?.manage_permissions)}
+async function performMembership(action:()=>Promise<unknown>, success:string){if(!selectedDomainRecord.value||!apiUser.value)return;membershipBusy.value=true;try{await action();await refreshDomainAdministration();notify(success)}catch(error){showApiError(error)}finally{membershipBusy.value=false}}
+async function addUserGrant(){const id=Number(grantUserId.value);if(!Number.isInteger(id)||id<=0){notify('Enter a valid numeric user ID.');return}if(!selectedDomainRecord.value)return;grantsBusy.value=true;try{await addDomainUserGrant(selectedDomainRecord.value.domainid,id);grantUserId.value='';await refreshDomainAdministration();notify('User grant added.')}catch(error){showApiError(error)}finally{grantsBusy.value=false}}
+async function addGroupGrant(){const id=grantGroupId.value.trim();if(!/^\d+(?:\.\d+)*$/.test(id)){notify('Enter a full numeric domain path.');return}if(!selectedDomainRecord.value)return;grantsBusy.value=true;try{await addDomainGroupGrant(selectedDomainRecord.value.domainid,id);grantGroupId.value='';await refreshDomainAdministration();notify('Group grant added.')}catch(error){showApiError(error)}finally{grantsBusy.value=false}}
+async function deleteGrant(type:'user'|'group',grantId:number){if(!selectedDomainRecord.value||!window.confirm('Remove this permission grant?'))return;grantsBusy.value=true;try{await removeDomainGrant(selectedDomainRecord.value.domainid,type,grantId);await refreshDomainAdministration();notify('Permission grant removed.')}catch(error){showApiError(error)}finally{grantsBusy.value=false}}
 async function loadSelectedDomainPermissions(){
  const match=selectedDomain.value.match(/^Domain (\d+(?:\.\d+)*)$/);
  const requestVersion=++permissionRequestVersion;
+ membershipStatus.value=null;domainMembers.value=[];membershipRequests.value=[];domainGrants.value={users:[],groups:[]};
  if(!apiUser.value||domainTrashMode.value||!match){selectedDomainPermissions.value=null;permissionLoading.value=false;return}
  selectedDomainPermissions.value=null;
  permissionLoading.value=true;
- try{const snapshot=await currentPermissions(match[1]);if(requestVersion===permissionRequestVersion)selectedDomainPermissions.value=snapshot.domain}
+ try{const snapshot=await currentPermissions(match[1]);if(requestVersion===permissionRequestVersion){selectedDomainPermissions.value=snapshot.domain;await loadDomainAdministration(match[1],!!snapshot.domain?.manage_members,!!snapshot.domain?.manage_permissions)}}
  catch(error){if(requestVersion===permissionRequestVersion){selectedDomainPermissions.value=null;if(error instanceof ApiError&&error.status===401){clearApiToken();apiUser.value=null;permissionSnapshot.value=null}showApiError(error)}}
  finally{if(requestVersion===permissionRequestVersion)permissionLoading.value=false}
 }
