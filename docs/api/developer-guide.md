@@ -79,7 +79,16 @@ Content-Type: application/json
 }
 ```
 
-## Booking workflow\n\n- `GET /api/v1/bookings` lists only bookings where the authenticated user is the requester or the post owner. Storage paths are never returned.\n- `POST /api/v1/posts/{post}/bookings` requests a file from the owner of a readable, published post.\n- `POST /api/v1/bookings/{booking}/upload` lets the post owner upload the requested file (multipart field `file`).\n- `GET /api/v1/bookings/{booking}/download` streams the relayed file only to the requester or post owner.\n\nThe upload allowlist and 20 MiB size limit match the existing web workflow. Booking endpoints require purpose-specific `bookings.read` and/or `bookings.write` scopes in addition to the existing participant and post-visibility checks.\n\n## Domain trash lifecycle
+## Booking workflow
+
+- `GET /api/v1/bookings` lists only bookings where the authenticated user is the requester or the post owner. Storage paths are never returned.
+- `POST /api/v1/posts/{post}/bookings` requests a file from the owner of a readable, published post.
+- `POST /api/v1/bookings/{booking}/upload` lets the post owner upload the requested file (multipart field `file`).
+- `GET /api/v1/bookings/{booking}/download` streams the relayed file only to the requester or post owner.
+
+The upload allowlist and 20 MiB size limit match the existing web workflow. Booking endpoints require purpose-specific `bookings.read` and/or `bookings.write` scopes in addition to the existing participant and post-visibility checks.
+
+## Domain trash lifecycle
 
 - `GET /api/v1/domains/trash` lists trashed domains owned by the caller; administrators can list all trashed domains. Requires `domains.write`.
 - `DELETE /api/v1/domains/{id}` moves only the selected domain to trash. Child domains retain their existing state.
