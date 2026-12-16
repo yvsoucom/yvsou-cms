@@ -1,7 +1,6 @@
 <?php
 /**
  * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
 
@@ -19,30 +18,38 @@ final class DomainTreeTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_get_properties_returns_only_the_active_language_for_the_group(): void
+    public function test_get_properties_returns_only_an_existing_translation_for_the_active_language(): void
     {
-        app()->setLocale('en');
-        $dictionary = DomainDict::query()->create();
+        app()->setLocale('zh');
+        $dictionary = DomainDict::query()->create([
+            'title' => 'English original title',
+            'lang' => 30,
+            'description' => 'English original description',
+        ]);
 
         DB::table('domain_trees')->insert([
-            [
-                'id' => $dictionary->id,
-                'domain_dict_name' => 'English title',
-                'lang' => 30,
-                'description' => 'English description',
-            ],
-            [
-                'id' => $dictionary->id,
-                'domain_dict_name' => 'Chinese title',
-                'lang' => 1,
-                'description' => 'Chinese description',
-            ],
+            'id' => $dictionary->id,
+            'domain_dict_name' => '中文翻译',
+            'lang' => 1,
+            'description' => '中文描述',
         ]);
 
         $properties = DomainTree::getProperties('root.' . $dictionary->id);
 
         self::assertCount(1, $properties);
-        self::assertSame('English title', $properties->first()->domain_dict_name);
-        self::assertSame(30, (int) $properties->first()->lang);
+        self::assertSame('中文翻译', $properties->first()->domain_dict_name);
+        self::assertSame(1, (int) $properties->first()->lang);
+    }
+
+    public function test_get_properties_returns_no_row_when_the_translation_is_missing(): void
+    {
+        app()->setLocale('zh');
+        $dictionary = DomainDict::query()->create([
+            'title' => 'English original title',
+            'lang' => 30,
+            'description' => null,
+        ]);
+
+        self::assertCount(0, DomainTree::getProperties('root.' . $dictionary->id));
     }
 }
