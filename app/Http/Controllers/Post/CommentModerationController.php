@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DomainComment;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
+use App\Services\DomainService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -76,7 +77,12 @@ final class CommentModerationController extends Controller
         $post = DomainPost::query()->findOrFail($pid);
 
         abort_unless(
-            DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(),
+            DomainPostId::query()
+                ->where('postid', $pid)
+                ->where('groupid', $groupid)
+                ->where('isTrash', false)
+                ->exists()
+                && app(DomainService::class)->isActiveDomainPath($groupid),
             404
         );
         abort_unless(Auth::user() !== null && Auth::user()->canManagePaper($pid), 403);
