@@ -20,7 +20,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'VITE_API_BASE_URL=http://cms.test/api/v1 npm --prefix frontend-demo run dev -- --host 127.0.0.1 --port 4173',
+    command: 'VITE_API_BASE_URL=http://cms.test/api/v1 npm run dev -- --host 127.0.0.1 --port 4173',
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
