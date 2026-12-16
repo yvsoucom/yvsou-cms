@@ -292,6 +292,50 @@ class ApiTokenSecurityIntegrationTest extends TestCase
         $this->assertSame([], $service->getScopes($secondaryToken));
     }
 
+
+    public function test_current_user_permissions_endpoint_returns_current_token_scopes(): void
+    {
+        $user = $this->makeUser();
+        $token = app(ApiTokenService::class)->issue(
+            $user,
+            'user',
+            ['posts.read', 'domains.read'],
+            'frontend-session'
+        );
+
+        $this->withToken($token)
+            ->getJson('/api/v1/auth/permissions')
+            ->assertOk()
+            ->assertJsonPath('data.user.id', $user->id)
+            ->assertJsonPath('data.api_scopes.0', 'posts.read')
+            ->assertJsonPath('data.api_scopes.1', 'domains.read')
+            ->assertJsonPath('data.domain', null);
+    }
+
+    public function test_current_user_permissions_endpoint_requires_a_valid_bearer_token(): void
+    {
+        $this->getJson('/api/v1/auth/permissions')->assertUnauthorized();
+
+        $this->withToken('not-a-valid-token')
+            ->getJson('/api/v1/auth/permissions')
+            ->assertUnauthorized();
+    }
+
+    public function test_current_user_permissions_endpoint_rejects_invalid_domain_paths(): void
+    {
+        $user = $this->makeUser();
+        $token = app(ApiTokenService::class)->issue(
+            $user,
+            'user',
+            ['domains.read'],
+            'frontend-session'
+        );
+
+        $this->withToken($token)
+            ->getJson('/api/v1/auth/permissions?domain_id=1.invalid')
+            ->assertUnprocessable();
+    }
+
     private function makeUser(): User
     {
         return User::query()->create([
