@@ -17,20 +17,26 @@
 
 @php
     $httpMethod = strtoupper($method);
-    $buttonClass = $variant === 'primary'
-        ? 'bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500'
-        : 'bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-500';
 @endphp
 
 <div>
-    <button
-        type="button"
-        x-data
-        x-on:click="$dispatch('open-modal', '{{ $name }}')"
-        class="inline-flex min-h-10 items-center justify-center rounded-lg border border-transparent px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-offset-2 {{ $buttonClass }}"
-    >
-        {{ $triggerLabel }}
-    </button>
+    @if ($variant === 'primary')
+        <x-primary-button
+            type="button"
+            x-data
+            x-on:click="$dispatch('open-modal', '{{ $name }}')"
+        >
+            {{ $triggerLabel }}
+        </x-primary-button>
+    @else
+        <x-danger-button
+            type="button"
+            x-data
+            x-on:click="$dispatch('open-modal', '{{ $name }}')"
+        >
+            {{ $triggerLabel }}
+        </x-danger-button>
+    @endif
 
     <x-modal :name="$name" :aria-label="$title" focusable>
         <form method="POST" action="{{ $action }}" class="space-y-5 bg-white p-6 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
@@ -49,9 +55,11 @@
                 <x-secondary-button type="button" x-on:click="$dispatch('close-modal', '{{ $name }}')">
                     {{ $cancelLabel }}
                 </x-secondary-button>
-                <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-offset-2 {{ $buttonClass }}">
-                    {{ $confirmLabel }}
-                </button>
+                @if ($variant === 'primary')
+                    <x-primary-button>{{ $confirmLabel }}</x-primary-button>
+                @else
+                    <x-danger-button>{{ $confirmLabel }}</x-danger-button>
+                @endif
             </div>
         </form>
     </x-modal>
