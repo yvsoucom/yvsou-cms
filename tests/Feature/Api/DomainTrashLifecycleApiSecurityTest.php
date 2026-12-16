@@ -206,6 +206,128 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
         ]);
     }
 
+    public function test_trash_index_only_lists_the_callers_trashed_domains_unless_admin(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $ownTrashed = $this->makeDomain($owner, '611', true);
+        $this->makeDomain($other, '612', true);
+
+        $response = $this->withToken($this->token($owner))
+            ->getJson('/api/v1/domains/trash')
+            ->assertOk();
+
+        self::assertSame(
+            [$ownTrashed->domainid],
+            collect($response->json('data'))->pluck('domainid')->all()
+        );
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $adminResponse = $this->withToken($this->token($admin))
+            ->getJson('/api/v1/domains/trash')
+            ->assertOk();
+
+        self::assertEqualsCanonicalizing(
+            ['611', '612'],
+            collect($adminResponse->json('data'))->pluck('domainid')->all()
+        );
+    }
+
+    public function test_api_restore_changes_only_the_selected_domain_and_requires_owner_or_admin(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $parent = $this->makeDomain($owner, '613', true);
+        $child = $this->makeDomain($owner, '613.614', true);
+        DB::table('domain_tree_child_ids')->insert([
+            'domainid' => $parent->domainid,
+            'child_id' => 614,
+        ]);
+
+        $this->withToken($this->token($other))
+            ->postJson('/api/v1/domains/'.$parent->domainid.'/restore')
+            ->assertForbidden();
+
+        $this->withToken($this->token($owner))
+            ->postJson('/api/v1/domains/'.$parent->domainid.'/restore')
+            ->assertOk();
+
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $parent->domainid,
+            'bTrash' => false,
+        ]);
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $child->domainid,
+            'bTrash' => true,
+        ]);
+    }
+
+    public function test_api_permanent_delete_requires_every_descendant_to_be_trashed(): void
+    {
+        $owner = User::factory()->create();
+        $parent = $this->makeDomain($owner, '615', true);
+        $child = $this->makeDomain($owner, '615.616', false);
+        DB::table('domain_tree_child_ids')->insert([
+            'domainid' => $parent->domainid,
+            'child_id' => 616,
+        ]);
+
+        $this->withToken($this->token($owner))
+            ->deleteJson('/api/v1/domains/'.$parent->domainid.'/permanent')
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $parent->domainid,
+            'bTrash' => true,
+        ]);
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $child->domainid,
+            'bTrash' => false,
+        ]);
+    }
+
+    public function test_api_permanent_delete_removes_only_an_owned_fully_trashed_subtree(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $parent = $this->makeDomain($owner, '617', true);
+        $child = $this->makeDomain($owner, '617.618', true);
+        DB::table('domain_tree_child_ids')->insert([
+            'domainid' => $parent->domainid,
+            'child_id' => 618,
+        ]);
+
+        $this->withToken($this->token($other))
+            ->deleteJson('/api/v1/domains/'.$parent->domainid.'/permanent')
+            ->assertForbidden();
+
+        $this->withToken($this->token($owner))
+            ->deleteJson('/api/v1/domains/'.$parent->domainid.'/permanent')
+            ->assertOk();
+
+        $this->assertDatabaseMissing('domain_managers', ['domainid' => $parent->domainid]);
+        $this->assertDatabaseMissing('domain_managers', ['domainid' => $child->domainid]);
+    }
+
+    public function test_api_permanent_delete_rejects_a_missing_descendant_without_partial_deletion(): void
+    {
+        $owner = User::factory()->create();
+        $parent = $this->makeDomain($owner, '619', true);
+        DB::table('domain_tree_child_ids')->insert([
+            'domainid' => $parent->domainid,
+            'child_id' => 620,
+        ]);
+
+        $this->withToken($this->token($owner))
+            ->deleteJson('/api/v1/domains/'.$parent->domainid.'/permanent')
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $parent->domainid,
+            'bTrash' => true,
+        ]);
+    }
+
     private function makeDomain(User $owner, string $domainId, bool $trashed = false): DomainManager
     {
         return DomainManager::query()->create([
