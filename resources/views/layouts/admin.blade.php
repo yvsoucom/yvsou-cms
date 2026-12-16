@@ -5,6 +5,8 @@
 ?>
 @extends('layouts.app')
 
+@section('admin-layout', '1')
+
 @section('content')
     <div class="admin-shell">
         <aside class="admin-sidebar" aria-label="{{ __('dashboard.dashboard') }}">
