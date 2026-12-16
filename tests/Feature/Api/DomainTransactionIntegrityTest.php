@@ -27,21 +27,21 @@ final class DomainTransactionIntegrityTest extends TestCase
     {
         $owner = User::factory()->create(['role' => 'admin']);
         $member = User::factory()->create(['role' => 'user']);
-        $this->createDomain('public-join.example', $owner, false);
+        $this->createDomain('501', $owner, false);
         $token = $this->issueToken($member, ['domains.members']);
 
         $this->withToken($token)
-            ->postJson('/api/v1/domains/public-join.example/membership')
+            ->postJson('/api/v1/domains/501/membership')
             ->assertCreated()
             ->assertJsonPath('data.state', 'member');
 
         $this->withToken($token)
-            ->postJson('/api/v1/domains/public-join.example/membership')
+            ->postJson('/api/v1/domains/501/membership')
             ->assertOk()
             ->assertJsonPath('data.state', 'member');
 
         $this->assertSame(1, DomainName::query()
-            ->where('domainid', 'public-join.example')
+            ->where('domainid', '501')
             ->where('userid', $member->id)
             ->count());
     }
@@ -50,21 +50,21 @@ final class DomainTransactionIntegrityTest extends TestCase
     {
         $owner = User::factory()->create(['role' => 'admin']);
         $member = User::factory()->create(['role' => 'user']);
-        $this->createDomain('private-join.example', $owner, true);
+        $this->createDomain('502', $owner, true);
         $token = $this->issueToken($member, ['domains.members']);
 
         $this->withToken($token)
-            ->postJson('/api/v1/domains/private-join.example/membership')
+            ->postJson('/api/v1/domains/502/membership')
             ->assertStatus(202)
             ->assertJsonPath('data.state', 'pending');
 
         $this->withToken($token)
-            ->postJson('/api/v1/domains/private-join.example/membership')
+            ->postJson('/api/v1/domains/502/membership')
             ->assertOk()
             ->assertJsonPath('data.state', 'pending');
 
         $this->assertSame(1, DomainName::query()
-            ->where('domainid', 'private-join.example')
+            ->where('domainid', '502')
             ->where('userid', $member->id)
             ->where('checked', 2)
             ->count());
@@ -74,12 +74,12 @@ final class DomainTransactionIntegrityTest extends TestCase
     {
         $owner = User::factory()->create(['role' => 'admin']);
         $grantee = User::factory()->create(['role' => 'user']);
-        $this->createDomain('grant-owner.example', $owner, true);
+        $this->createDomain('503', $owner, true);
         $token = $this->issueToken($owner, ['domains.permissions']);
 
         foreach ([1, 2] as $_) {
             $this->withToken($token)
-                ->postJson('/api/v1/domains/grant-owner.example/grants', [
+                ->postJson('/api/v1/domains/503/grants', [
                     'type' => 'user',
                     'user_id' => $grantee->id,
                 ])
@@ -87,7 +87,7 @@ final class DomainTransactionIntegrityTest extends TestCase
         }
 
         $this->assertSame(1, DomainGrantUser::query()
-            ->where('domainid', 'grant-owner.example')
+            ->where('domainid', '503')
             ->where('userid', $grantee->id)
             ->count());
     }
@@ -96,7 +96,7 @@ final class DomainTransactionIntegrityTest extends TestCase
     {
         $owner = User::factory()->create(['role' => 'admin']);
         $grantee = User::factory()->create(['role' => 'user']);
-        $this->createDomain('grant-rollback.example', $owner, true);
+        $this->createDomain('504', $owner, true);
         $token = $this->issueToken($owner, ['domains.permissions']);
 
         DB::listen(static function ($event): void {
@@ -109,7 +109,7 @@ final class DomainTransactionIntegrityTest extends TestCase
         $this->withoutExceptionHandling();
 
         try {
-            $this->withToken($token)->postJson('/api/v1/domains/grant-rollback.example/grants', [
+            $this->withToken($token)->postJson('/api/v1/domains/504/grants', [
                 'type' => 'user',
                 'user_id' => $grantee->id,
             ]);
@@ -119,7 +119,7 @@ final class DomainTransactionIntegrityTest extends TestCase
         }
 
         $this->assertDatabaseMissing('domain_grant_users', [
-            'domainid' => 'grant-rollback.example',
+            'domainid' => '504',
             'userid' => $grantee->id,
         ]);
     }
