@@ -202,6 +202,102 @@ class DomainController extends Controller
         }
     }
 
+    public function trashIndex(): JsonResponse
+    {
+        try {
+            $query = DomainManager::query()
+                ->select(['domainid', 'userid', 'm_type', 'cDate', 'sem'])
+                ->where('bTrash', true)
+                ->where('m_type', 'c');
+
+            $user = auth()->user();
+            if ($user === null) {
+                return ApiResponse::error('Unauthorized', null, 401);
+            }
+
+            if (!$user->isAdmin()) {
+                $query->where('userid', (int) $user->id);
+            }
+
+            return ApiResponse::success(
+                $query->orderBy('domainid')->get(),
+                'Trashed domains fetched'
+            );
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to fetch trashed domains', null, 500);
+        }
+    }
+
+    public function restore(string $id): JsonResponse
+    {
+        try {
+            $domain = DomainManager::query()
+                ->where('domainid', $id)
+                ->where('m_type', 'c')
+                ->where('bTrash', true)
+                ->first();
+
+            if ($domain === null) {
+                return ApiResponse::error('Trashed domain not found', ['id' => $id], 404);
+            }
+
+            if (!$this->canManage($domain)) {
+                return ApiResponse::error('Forbidden', null, 403);
+            }
+
+            if (!(new DomainService())->restoreDomain($id)) {
+                return ApiResponse::error('Domain could not be restored', ['id' => $id], 409);
+            }
+
+            return ApiResponse::success(['id' => $id], 'Domain restored');
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to restore domain', null, 500);
+        }
+    }
+
+    public function permanentlyDestroy(string $id): JsonResponse
+    {
+        try {
+            $domain = DomainManager::query()
+                ->where('domainid', $id)
+                ->where('m_type', 'c')
+                ->where('bTrash', true)
+                ->first();
+
+            if ($domain === null) {
+                return ApiResponse::error('Trashed domain not found', ['id' => $id], 404);
+            }
+
+            if (!$this->canManage($domain)) {
+                return ApiResponse::error('Forbidden', null, 403);
+            }
+
+            $service = new DomainService();
+            if (!$service->allDescendantsAreTrashed($id)) {
+                return ApiResponse::error(
+                    'All descendant domains must be moved to trash before permanent deletion',
+                    ['id' => $id],
+                    409
+                );
+            }
+
+            if (!$service->permanentlyDeleteDomain($id)) {
+                return ApiResponse::error(
+                    'The domain or one of its descendants is no longer eligible for permanent deletion',
+                    ['id' => $id],
+                    409
+                );
+            }
+
+            return ApiResponse::success(['id' => $id], 'Domain permanently deleted');
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to permanently delete domain', null, 500);
+        }
+    }
+
     private function canManage(DomainManager $domain): bool
     {
         $user = auth()->user();
