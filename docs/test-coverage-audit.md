@@ -795,3 +795,43 @@ Workflow evidence:
 
 Next: add seeded search-result browser journeys and exercise the guest-verification/BLOCKBOT flow, including CAPTCHA failure, success, refresh and session-state behavior.
 
+## CAPTCHA throttling and BLOCKBOT verification — 16 December 2026
+
+### Remediation and test coverage
+
+The public CAPTCHA verification POST route now uses Laravel's `throttle:10,1` middleware to limit repeated verification attempts to ten per minute per rate-limit key.
+
+Expanded CAPTCHA controller tests to cover:
+- Verification screen rendering.
+- Missing/invalid answer rejection.
+- Required drag-confirmation flag.
+- Successful controller state transition using a test-only validator stub, confirming `human_verified` and the success flash.
+- HTTP 429 after the configured number of repeated attempts.
+
+Expanded application-layout tests for `BLOCKBOT=true`:
+- An unverified guest sees the verification challenge and the protected page content is withheld.
+- A guest with `human_verified=true` sees the page content and no longer sees the verification challenge.
+
+Added a real-browser CAPTCHA journey that opens the challenge, checks that the answer and drag-confirmation controls are present, submits an incorrect answer, and verifies that the error is rendered and the answer field is cleared. The first browser assertion expected the rejected answer to remain in the field; the UI correctly cleared it, so the test was corrected to assert the safer behavior.
+
+Limitations: successful CAPTCHA verification is controller-tested with the CAPTCHA validator stubbed, not by attempting to solve a generated image challenge in the browser. The browser suite verifies the incorrect-answer path. BLOCKBOT gating is covered at the rendered-layout level; a separate browser run with BLOCKBOT enabled is still outstanding.
+
+### Verified CI
+
+At branch head `964ebc569493c0d1838a052a1e72ad6d2d539263` on `dev-4`:
+
+- **626 PHPUnit tests passed, 2,151 assertions.**
+- **21 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49708245420](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708245420)
+- [Database installer compatibility run 49708245356](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708245356)
+- [Database concurrency integration run 49708245341](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708245341)
+- [SPDX compliance run 49708245349](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708245349)
+
+Next: add a browser run with BLOCKBOT enabled, test preference-cookie persistence in the post list, and continue the remaining public/user-facing route audit.
+
