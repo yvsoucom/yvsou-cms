@@ -21,7 +21,7 @@ class OpenApiDocumentTest extends TestCase
         $contracts = [
             '/auth/register' => ['requestBody:', 'format: email', 'minLength: 8', 'server-controlled'],
             '/comments' => ['requestBody:', 'comment_content:', 'maxLength: 60000'],
-            '/domains' => ['requestBody:', 'domainid:', 'maxLength: 600'],
+            '/domains' => ['requestBody:', 'parent_domainid:', 'title:', 'lang:', 'maxLength: 200'],
             '/users' => ['requestBody:', 'password:', 'minLength: 8', 'role is assigned by the server'],
             '/messages' => ['requestBody:', 'to_userid:', 'message:', 'maxLength: 60000', 'self-delivery is rejected', "'422'"],
             '/files' => ['requestBody:', 'multipart/form-data', 'format: binary'],
