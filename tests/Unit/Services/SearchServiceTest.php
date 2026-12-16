@@ -14,6 +14,7 @@ use App\Services\SearchService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 final class SearchServiceTest extends TestCase
@@ -76,4 +77,94 @@ final class SearchServiceTest extends TestCase
             'md5code' => md5($title . $content),
         ]);
     }
+
+    public function test_keyword_search_does_not_log_unfiltered_post_content(): void
+    {
+        $this->insertPost('Private marker title', 'Private marker body must not be logged', 999);
+
+        Log::spy();
+
+        (new SearchService())->getKeywordPosts('Private marker');
+
+        Log::shouldNotHaveReceived('info');
+    }
+
+    public function test_personal_directory_search_omits_trashed_domains(): void
+    {
+        $owner = User::factory()->create();
+        $now = now();
+
+        DB::table('domain_managers')->insert([
+            [
+                'domainid' => 'root.901',
+                'userid' => $owner->id,
+                'm_type' => 'c',
+                'bTrash' => false,
+                'cDate' => $now,
+            ],
+            [
+                'domainid' => 'root.902',
+                'userid' => $owner->id,
+                'm_type' => 'c',
+                'bTrash' => true,
+                'cDate' => $now,
+            ],
+        ]);
+
+        Auth::login($owner);
+
+        $results = (new SearchService())->getMyALLDirs();
+
+        self::assertCount(1, $results);
+        self::assertStringContainsString('root.901', $results[0]['url']);
+        self::assertStringNotContainsString('root.902', $results[0]['url']);
+    }
+
+    public function test_personal_group_search_omits_memberships_in_trashed_domains(): void
+    {
+        $member = User::factory()->create();
+        $now = now();
+
+        DB::table('domain_managers')->insert([
+            [
+                'domainid' => 'root.903',
+                'userid' => 700001,
+                'm_type' => 'c',
+                'bTrash' => false,
+                'cDate' => $now,
+            ],
+            [
+                'domainid' => 'root.904',
+                'userid' => 700002,
+                'm_type' => 'c',
+                'bTrash' => true,
+                'cDate' => $now,
+            ],
+        ]);
+        DB::table('domain_names')->insert([
+            [
+                'userid' => $member->id,
+                'checked' => 0,
+                'domainid' => 'root.903',
+                'rights' => false,
+                'name4group' => 'Active group',
+            ],
+            [
+                'userid' => $member->id,
+                'checked' => 0,
+                'domainid' => 'root.904',
+                'rights' => false,
+                'name4group' => 'Trashed group',
+            ],
+        ]);
+
+        Auth::login($member);
+
+        $results = (new SearchService())->getMyALLGroups();
+
+        self::assertCount(1, $results);
+        self::assertStringContainsString('root.903', $results[0]['url']);
+        self::assertStringNotContainsString('root.904', $results[0]['url']);
+    }
+
 }
