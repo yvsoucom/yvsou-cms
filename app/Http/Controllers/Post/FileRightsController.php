@@ -27,6 +27,8 @@ namespace App\Http\Controllers\Post;
 
 use Illuminate\Http\Request;
 use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Services\DomainService;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\Controller;
 class FileRightsController extends Controller
@@ -35,6 +37,7 @@ class FileRightsController extends Controller
     {
         $user = Auth::user();
         $post = DomainPost::findOrFail($pid);
+        $this->authorizeActivePostDomain((string) $groupid, (string) $pid);
 
         // Your custom logic to check ownership
         if (!$user->isPaperOwner($pid)) {
@@ -89,7 +92,12 @@ class FileRightsController extends Controller
     {
         $user = Auth::user();
         $post = DomainPost::findOrFail($pid);
-        $groupid = $request->groupid;
+        $validated = $request->validate([
+            'groupid' => ['required', 'string'],
+        ]);
+        $groupid = $validated['groupid'];
+        $this->authorizeActivePostDomain((string) $groupid, (string) $pid);
+
         if (!$user->isPaperOwner($pid)) {
             abort(403, 'Unauthorized');
         }
@@ -122,6 +130,25 @@ class FileRightsController extends Controller
 
         return redirect()->route('post.file-rights.show', compact('groupid', 'pid'))
             ->with('success', 'Rights updated.');
+    }
+
+    /**
+     * Rights may only be edited through a real, active post/domain association.
+     * A caller-supplied group ID must not be usable to edit rights in a trashed
+     * domain or an unrelated domain.
+     */
+    private function authorizeActivePostDomain(string $groupid, string $pid): void
+    {
+        abort_unless(
+            ctype_digit($pid)
+                && DomainPostId::query()
+                    ->where('postid', (int) $pid)
+                    ->where('groupid', $groupid)
+                    ->where('isTrash', false)
+                    ->exists()
+                && (new DomainService())->isActiveDomainPath($groupid),
+            404
+        );
     }
 
 }
