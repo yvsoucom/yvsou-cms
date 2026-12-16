@@ -11,9 +11,9 @@
  */
 ?>
 
-@extends('layouts.app')
+@extends('layouts.admin')
 
-@section('content')
+@section('admin-content')
 
 
     <div class="min-h-screen flex flex-col gap-4 bg-gray-50 dark:bg-gray-900 transition-colors duration-200 p-4">
