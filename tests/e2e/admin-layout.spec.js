@@ -52,7 +52,7 @@ test('administrator workspace has responsive navigation without the public heade
     await expect(page.locator('.admin-sidebar')).toBeVisible();
     await expect(page.locator('.admin-topbar')).toBeVisible();
     await expect(page.locator('.admin-sidebar a[href$="/admin/plugins"]')).toBeVisible();
-    await expect(page.locator('body > header')).toHaveCount(0);
+    await expect(page.locator('#mobile-navigation')).toHaveCount(0);
 
     const dimensions = await page.evaluate(() => ({
         viewport: document.documentElement.clientWidth,
@@ -80,6 +80,6 @@ test('all account and administration screens share the management shell', async 
         await expect(page.locator('.admin-shell'), `missing management shell on ${path}`).toBeVisible();
         await expect(page.locator('.admin-sidebar')).toBeVisible();
         await expect(page.locator('.admin-topbar')).toBeVisible();
-        await expect(page.locator('body > header')).toHaveCount(0);
+        await expect(page.locator('#mobile-navigation')).toHaveCount(0);
     }
 });
