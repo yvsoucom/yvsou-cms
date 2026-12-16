@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 import { computed, onMounted, ref } from 'vue';
 import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, type ApiUser } from './api';
 type Page='overview'|'domains'|'content'|'bookings'|'users'|'settings'|'website';
-const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false);
+const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('EN');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
 const apiConfigured=isApiConfigured(), apiConnected=ref(false), apiError=ref(''), apiUser=ref<ApiUser|null>(null), apiUsers=ref<ApiUser[]>([]);
 const domainRecords=ref<{domainid:string;userid?:number}[]>([]);
