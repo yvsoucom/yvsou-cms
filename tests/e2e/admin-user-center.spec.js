@@ -34,3 +34,35 @@ test('administrator opens the user center while a regular user is denied', async
         await memberContext.close();
     }
 });
+
+
+test('administrator updates mail settings without exposing the saved SMTP password', async ({ page }) => {
+    await page.goto('/login');
+    await page.locator('#email').fill('e2e-admin@example.test');
+    await page.locator('#password').fill('SecureE2EBrowserPass!2026');
+    await page.locator('form[method="POST"] button[type="submit"]').click();
+    await expect(page).toHaveURL(/dashboard$/);
+
+    await page.goto('/admin/setmail/edit');
+    const form = page.locator('form[action$="/admin/setmail/update"]');
+    await expect(form).toBeVisible();
+    await form.locator('[name="host"]').fill('smtp.browser-test.example');
+    await form.locator('[name="port"]').fill('587');
+    await form.locator('[name="encryption"]').fill('tls');
+    await form.locator('[name="username"]').fill('browser-mailer@example.test');
+    await form.locator('[name="password"]').fill('BrowserOnlySecret!2026');
+    await form.locator('[name="from_address"]').fill('noreply@example.test');
+    await form.locator('[name="from_name"]').fill('YVSOU Browser Test');
+    await form.locator('button[type="submit"]').click();
+
+    await expect(page.locator('body')).toContainText('Mail settings updated.');
+    await expect(page).toHaveURL(/\/admin\/setmail\/edit$/);
+    await expect(form.locator('[name="host"]')).toHaveValue('smtp.browser-test.example');
+    await expect(form.locator('[name="port"]')).toHaveValue('587');
+    await expect(form.locator('[name="encryption"]')).toHaveValue('tls');
+    await expect(form.locator('[name="username"]')).toHaveValue('browser-mailer@example.test');
+    await expect(form.locator('[name="from_address"]')).toHaveValue('noreply@example.test');
+    await expect(form.locator('[name="from_name"]')).toHaveValue('YVSOU Browser Test');
+    await expect(form.locator('[name="password"]')).toHaveValue('');
+    await expect(page.locator('body')).not.toContainText('BrowserOnlySecret!2026');
+});
