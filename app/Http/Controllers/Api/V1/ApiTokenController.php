@@ -25,6 +25,7 @@ class ApiTokenController extends Controller
         'comments.read', 'comments.write',
         'domains.read', 'domains.write', 'domains.permissions', 'domains.members',
         'files.read', 'files.write',
+        'bookings.read', 'bookings.write',
         'messages.read', 'messages.write',
         'search.read',
         'demo.tasks.read', 'demo.tasks.write',
