@@ -34,6 +34,8 @@ use App\Services\DomainService;
 use App\Models\DomainManager;
 use App\Models\DomainName;
 use App\Models\DomainTree;
+use App\Models\DomainDict;
+use App\Services\LocaleService;
 use Illuminate\Support\Facades\Auth;
 class DomainViewController extends Controller
 {
