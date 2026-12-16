@@ -181,7 +181,7 @@ paths:
           name: per_page
           schema: { type: integer, minimum: 1, maximum: 100 }
       responses:
-        '200': { description: Paginated participant bookings; storage paths are excluded }
+        '200': { description: Paginated participant bookings including post_title, post_id, provider_id, requester_id, status and timestamps; storage paths are excluded }
         '401': { description: Unauthorized }
         '403': { description: bookings.read scope required }
   /posts/{post}/bookings:
