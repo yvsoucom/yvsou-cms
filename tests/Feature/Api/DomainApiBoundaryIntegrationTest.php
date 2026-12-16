@@ -75,6 +75,27 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
         $this->assertFalse((bool) $domain->fresh()->bTrash);
     }
 
+
+    public function test_current_user_permissions_returns_owner_rights_and_hides_private_domains_from_outsiders(): void
+    {
+        $owner = User::factory()->create();
+        $outsider = User::factory()->create();
+        $domain = $this->makeDomain($owner, 'Permission endpoint domain');
+
+        $this->withToken($this->token($owner))
+            ->getJson('/api/v1/auth/permissions?domain_id=' . $domain->domainid)
+            ->assertOk()
+            ->assertJsonPath('data.domain.id', $domain->domainid)
+            ->assertJsonPath('data.domain.is_owner', true)
+            ->assertJsonPath('data.domain.manage_domain', true);
+
+        $domain->update(['bHide' => true]);
+
+        $this->withToken($this->token($outsider))
+            ->getJson('/api/v1/auth/permissions?domain_id=' . $domain->domainid)
+            ->assertNotFound();
+    }
+
     public function test_domain_creation_generates_numeric_identity_and_persists_canonical_title(): void
     {
         $owner = User::factory()->create(['role' => 'admin']);
