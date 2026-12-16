@@ -10,15 +10,15 @@
  * For commercial use, contact: yvsoucom@gmail.com
  */
 ?>
-<div class="mt-4 space-y-2 dark:text-gray-200">
+<article class="post-detail-card mt-4 space-y-5 dark:text-gray-200">
 
     {{-- Domain Links --}}
    
-    <div class=" dark:text-gray-300 w-full">
+    <nav class="post-detail-breadcrumb dark:text-gray-300 w-full" aria-label="{{ __('Domain breadcrumb') }}">
         <div class="flex flex-wrap gap-x-1 gap-y-1 break-all">
             {!! $domain_links !!}
         </div>
-    </div>
+    </nav>
 
 
     {{-- Post Info Table --}}
@@ -156,6 +156,6 @@
     </x-responsive-table>
 
     {{-- Post Content --}}
-    <div class="prose max-w-none dark:prose-invert dark:text-gray-300">{!! $content !!}</div>
+    <div class="post-rich-content prose max-w-none dark:prose-invert dark:text-gray-300">{!! $content !!}</div>
 
-</div>
+</article>
