@@ -203,6 +203,12 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
             'title' => 'Missing language',
         ])->assertUnprocessable()->assertJsonValidationErrors(['lang']);
 
+        $this->withToken($token)->postJson('/api/v1/domains', [
+            'parent_domainid' => 'legacy.parent',
+            'title' => 'Invalid parent path',
+            'lang' => 30,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['parent_domainid']);
+
         $this->assertDatabaseCount('domain_dicts', 0);
     }
 
