@@ -35,9 +35,9 @@ test('member requests a file, owner relays it, and only the booking parties can 
   const memberPage = await memberContext.newPage();
   await login(memberPage, 'e2e-member@example.test');
 
-  const groupId = 'root.987654321';
+  const groupId = 'root.987654323';
   await memberPage.goto('/post/postview/' + groupId);
-  const postLink = memberPage.getByRole('link', { name: 'E2E seeded post' });
+  const postLink = memberPage.getByRole('link', { name: 'E2E booking seeded post' });
   await expect(postLink).toBeVisible();
   const href = await postLink.getAttribute('href');
   const postId = href.match(/\/(\d+)(?:\?.*)?$/)?.[1];
