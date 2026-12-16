@@ -624,3 +624,12 @@ Verified on `dev-4` at commit `7bedd1e0e4ddc62c69b25d649972e3930fc5def6`:
 - PHP syntax and route registration: passed.
 - SPDX header compliance: passed.
 - Complete installer compatibility: MySQL 8.4 and PostgreSQL 17 passed.
+
+
+## Shared Blade form components — 16 December 2026
+
+Added reusable `x-form-field` and `x-form-error-summary` components. The field component associates labels with controls, displays required indicators and optional hints, and renders field-level validation messages. The summary component renders an accessible error summary only when messages exist.
+
+The child-domain creation and domain metadata editing views now use these shared components while preserving their existing request field names, hidden domain IDs, route names, HTTP methods, language handling, and validation behavior. The components are presentation-only; controller authorization and validation remain authoritative.
+
+Feature coverage verifies that both domain forms render the shared field wrapper and that an invalid child-domain submission returns to the form with an accessible validation summary.
