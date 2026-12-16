@@ -716,6 +716,23 @@ final class DomainEditAuthorizationTest extends TestCase
     }
 
     #[Test]
+    public function shared_button_components_keep_safe_default_types_and_allow_type_overrides(): void
+    {
+        $primary = Blade::render('<x-primary-button>Save</x-primary-button>');
+        $secondary = Blade::render('<x-secondary-button>Cancel</x-secondary-button>');
+        $danger = Blade::render('<x-danger-button>Delete</x-danger-button>');
+        $secondarySubmit = Blade::render('<x-secondary-button type="submit">Submit</x-secondary-button>');
+
+        self::assertStringContainsString('type="submit"', $primary);
+        self::assertStringContainsString('bg-blue-600', $primary);
+        self::assertStringContainsString('type="button"', $secondary);
+        self::assertStringContainsString('bg-white', $secondary);
+        self::assertStringContainsString('type="submit"', $danger);
+        self::assertStringContainsString('bg-rose-600', $danger);
+        self::assertStringContainsString('type="submit"', $secondarySubmit);
+    }
+
+    #[Test]
     public function shared_alert_component_uses_status_and_alert_roles_according_to_severity(): void
     {
         $success = Blade::render('<x-alert type="success">Saved.</x-alert>');
