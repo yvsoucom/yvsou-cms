@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, getWriteToken, getWriteTokenId, clearWriteToken, listTokens, revokeToken, revokeWriteToken, createWriteToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser } from './api';
+import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, getWriteToken, getWriteTokenId, clearWriteToken, listTokens, revokeToken, revokeWriteToken, createWriteToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser } from './api';
 type Page='overview'|'domains'|'content'|'bookings'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('EN');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
@@ -20,6 +20,8 @@ const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'}
 const heading:Record<Page,string>={overview:'Overview',domains:'Domain management',content:'Content',bookings:'Bookings',users:'Users & rights',settings:'Settings',website:'Website preview'};
 const visiblePosts=computed(()=>posts.value.filter(x=>(x.title+x.domain+x.status).toLowerCase().includes(search.value.toLowerCase())));
 const visibleBookings=computed(()=>bookings.value.filter(x=>(x.id+x.customer+x.service+x.status).toLowerCase().includes(search.value.toLowerCase())));
+const selectedDomainRecord=computed(()=>domainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value));
+const mayManageSelectedDomain=computed(()=>!!apiUser.value&&!!selectedDomainRecord.value&&(apiUser.value.role==='admin'||selectedDomainRecord.value.userid===apiUser.value.id));
 function notify(message:string){notice.value=message;window.setTimeout(()=>notice.value='',2600)}
 function go(target:string){page.value=target as Page;search.value=''}
 function showApiError(error:unknown){apiError.value=error instanceof ApiError?error.message:'The API request failed.';notify(apiError.value)}
@@ -66,6 +68,15 @@ async function savePost(){
   createOpen.value=false;page.value='content';
  }catch(error){showApiError(error)}finally{savingPost.value=false}
 }
+async function trashSelectedDomain(){
+ const domain=selectedDomainRecord.value;
+ if(!domain){notify('Select a live domain first.');return}
+ if(!apiConfigured||!apiUser.value){loginOpen.value=true;notify('Sign in to manage a live domain.');return}
+ if(!mayManageSelectedDomain.value){notify('Only the domain creator or an administrator may move this domain to trash.');return}
+ if(!window.confirm('Move '+selectedDomain.value+' to trash? Its child domains will not be trashed.'))return;
+ try{await ensureWriteAccess();await apiTrashDomain(domain.domainid);await loadPublicData();notify('Domain moved to trash. Child domains were left unchanged.')}catch(error){showApiError(error)}
+}
+
 async function saveNewDomain(){
  if(!domainTitle.value.trim()||!domainParent.value){notify('Parent domain and title are required.');return}
  savingDomain.value=true;
@@ -129,7 +140,7 @@ onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiTok
         <template v-else-if="page==='domains'">
           <div class="page-head"><div><p class="eyebrow">WORKSPACE / STRUCTURE</p><h1>Domain management</h1><p class="muted">Organize domains, translations and access boundaries.</p></div><button class="primary" @click="domainCreateOpen=true">＋ New domain</button></div>
           <div class="domain-layout"><section class="panel"><div class="panel-head"><div><h2>Domain tree</h2><p>3 root domains · 6 child domains</p></div></div><div v-for="node in tree" :key="node.title" class="tree-group"><button class="tree-node" :class="{selected:selectedDomain===node.title}" @click="selectedDomain=node.title"><span>⌄</span><b>▰ {{ node.title }}</b></button><button v-for="child in node.children" :key="child" class="tree-node child" :class="{selected:selectedDomain===child}" @click="selectedDomain=child">└　▱ {{ child }}</button></div></section>
-            <section class="panel"><div class="panel-head"><div><p class="eyebrow">SELECTED DOMAIN</p><h2>{{ selectedDomain }}</h2></div><span class="status published">Active</span></div><dl class="details"><div><dt>Dictionary identity</dt><dd>{{ domainRecords.find(item => ('Domain ' + item.domainid) === selectedDomain)?.domainid || 'Demo' }}</dd></div><div><dt>Original title</dt><dd>{{ selectedDomain }}</dd></div><div><dt>Browser language</dt><dd>English (en)</dd></div><div><dt>Translation</dt><dd><span class="status published">Available</span></dd></div><div><dt>Access model</dt><dd>Creator + directory rights</dd></div></dl><div class="callout"><b>Permission boundary</b><p>Directory write permission allows file operations inside this domain. Updating the domain itself remains restricted to its creator.</p></div><button class="secondary" @click="notify('Domain updates are limited to creator/admin rights and will be added with the domain editor.')">Domain details</button></section></div>
+            <section class="panel"><div class="panel-head"><div><p class="eyebrow">SELECTED DOMAIN</p><h2>{{ selectedDomain }}</h2></div><span class="status published">Active</span></div><dl class="details"><div><dt>Dictionary identity</dt><dd>{{ domainRecords.find(item => ('Domain ' + item.domainid) === selectedDomain)?.domainid || 'Demo' }}</dd></div><div><dt>Original title</dt><dd>{{ selectedDomain }}</dd></div><div><dt>Browser language</dt><dd>English (en)</dd></div><div><dt>Translation</dt><dd><span class="status published">Available</span></dd></div><div><dt>Access model</dt><dd>Creator + directory rights</dd></div></dl><div class="callout"><b>Permission boundary</b><p>Directory write permission allows file operations inside this domain. Updating the domain itself remains restricted to its creator.</p></div><div class="domain-actions"><button v-if="mayManageSelectedDomain" class="secondary danger-outline" @click="trashSelectedDomain">Move domain to trash</button><span v-else class="muted">Only the creator or an administrator can manage this domain.</span></div></section></div>
         </template>
 
         <template v-else-if="page==='content'">
