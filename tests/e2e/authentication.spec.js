@@ -41,6 +41,31 @@ test.describe('guest authentication page', () => {
     });
 });
 
+test.describe('human verification browser journey', () => {
+    test('renders a CAPTCHA challenge and rejects an incorrect answer', async ({ page }) => {
+        const response = await page.goto('/verify');
+
+        expect(response).not.toBeNull();
+        expect(response.status()).toBe(200);
+        await expect(page.locator('img[alt="CAPTCHA challenge"]')).toBeVisible();
+
+        const answer = page.locator('input[name="captcha"]');
+        const dragConfirmation = page.locator('input[name="drag_verified"]');
+        await expect(answer).toBeVisible();
+        await expect(answer).toHaveAttribute('required', '');
+        await expect(dragConfirmation).toHaveAttribute('required', '');
+
+        await answer.fill('definitely-not-the-displayed-answer');
+        await dragConfirmation.check();
+        await page.locator('form[action$="/verify"] button[type="submit"]').click();
+
+        await expect(page).toHaveURL(/\/verify$/);
+        await expect(page.locator('form[action$="/verify"]')).toBeVisible();
+        await expect(page.locator('form[action$="/verify"] p').filter({ hasText: /captcha/i })).toBeVisible();
+        await expect(page.locator('input[name="captcha"]')).toHaveValue('definitely-not-the-displayed-answer');
+    });
+});
+
 test.describe('registered user browser journey', () => {
     test('registers a user, opens the dashboard, and hides administrator-only navigation', async ({ page }) => {
         const uniqueSuffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
