@@ -18,16 +18,7 @@
             </a>
         </header>
 
-        @if ($errors->any())
-            <div role="alert" class="domain-alert domain-alert-error">
-                <p class="font-semibold">{{ __('Please correct the following errors:') }}</p>
-                <ul class="mt-2 list-inside list-disc">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+        <x-form-error-summary />
 
         <form method="POST" action="{{ route('domainview.storesub') }}" class="domain-form-card">
             @csrf
@@ -38,29 +29,36 @@
                     <fieldset class="domain-form-field">
                         <legend class="domain-form-language">{{ $language }}</legend>
 
-                        <label for="title-{{ $code }}" class="domain-form-label">
-                            {{ __('domain.domaintitle') }}
-                            @if ($code === app()->getLocale())
-                                <span class="domain-form-required">*</span>
-                            @endif
-                        </label>
-                        <input type="text" id="title-{{ $code }}" name="titles[{{ $code }}]"
-                            value="{{ old('titles.' . $code) }}" placeholder="{{ __('Title in :language', ['language' => $language]) }}"
-                            @if ($code === app()->getLocale()) required @endif
-                            class="domain-form-input">
-                        @error('titles.' . $code)
-                            <p class="domain-form-error">{{ $message }}</p>
-                        @enderror
+                        <x-form-field
+                            :id="'title-' . $code"
+                            :label="__('domain.domaintitle')"
+                            :error-key="'titles.' . $code"
+                            :required="$code === app()->getLocale()"
+                        >
+                            <x-text-input
+                                :id="'title-' . $code"
+                                type="text"
+                                :name="'titles[' . $code . ']'"
+                                :value="old('titles.' . $code)"
+                                :placeholder="__('Title in :language', ['language' => $language])"
+                                :required="$code === app()->getLocale()"
+                                class="domain-form-input"
+                            />
+                        </x-form-field>
 
-                        <label for="desc-{{ $code }}" class="domain-form-label">
-                            {{ __('domain.domaindescription') }}
-                        </label>
-                        <textarea id="desc-{{ $code }}" name="descriptions[{{ $code }}]" rows="4"
-                            placeholder="{{ __('Description in :language', ['language' => $language]) }}"
-                            class="domain-form-input">{{ old('descriptions.' . $code) }}</textarea>
-                        @error('descriptions.' . $code)
-                            <p class="domain-form-error">{{ $message }}</p>
-                        @enderror
+                        <x-form-field
+                            :id="'desc-' . $code"
+                            :label="__('domain.domaindescription')"
+                            :error-key="'descriptions.' . $code"
+                        >
+                            <textarea
+                                id="desc-{{ $code }}"
+                                name="descriptions[{{ $code }}]"
+                                rows="4"
+                                placeholder="{{ __('Description in :language', ['language' => $language]) }}"
+                                class="domain-form-input"
+                            >{{ old('descriptions.' . $code) }}</textarea>
+                        </x-form-field>
                     </fieldset>
                 @endforeach
             </div>
