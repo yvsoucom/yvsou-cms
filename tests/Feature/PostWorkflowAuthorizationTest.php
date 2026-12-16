@@ -765,6 +765,8 @@ final class PostWorkflowAuthorizationTest extends TestCase
             ->get(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]))
             ->assertOk()
             ->assertSee('post-trash-' . $post->id)
+            ->assertSee('aria-label="Post information"', false)
+            ->assertSee('role="region"', false)
             ->assertSee(route('post.trash', ['groupid' => $groupId, 'pid' => $post->id]), false)
             ->assertSee('Are you sure you want to trash this post?')
             ->assertSee('role="dialog"', false)
