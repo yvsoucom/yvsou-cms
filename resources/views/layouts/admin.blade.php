@@ -3,9 +3,11 @@
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 ?>
-@extends('layouts.app', ['isAdminArea' => true])
+@extends('layouts.base')
 
-@section('content')
+@section('body-class', 'bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen')
+
+@section('body-content')
     <div class="admin-shell">
         <aside class="admin-sidebar" aria-label="{{ __('dashboard.dashboard') }}">
             <div class="admin-sidebar-heading">
