@@ -38,6 +38,8 @@ export type ApiDomain = {
 
 export type ApiDomainCreate = { parent_domainid: string; title: string; lang: number; description?: string };
 
+export type ApiToken = { id: number; name: string; is_revoked: boolean; scopes: string[] };
+
 export type ApiLogin = {
   token_type: 'Bearer';
   access_token: string;
@@ -135,7 +137,7 @@ export async function listUsers(): Promise<ApiUser[]> {
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
-export async function createWriteToken(): Promise<string> {
+export async function listTokens(): Promise<ApiToken[]> {\n  const result = await request<{ data?: ApiToken[] } | ApiToken[]>('/tokens');\n  return Array.isArray(result) ? result : (result.data ?? []);\n}\n\nexport function revokeToken(id: number): Promise<null> {\n  return request<null>(`/tokens/${id}`, { method: 'DELETE' });\n}\n\nexport async function createWriteToken(): Promise<string> {
   const result = await request<{ id: number; access_token: string }>('/tokens', {
     method: 'POST',
     body: JSON.stringify({ name: 'Vue frontend demo', scopes: ['posts.write', 'domains.write'], expires_in_days: 30 }),
@@ -163,5 +165,11 @@ export function updateDomain(id: string, payload: { bHide?: boolean }): Promise<
 export async function revokeWriteToken(): Promise<void> {
   const id = getWriteTokenId();
   if (id !== null) await request<null>(`/tokens/${id}`, { method: 'DELETE' });
+  else if (getWriteToken()) {
+    const tokens = await listTokens();
+    for (const token of tokens.filter(item => item.name === 'Vue frontend demo' && !item.is_revoked)) {
+      await revokeToken(token.id);
+    }
+  }
   clearWriteToken();
 }
