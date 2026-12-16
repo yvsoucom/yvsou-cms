@@ -1,6 +1,6 @@
 <?php
 // SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileCopyrightText: 2025  
+// SPDX-FileCopyrightText: 2025
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
@@ -10,35 +10,37 @@
  * For commercial use, contact: yvsoucom@gmail.com
  */
 ?>
-<li class="mb-1">
+<li class="domain-tree-node">
     @php
-        $groupid = $domain['groupid'];    
-        $name = $domain['name'];    
-        $hasChildren = !empty($children[$groupid] ?? []);        
+        $groupid = $domain['groupid'];
+        $name = $domain['name'];
+        $hasChildren = !empty($children[$groupid] ?? []);
+        $isExpanded = in_array($groupid, $expanded);
     @endphp
 
-    <div class="flex items-center space-x-2">
+    <div class="domain-tree-row">
         @if ($hasChildren)
             <button
+                type="button"
                 wire:click="toggle('{{ $groupid }}')"
-                class="w-6 h-6 flex items-center justify-center rounded border border-gray-400 text-gray-700 hover:bg-gray-200 focus:outline-none focus:ring focus:ring-indigo-300"
-                aria-label="{{ in_array($groupid, $expanded) ? 'Collapse' : 'Expand' }} domain {{ $name }}"
+                class="domain-tree-toggle"
+                aria-label="{{ $isExpanded ? 'Collapse' : 'Expand' }} domain {{ strip_tags($name) }}"
+                aria-expanded="{{ $isExpanded ? 'true' : 'false' }}"
             >
-                {{ in_array($groupid, $expanded) ? '-' : '+' }}
+                <span aria-hidden="true">{{ $isExpanded ? '−' : '+' }}</span>
             </button>
         @else
-            <span class="w-6 h-6"></span>
-        
+            <span class="domain-tree-toggle-placeholder" aria-hidden="true"></span>
         @endif
 
-        <span class="text-gray-800 break-words">{!! $name !!}</span>
+        <span class="domain-tree-label">{!! $name !!}</span>
     </div>
 
-    @if (in_array($groupid, $expanded) && $hasChildren)
-        <ul class="ml-6 border-l border-gray-300 mt-1 pl-4">
+    @if ($isExpanded && $hasChildren)
+        <ul class="domain-tree-children">
             @foreach ($children[$groupid] as $childGroupid)
                 @php
-                    $childName = (new \App\Services\DomainService())->get_joinLink_by_uniqid($childGroupid);
+                    $childName = (new App\Services\DomainService())->get_joinLink_by_uniqid($childGroupid);
                 @endphp
                 @include('livewire.partials.domain_node', [
                     'domain' => ['groupid' => $childGroupid, 'name' => $childName],
@@ -49,4 +51,3 @@
         </ul>
     @endif
 </li>
- 
