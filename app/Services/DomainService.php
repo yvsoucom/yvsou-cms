@@ -359,7 +359,7 @@ class DomainService
         if (!is_numeric($id))
             return "";
         $lang = (new LocaleService())->getcurlang();
-        $title = trim($this->get_titledescription_by_id($id, $lang));
+        $title = trim((string) $this->get_titledescription_by_id($id, $lang));
         if ($title !== '')
             return $title;
 
