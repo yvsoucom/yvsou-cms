@@ -65,7 +65,7 @@
                 <a href="{{ route('domainview.index', ['groupid' => $groupid]) }}" class="domain-button domain-button-secondary">
                     {{ __('Cancel') }}
                 </a>
-                <button type="submit" class="domain-button domain-button-primary">{{ __('domain.submit') }}</button>
+                <x-primary-button>{{ __('domain.submit') }}</x-primary-button>
             </div>
         </form>
     </main>
