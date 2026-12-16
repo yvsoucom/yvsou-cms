@@ -112,3 +112,12 @@ hiding a link is never an authorization boundary.
 - The existing `x-modal` now exposes dialog semantics (`role=dialog`, `aria-modal=true`, and an accessible label). Existing modal call sites remain supported.
 - The domain overview uses shared alerts and confirmation dialogs for leaving a domain and changing a public domain's visibility. The rights editor uses the shared alert, error-summary, and responsive-table components.
 - Confirmation is intentionally applied to state-changing/destructive actions; routine navigation and reversible low-impact actions should not receive unnecessary dialogs.
+
+
+## Shared button adoption — 17 December 2026
+
+- The domain overview now uses the shared primary and secondary button components for post actions, membership actions, and visibility actions. The domain rights editor and child-domain create/edit forms use the same primary button.
+- The confirmation dialog delegates its trigger and submit controls to the shared primary, secondary, and danger button components. The dialog variant selects primary or danger styling; cancel remains a non-submitting secondary button.
+- Button defaults remain deliberate: primary and danger buttons submit by default, secondary buttons do not. Callers can explicitly override type for form-specific behavior.
+- The conversion changes presentation only. Existing form methods, action URLs, CSRF fields, hidden domain identifiers, and controller authorization remain unchanged.
+- Feature tests verify the shared button colors and default/overridden button types, in addition to the existing confirmation-dialog method-spoofing and accessibility coverage.
