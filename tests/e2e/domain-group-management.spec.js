@@ -20,9 +20,17 @@ test('domain owner manages visibility and approves a private-group join request 
   await makePrivate.click();
 
   await expect(page.locator('body')).toContainText('You have setprivate.');
-  const makePublic = page.locator('form[action$="/group/setpublic"] button[type="submit"]');
-  await expect(makePublic).toBeVisible();
-  await makePublic.click();
+  const visibilityCard = page.locator('section[aria-labelledby="domain-visibility-heading"]');
+  const makePublicTrigger = visibilityCard.locator('button').first();
+  await expect(makePublicTrigger).toBeVisible();
+  await makePublicTrigger.click();
+
+  const makePublicDialog = page.getByRole('dialog', { name: 'Make this domain public?' });
+  await expect(makePublicDialog).toBeVisible();
+  const makePublicForm = makePublicDialog.locator('form[action$="/group/setpublic"]');
+  await expect(makePublicForm.locator('input[name="groupid"]')).toHaveValue(groupId);
+  await makePublicForm.getByRole('button').last().click();
+  await expect(makePublicDialog).toBeHidden();
 
   await expect(page.locator('body')).toContainText('You have setpublic.');
   await expect(page.locator('form[action$="/group/setprivate"] button[type="submit"]')).toBeVisible();
