@@ -4,14 +4,14 @@ SPDX-FileContributor: Lican Huang
 SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, getWriteToken, getWriteTokenId, clearWriteToken, listTokens, revokeToken, revokeWriteToken, createWriteToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser } from './api';
+import { computed, onMounted, ref, watch } from 'vue';
+import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions } from './api';
 type Page='overview'|'domains'|'content'|'bookings'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('EN');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
 const postTitle=ref(''), postContent=ref(''), editingPostId=ref<number|null>(null), savingPost=ref(false);
 const domainCreateOpen=ref(false), domainTitle=ref(''), domainDescription=ref(''), domainParent=ref(''), domainLanguage=ref(30), savingDomain=ref(false);
-const apiConfigured=isApiConfigured(), apiConnected=ref(false), apiError=ref(''), apiUser=ref<ApiUser|null>(null), apiUsers=ref<ApiUser[]>([]);
+const apiConfigured=isApiConfigured(), apiConnected=ref(false), apiError=ref(''), apiUser=ref<ApiUser|null>(null), apiUsers=ref<ApiUser[]>([]), permissionSnapshot=ref<ApiPermissions|null>(null), selectedDomainPermissions=ref<ApiPermissions['domain']>(null), permissionLoading=ref(false);
 const domainRecords=ref<{domainid:string;userid?:number}[]>([]);
 const trashedDomainRecords=ref<{domainid:string;userid?:number}[]>([]);
 const domainTrashMode=ref(false);
@@ -23,7 +23,7 @@ const heading:Record<Page,string>={overview:'Overview',domains:'Domain managemen
 const visiblePosts=computed(()=>posts.value.filter(x=>(x.title+x.domain+x.status).toLowerCase().includes(search.value.toLowerCase())));
 const visibleBookings=computed(()=>bookings.value.filter(x=>(x.id+x.customer+x.service+x.status).toLowerCase().includes(search.value.toLowerCase())));
 const selectedDomainRecord=computed(()=>domainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value));
-const mayManageSelectedDomain=computed(()=>!!apiUser.value&&!!selectedDomainRecord.value&&(apiUser.value.role==='admin'||selectedDomainRecord.value.userid===apiUser.value.id));
+const mayManageSelectedDomain=computed(()=>!!selectedDomainRecord.value&&!!selectedDomainPermissions.value?.manage_domain);
 const selectedTrashedDomainRecord=computed(()=>trashedDomainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value));
 const mayManageSelectedTrashedDomain=computed(()=>!!apiUser.value&&!!selectedTrashedDomainRecord.value&&(apiUser.value.role==='admin'||selectedTrashedDomainRecord.value.userid===apiUser.value.id));
 function notify(message:string){notice.value=message;window.setTimeout(()=>notice.value='',2600)}
@@ -39,20 +39,28 @@ async function loadPublicData(){
   apiConnected.value=true;apiError.value='';
  }catch(error){showApiError(error)}
 }
-async function loadAuthenticatedData(){const user=await currentUser();apiUser.value=user;apiUsers.value=user.role==='admin'?await listUsers():[];apiConnected.value=true}
+async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'?await listUsers():[];apiConnected.value=true}
 async function loadTrashedDomains(){trashedDomainRecords.value=await listTrashedDomains()}
 async function loadBookings(){const items=await listBookings();bookings.value=items.map(item=>({id:String(item.id),customer:'User #'+item.requester_id,service:item.post_title||('Post #'+item.post_id),date:new Date(item.created_at).toLocaleDateString(),status:item.status==='relay'?'Confirmed':'Pending',providerId:item.provider_id,requesterId:item.requester_id,rawStatus:item.status}))}
-async function ensureWriteAccess(){if(getWriteToken()&&getWriteTokenId()!==null)return;const oldTokens=await listTokens();for(const token of oldTokens.filter(item=>item.name==='Vue frontend demo'&&!item.is_revoked))await revokeToken(token.id);clearWriteToken();await createWriteToken()}
+function hasApiScope(scope:string){return !!permissionSnapshot.value?.api_scopes.includes(scope)}
+async function loadSelectedDomainPermissions(){
+ const match=selectedDomain.value.match(/^Domain (\\d+(?:\\.\\d+)*)$/);
+ if(!apiUser.value||domainTrashMode.value||!match){selectedDomainPermissions.value=null;return}
+ permissionLoading.value=true;
+ try{const snapshot=await currentPermissions(match[1]);selectedDomainPermissions.value=snapshot.domain}
+ catch(error){selectedDomainPermissions.value=null;if(error instanceof ApiError&&error.status===401){clearApiToken();apiUser.value=null;permissionSnapshot.value=null}showApiError(error)}
+ finally{permissionLoading.value=false}
+}
 async function submitLogin(){
  loginBusy.value=true;
  try{
   const result=await apiLogin(loginEmail.value,loginPassword.value);saveApiToken(result.access_token);apiUser.value=result.user;loginPassword.value='';loginOpen.value=false;
   await loadPublicData();
-  try{await loadAuthenticatedData();await ensureWriteAccess();await loadBookings()}catch(error){apiError.value=error instanceof ApiError?error.message:'Some authenticated resources are unavailable.'}
+  try{await loadAuthenticatedData();await loadBookings()}catch(error){apiError.value=error instanceof ApiError?error.message:'Some authenticated resources are unavailable.'}
   notify('Connected as '+result.user.name+'.');
  }catch(error){showApiError(error)}finally{loginBusy.value=false}
 }
-async function disconnectApi(){let revokeFailed=false;try{if(getWriteToken())await revokeWriteToken()}catch{revokeFailed=true}try{if(getApiToken())await apiLogout()}catch{/* Clear expired local session too. */}clearApiToken();apiUser.value=null;apiUsers.value=[];notify(revokeFailed?'Signed out locally; revoke the demo write token in API token settings.':'API session disconnected and scoped write token revoked.')}
+async function disconnectApi(){try{if(getApiToken())await apiLogout()}catch{/* Clear expired local session too. */}clearApiToken();apiUser.value=null;apiUsers.value=[];permissionSnapshot.value=null;selectedDomainPermissions.value=null;notify('API session disconnected.')}
 function openNewPost(){editingPostId.value=null;postTitle.value='';postContent.value='';createOpen.value=true}
 function openEditPost(post:{id:number;title:string;content:string}){editingPostId.value=post.id;postTitle.value=post.title;postContent.value=post.content;createOpen.value=true}
 async function savePost(){
@@ -61,7 +69,6 @@ async function savePost(){
  savingPost.value=true;
  try{
   if(apiConfigured&&apiUser.value){
-   await ensureWriteAccess();
    if(editingPostId.value!==null)await apiUpdatePost(editingPostId.value,{post_title:postTitle.value.trim(),post_content:postContent.value});
    else{
     const domain=domainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value)?.domainid;
@@ -79,12 +86,12 @@ async function trashSelectedDomain(){
  if(!apiConfigured||!apiUser.value){loginOpen.value=true;notify('Sign in to manage a live domain.');return}
  if(!mayManageSelectedDomain.value){notify('Only the domain creator or an administrator may move this domain to trash.');return}
  if(!window.confirm('Move '+selectedDomain.value+' to trash? Its child domains will not be trashed.'))return;
- try{await ensureWriteAccess();await apiTrashDomain(domain.domainid);await loadPublicData();notify('Domain moved to trash. Child domains were left unchanged.')}catch(error){showApiError(error)}
+ try{await apiTrashDomain(domain.domainid);await loadPublicData();notify('Domain moved to trash. Child domains were left unchanged.')}catch(error){showApiError(error)}
 }
 
 async function showDomainTrash(){
  if(!apiUser.value){loginOpen.value=true;notify('Sign in to view your trashed domains.');return}
- try{await ensureWriteAccess();await loadTrashedDomains();domainTrashMode.value=true;const first=trashedDomainRecords.value[0];if(first)selectedDomain.value='Domain '+first.domainid}catch(error){showApiError(error)}
+ try{await loadTrashedDomains();domainTrashMode.value=true;const first=trashedDomainRecords.value[0];if(first)selectedDomain.value='Domain '+first.domainid}catch(error){showApiError(error)}
 }
 async function showActiveDomains(){domainTrashMode.value=false;const first=domainRecords.value[0];if(first)selectedDomain.value='Domain '+first.domainid}
 async function restoreSelectedDomain(){
@@ -92,14 +99,14 @@ async function restoreSelectedDomain(){
  if(!domain){notify('Select a trashed domain first.');return}
  if(!mayManageSelectedTrashedDomain.value){notify('Only the domain creator or an administrator may restore this domain.');return}
  if(!window.confirm('Restore '+selectedDomain.value+'? Its children will remain in their current trash state.'))return;
- try{await ensureWriteAccess();await apiRestoreDomain(domain.domainid);await loadPublicData();await loadTrashedDomains();await showActiveDomains();notify('Domain restored. Children were not changed.')}catch(error){showApiError(error)}
+ try{await apiRestoreDomain(domain.domainid);await loadPublicData();await loadTrashedDomains();await showActiveDomains();notify('Domain restored. Children were not changed.')}catch(error){showApiError(error)}
 }
 async function permanentlyDeleteSelectedDomain(){
  const domain=selectedTrashedDomainRecord.value;
  if(!domain){notify('Select a trashed domain first.');return}
  if(!mayManageSelectedTrashedDomain.value){notify('Only the domain creator or an administrator may permanently delete this domain.');return}
  if(!window.confirm('Permanently delete '+selectedDomain.value+' and its descendants? Every descendant must already be trashed. This cannot be undone.'))return;
- try{await ensureWriteAccess();await apiPermanentlyDeleteDomain(domain.domainid);await loadTrashedDomains();const first=trashedDomainRecords.value[0];selectedDomain.value=first?'Domain '+first.domainid:'Company';notify('Domain subtree permanently deleted.')}catch(error){showApiError(error)}
+ try{await apiPermanentlyDeleteDomain(domain.domainid);await loadTrashedDomains();const first=trashedDomainRecords.value[0];selectedDomain.value=first?'Domain '+first.domainid:'Company';notify('Domain subtree permanently deleted.')}catch(error){showApiError(error)}
 }
 
 async function saveNewDomain(){
@@ -116,17 +123,18 @@ async function saveNewDomain(){
 async function requestFile(postId:number){
  if(!apiConfigured){notify('File requests require a connected CMS API.');return}
  if(!apiUser.value){loginOpen.value=true;notify('Sign in to request a file.');return}
- try{await ensureWriteAccess();await apiRequestBooking(postId);await loadBookings();go('bookings');notify('File request sent to the post owner.')}catch(error){showApiError(error)}
+ try{await apiRequestBooking(postId);await loadBookings();go('bookings');notify('File request sent to the post owner.')}catch(error){showApiError(error)}
 }
 async function uploadBooking(event:Event,bookingId:string){
  const input=event.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;
- try{await ensureWriteAccess();await uploadBookingFile(Number(bookingId),file);await loadBookings();notify('File uploaded for the requester.')}catch(error){showApiError(error)}finally{input.value=''}
+ try{await uploadBookingFile(Number(bookingId),file);await loadBookings();notify('File uploaded for the requester.')}catch(error){showApiError(error)}finally{input.value=''}
 }
 async function downloadBooking(bookingId:string){
  try{const blob=await downloadBookingFile(Number(bookingId));const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='booking-'+bookingId+'-file';link.click();URL.revokeObjectURL(url)}catch(error){showApiError(error)}
 }
 function toggleBooking(id:string){if(apiConfigured){loginOpen.value=!apiUser.value;notify(apiUser.value?'Booking changes are handled through the live upload/download workflow.':'Sign in to access live bookings.');return}const item=bookings.value.find(x=>x.id===id);if(item)item.status=item.status==='Pending'?'Confirmed':'Pending'}
-onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiToken()){try{await loadAuthenticatedData();await ensureWriteAccess();await loadBookings()}catch(error){clearApiToken();apiUser.value=null;showApiError(error)}}});
+watch([selectedDomain,domainTrashMode,apiUser],()=>{void loadSelectedDomainPermissions()});
+onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiToken()){try{await loadAuthenticatedData();await loadBookings()}catch(error){clearApiToken();apiUser.value=null;permissionSnapshot.value=null;showApiError(error)}}});
 </script>
 
 <template>
