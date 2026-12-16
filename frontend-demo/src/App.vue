@@ -137,7 +137,7 @@ async function downloadBooking(bookingId:string){
 }
 function toggleBooking(id:string){if(apiConfigured){loginOpen.value=!apiUser.value;notify(apiUser.value?'Booking changes are handled through the live upload/download workflow.':'Sign in to access live bookings.');return}const item=bookings.value.find(x=>x.id===id);if(item)item.status=item.status==='Pending'?'Confirmed':'Pending'}
 watch([selectedDomain,domainTrashMode,apiUser],()=>{void loadSelectedDomainPermissions()});
-onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiToken()){try{await loadAuthenticatedData();await loadBookings()}catch(error){clearApiToken();apiUser.value=null;permissionSnapshot.value=null;showApiError(error)}}});
+onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiToken()){try{await loadAuthenticatedData();await revokeLegacyDemoTokens();await loadBookings()}catch(error){clearApiToken();apiUser.value=null;permissionSnapshot.value=null;showApiError(error)}}});
 </script>
 
 <template>
