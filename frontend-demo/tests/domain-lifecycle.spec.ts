@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-type MockOptions = { domainOwnerId?: number; trashed?: string[] };
+type MockOptions = { domainOwnerId?: number; trashed?: string[]; writeDirectory?: boolean };
 
 async function mockCmsApi(page: Page, options: MockOptions = {}) {
   const calls: Array<{ method: string; path: string; authorization: string | undefined }> = [];
@@ -41,8 +41,29 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
     if (path === '/auth/me' && method === 'GET') {
       return respond({ id: 1, name: 'Domain Owner', email: 'owner@example.test', role: 'user' });
     }
-    if (path === '/tokens' && method === 'GET') return respond([]);
-    if (path === '/tokens' && method === 'POST') return respond({ id: 9, access_token: 'scoped-write-token' }, 201);
+    if (path === '/auth/permissions' && method === 'GET') {
+      const domainId = url.searchParams.get('domain_id');
+      const isOwner = options.domainOwnerId !== undefined ? options.domainOwnerId === 1 : true;
+      return respond({
+        user: { id: 1, role: 'user', is_admin: false },
+        api_scopes: ['domains.read', 'domains.write', 'posts.read', 'posts.write', 'bookings.read', 'bookings.write'],
+        domain: domainId ? {
+          id: domainId,
+          is_owner: isOwner,
+          is_member: false,
+          is_granted_user: false,
+          is_granted_group: false,
+          can_view: true,
+          show_directory: true,
+          read_directory: true,
+          write_directory: options.writeDirectory ?? true,
+          add_child: true,
+          manage_domain: isOwner,
+          manage_members: isOwner,
+          manage_permissions: isOwner,
+        } : null,
+      });
+    }
     if (path === '/bookings' && method === 'GET') return respond([]);
     if (path === '/domains/trash' && method === 'GET') {
       return respond((options.trashed ?? ['202']).map(domainid => ({ domainid, userid: 1 })));
@@ -80,7 +101,10 @@ test('domain owner can restore a trashed domain without changing its children', 
   await page.getByRole('button', { name: 'Restore domain' }).click();
 
   await expect(page.getByText('Domain restored. Children were not changed.')).toBeVisible();
-  expect(calls.some(call => call.method === 'POST' && call.path === '/domains/202/restore')).toBeTruthy();
+  const restoreCall = calls.find(call => call.method === 'POST' && call.path === '/domains/202/restore');
+  expect(restoreCall).toBeTruthy();
+  expect(restoreCall?.authorization).toBe('Bearer primary-test-token');
+  expect(calls.some(call => call.path === '/tokens')).toBeFalsy();
 });
 
 test('domain owner can request permanent deletion from trash after confirmation', async ({ page }) => {
@@ -96,7 +120,10 @@ test('domain owner can request permanent deletion from trash after confirmation'
   await page.getByRole('button', { name: 'Permanently delete' }).click();
 
   await expect(page.getByText('Domain subtree permanently deleted.')).toBeVisible();
-  expect(calls.some(call => call.method === 'DELETE' && call.path === '/domains/202/permanent')).toBeTruthy();
+  const deleteCall = calls.find(call => call.method === 'DELETE' && call.path === '/domains/202/permanent');
+  expect(deleteCall).toBeTruthy();
+  expect(deleteCall?.authorization).toBe('Bearer primary-test-token');
+  expect(calls.some(call => call.path === '/tokens')).toBeFalsy();
 });
 
 test('a non-owner does not see domain trash controls for an active domain', async ({ page }) => {
@@ -104,5 +131,18 @@ test('a non-owner does not see domain trash controls for an active domain', asyn
   await signIn(page);
 
   await expect(page.getByRole('button', { name: 'Move domain to trash' })).toHaveCount(0);
-  await expect(page.getByText('Only the creator or an administrator can manage this domain.')).toBeVisible();
+  await expect(page.getByText('The core has not granted domain-management permission.')).toBeVisible();
+});
+
+test('directory writer sees file-write permission but not domain-management controls', async ({ page }) => {
+  await mockCmsApi(page, { domainOwnerId: 2, trashed: [], writeDirectory: true });
+  await signIn(page);
+
+  await expect(page.getByRole('button', { name: 'Move domain to trash' })).toHaveCount(0);
+  await page.locator('.nav-item').filter({ hasText: 'Users & rights' }).click();
+  await expect(page.getByText('Write directory')).toBeVisible();
+  await expect(page.getByText('Manage domain')).toBeVisible();
+  const details = page.locator('.details');
+  await expect(details.getByText('Allowed')).toHaveCount(3);
+  await expect(details.getByText('Not allowed')).toHaveCount(2);
 });
