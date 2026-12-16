@@ -10,9 +10,9 @@
  * For commercial use, contact: yvsoucom@gmail.com
  */
 ?> 
-@extends('layouts.app')
+@extends('layouts.admin')
 
-@section('content')
+@section('admin-content')
     <form action="{{ route('admin.castmsg.update') }}" method="POST"
         class="max-w-xl mx-auto bg-white p-6 rounded-xl shadow space-y-4">
         @csrf
