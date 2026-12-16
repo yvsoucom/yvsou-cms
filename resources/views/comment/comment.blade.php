@@ -9,8 +9,8 @@
             <div class="comment-thread-actions">
                 <button
                     type="button"
-                    onclick="toggleReplyForm('reply-form-{{ $pid }}', this)"
-                    aria-controls="reply-form-{{ $pid }}"
+                    onclick="toggleReplyForm('new-reply-form-{{ $pid }}', this)"
+                    aria-controls="new-reply-form-{{ $pid }}"
                     aria-expanded="false"
                     class="ui-button ui-button-secondary comment-reply-trigger"
                 >
@@ -19,16 +19,16 @@
                 </button>
             </div>
 
-            <div id="reply-form-{{ $pid }}" class="comment-reply-editor" hidden>
+            <div id="new-reply-form-{{ $pid }}" class="comment-reply-editor" hidden>
                 <form method="POST" action="{{ route('post.commentstore') }}" class="comment-reply-form">
                     @csrf
                     <input type="hidden" name="groupid" value="{{ $groupid }}">
                     <input type="hidden" name="comment_postid" value="{{ $pid }}">
-                    <label class="comment-reply-label" for="comment-content-{{ $pid }}">
+                    <label class="comment-reply-label" for="new-comment-content-{{ $pid }}">
                         {{ __('post.yourreply') }}
                     </label>
                     <textarea
-                        id="comment-content-{{ $pid }}"
+                        id="new-comment-content-{{ $pid }}"
                         name="comment_content"
                         rows="5"
                         class="ui-form-control comment-reply-textarea"
@@ -49,7 +49,7 @@
         </p>
     @endauth
 
-    @if ($comments->isNotEmpty())
+    @if (count($comments) > 0)
         <div class="comment-list" aria-label="{{ __('Comments') }}">
             @foreach ($comments as $comment)
                 @include('comment.partials.partialcomment', ['comment' => $comment])
