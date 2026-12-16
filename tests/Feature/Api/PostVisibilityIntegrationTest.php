@@ -128,6 +128,27 @@ class PostVisibilityIntegrationTest extends TestCase
         $this->getJson('/api/v1/posts/'.$post->id)->assertNotFound();
     }
 
+    public function test_trashed_domain_is_hidden_from_post_author_and_administrator(): void
+    {
+        [, $post] = $this->makePostFixture('trashed-privileged.example', false, true);
+        $author = User::query()->findOrFail($post->post_author);
+        $admin = $this->makeUser('trashed-domain-admin', 'admin');
+
+        $this->actingAs($author)->getJson('/api/v1/posts/'.$post->id)->assertNotFound();
+        $this->actingAs($admin)->getJson('/api/v1/posts/'.$post->id)->assertNotFound();
+    }
+
+    public function test_post_with_only_trashed_associations_is_hidden_from_author_and_administrator(): void
+    {
+        [, $post] = $this->makePostFixture('trashed-association-privileged.example', false);
+        DomainPostId::query()->where('postid', $post->id)->update(['isTrash' => true]);
+        $author = User::query()->findOrFail($post->post_author);
+        $admin = $this->makeUser('trashed-association-admin', 'admin');
+
+        $this->actingAs($author)->getJson('/api/v1/posts/'.$post->id)->assertNotFound();
+        $this->actingAs($admin)->getJson('/api/v1/posts/'.$post->id)->assertNotFound();
+    }
+
     private function makePostFixture(
         string $domainId,
         bool $private,
