@@ -36,6 +36,8 @@ export type ApiDomain = {
   sem?: string;
 };
 
+export type ApiDomainCreate = { parent_domainid: string; title: string; lang: number; description?: string };
+
 export type ApiLogin = {
   token_type: 'Bearer';
   access_token: string;
@@ -44,6 +46,7 @@ export type ApiLogin = {
 
 const configuredBase = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/$/, '');
 const TOKEN_KEY = 'yvsou-cms-api-token';
+const WRITE_TOKEN_KEY = 'yvsou-cms-write-token';
 
 export function isApiConfigured(): boolean {
   return configuredBase.length > 0;
@@ -59,7 +62,11 @@ export function saveApiToken(token: string): void {
 
 export function clearApiToken(): void {
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(WRITE_TOKEN_KEY);
 }
+
+export function getWriteToken(): string | null { return localStorage.getItem(WRITE_TOKEN_KEY); }
+export function saveWriteToken(token: string): void { localStorage.setItem(WRITE_TOKEN_KEY, token); }
 
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number, public readonly details?: unknown) {
@@ -68,7 +75,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}, authenticated = true): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, authToken: string | null | undefined = undefined): Promise<T> {
   if (!isApiConfigured()) {
     throw new ApiError('Set VITE_API_BASE_URL to connect this demo to a YVSOU-CMS server.', 0);
   }
@@ -76,7 +83,7 @@ async function request<T>(path: string, init: RequestInit = {}, authenticated = 
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  const token = authenticated ? getApiToken() : null;
+  const token = authToken === undefined ? getApiToken() : authToken;
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
   let response: Response;
@@ -122,4 +129,29 @@ export async function listDomains(): Promise<ApiDomain[]> {
 export async function listUsers(): Promise<ApiUser[]> {
   const result = await request<{ data?: ApiUser[] } | ApiUser[]>('/users');
   return Array.isArray(result) ? result : (result.data ?? []);
+}
+
+export async function createWriteToken(): Promise<string> {
+  const result = await request<{ access_token: string }>('/tokens', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Vue frontend demo', scopes: ['posts.write', 'domains.write'], expires_in_days: 30 }),
+  });
+  saveWriteToken(result.access_token);
+  return result.access_token;
+}
+
+export function createPost(payload: { groupid: string; post_title: string; post_content: string }): Promise<ApiPost> {
+  return request<ApiPost>('/posts', { method: 'POST', body: JSON.stringify(payload) }, getWriteToken());
+}
+
+export function updatePost(id: number, payload: { post_title: string; post_content: string }): Promise<ApiPost> {
+  return request<ApiPost>(`/posts/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, getWriteToken());
+}
+
+export function createDomain(payload: ApiDomainCreate): Promise<ApiDomain> {
+  return request<ApiDomain>('/domains', { method: 'POST', body: JSON.stringify(payload) }, getWriteToken());
+}
+
+export function updateDomain(id: string, payload: { bHide?: boolean }): Promise<ApiDomain> {
+  return request<ApiDomain>(`/domains/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }, getWriteToken());
 }
