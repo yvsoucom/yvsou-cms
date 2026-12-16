@@ -27,6 +27,7 @@
                             </label>
                             <input type="text" id="title-{{ $code }}" name="titles[{{ $code }}]"
                                 placeholder="Title in {{ $language }}"
+                                @if ($code === app()->getLocale()) required @endif
                                 class="w-full rounded-lg border border-gray-300 dark:border-gray-600 p-2 focus:ring focus:ring-blue-300 focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200">
 
                             <label for="desc-{{ $code }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
