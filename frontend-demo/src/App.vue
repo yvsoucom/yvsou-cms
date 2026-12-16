@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, getWriteToken, createWriteToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, type ApiUser } from './api';
+import { ApiError, clearApiToken, currentUser, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, getWriteToken, getWriteTokenId, clearWriteToken, listTokens, revokeToken, revokeWriteToken, createWriteToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, type ApiUser } from './api';
 type Page='overview'|'domains'|'content'|'bookings'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('EN');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
@@ -34,7 +34,7 @@ async function loadPublicData(){
  }catch(error){showApiError(error)}
 }
 async function loadAuthenticatedData(){const user=await currentUser();apiUser.value=user;apiUsers.value=user.role==='admin'?await listUsers():[];apiConnected.value=true}
-async function ensureWriteAccess(){if(!getWriteToken())await createWriteToken()}
+async function ensureWriteAccess(){if(getWriteToken()&&getWriteTokenId()!==null)return;if(getWriteToken()&&getWriteTokenId()===null){const oldTokens=await listTokens();for(const token of oldTokens.filter(item=>item.name==='Vue frontend demo'&&!item.is_revoked))await revokeToken(token.id);clearWriteToken()}if(!getWriteToken())await createWriteToken()}
 async function submitLogin(){
  loginBusy.value=true;
  try{
@@ -44,7 +44,7 @@ async function submitLogin(){
   notify('Connected as '+result.user.name+'.');
  }catch(error){showApiError(error)}finally{loginBusy.value=false}
 }
-async function disconnectApi(){try{if(getApiToken())await apiLogout()}catch{/* Clear expired local session too. */}clearApiToken();apiUser.value=null;apiUsers.value=[];notify('API session disconnected.')}
+async function disconnectApi(){let revokeFailed=false;try{if(getWriteToken())await revokeWriteToken()}catch{revokeFailed=true}try{if(getApiToken())await apiLogout()}catch{/* Clear expired local session too. */}clearApiToken();apiUser.value=null;apiUsers.value=[];notify(revokeFailed?'Signed out locally; revoke the demo write token in API token settings.':'API session disconnected and scoped write token revoked.')}
 function openNewPost(){editingPostId.value=null;postTitle.value='';postContent.value='';createOpen.value=true}
 function openEditPost(post:{id:number;title:string;content:string}){editingPostId.value=post.id;postTitle.value=post.title;postContent.value=post.content;createOpen.value=true}
 async function savePost(){
