@@ -53,10 +53,10 @@
         </header>
 
         @if (session('message'))
-            <div role="status" class="domain-alert domain-alert-info">{{ session('message') }}</div>
+            <x-alert type="info">{{ session('message') }}</x-alert>
         @endif
         @if (session('success'))
-            <div role="status" class="domain-alert domain-alert-success">{{ session('success') }}</div>
+            <x-alert type="success">{{ session('success') }}</x-alert>
         @endif
 
         <section class="domain-toolbar" aria-label="{{ __('Domain actions') }}">
@@ -170,11 +170,15 @@
                         @elseif ($joinStatus === 1)
                             <div class="domain-status-message domain-status-blocked">{{ __('domain.join_blocked') }}</div>
                         @elseif ($joinStatus === 0)
-                            <form method="POST" action="{{ route('group.quitgroup', $groupid) }}">
-                                @csrf
-                                @method('PATCH')
-                                <button type="submit" class="domain-button domain-button-danger">{{ __('domain.quitgroup') }}</button>
-                            </form>
+                            <x-confirm-dialog
+                                name="leave-domain"
+                                :action="route('group.quitgroup', $groupid)"
+                                method="PATCH"
+                                :title="__('Leave this domain?')"
+                                :message="__('You will leave this domain and may need to request access again.')"
+                                :trigger-label="__('domain.quitgroup')"
+                                :confirm-label="__('domain.quitgroup')"
+                            />
                         @endif
                     </div>
                 @endif
@@ -196,11 +200,18 @@
                             <button type="submit" class="domain-button domain-button-primary">{{ __('domain.setprivate') }}</button>
                         </form>
                     @else
-                        <form method="POST" action="{{ route('group.setpublic') }}">
-                            @csrf
-                            <input type="hidden" name="groupid" value="{{ $groupid }}">
-                            <button type="submit" class="domain-button domain-button-danger">{{ __('domain.setpublic') }}</button>
-                        </form>
+                        <x-confirm-dialog
+                            name="make-domain-public"
+                            :action="route('group.setpublic')"
+                            :title="__('Make this domain public?')"
+                            :message="__('This change will make the domain visible to everyone.')"
+                            :trigger-label="__('domain.setpublic')"
+                            :confirm-label="__('domain.setpublic')"
+                        >
+                            <x-slot:fields>
+                                <input type="hidden" name="groupid" value="{{ $groupid }}">
+                            </x-slot:fields>
+                        </x-confirm-dialog>
                     @endif
                 @else
                     <p class="domain-muted-text">{{ __('Only the domain owner or an administrator can change visibility.') }}</p>
