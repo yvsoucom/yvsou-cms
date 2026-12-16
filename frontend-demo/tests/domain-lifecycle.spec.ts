@@ -115,9 +115,10 @@ test('anonymous visitor can browse public domains and published posts without a 
   await expect(page.getByText('Public welcome')).toBeVisible();
   await expect(page.getByText('Public visitor · read-only')).toBeVisible();
   await page.locator('.nav-item').filter({ hasText: 'Domains' }).click();
-  await expect(page.getByRole('button', { name: /Public domain title/ })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Public domain title' })).toBeVisible();
-  await expect(page.getByText('Original domain title')).toBeVisible();
+  await page.getByPlaceholder('Search domain title or numeric ID...').fill('Root domain');
+  await expect(page.getByRole('button', { name: /Root domain/ })).toBeVisible();
+  await page.getByRole('button', { name: /Root domain/ }).click();
+  await expect(page.getByRole('heading', { name: 'Root domain' })).toBeVisible();
   await expect(page.locator('.profile').getByText('Public visitor')).toBeVisible();
   await expect(page.locator('.profile').getByText('Read-only access')).toBeVisible();
   await expect(page.locator('.sidebar .nav-item').filter({ hasText: 'Bookings' })).toHaveCount(0);
@@ -252,9 +253,11 @@ test('domain tree displays localized names and indents visible child domains', a
   await mockCmsApi(page, { nestedDomains: true });
   await signIn(page);
 
+  await page.getByRole('button', { name: 'Root tree' }).click();
   const root = page.getByRole('button', { name: /Root domain/ });
-  const child = page.getByRole('button', { name: /Child domain/ });
   await expect(root).toBeVisible();
+  await root.locator('.tree-expander').click();
+  const child = page.getByRole('button', { name: /Child domain/ });
   await expect(child).toBeVisible();
   const rootIndent = await root.evaluate(element => Number.parseFloat(getComputedStyle(element.parentElement!).marginLeft) || 0);
   const childIndent = await child.evaluate(element => Number.parseFloat(getComputedStyle(element.parentElement!).marginLeft) || 0);
