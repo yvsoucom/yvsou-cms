@@ -1,0 +1,121 @@
+<!--
+SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+SPDX-FileContributor: Lican Huang
+SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+-->
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+
+type Page = 'overview' | 'domains' | 'content' | 'bookings' | 'users' | 'settings' | 'website';
+const page = ref<Page>('overview');
+const search = ref('');
+const selectedDomain = ref('Company');
+const notice = ref('');
+const createOpen = ref(false);
+const language = ref('EN');
+const posts = ref([
+  { id: 1, title: 'Welcome to the new website', domain: 'Newsroom', status: 'Published', updated: 'Dec 15, 2026' },
+  { id: 2, title: 'Getting started with YVSOU-CMS', domain: 'Getting started', status: 'Published', updated: 'Dec 14, 2026' },
+  { id: 3, title: 'Editorial guidelines', domain: 'Documentation', status: 'Draft', updated: 'Dec 12, 2026' },
+  { id: 4, title: 'Product roadmap', domain: 'Newsroom', status: 'Review', updated: 'Dec 10, 2026' },
+]);
+const bookings = ref([
+  { id: 'BK-2026-0184', customer: 'Olivia Chen', service: 'Consultation', date: 'Dec 18, 2026', status: 'Confirmed' },
+  { id: 'BK-2026-0183', customer: 'Noah Williams', service: 'Demo session', date: 'Dec 19, 2026', status: 'Pending' },
+  { id: 'BK-2026-0182', customer: 'Ava Patel', service: 'Consultation', date: 'Dec 20, 2026', status: 'Confirmed' },
+]);
+const tree = [
+  { title: 'Company', children: ['About us', 'Newsroom', 'Contact'] },
+  { title: 'Knowledge base', children: ['Getting started', 'Documentation'] },
+  { title: 'Resources', children: ['Downloads'] },
+];
+const nav = [
+  { group: 'WORKSPACE', items: [{ id: 'overview', label: 'Overview', icon: '▦' }, { id: 'domains', label: 'Domains', icon: '⌘' }, { id: 'content', label: 'Content', icon: '▤' }, { id: 'bookings', label: 'Bookings', icon: '▣' }] },
+  { group: 'MANAGEMENT', items: [{ id: 'users', label: 'Users & rights', icon: '♙' }, { id: 'settings', label: 'Settings', icon: '⚙' }] },
+];
+const heading: Record<Page, string> = { overview: 'Overview', domains: 'Domain management', content: 'Content', bookings: 'Bookings', users: 'Users & rights', settings: 'Settings', website: 'Website preview' };
+const visiblePosts = computed(() => posts.value.filter(x => (x.title + x.domain + x.status).toLowerCase().includes(search.value.toLowerCase())));
+const visibleBookings = computed(() => bookings.value.filter(x => (x.id + x.customer + x.service + x.status).toLowerCase().includes(search.value.toLowerCase())));
+function notify(message: string) { notice.value = message; window.setTimeout(() => notice.value = '', 2600); }
+function go(target: string) { page.value = target as Page; search.value = ''; }
+function createDraft() {
+  posts.value.unshift({ id: Date.now(), title: 'Untitled page', domain: selectedDomain.value, status: 'Draft', updated: 'Just now' });
+  createOpen.value = false; page.value = 'content'; notify('A draft was created locally in this demo.');
+}
+function toggleBooking(id: string) {
+  const item = bookings.value.find(x => x.id === id);
+  if (item) item.status = item.status === 'Pending' ? 'Confirmed' : 'Pending';
+}
+</script>
+
+<template>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" @click.prevent="go('overview')"><span class="brand-mark">Y</span><span><b>YVSOU</b><small>CONTENT PLATFORM</small></span></a>
+      <div class="workspace"><span class="workspace-icon">H</span><span><b>Hangzhou Workspace</b><small>Administration</small></span><span class="chevron">⌄</span></div>
+      <nav v-for="group in nav" :key="group.group" class="nav-group">
+        <p>{{ group.group }}</p>
+        <button v-for="item in group.items" :key="item.id" class="nav-item" :class="{active:page===item.id}" @click="go(item.id)"><span>{{ item.icon }}</span>{{ item.label }}<i v-if="item.id==='bookings'">3</i></button>
+      </nav>
+      <div class="sidebar-foot">
+        <button class="nav-item" :class="{active:page==='website'}" @click="go('website')"><span>↗</span>View website</button>
+        <div class="profile"><span class="avatar">LH</span><span><b>Workspace Admin</b><small>Administrator</small></span><i>···</i></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar"><div class="crumb">Workspace <span>/</span> <b>{{ heading[page] }}</b></div><div class="top-actions"><span class="demo"><i></i> DEMO MODE</span><button class="round" @click="notify('Help center is a prototype placeholder.')">?</button><button class="round" @click="notify('You are all caught up.')">♧</button><button class="lang" @click="language=language==='EN'?'简体中文':'EN'">{{ language }}⌄</button></div></header>
+      <div class="content">
+        <template v-if="page==='overview'">
+          <div class="page-head"><div><p class="eyebrow">TUESDAY, DECEMBER 16, 2026</p><h1>Good morning, Admin <em>✦</em></h1><p class="muted">Here’s what’s happening across your content platform.</p></div><button class="primary" @click="createOpen=true">＋ Create content</button></div>
+          <div class="metrics">
+            <article class="metric"><div>Total domains <span class="metric-icon violet">⌘</span></div><strong>24</strong><small><b class="up">↑ 12%</b> from last month</small><div class="bars purple"><i v-for="n in 8" :key="n" :style="{height:(12+(n*13)%25)+'px'}"></i></div></article>
+            <article class="metric"><div>Published content <span class="metric-icon blue">▤</span></div><strong>186</strong><small><b class="up">↑ 8.4%</b> from last month</small><div class="bars sky"><i v-for="n in 8" :key="n" :style="{height:(12+(n*17)%27)+'px'}"></i></div></article>
+            <article class="metric"><div>Pending bookings <span class="metric-icon orange">▣</span></div><strong>8</strong><small><b class="warn">3 need attention</b></small><div class="bars amber"><i v-for="n in 8" :key="n" :style="{height:(12+(n*11)%25)+'px'}"></i></div></article>
+            <article class="metric"><div>Active users <span class="metric-icon green">♙</span></div><strong>1,284</strong><small><b class="up">↑ 16%</b> from last month</small><div class="bars mint"><i v-for="n in 8" :key="n" :style="{height:(12+(n*15)%27)+'px'}"></i></div></article>
+          </div>
+          <div class="columns">
+            <section class="panel"><div class="panel-head"><div><h2>Recent content</h2><p>Your latest content updates</p></div><button class="link-button" @click="go('content')">View all →</button></div><div class="table-scroll"><table><thead><tr><th>CONTENT TITLE</th><th>DOMAIN</th><th>STATUS</th><th>UPDATED</th></tr></thead><tbody><tr v-for="post in posts" :key="post.id"><td><span class="doc">▤</span><b>{{ post.title }}</b></td><td>{{ post.domain }}</td><td><span class="status" :class="post.status.toLowerCase()">{{ post.status }}</span></td><td>{{ post.updated }}</td></tr></tbody></table></div></section>
+            <section class="panel"><div class="panel-head"><div><h2>Quick actions</h2><p>Common workspace tasks</p></div></div><button class="quick" @click="go('domains')"><span class="qicon violet">⌘</span><span><b>Manage domains</b><small>Organize your content structure</small></span><i>→</i></button><button class="quick" @click="go('bookings')"><span class="qicon orange">▣</span><span><b>Review bookings</b><small>Check pending requests</small></span><i>→</i></button><button class="quick" @click="go('users')"><span class="qicon green">♙</span><span><b>Manage permissions</b><small>Users, groups and access rights</small></span><i>→</i></button></section>
+          </div>
+          <div class="system"><span><i></i><b>All systems operational</b> · Demo environment, no live data connected</span><small>YVSOU-CMS · Frontend concept 0.1</small></div>
+        </template>
+
+        <template v-else-if="page==='domains'">
+          <div class="page-head"><div><p class="eyebrow">WORKSPACE / STRUCTURE</p><h1>Domain management</h1><p class="muted">Organize domains, translations and access boundaries.</p></div><button class="primary" @click="notify('Domain creation will be connected to Laravel later.')">＋ New domain</button></div>
+          <div class="domain-layout"><section class="panel"><div class="panel-head"><div><h2>Domain tree</h2><p>3 root domains · 6 child domains</p></div></div><div v-for="node in tree" :key="node.title" class="tree-group"><button class="tree-node" :class="{selected:selectedDomain===node.title}" @click="selectedDomain=node.title"><span>⌄</span><b>▰ {{ node.title }}</b></button><button v-for="child in node.children" :key="child" class="tree-node child" :class="{selected:selectedDomain===child}" @click="selectedDomain=child">└　▱ {{ child }}</button></div></section>
+            <section class="panel"><div class="panel-head"><div><p class="eyebrow">SELECTED DOMAIN</p><h2>{{ selectedDomain }}</h2></div><span class="status published">Active</span></div><dl class="details"><div><dt>Dictionary identity</dt><dd>Numeric ID · Demo</dd></div><div><dt>Original title</dt><dd>{{ selectedDomain }}</dd></div><div><dt>Browser language</dt><dd>English (en)</dd></div><div><dt>Translation</dt><dd><span class="status published">Available</span></dd></div><div><dt>Access model</dt><dd>Creator + directory rights</dd></div></dl><div class="callout"><b>Permission boundary</b><p>Directory write permission allows file operations inside this domain. Updating the domain itself remains restricted to its creator.</p></div><button class="secondary" @click="notify('Domain editing is not connected in this prototype.')">Edit domain details</button></section></div>
+        </template>
+
+        <template v-else-if="page==='content'">
+          <div class="page-head"><div><p class="eyebrow">WORKSPACE / PUBLISHING</p><h1>Content</h1><p class="muted">Create, organize and publish pages across your domains.</p></div><button class="primary" @click="createOpen=true">＋ Create content</button></div>
+          <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search content..." /></label><button class="secondary" @click="notify('Additional filters are planned.')">☷ Filters</button></div><div class="table-scroll"><table><thead><tr><th>TITLE</th><th>DOMAIN</th><th>STATUS</th><th>LAST UPDATED</th><th></th></tr></thead><tbody><tr v-for="post in visiblePosts" :key="post.id"><td><span class="doc">▤</span><b>{{ post.title }}</b></td><td>{{ post.domain }}</td><td><span class="status" :class="post.status.toLowerCase()">{{ post.status }}</span></td><td>{{ post.updated }}</td><td><button class="link-button" @click="notify('The content editor is planned for the next iteration.')">···</button></td></tr><tr v-if="!visiblePosts.length"><td colspan="5" class="empty">No content matches your search.</td></tr></tbody></table></div></section>
+        </template>
+
+        <template v-else-if="page==='bookings'">
+          <div class="page-head"><div><p class="eyebrow">MANAGEMENT / OPERATIONS</p><h1>Bookings</h1><p class="muted">Review requests and manage booking status.</p></div><button class="secondary" @click="notify('Export is not connected in demo mode.')">↓ Export</button></div>
+          <div class="metrics three"><article class="metric"><div>Total this month</div><strong>42</strong><small>Across all services</small></article><article class="metric"><div>Pending review</div><strong>8</strong><small>Require your attention</small></article><article class="metric"><div>Confirmed</div><strong>31</strong><small>Ready to proceed</small></article></div>
+          <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search bookings..." /></label><button class="secondary" @click="notify('Date filters will be added later.')">▦ Date range</button></div><div class="table-scroll"><table><thead><tr><th>BOOKING ID</th><th>CUSTOMER</th><th>SERVICE</th><th>DATE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody><tr v-for="item in visibleBookings" :key="item.id"><td><b>{{ item.id }}</b></td><td>{{ item.customer }}</td><td>{{ item.service }}</td><td>{{ item.date }}</td><td><span class="status" :class="item.status.toLowerCase()">{{ item.status }}</span></td><td><button class="link-button" @click="toggleBooking(item.id)">{{ item.status==='Pending'?'Confirm':'Reopen' }}</button></td></tr><tr v-if="!visibleBookings.length"><td colspan="6" class="empty">No bookings match your search.</td></tr></tbody></table></div></section>
+        </template>
+
+        <template v-else-if="page==='users'">
+          <div class="page-head"><div><p class="eyebrow">MANAGEMENT / ACCESS CONTROL</p><h1>Users & rights</h1><p class="muted">Manage workspace members and their access boundaries.</p></div><button class="primary" @click="notify('Invitations will be connected to the user API later.')">＋ Invite user</button></div>
+          <section class="panel"><div class="panel-head"><div><h2>Permission model</h2><p>Illustrative roles for the frontend prototype</p></div></div><div class="roles"><article><span class="role-icon violet">♙</span><b>Administrator</b><p>Full workspace configuration and user management.</p><small>FULL ACCESS</small></article><article><span class="role-icon blue">✎</span><b>Domain creator</b><p>Can update domains they created and manage their content.</p><small>CREATOR RIGHTS</small></article><article><span class="role-icon green">▤</span><b>Directory writer</b><p>Can create and edit files in permitted directories, not edit the domain itself.</p><small>WRITEDIR</small></article></div></section>
+        </template>
+
+        <template v-else-if="page==='settings'">
+          <div class="page-head"><div><p class="eyebrow">MANAGEMENT / CONFIGURATION</p><h1>Settings</h1><p class="muted">Workspace configuration and platform preferences.</p></div></div>
+          <section class="panel settings"><div><span><b>Workspace name</b><small>Displayed in the administration sidebar.</small></span><input value="Hangzhou Workspace" /></div><div><span><b>Default language</b><small>Initial browser interface language.</small></span><select><option>English</option><option>简体中文</option></select></div><div><span><b>Public registration</b><small>Allow visitors to request an account.</small></span><input type="checkbox" checked /></div><div><span><b>Demo data</b><small>This prototype uses local sample data only.</small></span><span class="status pending">Enabled</span></div></section>
+        </template>
+
+        <template v-else>
+          <div class="page-head"><div><p class="eyebrow">PUBLIC EXPERIENCE</p><h1>Website preview</h1><p class="muted">A first look at the public-facing YVSOU-CMS experience.</p></div><span class="demo">PREVIEW</span></div>
+          <section class="website"><div class="web-nav"><span class="brand-mark">Y</span><b>YVSOU</b><nav><a>Home</a><a>About</a><a>Knowledge</a><a>Contact</a></nav><button class="primary" @click="notify('Public navigation is a visual prototype.')">Explore</button></div><div class="hero"><p class="eyebrow">A FLEXIBLE CONTENT PLATFORM</p><h2>Build your digital<br/><em>experience.</em></h2><p>Organize knowledge, publish content and connect people through a flexible domain-based platform.</p><button class="primary" @click="go('domains')">Explore domains →</button></div><div class="web-cards"><article><small>01 / STRUCTURE</small><h3>Organized knowledge</h3><p>Build a clear hierarchy for content and resources.</p></article><article><small>02 / ACCESS</small><h3>Rights that make sense</h3><p>Give people the access they need, at the right level.</p></article><article><small>03 / LANGUAGES</small><h3>Ready for the world</h3><p>Present content in the language your audience prefers.</p></article></div></section>
+        </template>
+      </div>
+    </main>
+
+    <div v-if="createOpen" class="overlay" @click.self="createOpen=false"><div class="modal"><button class="close" @click="createOpen=false">×</button><p class="eyebrow">NEW CONTENT</p><h2>Create a page</h2><p class="muted">Start a new draft in your workspace.</p><label>Page title<input autofocus placeholder="Enter a page title"/></label><label>Domain<select v-model="selectedDomain"><option v-for="node in tree" :key="node.title">{{ node.title }}</option></select></label><div class="modal-actions"><button class="secondary" @click="createOpen=false">Cancel</button><button class="primary" @click="createDraft">Create draft</button></div></div></div>
+    <div v-if="notice" class="toast">✓ {{ notice }}</div>
+  </div>
+</template>
