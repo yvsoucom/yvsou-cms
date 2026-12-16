@@ -696,6 +696,7 @@ final class DomainEditAuthorizationTest extends TestCase
                 message="This changes domain visibility."
                 trigger-label="Make public"
                 confirm-label="Confirm"
+                method="PATCH"
             >
                 <x-slot:fields>
                     <input type="hidden" name="groupid" value="root.42">
@@ -705,6 +706,8 @@ final class DomainEditAuthorizationTest extends TestCase
 
         self::assertStringContainsString('action="/domains/42/public"', $html);
         self::assertStringContainsString('method="POST"', $html);
+        self::assertStringContainsString('name="_method"', $html);
+        self::assertStringContainsString('value="PATCH"', $html);
         self::assertStringContainsString('name="groupid"', $html);
         self::assertStringContainsString('value="root.42"', $html);
         self::assertStringContainsString('role="dialog"', $html);
