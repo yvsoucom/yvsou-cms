@@ -3,7 +3,7 @@
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 ?>
-<header x-data="{ mobileOpen: false }" class="relative z-40 border-b border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+<header class="relative z-40 border-b border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="flex h-16 items-center justify-between gap-4">
             <a href="{{ route('home') }}" class="flex shrink-0 items-center rounded focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="{{ config('app.name', 'Home') }}">
@@ -18,7 +18,7 @@
                         <span aria-hidden="true">🌐</span><span>{{ __('Language') }}</span>
                         <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.22 7.22a.75.75 0 011.06 0L10 10.94l3.72-3.72a.75.75 0 111.06 1.06l-4.25 4.25a.75.75 0 01-1.06 0L5.22 8.28a.75.75 0 010-1.06z" clip-rule="evenodd"/></svg>
                     </button>
-                    <div x-cloak x-show="open" @click.outside="open = false" x-transition
+                    <div x-show="open" @click.outside="open = false" x-transition
                         class="absolute right-0 mt-2 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
                         @foreach ($getlangSet as $code => $language)
                             <a href="{{ route('lang.setLang', $code) }}" @click="open = false"
@@ -41,7 +41,7 @@
                         {{ __('header.help') }}
                         <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.22 7.22a.75.75 0 011.06 0L10 10.94l3.72-3.72a.75.75 0 111.06 1.06l-4.25 4.25a.75.75 0 01-1.06 0L5.22 8.28a.75.75 0 010-1.06z" clip-rule="evenodd"/></svg>
                     </button>
-                    <div x-cloak x-show="open" @click.outside="open = false" x-transition
+                    <div x-show="open" @click.outside="open = false" x-transition
                         class="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
                         <a href="{{ route('help.about') }}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">{{ __('help.about') }}</a>
                         <a href="{{ route('help.menu') }}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">{{ __('help.menu') }}</a>
@@ -78,19 +78,14 @@
                 <a href="{{ route('message.index') }}" class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">{{ __('message.message') }}</a>
             </nav>
 
-            <button type="button" @click="mobileOpen = !mobileOpen"
-                :aria-expanded="mobileOpen.toString()" aria-controls="mobile-primary-navigation"
-                class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-200 dark:hover:bg-slate-800 md:hidden"
-                aria-label="{{ __('Toggle navigation') }}">
-                <svg x-show="!mobileOpen" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
-                <svg x-cloak x-show="mobileOpen" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/></svg>
-            </button>
-        </div>
-
-        <nav id="mobile-primary-navigation" x-cloak x-show="mobileOpen" x-transition
-            @keydown.escape.window="mobileOpen = false"
-            class="border-t border-slate-100 py-3 md:hidden dark:border-slate-800"
-            aria-label="{{ __('Mobile navigation') }}">
+            <details id="mobile-navigation" class="relative md:hidden">
+                <summary aria-controls="mobile-primary-navigation" aria-label="{{ __('Toggle navigation') }}"
+                    class="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-200 dark:hover:bg-slate-800 [&::-webkit-details-marker]:hidden">
+                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </summary>
+                <nav id="mobile-primary-navigation"
+                    class="absolute right-0 top-12 z-50 max-h-[80vh] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+                    aria-label="{{ __('Mobile navigation') }}">
             <div class="space-y-1">
                 <p class="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-slate-400">{{ __('Language') }}</p>
                 @foreach ($getlangSet as $code => $language)
@@ -117,7 +112,9 @@
                     @endif
                 @endauth
                 <a href="{{ route('message.index') }}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">{{ __('message.message') }}</a>
-            </div>
-        </nav>
+                </div>
+                </nav>
+            </details>
+        </div>
     </div>
 </header>
