@@ -135,10 +135,11 @@ test('ALIST preference toggles and persists across page reloads', async ({ page 
   await toggle.click();
   await expect(page.locator('form[action$="/toggle/alist"] button[type="submit"]')).toContainText(nextLabel);
 
-  await page.reload();
+  // Navigate to the same list route again to verify the cookie-backed state on a fresh request.
+  await page.goto('/post/postview/root.987654321');
   await expect(page.locator('form[action$="/toggle/alist"] button[type="submit"]')).toContainText(nextLabel);
 
   await page.locator('form[action$="/toggle/alist"] button[type="submit"]').click();
-  await page.reload();
+  await page.goto('/post/postview/root.987654321');
   await expect(page.locator('form[action$="/toggle/alist"] button[type="submit"]')).toContainText(initialLabel);
 });
