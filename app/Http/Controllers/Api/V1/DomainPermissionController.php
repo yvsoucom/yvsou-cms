@@ -49,6 +49,7 @@ class DomainPermissionController extends Controller
                 'nullable',
                 'string',
                 'max:600',
+                'regex:/^[0-9]+(?:\\.[0-9]+)*$/',
                 'exists:domain_managers,domainid,m_type,c,bTrash,0',
             ],
         ]);
