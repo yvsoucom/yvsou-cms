@@ -7,19 +7,18 @@
 
 declare(strict_types=1);
 
-namespace App\\Http\\Controllers\\Api\\V1;
+namespace App\Http\Controllers\Api\V1;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\DomainGrantUser;
-use App\\Models\\DomainManager;
-use App\\Models\\DomainName;
-use App\\Models\\User;
-use App\\Services\\ApiTokenService;
-use App\\Services\\DomainService;
-use App\\Support\\Api\\ApiResponse;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Validator;
+use App\Http\Controllers\Controller;
+use App\Models\DomainGrantUser;
+use App\Models\DomainManager;
+use App\Models\DomainName;
+use App\Services\ApiTokenService;
+use App\Services\DomainService;
+use App\Support\Api\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 class CurrentUserPermissionsController extends Controller
 {
@@ -28,29 +27,27 @@ class CurrentUserPermissionsController extends Controller
     }
 
     /**
-     * Return the scopes on this bearer token and, optionally, effective rights
+     * Return this bearer token's API scopes and, optionally, effective rights
      * for one active domain. API scopes are not domain-level grants.
      */
     public function show(Request $request): JsonResponse
     {
         $validator = Validator::make($request->query(), [
-            'domain_id' => ['sometimes', 'required', 'string', 'max:600', 'regex:/^[0-9]+(?:\\.[0-9]+)*$/'],
+            'domain_id' => ['sometimes', 'required', 'string', 'max:600', 'regex:/^[0-9]+(?:\.[0-9]+)*$/'],
         ]);
 
         if ($validator->fails()) {
             return ApiResponse::error('Validation failed', $validator->errors(), 422);
         }
 
-        $scopes = $this->tokenService->getScopes((string) $request->bearerToken());
         $user = $request->user();
-
         $payload = [
             'user' => [
                 'id' => (int) $user->id,
                 'role' => (string) $user->role,
                 'is_admin' => $user->isAdmin(),
             ],
-            'api_scopes' => $scopes,
+            'api_scopes' => $this->tokenService->getScopes((string) $request->bearerToken()),
             'domain' => null,
         ];
 
@@ -76,8 +73,8 @@ class CurrentUserPermissionsController extends Controller
         $canView = !(bool) $domain->bHide
             || $isAdmin || $isOwner || $isMember || $isGrantedUser || $isGrantedGroup;
 
-        // Match the domain visibility rules used by the domain API: inaccessible
-        // private domains are indistinguishable from missing domains.
+        // Hidden domains remain indistinguishable from missing domains unless
+        // the caller has visibility under the same rules as the domain API.
         if (!$canView) {
             return ApiResponse::error('Domain not found', null, 404);
         }
