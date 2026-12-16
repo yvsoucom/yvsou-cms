@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Tests\Unit\View\Components;
 
 use App\View\Components\AppLayout;
+use Illuminate\Support\ViewErrorBag;
 use Tests\TestCase;
 
 final class AppLayoutTest extends TestCase
@@ -38,6 +39,7 @@ final class AppLayoutTest extends TestCase
         config(['yvsou_config.BLOCKBOT' => true]);
         session()->forget('human_verified');
         view()->share('getlangSet', ['en' => 'English']);
+        view()->share('errors', new ViewErrorBag());
         view()->startSection('content', 'BLOCKBOT_PROTECTED_CONTENT');
 
         $html = view('layouts.app')->render();
@@ -52,6 +54,7 @@ final class AppLayoutTest extends TestCase
         config(['yvsou_config.BLOCKBOT' => true]);
         session()->put('human_verified', true);
         view()->share('getlangSet', ['en' => 'English']);
+        view()->share('errors', new ViewErrorBag());
         view()->startSection('content', 'BLOCKBOT_VERIFIED_CONTENT');
 
         $html = view('layouts.app')->render();
