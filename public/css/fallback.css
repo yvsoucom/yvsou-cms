@@ -1767,4 +1767,53 @@
 .dark .domain-subdomain-post-link { color: #94a3b8; }
 .dark .domain-subdomain-post-link:hover { color: #bfdbfe; }
 
+
+.domain-form-header {
+  display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1.25rem;
+  border-bottom: 1px solid #e2e8f0; padding: .25rem 0 1.25rem;
+}
+.domain-form-card {
+  display: grid; gap: 1.5rem; border: 1px solid #e2e8f0; border-radius: 1rem;
+  background: #fff; padding: 1.25rem; box-shadow: 0 1px 2px rgb(15 23 42 / .05);
+}
+.domain-form-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.domain-form-field { display: grid; min-width: 0; gap: .55rem; border: 0; padding: 0; }
+.domain-form-language { margin-bottom: .25rem; color: #0f172a; font-size: .95rem; font-weight: 700; }
+.domain-form-label { color: #334155; font-size: .8rem; font-weight: 650; }
+.domain-form-required { color: #e11d48; }
+.domain-form-input {
+  width: 100%; min-width: 0; border: 1px solid #cbd5e1; border-radius: .6rem; background: #fff;
+  padding: .7rem .8rem; color: #0f172a; font-size: .875rem; line-height: 1.45;
+  box-shadow: 0 1px 2px rgb(15 23 42 / .04);
+}
+.domain-form-input:focus { border-color: #3b82f6; outline: 2px solid #bfdbfe; outline-offset: 1px; }
+.domain-form-error { margin: -.25rem 0 0; color: #be123c; font-size: .75rem; }
+.domain-form-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .65rem; border-top: 1px solid #e2e8f0; padding-top: 1rem; }
+.domain-table-scroll { width: 100%; overflow-x: auto; }
+.domain-rights-table { width: 100%; min-width: 54rem; border-collapse: separate; border-spacing: 0; font-size: .8rem; }
+.domain-rights-table th { background: #f8fafc; padding: .85rem .75rem; color: #475569; font-size: .75rem; font-weight: 700; text-align: left; white-space: nowrap; }
+.domain-rights-table thead th:first-child { border-radius: .5rem 0 0 0; }
+.domain-rights-table thead th:last-child { border-radius: 0 .5rem 0 0; }
+.domain-rights-table td, .domain-rights-table tbody th { border-bottom: 1px solid #e2e8f0; padding: .8rem .75rem; color: #334155; vertical-align: middle; }
+.domain-rights-table tbody th { background: #fff; font-weight: 650; }
+.domain-rights-choice { display: flex; flex-wrap: wrap; gap: .65rem; }
+.domain-rights-choice label { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.domain-rights-choice input { accent-color: #2563eb; }
+.domain-rights-save { min-height: 2.2rem; padding: .45rem .7rem; font-size: .75rem; }
+
+@media (min-width: 640px) {
+  .domain-form-card { padding: 1.75rem; }
+  .domain-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.dark .domain-form-header { border-color: #1e293b; }
+.dark .domain-form-card { border-color: #1e293b; background: #0f172a; }
+.dark .domain-form-language { color: #f8fafc; }
+.dark .domain-form-label { color: #cbd5e1; }
+.dark .domain-form-input { border-color: #475569; background: #1e293b; color: #f1f5f9; }
+.dark .domain-form-input:focus { border-color: #60a5fa; outline-color: #1e40af; }
+.dark .domain-form-footer { border-color: #334155; }
+.dark .domain-rights-table th { background: #1e293b; color: #cbd5e1; }
+.dark .domain-rights-table td, .dark .domain-rights-table tbody th { border-color: #334155; color: #cbd5e1; }
+.dark .domain-rights-table tbody th { background: #0f172a; }
+
 </style>
