@@ -89,11 +89,6 @@ return new class extends Migration {
             $table->unique(['lang', 'normalized_title'], 'domain_title_language_unique');
         });
 
-        Schema::table('domain_dicts', function (Blueprint $table): void {
-            $table->string('title', 200)->nullable(false)->change();
-            $table->unsignedInteger('lang')->nullable(false)->change();
-        });
-
         foreach ($backfill as $domainId => $data) {
             $original = $data['original'];
             $title = trim((string) $original->domain_dict_name);
@@ -128,6 +123,11 @@ return new class extends Migration {
                 ]);
             }
         }
+
+        Schema::table('domain_dicts', function (Blueprint $table): void {
+            $table->string('title', 200)->nullable(false)->change();
+            $table->unsignedInteger('lang')->nullable(false)->change();
+        });
     }
 
     public function down(): void
