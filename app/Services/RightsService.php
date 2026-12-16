@@ -330,7 +330,8 @@ class RightsService
         // Even the uploader's personal ownership shortcut requires a live
         // post/domain association. Otherwise a trashed association (or an
         // unrelated domain supplied in the URL) could keep the file reachable.
-        if (
+        $hasPostContext = $groupid !== '0' || $pid !== '0';
+        if ($hasPostContext && (
             !ctype_digit($pid)
             || !DomainPostId::query()
                 ->where('postid', (int) $pid)
@@ -338,7 +339,7 @@ class RightsService
                 ->where('isTrash', false)
                 ->exists()
             || !(new DomainService())->isActiveDomainPath($groupid)
-        ) {
+        )) {
             return false;
         }
 
