@@ -37,11 +37,11 @@ hiding a link is never an authorization boundary.
 
 ## Next implementation steps
 
-1. Apply the shell to existing administration pages without changing their routes.
-2. Establish shared form, table, button, alert, and confirmation patterns.
-3. Redesign the domain-management page as a separate domain-workspace pattern, preserving
-   its public browsing behavior and current domain authorization semantics.
-4. Add browser-level responsive and navigation tests before applying the patterns to Vue.
+1. Continue standardizing shared form, table, button, alert, and confirmation patterns.
+2. Add responsive browser coverage for domain overview, child-domain creation, metadata editing,
+   and the rights editor.
+3. Apply the established Laravel patterns to the independent Vue frontend without coupling
+   it to Blade or moving authorization out of Core.
 
 ## Responsive navigation and administration rollout
 
@@ -79,5 +79,16 @@ hiding a link is never an authorization boundary.
 - The view redesign preserves existing route names, form methods, hidden domain IDs,
   group membership states, and server-side authorization. Presentation changes do not
   grant permissions or replace controller/middleware enforcement.
+- The overview now shows post creation only when the current user has `WRITEDIR`, child
+  creation only with `ADDSUB`, and metadata, rights, group-management, and visibility
+  controls only to the domain owner or an administrator accepted by `canUpdateDomainRights`.
+- The child-domain form GET route now checks `ADDSUB` and rejects inactive parent paths;
+  the POST route continues to repeat the authorization and active-parent checks.
+- The rights editor explains that directory read/write, child creation, and directory
+  visibility are independent rights. Its radio groups have accessible labels, validation
+  summaries are shown on domain forms, and keyboard focus indicators are visible in both
+  light and dark themes.
+- Feature tests cover a directory writer who lacks `ADDSUB`, a user who has `ADDSUB`, and
+  permission-aware visibility of post versus domain-management actions.
 - The localized domain title falls back to the domain path when no title is available
   in the current locale, so the page still has a meaningful heading.
