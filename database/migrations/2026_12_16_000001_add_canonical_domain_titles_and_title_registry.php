@@ -15,6 +15,17 @@ use RuntimeException;
 return new class extends Migration {
     public function up(): void
     {
+        $orphanedTranslation = DB::table('domain_trees as translations')
+            ->leftJoin('domain_dicts as dictionaries', 'dictionaries.id', '=', 'translations.id')
+            ->whereNull('dictionaries.id')
+            ->exists();
+
+        if ($orphanedTranslation) {
+            throw new RuntimeException(
+                'Cannot migrate domain titles: domain_trees contains rows without a matching domain_dicts identity. Repair these orphaned rows before retrying.'
+            );
+        }
+
         $locale = (string) config('app.locale', 'en');
         $defaultLang = ConstantService::LANGUAGE_CONFIG[$locale]['id'] ?? null;
         $backfill = [];
@@ -76,6 +87,11 @@ return new class extends Migration {
             $table->string('normalized_title', 200);
             $table->primary(['domain_id', 'lang']);
             $table->unique(['lang', 'normalized_title'], 'domain_title_language_unique');
+        });
+
+        Schema::table('domain_dicts', function (Blueprint $table): void {
+            $table->string('title', 200)->nullable(false)->change();
+            $table->unsignedInteger('lang')->nullable(false)->change();
         });
 
         foreach ($backfill as $domainId => $data) {
