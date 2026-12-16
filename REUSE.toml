@@ -21,3 +21,13 @@ path = [
 ]
 SPDX-FileCopyrightText = "2024-2026 Lican Huang"
 SPDX-License-Identifier = "GPL-3.0-or-later OR LicenseRef-Proprietary"
+
+[[annotations]]
+path = [
+  "frontend-demo/package.json",
+  "frontend-demo/tsconfig.json",
+  "frontend-demo/LICENSE",
+]
+SPDX-FileCopyrightText = "2026 Hangzhou Domain Zones Technology Co., Ltd."
+SPDX-FileContributor = "Lican Huang"
+SPDX-License-Identifier = "MIT"
