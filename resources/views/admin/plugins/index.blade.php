@@ -15,13 +15,13 @@
 @section('admin-breadcrumb', __('dashboard.plugins'))
 
 @section('admin-content')
-    <div class="bg-white dark:bg-gray-900 p-6 rounded-lg shadow-md transition-colors duration-200">
-        <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-6">{{ __('plugin.Plugin Manager') }} </h1>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-colors duration-200 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <h1 class="mb-6 text-xl font-bold tracking-tight text-slate-950 dark:text-white">{{ __('plugin.Plugin Manager') }} </h1>
 
         <div class="overflow-x-auto">
-            <table class="w-full border-collapse border border-gray-300 dark:border-gray-600">
+            <table class="w-full min-w-[48rem] border-collapse border border-slate-200 dark:border-slate-700">
                 <thead>
-                    <tr class="bg-gray-100 dark:bg-gray-800">
+                    <tr class="bg-slate-50 dark:bg-slate-800">
                         <th
                             class="p-3 text-left text-gray-800 dark:text-gray-300 border-b border-gray-300 dark:border-gray-600">
                             {{ __('plugin.Name') }}</th>
@@ -112,7 +112,7 @@
 
         <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200 mt-8 mb-4">{{ __('plugin.Upload Plugin')}}</h2>
         <form action="{{ route('admin.plugins.upload') }}" method="POST" enctype="multipart/form-data"
-            class="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
+            class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800">
             @csrf
             <div class="mb-4">
                 <label class="block text-gray-700 dark:text-gray-300 mb-2">{{ __('plugin.Plugin ZIP File')}}</label>
