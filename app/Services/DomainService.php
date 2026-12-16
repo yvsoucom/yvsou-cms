@@ -268,6 +268,7 @@ class DomainService
 
             if ($dictionaryIds !== []) {
                 DB::table('domain_id_manages')->whereIn('dictid', $dictionaryIds)->delete();
+                DB::table('domain_title_registry')->whereIn('domain_id', $dictionaryIds)->delete();
                 DB::table('domain_trees')->whereIn('id', $dictionaryIds)->delete();
                 DB::table('domain_dicts')->whereIn('id', $dictionaryIds)->delete();
             }
@@ -341,7 +342,7 @@ class DomainService
         if (!is_numeric($id))
             return "";
         $lang = (new LocaleService())->getcurlang();
-        $title = trim($this->get_title_by_id($id, $lang));
+        $title = trim((string) $this->get_title_by_id((int) $id, $lang));
 
         if ($title !== '')
             return $title;
@@ -516,6 +517,7 @@ class DomainService
             $dict->save();
 
             $dictId = (int) $dict->id;
+            $this->assertDomainTitleAvailable($dictId, $originalLang, $originalTitle);
             $this->reserveDomainTitle($dictId, $originalLang, $originalTitle);
 
             foreach ($titles as $code => $rawTitle) {
