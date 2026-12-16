@@ -173,6 +173,10 @@ export function updateDomain(id: string, payload: { bHide?: boolean }): Promise<
   return request<ApiDomain>(`/domains/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }, getWriteToken());
 }
 
+export function trashDomain(id: string): Promise<{ id: string }> {
+  return request<{ id: string }>(`/domains/${encodeURIComponent(id)}`, { method: 'DELETE' }, getWriteToken());
+}
+
 export async function revokeWriteToken(): Promise<void> {
   const id = getWriteTokenId();
   if (id !== null) await request<null>(`/tokens/${id}`, { method: 'DELETE' });
