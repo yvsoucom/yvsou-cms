@@ -51,7 +51,7 @@ test.describe('domain workspace browser journey', () => {
 
         await expect(page.locator('.domain-menu-trigger')).toHaveCount(2);
         await page.locator('.domain-menu-trigger').first().click();
-        await expect(page.locator(`a[href="/domainview/editdomain/${domainId}"]`)).toBeVisible();
-        await expect(page.locator(`form[action="/group/setprivate"]`)).toBeVisible();
+        await expect(page.locator(`a[href$="/domainview/editdomain/${domainId}"]`)).toBeVisible();
+        await expect(page.locator(`form[action$="/group/setprivate"]`)).toBeVisible();
     });
 });
