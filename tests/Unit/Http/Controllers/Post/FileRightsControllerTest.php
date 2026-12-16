@@ -83,6 +83,53 @@ final class FileRightsControllerTest extends TestCase
         self::assertSame('00000', $post->fresh()->rights);
     }
 
+    public function test_owner_cannot_manage_file_rights_through_a_trashed_domain(): void
+    {
+        $owner = User::factory()->create();
+        $post = $this->makePost($owner);
+        DomainManager::query()->where('domainid', 'root.1')->update(['bTrash' => true]);
+
+        $this->actingAs($owner)
+            ->get(route('post.file-rights.show', [
+                'groupid' => 'root.1',
+                'pid' => $post->id,
+            ]))
+            ->assertNotFound();
+
+        $this->actingAs($owner)
+            ->post(route('post.file-rights.update', ['id' => $post->id]), [
+                'groupid' => 'root.1',
+                'charorder' => 4,
+                'mwrite' => 1,
+            ])
+            ->assertNotFound();
+
+        self::assertSame('00000', $post->fresh()->rights);
+    }
+
+    public function test_owner_cannot_manage_file_rights_through_an_unrelated_domain(): void
+    {
+        $owner = User::factory()->create();
+        $post = $this->makePost($owner);
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.2',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('post.file-rights.show', [
+                'groupid' => 'root.2',
+                'pid' => $post->id,
+            ]))
+            ->assertNotFound();
+    }
+
     private function makePost(User $owner): DomainPost
     {
         $post = DomainPost::query()->create([
