@@ -34,7 +34,43 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
 
         $this->getJson('/api/v1/domains/' . $domain->domainid)
             ->assertOk()
-            ->assertJsonPath('data.domainid', $domain->domainid);
+            ->assertJsonPath('data.domainid', $domain->domainid)
+            ->assertJsonPath('data.dictionary_id', (int) $domain->domainid)
+            ->assertJsonPath('data.original_title', 'API domain');
+    }
+
+    public function test_domain_list_returns_requested_translation_and_original_dictionary_identity(): void
+    {
+        $owner = User::factory()->create();
+        $domain = $this->makeDomain($owner, 'Original title');
+        $dictionaryId = (int) $domain->domainid;
+
+        DB::table('domain_trees')->insert([
+            'id' => $dictionaryId,
+            'lang' => 1,
+            'domain_dict_name' => '中文标题',
+            'description' => '中文描述',
+        ]);
+
+        $this->getJson('/api/v1/domains?lang=1')
+            ->assertOk()
+            ->assertJsonPath('data.data.0.domainid', $domain->domainid)
+            ->assertJsonPath('data.data.0.dictionary_id', $dictionaryId)
+            ->assertJsonPath('data.data.0.title', '中文标题')
+            ->assertJsonPath('data.data.0.title_lang', 1)
+            ->assertJsonPath('data.data.0.original_title', 'Original title')
+            ->assertJsonPath('data.data.0.original_lang', 30)
+            ->assertJsonPath('data.data.0.description', '中文描述');
+
+        $this->getJson('/api/v1/domains?lang=30')
+            ->assertOk()
+            ->assertJsonPath('data.data.0.title', 'Original title')
+            ->assertJsonPath('data.data.0.title_lang', 30);
+    }
+
+    public function test_domain_list_rejects_an_unsupported_display_language(): void
+    {
+        $this->getJson('/api/v1/domains?lang=999')->assertUnprocessable();
     }
 
     public function test_owner_can_update_domain_by_domainid_but_cannot_change_internal_type_or_trash_state(): void
