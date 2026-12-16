@@ -1,0 +1,106 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: MIT
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+type MockOptions = { domainOwnerId?: number; trashed?: string[] };
+
+async function mockCmsApi(page: Page, options: MockOptions = {}) {
+  const calls: Array<{ method: string; path: string; authorization: string | undefined }> = [];
+  await page.route('**/api/v1/**', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace('/api/v1', '');
+    const method = request.method();
+    calls.push({
+      method,
+      path,
+      authorization: request.headers()['authorization'],
+    });
+
+    const respond = (data: unknown, status = 200, message = 'OK') =>
+      route.fulfill({
+        status,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: status < 400, message, data: status < 400 ? data : null, error: status < 400 ? null : { message }, meta: null }),
+      });
+
+    if (path === '/auth/login' && method === 'POST') {
+      return respond({
+        token_type: 'Bearer',
+        access_token: 'primary-test-token',
+        user: { id: 1, name: 'Domain Owner', email: 'owner@example.test', role: 'user' },
+      });
+    }
+    if (path === '/posts' && method === 'GET') return respond([]);
+    if (path === '/domains' && method === 'GET') {
+      return respond([{ domainid: '101', userid: options.domainOwnerId ?? 1 }]);
+    }
+    if (path === '/auth/me' && method === 'GET') {
+      return respond({ id: 1, name: 'Domain Owner', email: 'owner@example.test', role: 'user' });
+    }
+    if (path === '/tokens' && method === 'GET') return respond([]);
+    if (path === '/tokens' && method === 'POST') return respond({ id: 9, access_token: 'scoped-write-token' }, 201);
+    if (path === '/bookings' && method === 'GET') return respond([]);
+    if (path === '/domains/trash' && method === 'GET') {
+      return respond((options.trashed ?? ['202']).map(domainid => ({ domainid, userid: 1 })));
+    }
+    if (path === '/domains/202/restore' && method === 'POST') return respond({ id: '202' });
+    if (path === '/domains/202/permanent' && method === 'DELETE') return respond({ id: '202' });
+    return respond(null, 404, 'Mock endpoint not found: ' + method + ' ' + path);
+  });
+  return calls;
+}
+
+async function signIn(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Connect / sign in' }).click();
+  await page.getByLabel('Email').fill('owner@example.test');
+  await page.getByLabel('Password').fill('test-password');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('Connected as Domain Owner.')).toBeVisible();
+}
+
+test('domain owner can restore a trashed domain without changing its children', async ({ page }) => {
+  const calls = await mockCmsApi(page);
+  await signIn(page);
+
+  await page.getByRole('button', { name: 'Trash', exact: true }).click();
+  await page.getByRole('button', { name: 'Domain 202' }).click();
+  await expect(page.getByRole('button', { name: 'Restore domain' })).toBeVisible();
+
+  page.once('dialog', dialog => {
+    expect(dialog.message()).toContain('children will remain in their current trash state');
+    void dialog.accept();
+  });
+  await page.getByRole('button', { name: 'Restore domain' }).click();
+
+  await expect(page.getByText('Domain restored. Children were not changed.')).toBeVisible();
+  expect(calls.some(call => call.method === 'POST' && call.path === '/domains/202/restore')).toBeTruthy();
+});
+
+test('domain owner can request permanent deletion from trash after confirmation', async ({ page }) => {
+  const calls = await mockCmsApi(page);
+  await signIn(page);
+
+  await page.getByRole('button', { name: 'Trash', exact: true }).click();
+  await page.getByRole('button', { name: 'Domain 202' }).click();
+  page.once('dialog', dialog => {
+    expect(dialog.message()).toContain('Every descendant must already be trashed');
+    void dialog.accept();
+  });
+  await page.getByRole('button', { name: 'Permanently delete' }).click();
+
+  await expect(page.getByText('Domain subtree permanently deleted.')).toBeVisible();
+  expect(calls.some(call => call.method === 'DELETE' && call.path === '/domains/202/permanent')).toBeTruthy();
+});
+
+test('a non-owner does not see domain trash controls for an active domain', async ({ page }) => {
+  await mockCmsApi(page, { domainOwnerId: 2, trashed: [] });
+  await signIn(page);
+
+  await expect(page.getByRole('button', { name: 'Move domain to trash' })).toHaveCount(0);
+  await expect(page.getByText('Only the creator or an administrator can manage this domain.')).toBeVisible();
+});
