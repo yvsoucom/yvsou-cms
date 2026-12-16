@@ -22,6 +22,7 @@
 
 
     {{-- Post Info Table --}}
+    <x-responsive-table :label="__('Post information')">
     <table class="w-full table-auto border-separate border-spacing-y-2">
         <tbody>
             <tr class="border-b dark:border-gray-700">
@@ -152,6 +153,7 @@
             </tr>
         </tbody>
     </table>
+    </x-responsive-table>
 
     {{-- Post Content --}}
     <div class="prose max-w-none dark:prose-invert dark:text-gray-300">{!! $content !!}</div>
