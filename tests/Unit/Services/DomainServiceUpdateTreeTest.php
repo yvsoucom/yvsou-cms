@@ -135,6 +135,19 @@ final class DomainServiceUpdateTreeTest extends TestCase
     }
 
     #[Test]
+    public function it_allows_saving_the_existing_title_for_the_same_domain(): void
+    {
+        $dictionaryId = DB::table('domain_dicts')->insertGetId([
+            'title' => 'Research',
+            'lang' => 30,
+            'description' => null,
+        ]);
+
+        self::assertTrue((new DomainService())->updateDomainTree('Research', null, $dictionaryId, 30));
+        self::assertSame('Research', DB::table('domain_dicts')->where('id', $dictionaryId)->value('title'));
+    }
+
+    #[Test]
     public function it_reports_when_the_dictionary_does_not_exist(): void
     {
         self::assertFalse((new DomainService())->updateDomainTree('Title', null, 987654321, 30));
