@@ -118,7 +118,6 @@ async function saveNewDomain(){
  savingDomain.value=true;
  try{
   if(!apiConfigured||!apiUser.value)throw new Error('Sign in to create a domain.');
-  await ensureWriteAccess();
   await apiCreateDomain({parent_domainid:domainParent.value,title:domainTitle.value.trim(),lang:domainLanguage.value,description:domainDescription.value.trim()||undefined});
   await loadPublicData();domainCreateOpen.value=false;domainTitle.value='';domainDescription.value='';notify('Domain created.');
  }catch(error){showApiError(error)}finally{savingDomain.value=false}
