@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions } from './api';
+import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant } from './api';
 type Page='overview'|'domains'|'content'|'bookings'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('EN');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
@@ -15,6 +15,9 @@ const apiConfigured=isApiConfigured(), apiConnected=ref(false), apiError=ref('')
 const domainRecords=ref<{domainid:string;userid?:number}[]>([]);
 const trashedDomainRecords=ref<{domainid:string;userid?:number}[]>([]);
 const domainTrashMode=ref(false);
+const membershipStatus=ref<ApiMembershipStatus|null>(null), domainMembers=ref<ApiDomainMember[]>([]), membershipRequests=ref<ApiDomainMember[]>([]);
+const domainGrants=ref<{users:ApiDomainGrant[];groups:ApiDomainGrant[]}>({users:[],groups:[]});
+const grantUserId=ref(''), grantGroupId=ref(''), membershipBusy=ref(false), grantsBusy=ref(false);
 const posts=ref([{id:1,title:'Welcome to the new website',content:'Welcome to YVSOU-CMS.',domain:'Newsroom',status:'Published',updated:'Dec 15, 2026'},{id:2,title:'Getting started with YVSOU-CMS',content:'A quick introduction.',domain:'Getting started',status:'Published',updated:'Dec 14, 2026'},{id:3,title:'Editorial guidelines',content:'Editorial guidelines.',domain:'Documentation',status:'Draft',updated:'Dec 12, 2026'},{id:4,title:'Product roadmap',content:'Product roadmap.',domain:'Newsroom',status:'Review',updated:'Dec 10, 2026'}]);
 const bookings=ref<{id:string;customer:string;service:string;date:string;status:string;providerId?:number;requesterId?:number;rawStatus?:string}[]>([{id:'BK-2026-0184',customer:'Olivia Chen',service:'Consultation',date:'Dec 18, 2026',status:'Confirmed'},{id:'BK-2026-0183',customer:'Noah Williams',service:'Demo session',date:'Dec 19, 2026',status:'Pending'},{id:'BK-2026-0182',customer:'Ava Patel',service:'Consultation',date:'Dec 20, 2026',status:'Confirmed'}]);
 const tree=ref([{title:'Company',children:['About us','Newsroom','Contact']},{title:'Knowledge base',children:['Getting started','Documentation']},{title:'Resources',children:['Downloads']}]);
