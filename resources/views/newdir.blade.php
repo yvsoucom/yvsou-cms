@@ -17,15 +17,13 @@
     <h2 class="ui-panel-title mb-3">{{ __('headline.newdirs') }}</h2>
     <div class="max-h-64 overflow-y-auto rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-muted)] p-3">
         <ul class="space-y-2">
-            @forelse ($items as $item)
+            @foreach ($items as $item)
                 <li>
                     <a href="{{ $item['url'] }}" class="text-sm font-medium text-blue-700 transition-colors hover:underline dark:text-blue-300">
                         {{ $item['title'] }}
                     </a>
                 </li>
-            @empty
-                <li class="py-3 text-sm text-[var(--ui-text-muted)]">{{ __('headline.newdirs') }}</li>
-            @endforelse
+            @endforeach
         </ul>
     </div>
 </div>
