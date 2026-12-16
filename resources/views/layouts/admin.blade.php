@@ -9,6 +9,7 @@
 
 @section('body-content')
     <div class="admin-shell">
+        <a class="admin-skip-link" href="#admin-main">{{ __('Skip to main content') }}</a>
         <aside class="admin-sidebar" aria-label="{{ __('dashboard.dashboard') }}">
             <div class="admin-sidebar-heading">
                 <span class="admin-sidebar-eyebrow">{{ config('app.name', 'yvsou-cms') }}</span>
@@ -83,17 +84,17 @@
                     <p class="admin-topbar-label">{{ config('app.name', 'yvsou-cms') }}</p>
                     <p class="admin-topbar-context">@yield('admin-breadcrumb', __('dashboard.dashboard'))</p>
                 </div>
-                <div class="admin-topbar-actions">
+                <nav class="admin-topbar-actions" aria-label="{{ __('Account navigation') }}">
                     <a href="{{ route('home') }}" class="admin-text-link">{{ __('Home') }}</a>
                     <a href="{{ route('admin.profile.edit') }}" class="admin-text-link">{{ __('profile.title') }}</a>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit" class="admin-text-button">{{ __('auth.logout') }}</button>
                     </form>
-                </div>
+                </nav>
             </header>
 
-            <main class="admin-main">
+            <main id="admin-main" class="admin-main" tabindex="-1">
                 @yield('admin-content')
             </main>
         </div>
