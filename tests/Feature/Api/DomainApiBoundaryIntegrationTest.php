@@ -96,6 +96,29 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
             ->assertNotFound();
     }
 
+
+    public function test_current_user_permissions_requires_domains_read_for_domain_details(): void
+    {
+        $owner = User::factory()->create();
+        $domain = $this->makeDomain($owner, 'Scoped permission domain');
+        $token = app(ApiTokenService::class)->issue(
+            $owner,
+            'user',
+            ['posts.read'],
+            'without-domain-read'
+        );
+
+        $this->withToken($token)
+            ->getJson('/api/v1/auth/permissions')
+            ->assertOk()
+            ->assertJsonPath('data.api_scopes', ['posts.read'])
+            ->assertJsonPath('data.domain', null);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/auth/permissions?domain_id=' . $domain->domainid)
+            ->assertForbidden();
+    }
+
     public function test_domain_creation_generates_numeric_identity_and_persists_canonical_title(): void
     {
         $owner = User::factory()->create(['role' => 'admin']);
