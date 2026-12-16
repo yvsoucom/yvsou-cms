@@ -22,6 +22,17 @@
             </a>
         </header>
 
+        @if ($errors->any())
+            <div role="alert" class="domain-alert domain-alert-error">
+                <p class="font-semibold">{{ __('Please correct the following errors:') }}</p>
+                <ul class="mt-2 list-inside list-disc">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <form method="POST" action="{{ route('domainview.updatedomain') }}" class="domain-form-card">
             @csrf
             <input type="hidden" name="groupid" value="{{ $groupid }}">
