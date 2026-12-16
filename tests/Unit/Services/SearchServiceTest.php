@@ -167,4 +167,40 @@ final class SearchServiceTest extends TestCase
         self::assertStringNotContainsString('root.904', $results[0]['url']);
     }
 
+
+    public function test_directory_search_hides_a_child_when_its_registered_parent_is_trashed(): void
+    {
+        $dictionaryId = DB::table('domain_dicts')->insertGetId([
+            'title' => 'Child Search Fixture',
+            'lang' => 1,
+            'description' => null,
+        ]);
+        $now = now();
+
+        DB::table('domain_managers')->insert([
+            [
+                'domainid' => 'root',
+                'userid' => 700101,
+                'm_type' => 'c',
+                'bTrash' => true,
+                'cDate' => $now,
+            ],
+            [
+                'domainid' => 'root.' . $dictionaryId,
+                'userid' => 700102,
+                'm_type' => 'c',
+                'bTrash' => false,
+                'cDate' => $now,
+            ],
+        ]);
+        DB::table('domain_tree_child_ids')->insert([
+            'domainid' => 'root',
+            'child_id' => $dictionaryId,
+        ]);
+
+        $results = (new SearchService())->getKeywordDirs('Child Search Fixture');
+
+        self::assertSame([], $results);
+    }
+
 }
