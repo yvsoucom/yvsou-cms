@@ -71,8 +71,9 @@ Authorization: Bearer YOUR_WRITE_TOKEN
 Content-Type: application/json
 
 {
-  "title": "API-created article",
-  "content": "Article body"
+  "groupid": "1",
+  "post_title": "API-created article",
+  "post_content": "Article body"
 }
 ```
 
