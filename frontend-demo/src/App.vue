@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions } from './api';
+import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions } from './api';
 type Page='overview'|'domains'|'content'|'bookings'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('EN');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
@@ -60,7 +60,7 @@ async function submitLogin(){
  try{
   const result=await apiLogin(loginEmail.value,loginPassword.value);saveApiToken(result.access_token);apiUser.value=result.user;loginPassword.value='';loginOpen.value=false;
   await loadPublicData();
-  try{await loadAuthenticatedData();await loadBookings()}catch(error){apiError.value=error instanceof ApiError?error.message:'Some authenticated resources are unavailable.'}
+  try{await loadAuthenticatedData();await revokeLegacyDemoTokens();await loadBookings()}catch(error){apiError.value=error instanceof ApiError?error.message:'Some authenticated resources are unavailable.'}
   notify('Connected as '+result.user.name+'.');
  }catch(error){showApiError(error)}finally{loginBusy.value=false}
 }
