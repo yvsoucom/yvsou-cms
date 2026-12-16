@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\ApiTokenController;
+use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\ApiUsageController;
 use App\Http\Controllers\Api\V1\CommentController;
 use App\Http\Controllers\Api\V1\DomainMembershipController;
@@ -124,6 +125,15 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
             Route::delete('/messages/{id}', [MessageController::class, 'destroy'])->whereNumber('id');
             Route::patch('/messages/{id}/read', [MessageController::class, 'markRead'])->whereNumber('id');
             Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id');
+        });
+
+        Route::middleware(['scope:bookings.read'])->group(function (): void {
+            Route::get('/bookings', [BookingController::class, 'index']);
+            Route::get('/bookings/{booking}/download', [BookingController::class, 'download'])->whereNumber('booking');
+        });
+        Route::middleware(['scope:bookings.write'])->group(function (): void {
+            Route::post('/posts/{post}/bookings', [BookingController::class, 'store'])->whereNumber('post');
+            Route::post('/bookings/{booking}/upload', [BookingController::class, 'upload'])->whereNumber('booking')->middleware('throttle:30,1');
         });
 
         Route::middleware(['scope:users.read'])->group(function (): void {
