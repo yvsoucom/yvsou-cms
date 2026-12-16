@@ -104,14 +104,15 @@
 
                                     @if (!\App\Models\DomainPostId::isTrashedFor($pid, $groupid))
                                         <li>
-                                            <form method="POST" action="{{ route('post.trash', compact('groupid', 'pid')) }}"
-                                                onsubmit="return confirm('{{ __('post.comfirmtrash') }}');">
-
-                                                @csrf @method('PATCH')
-                                                <button type="submit"
-                                                    class="w-full text-left px-4 py-2 hover:bg-red-100 dark:hover:bg-red-900/30">{{ __('post.trash') }}
-                                                </button>
-                                            </form>
+                                            <x-confirm-dialog
+                                                :name="'post-trash-' . $pid"
+                                                :action="route('post.trash', compact('groupid', 'pid'))"
+                                                method="PATCH"
+                                                :title="__('post.trash')"
+                                                :message="__('post.comfirmtrash')"
+                                                :trigger-label="__('post.trash')"
+                                                :confirm-label="__('post.trash')"
+                                            />
                                         </li>
                                     @else
                                         <li>
@@ -125,13 +126,15 @@
                                     @endif
                                     @if ($post->post_status == 2)
                                         <li>
-                                            <form method="POST" action="{{ route('post.destroy', compact('groupid', 'pid')) }}"
-                                                onsubmit="return confirm('{{ __('post.comfirmdelete') }}');">
-
-                                                @csrf @method('DELETE')
-                                                <button type="submit"
-                                                    class="w-full text-left px-4 py-2 hover:bg-red-100 dark:hover:bg-red-900/30">{{ __('post.deletepermanent') }}</button>
-                                            </form>
+                                            <x-confirm-dialog
+                                                :name="'post-delete-' . $pid"
+                                                :action="route('post.destroy', compact('groupid', 'pid'))"
+                                                method="DELETE"
+                                                :title="__('post.deletepermanent')"
+                                                :message="__('post.comfirmdelete')"
+                                                :trigger-label="__('post.deletepermanent')"
+                                                :confirm-label="__('post.deletepermanent')"
+                                            />
                                         </li>
                                     @endif
 
