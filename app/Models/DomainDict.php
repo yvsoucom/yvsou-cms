@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Model;
 class DomainDict extends Model
 {
   protected $table = 'domain_dicts';
+  protected $fillable = ['title', 'lang', 'description'];
   public $timestamps = false;
   public function entries()
   {
