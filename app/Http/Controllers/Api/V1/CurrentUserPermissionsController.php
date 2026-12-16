@@ -41,19 +41,24 @@ class CurrentUserPermissionsController extends Controller
         }
 
         $user = $request->user();
+        $scopes = $this->tokenService->getScopes((string) $request->bearerToken());
         $payload = [
             'user' => [
                 'id' => (int) $user->id,
                 'role' => (string) $user->role,
                 'is_admin' => $user->isAdmin(),
             ],
-            'api_scopes' => $this->tokenService->getScopes((string) $request->bearerToken()),
+            'api_scopes' => $scopes,
             'domain' => null,
         ];
 
         $domainId = $request->query('domain_id');
         if ($domainId === null) {
             return ApiResponse::success($payload, 'Current user permissions fetched');
+        }
+
+        if (!in_array('domains.read', $scopes, true)) {
+            return ApiResponse::error('Insufficient API scope', null, 403);
         }
 
         $domain = DomainManager::query()->where('domainid', $domainId)
