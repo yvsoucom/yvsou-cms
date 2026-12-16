@@ -25,6 +25,7 @@
 namespace App\Http\Controllers\Msg;
 
 use App\Services\LocaleService;
+use App\Services\DomainService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -67,6 +68,17 @@ class MessageController extends Controller
                 ->orderByDesc('m.dtime')
                 ->select('m.to_domainid', 'm.msg_content', 'm.dtime', 'u.name as from_username')
                 ->get();
+
+            // Membership alone must not keep a group broadcast visible after
+            // the group or any ancestor domain has been trashed.
+            $domainService = app(DomainService::class);
+            $activeGroupIds = $groupcastMessages->pluck('to_domainid')
+                ->unique()
+                ->filter(static fn ($domainId): bool => $domainService->isActiveDomainPath((string) $domainId))
+                ->all();
+            $groupcastMessages = $groupcastMessages
+                ->whereIn('to_domainid', $activeGroupIds)
+                ->values();
 
             $userMessages = DB::table('domain_msg_centers as m')
                 ->join('users as u', 'm.from_userid', '=', 'u.id')
