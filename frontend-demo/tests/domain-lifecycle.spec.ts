@@ -94,7 +94,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
 
 async function signIn(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connect / sign in' }).click();
+  await page.locator('button.api-connect').click();
   await page.getByLabel('Email').fill('owner@example.test');
   await page.getByLabel('Password').fill('test-password');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
