@@ -8,12 +8,10 @@
 @section('admin-breadcrumb', __('dashboard.castmsg'))
 
 @section('admin-content')
-    <div class="admin-page-heading">
-        <div>
-            <h1 class="admin-page-title">{{ __('message.newplatformcast') }}</h1>
-            <p class="admin-page-description">{{ __('Publish a message to the platform.') }}</p>
-        </div>
-    </div>
+    <x-admin.page-heading
+        :title="__('message.newplatformcast')"
+        :description="__('Publish a message to the platform.')"
+    />
 
     <form action="{{ route('admin.castmsg.update') }}" method="POST" class="max-w-2xl space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
         @csrf
