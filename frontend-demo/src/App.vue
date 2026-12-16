@@ -22,6 +22,14 @@ const posts=ref([{id:1,title:'Welcome to the new website',content:'Welcome to YV
 const bookings=ref<{id:string;customer:string;service:string;date:string;status:string;providerId?:number;requesterId?:number;rawStatus?:string}[]>([{id:'BK-2026-0184',customer:'Olivia Chen',service:'Consultation',date:'Dec 18, 2026',status:'Confirmed'},{id:'BK-2026-0183',customer:'Noah Williams',service:'Demo session',date:'Dec 19, 2026',status:'Pending'},{id:'BK-2026-0182',customer:'Ava Patel',service:'Consultation',date:'Dec 20, 2026',status:'Confirmed'}]);
 const tree=ref([{title:'Company',children:['About us','Newsroom','Contact']},{title:'Knowledge base',children:['Getting started','Documentation']},{title:'Resources',children:['Downloads']}]);
 const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'},{id:'domains',label:'Domains',icon:'⌘'},{id:'content',label:'Content',icon:'▤'},{id:'bookings',label:'Bookings',icon:'▣'}]},{group:'MANAGEMENT',items:[{id:'users',label:'Users & rights',icon:'♙'},{id:'settings',label:'Settings',icon:'⚙'}]}];
+const visibleNav=computed(()=>nav.map(group=>({...group,items:group.items.filter(item=>{
+ if(!apiUser.value)return ['overview','domains','content'].includes(item.id);
+ if(item.id==='domains')return hasApiScope('domains.read');
+ if(item.id==='content')return hasApiScope('posts.read');
+ if(item.id==='bookings')return hasApiScope('bookings.read');
+ if(item.id==='users')return apiUser.value.role==='admin';
+ return true;
+})})).filter(group=>group.items.length>0));
 const heading:Record<Page,string>={overview:'Overview',domains:'Domain management',content:'Content',bookings:'Bookings',users:'Users & rights',settings:'Settings',website:'Website preview'};
 const visiblePosts=computed(()=>posts.value.filter(x=>(x.title+x.domain+x.status).toLowerCase().includes(search.value.toLowerCase())));
 const visibleBookings=computed(()=>bookings.value.filter(x=>(x.id+x.customer+x.service+x.status).toLowerCase().includes(search.value.toLowerCase())));
@@ -179,13 +187,13 @@ onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiTok
     <aside class="sidebar">
       <a class="brand" href="#" @click.prevent="go('overview')"><span class="brand-mark">Y</span><span><b>YVSOU</b><small>CONTENT PLATFORM</small></span></a>
       <div class="workspace"><span class="workspace-icon">H</span><span><b>Hangzhou Workspace</b><small>Administration</small></span><span class="chevron">⌄</span></div>
-      <nav v-for="group in nav" :key="group.group" class="nav-group">
+      <nav v-for="group in visibleNav" :key="group.group" class="nav-group">
         <p>{{ group.group }}</p>
-        <button v-for="item in group.items" :key="item.id" v-show="!apiUser || (item.id==='domains' ? hasApiScope('domains.read') : item.id==='content' ? hasApiScope('posts.read') : item.id==='bookings' ? hasApiScope('bookings.read') : item.id==='users' ? apiUser.role==='admin' : true)" class="nav-item" :class="{active:page===item.id}" @click="go(item.id)"><span>{{ item.icon }}</span>{{ item.label }}<i v-if="item.id==='bookings'">3</i></button>
+        <button v-for="item in group.items" :key="item.id" class="nav-item" :class="{active:page===item.id}" @click="go(item.id)"><span>{{ item.icon }}</span>{{ item.label }}<i v-if="item.id==='bookings'">3</i></button>
       </nav>
       <div class="sidebar-foot">
         <button class="nav-item" :class="{active:page==='website'}" @click="go('website')"><span>↗</span>View website</button>
-        <div class="profile"><span class="avatar">LH</span><span><b>Workspace Admin</b><small>Administrator</small></span><i>···</i></div>
+        <div class="profile"><span class="avatar">{{ apiUser ? apiUser.name.slice(0,2).toUpperCase() : 'G' }}</span><span><b>{{ apiUser?.name || 'Public visitor' }}</b><small>{{ apiUser ? (apiUser.role==='admin'?'Administrator':'Authenticated user') : 'Read-only access' }}</small></span><i v-if="apiUser">···</i></div>
       </div>
     </aside>
 
