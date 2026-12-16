@@ -32,7 +32,7 @@
         {{ $triggerLabel }}
     </button>
 
-    <x-modal :name="$name" focusable>
+    <x-modal :name="$name" :aria-label="$title" focusable>
         <form method="POST" action="{{ $action }}" class="space-y-5 bg-white p-6 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
             @csrf
             @if ($httpMethod !== 'POST')
