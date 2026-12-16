@@ -21,22 +21,33 @@ final class SearchServiceDomainTitleTest extends TestCase
     #[Test]
     public function it_searches_canonical_fallback_titles_and_current_language_translations(): void
     {
-        $domainId = DB::table('domain_dicts')->insertGetId([
-            'title' => 'Canonical Fallback',
+        $translatedDomainId = DB::table('domain_dicts')->insertGetId([
+            'title' => 'Canonical English title',
             'lang' => 30,
             'description' => null,
         ]);
 
         DB::table('domain_trees')->insert([
-            'id' => $domainId,
+            'id' => $translatedDomainId,
             'domain_dict_name' => '研究',
             'lang' => 1,
             'description' => null,
         ]);
 
+        $fallbackDomainId = DB::table('domain_dicts')->insertGetId([
+            'title' => 'Fallback English title',
+            'lang' => 30,
+            'description' => null,
+        ]);
+
         $service = new SearchService();
 
-        self::assertContains($domainId, $service->getDomainIdsFromDirkey('Canonical Fallback', 1));
-        self::assertContains($domainId, $service->getDomainIdsFromDirkey('研究', 1));
+        self::assertContains($translatedDomainId, $service->getDomainIdsFromDirkey('研究', 1));
+        self::assertNotContains(
+            $translatedDomainId,
+            $service->getDomainIdsFromDirkey('Canonical English title', 1),
+            'Do not search a hidden original title when a current-language translation exists.'
+        );
+        self::assertContains($fallbackDomainId, $service->getDomainIdsFromDirkey('Fallback English title', 1));
     }
 }
