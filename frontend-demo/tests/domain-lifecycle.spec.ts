@@ -196,7 +196,8 @@ test('domain owner can administer membership and permission grants through core 
 test('directory writer cannot administer members or permission grants', async ({ page }) => {
   await mockCmsApi(page, { domainOwnerId: 2, trashed: [], writeDirectory: true });
   await signIn(page);
-  await expect(page.getByRole('heading', { name: 'Membership' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Members', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Permission grants' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Move domain to trash' })).toHaveCount(0);
 });
