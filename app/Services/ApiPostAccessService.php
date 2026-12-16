@@ -73,7 +73,7 @@ class ApiPostAccessService
         // Privileged readers may bypass content rights, but never the lifecycle
         // boundary: at least one active association in an active domain is required.
         foreach ($groupIds as $groupId) {
-            if (!$this->canAccessDomain((string) $groupId)) {
+            if (!$this->canAccessDomain((string) $groupId, (string) $post->id)) {
                 continue;
             }
 
@@ -120,7 +120,7 @@ class ApiPostAccessService
         return false;
     }
 
-    private function canAccessDomain(string $groupId): bool
+    private function canAccessDomain(string $groupId, ?string $postId = null): bool
     {
         if (!(new DomainService())->isActiveDomainPath($groupId)) {
             return false;
@@ -148,7 +148,8 @@ class ApiPostAccessService
         $isGranted = $user->isGrantUser($groupId)
             || $user->withingrantgroup($groupId);
         $isOwner = (int) $domain->userid === (int) $user->id;
+        $isAuthor = $postId !== null && $user->isAuthorOfPost($postId);
 
-        return $isMember || $isGranted || $isOwner || $user->isAdmin();
+        return $isMember || $isGranted || $isOwner || $isAuthor || $user->isAdmin();
     }
 }
