@@ -93,3 +93,12 @@ hiding a link is never an authorization boundary.
   checks that the owner receives the domain-management menus.
 - The localized domain title falls back to the domain path when no title is available
   in the current locale, so the page still has a meaningful heading.
+
+
+## Shared Blade form primitives
+
+- Reuse the existing `x-input-label`, `x-text-input`, `x-input-error`, `x-primary-button`, `x-secondary-button`, and `x-danger-button` components rather than creating parallel controls.
+- `x-form-field` standardizes associated labels, required indicators, optional hints, and field-level validation output. It accepts the input ID, visible label, validation key, and required state; the field control remains in the caller's slot.
+- `x-form-error-summary` renders an accessible summary only when validation messages exist. It accepts an optional message list and heading, so it can also be reused for non-default error bags.
+- Domain child creation and metadata editing now use the shared field and summary components. Their field names, hidden domain identity values, routes, methods, and validation rules are unchanged.
+- Keep controls and business rules in the page/controller; shared components own presentation and accessibility only.
