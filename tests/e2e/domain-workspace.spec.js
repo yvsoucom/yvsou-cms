@@ -65,6 +65,8 @@ test.describe('domain workspace browser journey', () => {
         await expect(page.locator('.domain-menu-trigger')).toHaveCount(2);
         await page.locator('.domain-menu-trigger').first().click();
         await expect(page.locator(`a[href$="/domainview/editdomain/${domainId}"]`)).toBeVisible();
+        // Close the open menu before interacting with the separate visibility card.
+        await page.locator('.domain-menu-trigger').first().click();
         const visibilityCard = page.locator('section[aria-labelledby="domain-visibility-heading"]');
         const makePrivateForm = visibilityCard.locator('form[action$="/group/setprivate"]');
         const makePublicForm = visibilityCard.locator('form[action$="/group/setpublic"]');
