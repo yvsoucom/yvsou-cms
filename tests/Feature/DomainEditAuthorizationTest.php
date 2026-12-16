@@ -584,4 +584,45 @@ final class DomainEditAuthorizationTest extends TestCase
         ]);
     }
 
+
+    #[Test]
+    public function a_directory_writer_without_addsub_cannot_open_the_child_domain_form(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        $writer = User::factory()->create(['role' => 'user']);
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'parent-writable',
+            'm_type' => 'c',
+            'any_user_rights' => 8,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($writer)
+            ->get(route('domainview.createsub', ['groupid' => 'parent-writable']))
+            ->assertForbidden();
+    }
+
+    #[Test]
+    public function a_user_with_addsub_can_open_the_child_domain_form(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        $creator = User::factory()->create(['role' => 'user']);
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'parent-addsub',
+            'm_type' => 'c',
+            'any_user_rights' => 2,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($creator)
+            ->get(route('domainview.createsub', ['groupid' => 'parent-addsub']))
+            ->assertOk()
+            ->assertViewIs('domainview.createsub');
+    }
+
+
 }
