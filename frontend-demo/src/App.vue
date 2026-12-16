@@ -1,7 +1,7 @@
 <!--
 SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
 SPDX-FileContributor: Lican Huang
-SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
