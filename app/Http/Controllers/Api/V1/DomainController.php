@@ -112,13 +112,33 @@ class DomainController extends Controller
     {
         try {
             $payload = $request->validated();
-            $payload['userid'] = (int) auth()->id();
-            $payload['IP'] = request()->ip() ?? '0.0.0.0';
-            $payload['cDate'] = now();
-            $payload['m_type'] = 'c';
-            $payload['bTrash'] = false;
+            $user = auth()->user();
+            $parentDomainId = (string) $payload['parent_domainid'];
 
-            $domain = DomainManager::query()->create($payload);
+            if (!$user || !$user->canDomainRights($parentDomainId, 'ADDSUB')) {
+                return ApiResponse::error('Forbidden: child-domain permission is required', null, 403);
+            }
+
+            $managerAttributes = array_intersect_key($payload, array_flip([
+                'owner_rights',
+                'own_group_rights',
+                'grant_group_rights',
+                'grant_user_rights',
+                'any_user_rights',
+                'bHide',
+            ]));
+
+            $domainId = (new DomainService())->insertApiDomain(
+                $parentDomainId,
+                $payload['title'],
+                (int) $payload['lang'],
+                $payload['description'] ?? null,
+                (int) $user->id,
+                request()->ip() ?? '0.0.0.0',
+                $managerAttributes
+            );
+
+            $domain = DomainManager::query()->where('domainid', $domainId)->firstOrFail();
             return ApiResponse::success($domain, 'Domain created', 201);
         } catch (Throwable $e) {
             report($e);
