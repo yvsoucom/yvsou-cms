@@ -1,0 +1,87 @@
+<?php
+// SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+// SPDX-FileContributor: Lican Huang
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+?>
+@extends('layouts.app')
+
+@section('content')
+    <div class="admin-shell">
+        <aside class="admin-sidebar" aria-label="{{ __('dashboard.dashboard') }}">
+            <div class="admin-sidebar-heading">
+                <span class="admin-sidebar-eyebrow">{{ config('app.name', 'yvsou-cms') }}</span>
+                <h2>{{ __('dashboard.dashboard') }}</h2>
+            </div>
+
+            <nav class="admin-nav">
+                <a href="{{ route('dashboard') }}"
+                   @class(['admin-nav-link', 'is-active' => request()->routeIs('dashboard')])
+                   @if(request()->routeIs('dashboard')) aria-current="page" @endif>
+                    <span class="admin-nav-icon" aria-hidden="true">⌂</span>
+                    <span>{{ __('dashboard.dashboard') }}</span>
+                </a>
+
+                @can('admin')
+                    <div class="admin-nav-section">{{ __('Administration') }}</div>
+                    <a href="{{ route('admin.usercenter.index') }}"
+                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.usercenter.*')])>
+                        <span class="admin-nav-icon" aria-hidden="true">♙</span>
+                        <span>{{ __('dashboard.usercenter') }}</span>
+                    </a>
+                    <a href="{{ route('admin.plugins.index') }}"
+                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.plugins.*')])>
+                        <span class="admin-nav-icon" aria-hidden="true">◇</span>
+                        <span>{{ __('dashboard.plugins') }}</span>
+                    </a>
+                    <a href="{{ route('admin.setmail.edit') }}"
+                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.setmail.*')])>
+                        <span class="admin-nav-icon" aria-hidden="true">✉</span>
+                        <span>{{ __('dashboard.mailsettings') }}</span>
+                    </a>
+                    <a href="{{ route('admin.setcustomconfig.edit') }}"
+                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.setcustomconfig.*')])>
+                        <span class="admin-nav-icon" aria-hidden="true">⚙</span>
+                        <span>{{ __('dashboard.custompagesettings') }}</span>
+                    </a>
+                    <a href="{{ route('admin.castmsg.edit') }}"
+                       @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.castmsg.*')])>
+                        <span class="admin-nav-icon" aria-hidden="true">▤</span>
+                        <span>{{ __('dashboard.castmsg') }}</span>
+                    </a>
+                @endcan
+
+                <div class="admin-nav-divider"></div>
+                <a href="{{ route('domainview.index', ['groupid' => '0']) }}" class="admin-nav-link">
+                    <span class="admin-nav-icon" aria-hidden="true">▦</span>
+                    <span>{{ __('header.rootdomaintool') }}</span>
+                </a>
+            </nav>
+
+            <div class="admin-sidebar-footer">
+                <span class="admin-user-name">{{ Auth::user()->name }}</span>
+                <span class="admin-user-email">{{ Auth::user()->email }}</span>
+            </div>
+        </aside>
+
+        <div class="admin-workspace">
+            <header class="admin-topbar">
+                <div>
+                    <p class="admin-topbar-label">{{ config('app.name', 'yvsou-cms') }}</p>
+                    <p class="admin-topbar-context">@yield('admin-breadcrumb', __('dashboard.dashboard'))</p>
+                </div>
+                <div class="admin-topbar-actions">
+                    <a href="{{ route('home') }}" class="admin-text-link">{{ __('Home') }}</a>
+                    <a href="{{ route('admin.profile.edit') }}" class="admin-text-link">{{ __('profile.title') }}</a>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="admin-text-button">{{ __('auth.logout') }}</button>
+                    </form>
+                </div>
+            </header>
+
+            <main class="admin-main">
+                @yield('admin-content')
+            </main>
+        </div>
+    </div>
+@endsection
