@@ -31,7 +31,14 @@ let permissionRequestVersion=0;
 const mayManageSelectedTrashedDomain=computed(()=>!!apiUser.value&&!!selectedTrashedDomainRecord.value&&(apiUser.value.role==='admin'||selectedTrashedDomainRecord.value.userid===apiUser.value.id));
 function notify(message:string){notice.value=message;window.setTimeout(()=>notice.value='',2600)}
 function go(target:string){page.value=target as Page;search.value=''}
-function showApiError(error:unknown){apiError.value=error instanceof ApiError?error.message:'The API request failed.';notify(apiError.value)}
+async function refreshPermissions(){
+ try{
+  const snapshot=await currentPermissions();permissionSnapshot.value=snapshot;
+  const match=selectedDomain.value.match(/^Domain (\d+(?:\.\d+)*)$/);
+  if(match&&!domainTrashMode.value){const domainSnapshot=await currentPermissions(match[1]);selectedDomainPermissions.value=domainSnapshot.domain}
+ }catch{/* Keep the last successfully loaded visibility snapshot. */}
+}
+function showApiError(error:unknown){apiError.value=error instanceof ApiError?error.message:'The API request failed.';notify(apiError.value);if(error instanceof ApiError&&error.status===403)void refreshPermissions()}
 async function loadPublicData(){
  try{
   const [remotePosts,remoteDomains]=await Promise.all([listPosts(),listDomains()]);
