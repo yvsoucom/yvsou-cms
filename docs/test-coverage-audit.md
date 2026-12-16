@@ -835,3 +835,36 @@ Workflow evidence:
 
 Next: add a browser run with BLOCKBOT enabled, test preference-cookie persistence in the post list, and continue the remaining public/user-facing route audit.
 
+## CAPTCHA and BLOCKBOT guest-verification coverage — 16 December 2026
+
+### Added coverage
+
+- AppLayoutTest now verifies that BLOCKBOT hides guest page content before verification, renders the guest verification challenge, and reveals the page content after the session's human_verified flag is set.
+- authentication.spec.js now opens the actual /verify page in Chromium, checks that the CAPTCHA image and required controls render, submits an incorrect answer, and verifies that the page remains unverified and the CAPTCHA answer is cleared.
+- CaptchaControllerTest already covers successful verification using a deterministic test validator, missing/invalid input, drag-confirmation requirement, and request throttling. The browser journey complements these HTTP-level tests rather than attempting to read or bypass the generated CAPTCHA answer.
+- The BLOCKBOT layout unit test initially failed because direct Blade rendering bypassed Laravel's normal validation-error sharing middleware. The test fixture now explicitly supplies an empty ViewErrorBag. This was a test-context correction, not a production behavior change.
+- The first CAPTCHA browser run correctly exposed that the form clears the rejected answer. The initial test incorrectly expected the answer to remain populated; the assertion was corrected to expect an empty field.
+
+### Verified CI
+
+At branch head 964ebc569493c0d1838a052a1e72ad6d2d539263 on dev-4:
+
+- **626 PHPUnit tests passed, 2,151 assertions.**
+- **21 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL; no new concurrency implementation was added.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49708245420](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708245420)
+- [Database installer compatibility run 49708245356](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708245356)
+- [Database concurrency integration run 49708245341](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708245341)
+- [SPDX compliance run 49708245349](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708245349)
+
+### Remaining verification gaps
+
+- Add a complete browser success journey for CAPTCHA verification, including the drag interaction and verified-session transition. Do not automate solving or extracting the generated CAPTCHA answer; use a safe deterministic test-only mechanism if the browser workflow needs a successful submission.
+- Verify BLOCKBOT enabled behavior in a real HTTP/browser request with a testing-only configuration override, while ensuring ordinary E2E tests continue to run with BLOCKBOT disabled.
+- Test CAPTCHA image refresh behavior and session expiration/reset.
+- Test the public list-toggle preference in the browser, including cookie persistence after refresh.
