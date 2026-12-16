@@ -22,27 +22,27 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
     public function test_domain_list_identifier_resolves_show_endpoint_by_domainid(): void
     {
         $owner = User::factory()->create();
-        $this->makeDomain($owner, 'api-domain.example');
+        $domain = $this->makeDomain($owner, 'API domain');
 
         $list = $this->getJson('/api/v1/domains')->assertOk();
         $this->assertSame(
-            'api-domain.example',
+            $domain->domainid,
             $list->json('data.data.0.domainid')
         );
 
-        $this->getJson('/api/v1/domains/api-domain.example')
+        $this->getJson('/api/v1/domains/' . $domain->domainid)
             ->assertOk()
-            ->assertJsonPath('data.domainid', 'api-domain.example');
+            ->assertJsonPath('data.domainid', $domain->domainid);
     }
 
     public function test_owner_can_update_domain_by_domainid_but_cannot_change_internal_type_or_trash_state(): void
     {
         $owner = User::factory()->create();
-        $domain = $this->makeDomain($owner, 'owned-domain.example');
+        $domain = $this->makeDomain($owner, 'Owned domain');
         $token = $this->token($owner);
 
         $this->withToken($token)
-            ->patchJson('/api/v1/domains/owned-domain.example', [
+            ->patchJson('/api/v1/domains/' . $domain->domainid, [
                 'any_user_rights' => 7,
                 'm_type' => 'm',
                 'bTrash' => true,
@@ -59,11 +59,11 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
     {
         $owner = User::factory()->create();
         $outsider = User::factory()->create();
-        $domain = $this->makeDomain($owner, 'private-domain.example');
+        $domain = $this->makeDomain($owner, 'Private domain');
         $token = $this->token($outsider);
 
         $this->withToken($token)
-            ->patchJson('/api/v1/domains/private-domain.example', ['bHide' => true])
+            ->patchJson('/api/v1/domains/' . $domain->domainid, ['bHide' => true])
             ->assertForbidden();
 
         $this->withToken($token)
@@ -73,32 +73,93 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
         $this->assertFalse((bool) $domain->fresh()->bTrash);
     }
 
-    public function test_domain_creation_ignores_caller_supplied_trash_state(): void
+    public function test_domain_creation_generates_numeric_identity_and_persists_canonical_title(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['role' => 'admin']);
         $token = $this->token($owner);
 
         $response = $this->withToken($token)
             ->postJson('/api/v1/domains', [
-                'domainid' => 'new-domain.example',
+                'parent_domainid' => '0',
+                'title' => 'API-created domain',
+                'lang' => 30,
+                'description' => 'Created through the API',
+                'bTrash' => true,
+                'domainid' => 'caller-controlled.example',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['domainid']);
+
+        $this->assertDatabaseCount('domain_dicts', 0);
+
+        $response = $this->withToken($token)
+            ->postJson('/api/v1/domains', [
+                'parent_domainid' => '0',
+                'title' => 'API-created domain',
+                'lang' => 30,
+                'description' => 'Created through the API',
                 'bTrash' => true,
             ])
             ->assertCreated()
-            ->assertJsonPath('data.domainid', 'new-domain.example');
+            ->assertJsonPath('data.domainid', (string) $response->json('data.domainid'));
 
+        $domainId = (string) $response->json('data.domainid');
+        $this->assertMatchesRegularExpression('/^[0-9]+$/', $domainId);
+
+        $this->assertDatabaseHas('domain_dicts', [
+            'id' => (int) $domainId,
+            'title' => 'API-created domain',
+            'lang' => 30,
+            'description' => 'Created through the API',
+        ]);
+        $this->assertDatabaseHas('domain_title_registry', [
+            'domain_id' => (int) $domainId,
+            'lang' => 30,
+            'normalized_title' => 'api-created domain',
+        ]);
+        $this->assertDatabaseHas('domain_id_manages', [
+            'userid' => $owner->id,
+            'dictid' => (int) $domainId,
+            'm_type' => 'c',
+        ]);
+        $this->assertDatabaseHas('domain_tree_child_ids', [
+            'domainid' => '0',
+            'child_id' => (int) $domainId,
+        ]);
         $this->assertDatabaseHas('domain_managers', [
-            'id' => $response->json('data.id'),
-            'domainid' => 'new-domain.example',
+            'domainid' => $domainId,
             'userid' => $owner->id,
             'm_type' => 'c',
             'bTrash' => 0,
         ]);
     }
 
-    private function makeDomain(User $owner, string $domainId): DomainManager
+    private function makeDomain(User $owner, string $title): DomainManager
     {
+        $dict = DomainDict::query()->create([
+            'title' => $title,
+            'lang' => 30,
+            'description' => null,
+        ]);
+
+        DB::table('domain_title_registry')->insert([
+            'domain_id' => $dict->id,
+            'lang' => 30,
+            'title' => $title,
+            'normalized_title' => mb_strtolower($title, 'UTF-8'),
+        ]);
+        DB::table('domain_id_manages')->insert([
+            'userid' => $owner->id,
+            'dictid' => $dict->id,
+            'm_type' => 'c',
+        ]);
+        DB::table('domain_tree_child_ids')->insert([
+            'domainid' => '0',
+            'child_id' => $dict->id,
+        ]);
+
         return DomainManager::query()->create([
-            'domainid' => $domainId,
+            'domainid' => (string) $dict->id,
             'userid' => $owner->id,
             'm_type' => 'c',
             'bHide' => false,
