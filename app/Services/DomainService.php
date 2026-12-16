@@ -580,7 +580,7 @@ class DomainService
             ->exists();
 
         if ($canonicalConflict || $translationConflict) {
-            throw \\Illuminate\\Validation\\ValidationException::withMessages([
+            throw \Illuminate\Validation\ValidationException::withMessages([
                 'title' => 'This title is already used by another domain in this language.',
             ]);
         }
@@ -599,7 +599,7 @@ class DomainService
     {
         $title = trim($title);
         if ($title === '' || mb_strlen($title) > 200) {
-            throw \\Illuminate\\Validation\\ValidationException::withMessages([
+            throw \Illuminate\Validation\ValidationException::withMessages([
                 'title' => 'A title of 1 to 200 characters is required.',
             ]);
         }
