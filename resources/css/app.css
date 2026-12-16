@@ -1,16 +1,151 @@
 /*
  * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
- 
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   a {
-    @apply text-blue-600 hover:text-blue-800 hover:underline transition;
+    @apply text-blue-600 hover:text-blue-800 transition;
+  }
+
+  body {
+    @apply antialiased;
+  }
+}
+
+@layer components {
+  .admin-shell {
+    @apply flex min-h-[calc(100vh-8rem)] flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 lg:flex-row;
+  }
+
+  .admin-sidebar {
+    @apply flex w-full shrink-0 flex-col border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:min-h-[calc(100vh-8rem)] lg:w-64 lg:border-b-0 lg:border-r;
+  }
+
+  .admin-sidebar-heading {
+    @apply border-b border-slate-100 px-6 py-6 dark:border-slate-800;
+  }
+
+  .admin-sidebar-heading h2 {
+    @apply mt-1 text-lg font-semibold tracking-tight text-slate-900 dark:text-white;
+  }
+
+  .admin-sidebar-eyebrow,
+  .admin-eyebrow,
+  .admin-topbar-label {
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400;
+  }
+
+  .admin-nav {
+    @apply flex flex-wrap gap-1 p-3 lg:flex-1 lg:flex-col;
+  }
+
+  .admin-nav-section {
+    @apply hidden px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-slate-400 lg:block;
+  }
+
+  .admin-nav-link {
+    @apply inline-flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 no-underline transition hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white lg:w-full;
+  }
+
+  .admin-nav-link.is-active {
+    @apply bg-blue-50 text-blue-700 hover:bg-blue-50 hover:text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-950/60;
+  }
+
+  .admin-nav-icon {
+    @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300;
+  }
+
+  .admin-nav-link.is-active .admin-nav-icon {
+    @apply bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300;
+  }
+
+  .admin-nav-divider {
+    @apply hidden border-t border-slate-100 lg:my-3 lg:block dark:border-slate-800;
+  }
+
+  .admin-sidebar-footer {
+    @apply hidden border-t border-slate-100 px-6 py-4 dark:border-slate-800 lg:block;
+  }
+
+  .admin-user-name {
+    @apply block truncate text-sm font-semibold text-slate-800 dark:text-slate-100;
+  }
+
+  .admin-user-email {
+    @apply mt-1 block truncate text-xs text-slate-500 dark:text-slate-400;
+  }
+
+  .admin-workspace {
+    @apply min-w-0 flex-1;
+  }
+
+  .admin-topbar {
+    @apply flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3 dark:border-slate-800 dark:bg-slate-900 sm:px-8;
+  }
+
+  .admin-topbar-label {
+    @apply normal-case tracking-normal;
+  }
+
+  .admin-topbar-context {
+    @apply mt-1 text-sm font-semibold text-slate-800 dark:text-slate-100;
+  }
+
+  .admin-topbar-actions {
+    @apply flex flex-wrap items-center gap-4 text-sm;
+  }
+
+  .admin-text-link {
+    @apply text-slate-600 no-underline hover:text-blue-700 hover:underline dark:text-slate-300 dark:hover:text-blue-300;
+  }
+
+  .admin-text-button {
+    @apply border-0 bg-transparent p-0 font-medium text-slate-600 hover:text-red-600 dark:text-slate-300 dark:hover:text-red-400;
+  }
+
+  .admin-main {
+    @apply mx-auto w-full max-w-7xl px-5 py-8 sm:px-8 lg:py-10;
+  }
+
+  .admin-page-heading {
+    @apply mb-7 flex flex-wrap items-end justify-between gap-4;
+  }
+
+  .admin-page-title {
+    @apply mt-1 text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl;
+  }
+
+  .admin-page-description {
+    @apply mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400;
+  }
+
+  .admin-card-grid {
+    @apply grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3;
+  }
+
+  .admin-feature-card {
+    @apply group flex min-h-52 flex-col rounded-xl border border-slate-200 bg-white p-5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-800;
+  }
+
+  .admin-feature-icon {
+    @apply mb-5 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-lg text-slate-700 dark:bg-slate-800 dark:text-slate-200;
+  }
+
+  .admin-feature-title {
+    @apply text-base font-semibold text-slate-900 dark:text-white;
+  }
+
+  .admin-feature-description {
+    @apply mt-2 flex-1 text-sm leading-6 text-slate-500 dark:text-slate-400;
+  }
+
+  .admin-feature-action {
+    @apply mt-5 inline-flex items-center gap-2 text-sm font-semibold text-blue-700 group-hover:gap-3 dark:text-blue-300;
   }
 }
 
@@ -25,6 +160,7 @@ del {
   color: red;
   text-decoration: line-through;
 }
+
 .dark .prose img {
   opacity: 0.9;
   filter: brightness(0.9) contrast(1.1);
