@@ -53,7 +53,10 @@ class DomainController extends Controller
             // whose parent has been moved to trash.
             $domainService = new DomainService();
             $visibleDomains = $query->get()
-                ->filter(fn (DomainManager $domain): bool => $domainService->isActiveDomainPath((string) $domain->domainid))
+                ->filter(fn (DomainManager $domain): bool =>
+                    preg_match('/^(?:[0-9]+(?:\\.[0-9]+)*)$/D', (string) $domain->domainid) === 1
+                    && $domainService->isActiveDomainPath((string) $domain->domainid)
+                )
                 ->values();
 
             $perPage = 20;
