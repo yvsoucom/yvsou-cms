@@ -11,8 +11,8 @@
  */
 ?>
 
-@extends('layouts.app')
-@section('content')
+@extends('layouts.admin')
+@section('admin-content')
 
     <h1 class="text-2xl font-bold mb-4">{{__('setpages.editpages')}} </h1>
 
