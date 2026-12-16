@@ -195,9 +195,32 @@ export async function searchPosts(query: string): Promise<ApiPost[]> {
 }
 
 export async function listDomains(lang?: number): Promise<ApiDomain[]> {
-  const query = lang ? `?lang=${encodeURIComponent(String(lang))}` : '';
-  const result = await publicRequest<{ data?: ApiDomain[] } | ApiDomain[]>(`/domains${query}`);
-  return Array.isArray(result) ? result : (result.data ?? []);
+  const domains: ApiDomain[] = [];
+  let page = 1;
+
+  // Load every page so domain search and the reconstructed hierarchy are complete.
+  while (true) {
+    const params = new URLSearchParams({ page: String(page) });
+    if (lang) params.set('lang', String(lang));
+    const result = await publicRequest<{
+      data?: ApiDomain[];
+      current_page?: number;
+      last_page?: number;
+    } | ApiDomain[]>(`/domains?${params.toString()}`);
+
+    if (Array.isArray(result)) {
+      domains.push(...result);
+      break;
+    }
+
+    const items = result.data ?? [];
+    domains.push(...items);
+    const lastPage = result.last_page ?? page;
+    if (!items.length || page >= lastPage) break;
+    page += 1;
+  }
+
+  return domains;
 }
 
 export async function listUsers(): Promise<ApiUser[]> {
