@@ -6,7 +6,11 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="text-left mt-12">
-        <p class="text-lg text-gray-700 dark:text-gray-300 transition-colors duration-200">{{ $aboutText }}</p>
-    </div>
+    <x-ui.page class="mx-auto max-w-4xl">
+        <x-ui.panel>
+            <div class="prose dark:prose-invert max-w-none">
+                <p>{{ $aboutText }}</p>
+            </div>
+        </x-ui.panel>
+    </x-ui.page>
 @endsection
