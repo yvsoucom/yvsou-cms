@@ -391,6 +391,37 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertSame(DomainComment::STATUS_PENDING, (int) $comment->fresh()->comment_approved);
     }
 
+    public function test_comment_moderation_is_blocked_when_its_domain_or_post_association_is_trashed(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        $commenter = User::factory()->create(['role' => 'user']);
+        $comment = DomainComment::query()->create([
+            'postid' => $post->id,
+            'comment_ip' => '127.0.0.1',
+            'comment_date' => now(),
+            'comment_content' => 'Lifecycle pending comment',
+            'comment_parent' => 0,
+            'userid' => $commenter->id,
+            'comment_approved' => DomainComment::STATUS_PENDING,
+        ]);
+
+        DomainManager::query()->where('domainid', $groupId)->update(['bTrash' => true]);
+        $this->actingAs($owner)
+            ->get(route('post.comments.moderation', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertNotFound();
+        $this->patch(route('post.comments.approve', [
+            'groupid' => $groupId, 'pid' => $post->id, 'commentid' => $comment->id,
+        ]))->assertNotFound();
+
+        DomainManager::query()->where('domainid', $groupId)->update(['bTrash' => false]);
+        DomainPostId::query()->where('postid', $post->id)->update(['isTrash' => true]);
+        $this->get(route('post.comments.moderation', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertNotFound();
+
+        self::assertSame(DomainComment::STATUS_PENDING, (int) $comment->fresh()->comment_approved);
+    }
+
     public function test_trash_restore_and_permanent_delete_require_the_exact_post_group_mapping(): void
     {
         [$owner, $groupId] = $this->makeGroup();
