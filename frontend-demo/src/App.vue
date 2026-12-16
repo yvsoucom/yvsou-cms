@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant } from './api';
+import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant } from './api';
 type Page='overview'|'domains'|'content'|'bookings'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('EN');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
@@ -29,7 +29,7 @@ const selectedDomainRecord=computed(()=>domainRecords.value.find(item=>('Domain 
 const mayManageSelectedDomain=computed(()=>!!selectedDomainRecord.value&&!!selectedDomainPermissions.value?.manage_domain);
 const selectedTrashedDomainRecord=computed(()=>trashedDomainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value));
 const canCreateChildDomain=computed(()=>!apiConfigured||(!!apiUser.value&&hasApiScope('domains.write')&&(apiUser.value.role==='admin'||!!selectedDomainPermissions.value?.add_child)));
-const canWriteContent=computed(()=>!apiConfigured||!apiUser.value||(hasApiScope('posts.write')&&!!selectedDomainPermissions.value?.write_directory));
+const canWriteContent=computed(()=>!apiConfigured||(!!apiUser.value&&hasApiScope('posts.write')&&!!selectedDomainPermissions.value?.write_directory));
 let permissionRequestVersion=0;
 const mayManageSelectedTrashedDomain=computed(()=>!!apiUser.value&&!!selectedTrashedDomainRecord.value&&(apiUser.value.role==='admin'||selectedTrashedDomainRecord.value.userid===apiUser.value.id));
 function notify(message:string){notice.value=message;window.setTimeout(()=>notice.value='',2600)}
@@ -53,6 +53,15 @@ async function loadPublicData(){
  }catch(error){showApiError(error)}
 }
 async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'?await listUsers():[];apiConnected.value=true}
+async function runContentSearch(){
+ const term=search.value.trim();
+ if(term.length<2){notify('Enter at least two characters to search public content.');return}
+ try{
+  const results=await searchPosts(term);
+  posts.value=results.map(post=>({id:post.id,title:post.post_title,content:post.post_content||'',domain:post.domain_id?'Domain '+post.domain_id:'—',status:'Published',updated:post.updated_at||post.post_date||'—'}));
+  notify(results.length+' public result(s) found.');
+ }catch(error){showApiError(error)}
+}
 async function loadTrashedDomains(){trashedDomainRecords.value=await listTrashedDomains()}
 async function loadBookings(){const items=await listBookings();bookings.value=items.map(item=>({id:String(item.id),customer:'User #'+item.requester_id,service:item.post_title||('Post #'+item.post_id),date:new Date(item.created_at).toLocaleDateString(),status:item.status==='relay'?'Confirmed':'Pending',providerId:item.provider_id,requesterId:item.requester_id,rawStatus:item.status}))}
 function hasApiScope(scope:string){return !!permissionSnapshot.value?.api_scopes.includes(scope)}
@@ -181,11 +190,12 @@ onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiTok
     </aside>
 
     <main class="main">
-      <header class="topbar"><div class="crumb">Workspace <span>/</span> <b>{{ heading[page] }}</b></div><div class="top-actions"><span class="demo"><i></i> {{ apiConnected ? 'API CONNECTED' : 'DEMO MODE' }}</span><button v-if="apiConfigured && !apiUser" class="secondary api-connect" @click="loginOpen=true">Connect / sign in</button><button v-if="apiUser" class="secondary api-connect" @click="disconnectApi">Sign out</button><button class="round" @click="notify('Help center is a prototype placeholder.')">?</button><button class="round" @click="notify('You are all caught up.')">♧</button><button class="lang" @click="language=language==='EN'?'简体中文':'EN'">{{ language }}⌄</button></div></header>
+      <header class="topbar"><div class="crumb">Workspace <span>/</span> <b>{{ heading[page] }}</b></div><div class="top-actions"><span v-if="apiConfigured && !apiUser" class="visitor-pill">Public visitor · read-only</span><span class="demo"><i></i> {{ apiConnected ? 'API CONNECTED' : 'DEMO MODE' }}</span><button v-if="apiConfigured && !apiUser" class="secondary api-connect" @click="loginOpen=true">Sign in</button><button v-if="apiUser" class="secondary api-connect" @click="disconnectApi">Sign out</button><button class="round" @click="notify('Help center is a prototype placeholder.')">?</button><button class="round" @click="notify('You are all caught up.')">♧</button><button class="lang" @click="language=language==='EN'?'简体中文':'EN'">{{ language }}⌄</button></div></header>
       <div class="content">
         <template v-if="page==='overview'">
-          <div class="page-head"><div><p class="eyebrow">TUESDAY, DECEMBER 16, 2026</p><h1>Good morning, Admin <em>✦</em></h1><p class="muted">Here’s what’s happening across your content platform.</p></div><button v-if="canWriteContent" class="primary" @click="openNewPost()">＋ Create content</button></div>
-          <div class="metrics">
+          <div class="page-head"><div><p class="eyebrow">{{ apiConfigured && !apiUser ? 'PUBLIC WORKSPACE' : 'CONTENT PLATFORM' }}</p><h1>{{ apiConfigured && !apiUser ? 'Welcome to YVSOU-CMS' : 'Workspace overview' }} <em>✦</em></h1><p class="muted">{{ apiConfigured && !apiUser ? 'Explore public domains and published content. Sign in to access your workspace.' : 'Here’s what’s happening across your content platform.' }}</p></div><button v-if="canWriteContent" class="primary" @click="openNewPost()">＋ Create content</button></div>
+          <section v-if="apiConfigured && !apiUser" class="public-welcome"><div><p class="eyebrow">OPEN KNOWLEDGE · PUBLIC ACCESS</p><h2>Discover content.<br><em>Explore domains.</em></h2><p>Browse published material and publicly visible domains without creating an account. Sign in only when you need private resources or editing tools.</p><div class="welcome-actions"><button class="primary" @click="go('content')">Explore content <span>→</span></button><button class="secondary" @click="go('domains')">Browse domains</button></div></div><div class="welcome-stat"><span class="welcome-orbit">Y</span><strong>{{ domainRecords.length }}</strong><b>public domains</b><small>Available to browse now</small></div></section>
+          <div v-else class="metrics">
             <article class="metric"><div>Total domains <span class="metric-icon violet">⌘</span></div><strong>24</strong><small><b class="up">↑ 12%</b> from last month</small><div class="bars purple"><i v-for="n in 8" :key="n" :style="{height:(12+(n*13)%25)+'px'}"></i></div></article>
             <article class="metric"><div>Published content <span class="metric-icon blue">▤</span></div><strong>186</strong><small><b class="up">↑ 8.4%</b> from last month</small><div class="bars sky"><i v-for="n in 8" :key="n" :style="{height:(12+(n*17)%27)+'px'}"></i></div></article>
             <article class="metric"><div>Pending bookings <span class="metric-icon orange">▣</span></div><strong>8</strong><small><b class="warn">3 need attention</b></small><div class="bars amber"><i v-for="n in 8" :key="n" :style="{height:(12+(n*11)%25)+'px'}"></i></div></article>
@@ -206,7 +216,7 @@ onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiTok
 
         <template v-else-if="page==='content'">
           <div class="page-head"><div><p class="eyebrow">WORKSPACE / PUBLISHING</p><h1>Content</h1><p class="muted">Create, organize and publish pages across your domains.</p></div><button v-if="canWriteContent" class="primary" @click="createOpen=true">＋ Create content</button></div>
-          <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search content..." /></label><button class="secondary" @click="notify('Additional filters are planned.')">☷ Filters</button></div><div class="table-scroll"><table><thead><tr><th>TITLE</th><th>DOMAIN</th><th>STATUS</th><th>LAST UPDATED</th><th></th></tr></thead><tbody><tr v-for="post in visiblePosts" :key="post.id"><td><span class="doc">▤</span><b>{{ post.title }}</b></td><td>{{ post.domain }}</td><td><span class="status" :class="post.status.toLowerCase()">{{ post.status }}</span></td><td>{{ post.updated }}</td><td><button v-if="canWriteContent" class="link-button" @click="openEditPost(post)">Edit</button><button v-if="!apiConfigured || !apiUser || hasApiScope('bookings.write')" class="link-button" @click="requestFile(post.id)">Request file</button></td></tr><tr v-if="!visiblePosts.length"><td colspan="5" class="empty">No content matches your search.</td></tr></tbody></table></div></section>
+          <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search published content..." @keyup.enter="runContentSearch" /></label><button v-if="apiConfigured" class="secondary" @click="runContentSearch">Search</button><button v-else class="secondary" @click="notify('Additional filters are planned.')">☷ Filters</button></div><div class="table-scroll"><table><thead><tr><th>TITLE</th><th>DOMAIN</th><th>STATUS</th><th>LAST UPDATED</th><th></th></tr></thead><tbody><tr v-for="post in visiblePosts" :key="post.id"><td><span class="doc">▤</span><b>{{ post.title }}</b></td><td>{{ post.domain }}</td><td><span class="status" :class="post.status.toLowerCase()">{{ post.status }}</span></td><td>{{ post.updated }}</td><td><button v-if="canWriteContent" class="link-button" @click="openEditPost(post)">Edit</button><button v-if="!apiConfigured || (apiUser && hasApiScope('bookings.write'))" class="link-button" @click="requestFile(post.id)">Request file</button></td></tr><tr v-if="!visiblePosts.length"><td colspan="5" class="empty">No content matches your search.</td></tr></tbody></table></div></section>
         </template>
 
         <template v-else-if="page==='bookings'">
