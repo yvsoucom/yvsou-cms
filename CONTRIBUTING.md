@@ -33,6 +33,20 @@ This ensures we maintain consistency and legally protect all contributors.
 3. Configure `.env` and run `php artisan migrate`
 4. Start the local dev server: `php artisan serve`
 
+
+## Database Testing
+
+SQLite is the active database for routine development and automated CI at the current stage.
+
+- The PHP test suite uses SQLite in memory (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`).
+- Browser tests use a disposable SQLite file under `storage/`.
+- Run the application tests with `php artisan test` after configuring the test environment for SQLite.
+- The complete installer wizard is included in the SQLite CI test flow.
+
+MySQL and PostgreSQL support remains in the application configuration and migrations. Their installer compatibility checks and database concurrency integration checks are temporarily deferred; they are not part of routine push or pull-request CI. The corresponding GitHub Actions workflows can be run manually with the explicit `run_deferred_checks` input enabled when cross-database testing is resumed.
+
+Do not interpret the temporary CI focus on SQLite as removal of MySQL or PostgreSQL support, or as proof that their compatibility has been fully validated.
+
 ---
 
 ## Questions?
