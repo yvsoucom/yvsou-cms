@@ -26,7 +26,7 @@
 
         @foreach (['about', 'contact', 'terms', 'privacy'] as $field)
             <div>
-                <label for="page-{{ $field }}" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+                <label for="page-{{ $field }}" class="ui-form-label">
                     {{ __('setpages.' . $field) }}
                 </label>
                 <textarea id="page-{{ $field }}" name="{{ $field }}" rows="5"
@@ -37,7 +37,7 @@
             </div>
         @endforeach
 
-        <div class="flex justify-end border-t border-slate-100 pt-5 dark:border-slate-800">
+        <div class="flex justify-end border-t border-[var(--ui-border)] pt-5">
             <x-primary-button>
                 {{ __('setpages.save') }}
             </x-primary-button>
