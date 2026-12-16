@@ -113,7 +113,7 @@ final class BookingController extends Controller
             && $segments[2] !== ''
             && $segments[2] !== '.'
             && $segments[2] !== '..'
-            && !str_contains($segments[2], '\\\\');
+            && !str_contains($segments[2], '\\');
     }
 
     private function hasActivePostDomain(DomainPost $post): bool
