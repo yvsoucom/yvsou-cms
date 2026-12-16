@@ -108,7 +108,7 @@ class ApiPostAccessService
 
         foreach ($groupIds as $groupId) {
             // Do not borrow comment rights from a private group the caller cannot access.
-            if (!$this->canAccessDomain((string) $groupId)) {
+            if (!$this->canAccessDomain((string) $groupId, (string) $post->id)) {
                 continue;
             }
 
