@@ -100,12 +100,19 @@ class DomainViewController extends Controller
             'blockedUsers' => DomainName::countBlockGroup($groupid),
 
         ];
-        $createpost = new \stdClass();
-        $createUrl = route('post.create', [
-            'groupid' => $groupid,
-        ]);
+        $user = Auth::user();
+        $canManageDomain = $user !== null && $user->canUpdateDomainRights((string) $groupid);
+        $canCreateChild = $user !== null && $user->canDomainRights((string) $groupid, 'ADDSUB');
+        $canWritePosts = $user !== null && $user->canDomainRights((string) $groupid, 'WRITEDIR');
 
-        $createpost->url = $createUrl;
+        // These flags control presentation only. Destination controllers still
+        // enforce every permission independently.
+        $createpost = $canWritePosts ? (object) [
+            'url' => route('post.create', ['groupid' => $groupid]),
+        ] : null;
+        $createlocalpost = $canWritePosts ? (object) [
+            'url' => route('post.localcreate', ['groupid' => $groupid]),
+        ] : null;
         $viewdomainposts = new \stdClass();
         $viewdomainpostUrl = route('post.postview', [
             'groupid' => $groupid,
@@ -115,11 +122,18 @@ class DomainViewController extends Controller
         $id = (new DomainService())->get_id_from_groupid($groupid);
         $domaintitle = (new DomainService())->get_jointitle_by_id($id);
         $domaindescription = (new DomainService())->get_jointitledescription_by_id($id);
-        return view('domainview.index', compact('groupid', 'domaintitle', 'domaindescription', 'domainlinks', 'subdomain', 'joincounts', 'createpost', 'viewdomainposts'));
+        return view('domainview.index', compact('groupid', 'domaintitle', 'domaindescription', 'domainlinks', 'subdomain', 'joincounts', 'createpost', 'createlocalpost', 'viewdomainposts', 'canManageDomain', 'canCreateChild'));
     }
 
     public function createsub($groupid)
     {
+        $user = Auth::user();
+        abort_unless($user && $user->canDomainRights((string) $groupid, 'ADDSUB'), 403);
+        abort_unless(
+            (string) $groupid === '0' || (new DomainService())->isActiveDomainPath((string) $groupid),
+            404,
+            'The parent domain is not active.'
+        );
 
         return view('domainview.createsub', compact('groupid'));
     }
