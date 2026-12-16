@@ -12,6 +12,8 @@ namespace App\Http\Controllers\Post;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Services\DomainService;
 use App\Services\ApiPostAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -46,6 +48,8 @@ final class BookingController extends Controller
     {
         $booking->loadMissing('post');
 
+        abort_unless($this->hasActivePostDomain($booking->post), 404);
+        abort_unless((int) $booking->post->post_status === 0, 404);
         abort_unless((int) $request->user()->id === (int) $booking->post->post_author, 403);
         abort_unless($booking->status === 'pending', 409, 'This booking is not awaiting a file.');
 
@@ -81,6 +85,9 @@ final class BookingController extends Controller
     {
         $booking->loadMissing('post');
 
+        abort_unless($this->hasActivePostDomain($booking->post), 404);
+        abort_unless((int) $booking->post->post_status === 0, 404);
+
         $actorId = (int) $request->user()->id;
         $isRequester = $actorId === (int) $booking->requester_id;
         $isProvider = $actorId === (int) $booking->post->post_author;
@@ -95,5 +102,21 @@ final class BookingController extends Controller
         abort_unless(Storage::disk('local')->exists($booking->tmp_file), 404);
 
         return Storage::disk('local')->download($booking->tmp_file);
+    }
+
+    private function hasActivePostDomain(DomainPost $post): bool
+    {
+        $groupIds = DomainPostId::query()
+            ->where('postid', $post->id)
+            ->where('isTrash', false)
+            ->pluck('groupid');
+
+        foreach ($groupIds as $groupId) {
+            if (app(DomainService::class)->isActiveDomainPath((string) $groupId)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
