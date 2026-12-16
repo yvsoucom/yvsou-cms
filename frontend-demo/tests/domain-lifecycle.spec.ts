@@ -46,7 +46,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       const isOwner = options.domainOwnerId !== undefined ? options.domainOwnerId === 1 : true;
       return respond({
         user: { id: 1, role: 'user', is_admin: false },
-        api_scopes: options.scopes ?? ['domains.read', 'domains.write', 'posts.read', 'posts.write', 'bookings.read', 'bookings.write', 'tokens.manage'],
+        api_scopes: options.scopes ?? ['domains.read', 'domains.write', 'domains.members', 'domains.permissions', 'posts.read', 'posts.write', 'bookings.read', 'bookings.write', 'tokens.manage'],
         domain: domainId ? {
           id: domainId,
           is_owner: isOwner,
@@ -64,6 +64,17 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
         } : null,
       });
     }
+    if (path === '/domains/101/membership' && method === 'GET') return respond({ domain_id: '101', status: -1, state: 'not_a_member' });
+    if (path === '/domains/101/membership' && method === 'POST') return respond({ domain_id: '101', status: 0, state: 'member' });
+    if (path === '/domains/101/membership' && method === 'DELETE') return respond({ domain_id: '101' });
+    if (path === '/domains/101/members' && method === 'GET') return respond({ data: [{ id: 2, name: 'Member Two', alias_name: 'Member Two' }] });
+    if (path === '/domains/101/membership-requests' && method === 'GET') return respond({ data: [{ id: 3, name: 'Pending User', alias_name: 'Pending User' }] });
+    if (path === '/domains/101/membership-requests/3/approve' && method === 'PATCH') return respond({ domain_id: '101', user_id: 3 });
+    if (path === '/domains/101/members/2' && method === 'DELETE') return respond({ domain_id: '101', user_id: 2 });
+    if (path === '/domains/101/grants' && method === 'GET') return respond({ users: [{ id: 11, domainid: '101', userid: 4 }], groups: [{ id: 12, domainid: '101', grant_domain: '202' }] });
+    if (path === '/domains/101/grants' && method === 'POST') return respond({ domain_id: '101' });
+    if (path === '/domains/101/grants/user/11' && method === 'DELETE') return respond({ id: 11 });
+    if (path === '/domains/101/grants/group/12' && method === 'DELETE') return respond({ id: 12 });
     if (path === '/tokens' && method === 'GET') return respond([{ id: 9, name: 'Vue frontend demo', is_revoked: false, scopes: ['posts.write'] }]);
     if (path === '/tokens/9' && method === 'DELETE') return respond(null);
     if (path === '/bookings' && method === 'GET') return respond([]);
@@ -164,4 +175,28 @@ test('Vue hides navigation and write controls when the token lacks API scopes', 
   await page.locator('.nav-item').filter({ hasText: 'Content' }).click();
   await expect(page.getByRole('heading', { name: 'Content' })).toBeVisible();
   await expect(page.getByRole('button', { name: '＋ Create content' })).toHaveCount(0);
+});
+
+test('domain owner can administer membership and permission grants through core APIs', async ({ page }) => {
+  const calls = await mockCmsApi(page);
+  await signIn(page);
+  await expect(page.getByRole('heading', { name: 'Membership' })).toBeVisible();
+  await expect(page.getByText('Pending User')).toBeVisible();
+  await page.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByText('Membership approved.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Permission grants' })).toBeVisible();
+  await page.getByLabel('User ID').fill('5');
+  await page.getByRole('button', { name: '＋ Add user grant' }).click();
+  await expect(page.getByText('User grant added.')).toBeVisible();
+  expect(calls.some(call => call.method === 'PATCH' && call.path === '/domains/101/membership-requests/3/approve')).toBeTruthy();
+  expect(calls.some(call => call.method === 'POST' && call.path === '/domains/101/grants')).toBeTruthy();
+  expect(calls.filter(call => call.path.startsWith('/domains/101/')).every(call => call.authorization === 'Bearer primary-test-token')).toBeTruthy();
+});
+
+test('directory writer cannot administer members or permission grants', async ({ page }) => {
+  await mockCmsApi(page, { domainOwnerId: 2, trashed: [], writeDirectory: true });
+  await signIn(page);
+  await expect(page.getByRole('heading', { name: 'Membership' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Permission grants' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Move domain to trash' })).toHaveCount(0);
 });
