@@ -562,6 +562,87 @@ class DomainService
     }
 
     /**
+     * Create an API domain using the same numeric dictionary identity and
+     * canonical original-title model as the web creation workflow.
+     *
+     * The returned path always ends in the newly generated domain_dicts.id.
+     */
+    public function insertApiDomain(
+        string $parentDomainId,
+        string $title,
+        int $lang,
+        ?string $description,
+        int $userId,
+        string $ip,
+        array $managerAttributes = []
+    ): string {
+        $parentDomainId = trim($parentDomainId);
+        $title = trim($title);
+
+        if ($parentDomainId !== '0') {
+            abort_unless(
+                $this->isActiveDomainPath($parentDomainId)
+                    && collect(explode('.', $parentDomainId))->every(
+                        static fn (string $segment): bool => ctype_digit($segment)
+                    ),
+                404,
+                'The parent domain must be an active numeric domain path.'
+            );
+        }
+
+        abort_if($title === '' || mb_strlen($title) > 200, 422, 'A title of 1 to 200 characters is required.');
+
+        return DB::transaction(function () use (
+            $parentDomainId,
+            $title,
+            $lang,
+            $description,
+            $userId,
+            $ip,
+            $managerAttributes
+        ): string {
+            $dict = new DomainDict();
+            $dict->title = $title;
+            $dict->lang = $lang;
+            $dict->description = $description;
+            $dict->save();
+
+            $dictId = (int) $dict->id;
+            $this->assertDomainTitleAvailable($dictId, $lang, $title);
+            $this->reserveDomainTitle($dictId, $lang, $title);
+
+            DB::table('domain_id_manages')->insert([
+                'userid' => $userId,
+                'dictid' => $dictId,
+                'm_type' => 'c',
+            ]);
+
+            $domainId = $parentDomainId === '0'
+                ? (string) $dictId
+                : $parentDomainId . '.' . $dictId;
+
+            \\App\\Models\\DomainManager::query()->create(array_merge(
+                $managerAttributes,
+                [
+                    'userid' => $userId,
+                    'domainid' => $domainId,
+                    'm_type' => 'c',
+                    'bTrash' => false,
+                    'IP' => $ip,
+                    'cDate' => now(),
+                ]
+            ));
+
+            DB::table('domain_tree_child_ids')->insert([
+                'domainid' => $parentDomainId,
+                'child_id' => $dictId,
+            ]);
+
+            return $domainId;
+        }, 3);
+    }
+
+    /**
      * Reject a title already assigned to another domain in the same language.
      * The registry's unique index provides the final database-level guard.
      */
