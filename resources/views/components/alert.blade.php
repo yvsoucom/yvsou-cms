@@ -3,11 +3,7 @@
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 ?>
-@props([
-    'type' => 'info',
-    'title' => null,
-])
-
+@props(['type' => 'info', 'title' => null])
 @php
     $styles = [
         'info' => ['border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-100', 'status'],
@@ -17,10 +13,7 @@
     ];
     [$style, $role] = $styles[$type] ?? $styles['info'];
 @endphp
-
-<div {{ $attributes->class(['rounded-lg border px-4 py-3 text-sm', $style]) }} role="{{ $role }}" aria-live="{{ $role === 'alert' ? 'assertive' : 'polite' }}">
-    @if ($title)
-        <p class="mb-1 font-semibold">{{ $title }}</p>
-    @endif
+<div {{ $attributes->class(['ui-alert', $style]) }} role="{{ $role }}" aria-live="{{ $role === 'alert' ? 'assertive' : 'polite' }}">
+    @if ($title)<p class="mb-1 font-semibold">{{ $title }}</p>@endif
     <div>{{ $slot }}</div>
 </div>
