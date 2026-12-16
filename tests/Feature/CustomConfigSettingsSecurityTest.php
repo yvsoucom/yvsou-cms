@@ -48,4 +48,31 @@ final class CustomConfigSettingsSecurityTest extends TestCase
             @unlink($outsideFile);
         }
     }
+
+    #[Test]
+    public function public_pages_do_not_include_a_symlinked_locale_content_file(): void
+    {
+        $pageFile = resource_path('lang/en/pages.php');
+        $backupFile = $pageFile . '.test-backup-' . bin2hex(random_bytes(4));
+        $outsideFile = tempnam(sys_get_temp_dir(), 'yvsou-public-pages-');
+
+        self::assertNotFalse($outsideFile);
+        self::assertTrue(rename($pageFile, $backupFile));
+
+        try {
+            file_put_contents($outsideFile, "<?php return ['about' => 'outside-symlink-content'];");
+            self::assertTrue(symlink($outsideFile, $pageFile));
+
+            $this->withSession(['locale' => 'en'])
+                ->get(route('about'))
+                ->assertOk()
+                ->assertSee('Content not found.')
+                ->assertDontSee('outside-symlink-content');
+        } finally {
+            @unlink($pageFile);
+            rename($backupFile, $pageFile);
+            @unlink($outsideFile);
+        }
+    }
+
 }
