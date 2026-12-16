@@ -724,11 +724,11 @@ final class DomainEditAuthorizationTest extends TestCase
         $secondarySubmit = Blade::render('<x-secondary-button type="submit">Submit</x-secondary-button>');
 
         self::assertStringContainsString('type="submit"', $primary);
-        self::assertStringContainsString('bg-blue-600', $primary);
+        self::assertStringContainsString('ui-button-primary', $primary);
         self::assertStringContainsString('type="button"', $secondary);
-        self::assertStringContainsString('bg-white', $secondary);
+        self::assertStringContainsString('ui-button-secondary', $secondary);
         self::assertStringContainsString('type="submit"', $danger);
-        self::assertStringContainsString('bg-rose-600', $danger);
+        self::assertStringContainsString('ui-button-danger', $danger);
         self::assertStringContainsString('type="submit"', $secondarySubmit);
     }
 
