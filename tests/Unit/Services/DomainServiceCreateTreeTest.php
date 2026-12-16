@@ -6,15 +6,15 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Services;
+namespace Tests\Unit\Services;
 
-use App\\Models\\User;
-use App\\Services\\DomainService;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Validation\\ValidationException;
-use PHPUnit\\Framework\\Attributes\\Test;
-use Tests\\TestCase;
+use App\Models\User;
+use App\Services\DomainService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
 
 final class DomainServiceCreateTreeTest extends TestCase
 {
@@ -52,7 +52,7 @@ final class DomainServiceCreateTreeTest extends TestCase
         try {
             (new DomainService())->insertDomainTree('0', ['en' => '  ', 'zh' => '翻译'], []);
             self::fail('A non-empty original title is mandatory.');
-        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\HttpException $exception) {
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
             self::assertSame(422, $exception->getStatusCode());
         }
     }
