@@ -31,7 +31,7 @@ async function loadPublicData(){
   apiConnected.value=true;apiError.value='';
  }catch(error){showApiError(error)}
 }
-async function loadAuthenticatedData(){const [user,users]=await Promise.all([currentUser(),listUsers()]);apiUser.value=user;apiUsers.value=users;apiConnected.value=true}
+async function loadAuthenticatedData(){const user=await currentUser();apiUser.value=user;apiUsers.value=user.role==='admin'?await listUsers():[];apiConnected.value=true}
 async function submitLogin(){
  loginBusy.value=true;
  try{
