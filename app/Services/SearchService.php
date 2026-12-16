@@ -182,8 +182,10 @@ class SearchService
                 ->get(['domainid']);
             foreach ($items as $item) {
                 $domainId = $item['domainid'];
-                if (trim($domainId) == "")
+                $domainId = trim((string) $domainId);
+                if ($domainId === '' || !$domainService->isActiveDomainPath($domainId)) {
                     continue;
+                }
                 if ($rightsService->checkRightPermission($domainId, 'SHOWDIR')) {
                     $url = route('post.postview', ['groupid' => urlencode($domainId)]);
                     $title = $domainService->get_jointitle_by_uniqid($domainId);
