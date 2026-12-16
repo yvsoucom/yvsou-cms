@@ -78,7 +78,16 @@ Content-Type: application/json
 }
 ```
 
-## Booking workflow\n\n- `GET /api/v1/bookings` lists only bookings where the authenticated user is the requester or the post owner. Storage paths are never returned.\n- `POST /api/v1/posts/{post}/bookings` requests a file from the owner of a readable, published post.\n- `POST /api/v1/bookings/{booking}/upload` lets the post owner upload the requested file (multipart field `file`).\n- `GET /api/v1/bookings/{booking}/download` streams the relayed file only to the requester or post owner.\n\nThe upload allowlist and 20 MiB size limit match the existing web workflow. Booking endpoints require purpose-specific `bookings.read` and/or `bookings.write` scopes in addition to the existing participant and post-visibility checks.\n\n## Error handling
+## Booking workflow\n\n- `GET /api/v1/bookings` lists only bookings where the authenticated user is the requester or the post owner. Storage paths are never returned.\n- `POST /api/v1/posts/{post}/bookings` requests a file from the owner of a readable, published post.\n- `POST /api/v1/bookings/{booking}/upload` lets the post owner upload the requested file (multipart field `file`).\n- `GET /api/v1/bookings/{booking}/download` streams the relayed file only to the requester or post owner.\n\nThe upload allowlist and 20 MiB size limit match the existing web workflow. Booking endpoints require purpose-specific `bookings.read` and/or `bookings.write` scopes in addition to the existing participant and post-visibility checks.\n\n## Domain trash lifecycle
+
+- `GET /api/v1/domains/trash` lists trashed domains owned by the caller; administrators can list all trashed domains. Requires `domains.write`.
+- `DELETE /api/v1/domains/{id}` moves only the selected domain to trash. Child domains retain their existing state.
+- `POST /api/v1/domains/{id}/restore` restores only the selected domain. Child domains retain their existing state.
+- `DELETE /api/v1/domains/{id}/permanent` permanently deletes the selected trashed domain and its complete descendant subtree.
+
+Permanent deletion is permitted only to the domain owner or an administrator, and only after every descendant has independently been moved to trash. Missing descendant records also block deletion. The backend validates the complete subtree before cleanup and performs deletion transactionally; the API never attempts to cascade-trash children automatically.
+
+## Error handling
 
 Treat HTTP status as authoritative. Common statuses are 401 (missing/invalid token), 403 (scope or resource permission denied), 404 (missing or intentionally hidden resource), 422 (validation failure), and 429 (rate limit). Do not assume that a 404 proves a private resource does not exist.
 
