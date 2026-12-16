@@ -90,6 +90,7 @@ final class DomainPermanentDeletionTest extends TestCase
         $this->assertDatabaseMissing('domain_grant_groups', ['grant_domain' => '901.902']);
         $this->assertDatabaseMissing('domain_tree_child_ids', ['domainid' => '901']);
         $this->assertDatabaseMissing('domain_trees', ['id' => 901]);
+        $this->assertDatabaseMissing('domain_title_registry', ['domain_id' => 901]);
         $this->assertDatabaseMissing('domain_dicts', ['id' => 902]);
         $this->assertDatabaseMissing('domain_id_manages', ['dictid' => 903]);
         $this->assertDatabaseMissing('domain_post_ids', ['groupid' => '901.902']);
@@ -162,11 +163,18 @@ final class DomainPermanentDeletionTest extends TestCase
 
     private function createDictionary(int $id, int $userId): void
     {
-        DB::table('domain_dicts')->insert(['id' => $id]);
-        DB::table('domain_trees')->insert([
+        $title = 'Domain ' . $id;
+        DB::table('domain_dicts')->insert([
             'id' => $id,
-            'domain_dict_name' => 'Domain '.$id,
+            'title' => $title,
             'lang' => 1,
+            'description' => null,
+        ]);
+        DB::table('domain_title_registry')->insert([
+            'domain_id' => $id,
+            'lang' => 1,
+            'title' => $title,
+            'normalized_title' => mb_strtolower($title, 'UTF-8'),
         ]);
         DB::table('domain_id_manages')->insert([
             'dictid' => $id,
