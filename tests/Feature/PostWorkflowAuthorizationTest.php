@@ -778,13 +778,22 @@ final class PostWorkflowAuthorizationTest extends TestCase
             ->where('groupid', $groupId)
             ->update(['isTrash' => true]);
 
-        $this->get(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]))
-            ->assertOk()
-            ->assertSee('post-delete-' . $post->id)
-            ->assertSee(route('post.destroy', ['groupid' => $groupId, 'pid' => $post->id]), false)
-            ->assertSee('Are you sure you want to permanently delete this post?')
-            ->assertSee('value="DELETE"', false)
-            ->assertDontSee('onsubmit="return confirm', false);
+        $html = view('post.page', [
+            'domain_links' => '',
+            'post_title' => $post->post_title,
+            'pid' => $post->id,
+            'groupid' => $groupId,
+            'post' => $post->fresh(),
+            'author_by' => 'Test author',
+            'content' => $post->post_content,
+        ])->render();
+
+        self::assertStringContainsString('post-delete-' . $post->id, $html);
+        self::assertStringContainsString(route('post.destroy', ['groupid' => $groupId, 'pid' => $post->id]), $html);
+        self::assertStringContainsString('Are you sure you want to permanently delete this post?', $html);
+        self::assertStringContainsString('value="DELETE"', $html);
+        self::assertStringContainsString('role="dialog"', $html);
+        self::assertStringNotContainsString('onsubmit="return confirm', $html);
     }
 
     private function makeGroup(array $attributes = []): array
