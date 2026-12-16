@@ -52,7 +52,9 @@
         @include('components.guest-verification')
     @endif
 
-    @unless ($isAdminArea)\n        @include('components.header')\n    @endunless
+    @unless ($isAdminArea)
+        @include('components.header')
+    @endunless
     <div class="{{ $isAdminArea ? 'h-3' : 'mt-8' }}"></div>
 
     <div class="{{ $isAdminArea ? 'min-h-[200px] bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100' : 'min-h-[200px] bg-white text-black dark:bg-gray-800 dark:text-white p-4' }}">
@@ -71,7 +73,9 @@
 
 
     <div class="{{ $isAdminArea ? 'h-3' : 'mt-8' }}"></div>
-    @unless ($isAdminArea)\n        @include('components.footer')\n    @endunless
+    @unless ($isAdminArea)
+        @include('components.footer')
+    @endunless
     <!-- Page-specific scripts -->
 
 
