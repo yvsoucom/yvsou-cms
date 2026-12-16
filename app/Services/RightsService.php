@@ -327,6 +327,21 @@ class RightsService
 
     public function attachfileAccess(string $filename, string $groupid, string $pid): bool
     {
+        // Even the uploader's personal ownership shortcut requires a live
+        // post/domain association. Otherwise a trashed association (or an
+        // unrelated domain supplied in the URL) could keep the file reachable.
+        if (
+            !ctype_digit($pid)
+            || !DomainPostId::query()
+                ->where('postid', (int) $pid)
+                ->where('groupid', $groupid)
+                ->where('isTrash', false)
+                ->exists()
+            || !(new DomainService())->isActiveDomainPath($groupid)
+        ) {
+            return false;
+        }
+
         $attachedFileOwnerId = $this->getUploadOwnerId($filename);
 
         // Unknown files must never inherit access merely because no metadata row exists.
