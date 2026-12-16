@@ -25,7 +25,7 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
     {
         $owner = User::factory()->create();
         $member = User::factory()->create();
-        $domain = $this->makeDomain($owner, 'trashed-domain.example', true);
+        $domain = $this->makeDomain($owner, '601', true);
 
         DomainName::query()->create([
             'userid' => $member->id,
@@ -41,32 +41,32 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
 
         $token = $this->token($owner);
         $this->withToken($token)
-            ->getJson('/api/v1/domains/trashed-domain.example/membership')->assertNotFound();
+            ->getJson('/api/v1/domains/601/membership')->assertNotFound();
         $this->withToken($token)
-            ->postJson('/api/v1/domains/trashed-domain.example/membership')->assertNotFound();
+            ->postJson('/api/v1/domains/601/membership')->assertNotFound();
         $this->withToken($token)
-            ->getJson('/api/v1/domains/trashed-domain.example/members')->assertNotFound();
+            ->getJson('/api/v1/domains/601/members')->assertNotFound();
         $this->withToken($token)
-            ->getJson('/api/v1/domains/trashed-domain.example/membership-requests')->assertNotFound();
+            ->getJson('/api/v1/domains/601/membership-requests')->assertNotFound();
         $this->withToken($token)
-            ->patchJson('/api/v1/domains/trashed-domain.example/membership-requests/'.$member->id.'/approve')->assertNotFound();
+            ->patchJson('/api/v1/domains/601/membership-requests/'.$member->id.'/approve')->assertNotFound();
         $this->withToken($token)
-            ->deleteJson('/api/v1/domains/trashed-domain.example/members/'.$member->id)->assertNotFound();
+            ->deleteJson('/api/v1/domains/601/members/'.$member->id)->assertNotFound();
 
         $this->withToken($token)
-            ->getJson('/api/v1/domains/trashed-domain.example/grants')->assertNotFound();
+            ->getJson('/api/v1/domains/601/grants')->assertNotFound();
         $this->withToken($token)
-            ->postJson('/api/v1/domains/trashed-domain.example/grants', [
+            ->postJson('/api/v1/domains/601/grants', [
                 'type' => 'user',
                 'user_id' => $member->id,
             ])->assertNotFound();
         $this->withToken($token)
-            ->deleteJson('/api/v1/domains/trashed-domain.example/grants/user/1')->assertNotFound();
+            ->deleteJson('/api/v1/domains/601/grants/user/1')->assertNotFound();
 
         $this->withToken($token)
-            ->patchJson('/api/v1/domains/trashed-domain.example', ['bHide' => true])->assertNotFound();
+            ->patchJson('/api/v1/domains/601', ['bHide' => true])->assertNotFound();
         $this->withToken($token)
-            ->deleteJson('/api/v1/domains/trashed-domain.example')->assertNotFound();
+            ->deleteJson('/api/v1/domains/601')->assertNotFound();
 
         $this->assertDatabaseHas('domain_names', [
             'domainid' => $domain->domainid,
@@ -82,11 +82,11 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
     public function test_api_delete_moves_only_the_selected_domain_to_trash(): void
     {
         $owner = User::factory()->create();
-        $parent = $this->makeDomain($owner, 'api-parent-only');
-        $child = $this->makeDomain($owner, 'api-parent-only.child');
+        $parent = $this->makeDomain($owner, '601');
+        $child = $this->makeDomain($owner, '602');
         DB::table('domain_tree_child_ids')->insert([
             'domainid' => $parent->domainid,
-            'child_id' => 'child',
+            'child_id' => '602',
         ]);
 
         $this->withToken($this->token($owner))
@@ -107,7 +107,7 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
     {
         $owner = User::factory()->create();
         $member = User::factory()->create();
-        $domain = $this->makeDomain($owner, 'trashed-leave.example', true);
+        $domain = $this->makeDomain($owner, '603', true);
 
         DomainName::query()->create([
             'userid' => $member->id,
@@ -131,14 +131,14 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
     public function test_child_domain_under_trashed_parent_is_hidden_from_api_and_permission_routes(): void
     {
         $owner = User::factory()->create();
-        $parent = $this->makeDomain($owner, 'trashed-parent');
-        $child = $this->makeDomain($owner, 'trashed-parent.child');
+        $parent = $this->makeDomain($owner, '604');
+        $child = $this->makeDomain($owner, '605');
         $parent->bTrash = true;
         $parent->save();
 
         DB::table('domain_tree_child_ids')->insert([
-            'domainid' => 'trashed-parent',
-            'child_id' => 'child',
+            'domainid' => '604',
+            'child_id' => '602',
         ]);
 
         $token = $this->token($owner);
@@ -170,18 +170,18 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
     public function test_group_grants_cannot_target_trashed_or_non_primary_domains(): void
     {
         $owner = User::factory()->create();
-        $active = $this->makeDomain($owner, 'active-parent.example');
-        $this->makeDomain($owner, 'trashed-target.example', true);
+        $active = $this->makeDomain($owner, '606');
+        $this->makeDomain($owner, '607', true);
 
         $token = $this->token($owner);
         $this->withToken($token)
             ->postJson('/api/v1/domains/'.$active->domainid.'/grants', [
                 'type' => 'group',
-                'group_id' => 'trashed-target.example',
+                'group_id' => '607',
             ])->assertUnprocessable();
 
         $nonPrimary = DomainManager::query()->create([
-            'domainid' => 'non-primary-target.example',
+            'domainid' => '608',
             'userid' => $owner->id,
             'm_type' => 'm',
             'bHide' => false,
@@ -198,11 +198,11 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
 
         $this->assertDatabaseMissing('domain_grant_groups', [
             'domainid' => $active->domainid,
-            'grant_domain' => 'trashed-target.example',
+            'grant_domain' => '607',
         ]);
         $this->assertDatabaseMissing('domain_grant_groups', [
             'domainid' => $active->domainid,
-            'grant_domain' => 'non-primary-target.example',
+            'grant_domain' => '608',
         ]);
     }
 
