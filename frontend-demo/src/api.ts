@@ -126,6 +126,22 @@ async function request<T>(path: string, init: RequestInit = {}, authToken: strin
   return payload.data;
 }
 
+/**
+ * Public GET endpoints accept anonymous visitors. If a stored bearer token has
+ * expired, retry the public read once without credentials so it cannot block
+ * access to content that is already public.
+ */
+async function publicRequest<T>(path: string): Promise<T> {
+  const token = getApiToken();
+  try {
+    return await request<T>(path);
+  } catch (error) {
+    if (!token || !(error instanceof ApiError) || error.status !== 401) throw error;
+    clearApiToken();
+    return request<T>(path, {}, null);
+  }
+}
+
 export function login(email: string, password: string): Promise<ApiLogin> {
   return request<ApiLogin>('/auth/login', {
     method: 'POST',
@@ -162,12 +178,18 @@ export function logout(): Promise<null> {
 }
 
 export async function listPosts(): Promise<ApiPost[]> {
-  const result = await request<{ data?: ApiPost[] } | ApiPost[]>('/posts');
+  const result = await publicRequest<{ data?: ApiPost[] } | ApiPost[]>('/posts');
+  return Array.isArray(result) ? result : (result.data ?? []);
+}
+
+export async function searchPosts(query: string): Promise<ApiPost[]> {
+  const params = new URLSearchParams({ q: query, per_page: '30' });
+  const result = await publicRequest<{ data?: ApiPost[] } | ApiPost[]>(`/search?${params.toString()}`);
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
 export async function listDomains(): Promise<ApiDomain[]> {
-  const result = await request<{ data?: ApiDomain[] } | ApiDomain[]>('/domains');
+  const result = await publicRequest<{ data?: ApiDomain[] } | ApiDomain[]>('/domains');
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
