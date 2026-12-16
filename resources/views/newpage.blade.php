@@ -11,7 +11,7 @@
 ?>
 
 @php
-    $items = app(\\App\\Services\\PagelineService::class)->showNewPosts();
+    $items = app(\App\Services\PagelineService::class)->showNewPosts();
 @endphp
 
 <div>
