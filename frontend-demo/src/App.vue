@@ -89,7 +89,7 @@ async function uploadBooking(event:Event,bookingId:string){
 async function downloadBooking(bookingId:string){
  try{const blob=await downloadBookingFile(Number(bookingId));const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='booking-'+bookingId+'-file';link.click();URL.revokeObjectURL(url)}catch(error){showApiError(error)}
 }
-function toggleBooking(id:string){const item=bookings.value.find(x=>x.id===id);if(item)item.status=item.status==='Pending'?'Confirmed':'Pending'}
+function toggleBooking(id:string){if(apiConfigured){loginOpen.value=!apiUser.value;notify(apiUser.value?'Booking changes are handled through the live upload/download workflow.':'Sign in to access live bookings.');return}const item=bookings.value.find(x=>x.id===id);if(item)item.status=item.status==='Pending'?'Confirmed':'Pending'}
 onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiToken()){try{await loadAuthenticatedData();await ensureWriteAccess();await loadBookings()}catch(error){clearApiToken();apiUser.value=null;showApiError(error)}}});
 </script>
 
