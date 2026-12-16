@@ -17,7 +17,10 @@
         <form method="POST" action="{{ route('verify') }}" class="space-y-4">
             @csrf
             <div>
-                <img src="{{ captcha_src() }}" alt="{{ __('CAPTCHA challenge') }}" class="mb-2">
+                <div class="mb-2 flex items-center gap-3">
+                    <img id="verification-captcha-image" src="{{ captcha_src() }}" alt="{{ __('CAPTCHA challenge') }}">
+                    <button type="button" onclick="refreshVerificationCaptcha()" class="text-sm text-blue-600">{{ __('Reload') }}</button>
+                </div>
                 <label for="captcha" class="block text-sm font-medium text-gray-700 dark:text-gray-200">{{ __('CAPTCHA') }}</label>
                 <input id="captcha" name="captcha" type="text" required autocomplete="off"
                     class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
@@ -39,4 +42,17 @@
             </button>
         </form>
     </main>
+
+    <script>
+        function refreshVerificationCaptcha() {
+            const image = document.getElementById('verification-captcha-image');
+            if (!image) {
+                return;
+            }
+
+            const refreshUrl = new URL(image.src, window.location.href);
+            refreshUrl.searchParams.set('_refresh', Date.now().toString());
+            image.src = refreshUrl.toString();
+        }
+    </script>
 @endsection
