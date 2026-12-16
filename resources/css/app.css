@@ -149,7 +149,7 @@
   }
 }
 
-ins {
+[x-cloak] {\n  display: none !important;\n}\n\nins {
   background-color: #d4fcbc;
   text-decoration: none;
   color: green;
