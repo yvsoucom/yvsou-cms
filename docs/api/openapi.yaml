@@ -355,7 +355,27 @@ paths:
         - in: path
           name: id
           required: true
-          schema: { type: string, pattern: '^[0-9]+(\\.[0-9]+)*    get:
+          schema: { type: string, pattern: '^[0-9]+([.][0-9]+)*$' }
+      responses:
+        '200': { description: Selected domain restored; descendants remain unchanged }
+        '403': { description: Caller is not the owner or an administrator }
+        '404': { description: Trashed domain not found }
+  /domains/{id}/permanent:
+    delete:
+      summary: Permanently delete a trashed domain and its descendants (domains.write; owner or administrator)
+      description: Every descendant must already be trashed. Missing or active descendants block deletion. The operation deletes the complete subtree atomically.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[0-9]+([.][0-9]+)*$' }
+      responses:
+        '200': { description: Domain subtree permanently deleted }
+        '403': { description: Caller is not the owner or an administrator }
+        '404': { description: Trashed domain not found }
+        '409': { description: At least one descendant is active, missing, or otherwise ineligible }
+  /domains/{id}:
+    get:
       security:
         - bearerAuth: []
         - {}
@@ -364,7 +384,7 @@ paths:
         - in: path
           name: id
           required: true
-          schema: { type: string, pattern: '^[0-9]+(\.[0-9]+)*
+          schema: { type: string, pattern: '^[0-9]+([.][0-9]+)*$' }
       responses:
         '200': { description: Domain }
         '404': { description: Not found or not visible }
@@ -396,7 +416,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200': { description: Domain moved to trash }
+        '200': { description: Domain moved to trash; descendants are unchanged }
         '404': { description: Domain not found or already trashed }
   /domains/{domainId}/grants:
     get:
