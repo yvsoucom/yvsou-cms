@@ -19,7 +19,7 @@ final class SearchServiceDomainTitleTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
-    public function it_searches_canonical_fallback_titles_and_current_language_translations(): void
+    public function it_uses_current_language_translation_matches_before_original_title_fallback(): void
     {
         $translatedDomainId = DB::table('domain_dicts')->insertGetId([
             'title' => 'Canonical English title',
@@ -43,10 +43,10 @@ final class SearchServiceDomainTitleTest extends TestCase
         $service = new SearchService();
 
         self::assertContains($translatedDomainId, $service->getDomainIdsFromDirkey('研究', 1));
-        self::assertNotContains(
+        self::assertContains(
             $translatedDomainId,
             $service->getDomainIdsFromDirkey('Canonical English title', 1),
-            'Do not search a hidden original title when a current-language translation exists.'
+            'The original title is searched when the translated-title query has no matches.'
         );
         self::assertContains($fallbackDomainId, $service->getDomainIdsFromDirkey('Fallback English title', 1));
     }
