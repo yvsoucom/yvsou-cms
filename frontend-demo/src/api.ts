@@ -170,11 +170,11 @@ export function createDomain(payload: ApiDomainCreate): Promise<ApiDomain> {
 }
 
 export function updateDomain(id: string, payload: { bHide?: boolean }): Promise<ApiDomain> {
-  return request<ApiDomain>(`/domains/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }, getWriteToken());
+  return request<ApiDomain>(`/domains/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) });
 }
 
 export function trashDomain(id: string): Promise<{ id: string }> {
-  return request<{ id: string }>(`/domains/${encodeURIComponent(id)}`, { method: 'DELETE' }, getWriteToken());
+  return request<{ id: string }>(`/domains/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export async function listTrashedDomains(): Promise<ApiDomain[]> {
