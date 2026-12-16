@@ -121,3 +121,11 @@ hiding a link is never an authorization boundary.
 - Button defaults remain deliberate: primary and danger buttons submit by default, secondary buttons do not. Callers can explicitly override type for form-specific behavior.
 - The conversion changes presentation only. Existing form methods, action URLs, CSRF fields, hidden domain identifiers, and controller authorization remain unchanged.
 - Feature tests verify the shared button colors and default/overridden button types, in addition to the existing confirmation-dialog method-spoofing and accessibility coverage.
+
+
+## Post detail action and responsive table adoption — 17 December 2026
+
+- The post detail information table is wrapped in `x-responsive-table`, giving the region a keyboard focus target and an accessible label without changing the table's row or cell semantics.
+- Post trash and permanent deletion use `x-confirm-dialog` instead of browser-native `confirm()` prompts. Trash retains PATCH; permanent deletion retains DELETE and Laravel's CSRF/method-spoofing behavior.
+- Each dialog uses a post-specific name so its Alpine modal events cannot collide with another post action in the same page.
+- The confirmation text continues to come from the existing translation keys. The shared component owns the dialog presentation; the existing controller remains responsible for ownership, mapping, and trash-state validation.
