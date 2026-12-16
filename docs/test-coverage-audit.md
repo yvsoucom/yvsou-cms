@@ -862,3 +862,45 @@ Workflow evidence:
 - [SPDX compliance run 49708636255](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708636255)
 
 Next: continue the remaining public/user-facing route audit and add seeded browser journeys for search-result navigation and BLOCKBOT-enabled request behavior.
+
+
+## Public locale-file and verification-session hardening — 16 December 2026
+
+### Public locale-file protection
+
+The public `HomeController` pages previously included `resources/lang/<locale>/pages.php` directly. That bypassed the symlink check added to the administrator custom-page settings controller. The public page loader now:
+- Requires the active locale to be in the configured language allowlist and match the supported locale-code format.
+- Resolves the language directory and confirms it remains under `resources/lang`.
+- Rejects a symlinked `pages.php` and verifies the resolved file remains inside the language directory.
+- Returns the safe "Content not found." fallback for unsupported or unsafe locale files.
+
+A regression test temporarily replaces the English `pages.php` with a symlink to an external temporary file, requests the public About page, verifies the fallback is rendered, and restores the original file in a `finally` block.
+
+### CAPTCHA refresh and verification-session lifecycle
+
+- The standalone `/verify` page and BLOCKBOT guest-verification panel both expose CAPTCHA refresh controls.
+- The browser journey now clicks Reload and verifies the image URL changes before submitting an incorrect answer; the error is rendered and the answer field is cleared.
+- Layout tests verify the BLOCKBOT guest challenge markup, protected-content withholding, verified-session display, and the guest CAPTCHA refresh script.
+- Authentication tests verify a completed guest verification survives login session regeneration and is removed on logout.
+- CAPTCHA verification POST attempts are rate-limited to ten per minute. Controller tests cover invalid input, required drag confirmation, successful state transition using a test validator stub, and HTTP 429 throttling.
+
+The generated CAPTCHA answer is never read or extracted by browser automation. Successful image-challenge solving remains intentionally unautomated; the controller success path is tested with a deterministic validator stub.
+
+### Latest verified CI
+
+At branch head `621e859b6ccdad873493f5dc03f50ea1e06ab743` on `dev-4`:
+
+- **629 PHPUnit tests passed, 2,166 assertions.**
+- **23 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL; no new concurrency implementation was added.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49710090169](https://github.com/yvsoucom/yvsou-cms/actions/runs/49710090169)
+- [Database installer compatibility run 49710090103](https://github.com/yvsoucom/yvsou-cms/actions/runs/49710090103)
+- [Database concurrency integration run 49710090185](https://github.com/yvsoucom/yvsou-cms/actions/runs/49710090185)
+- [SPDX compliance run 49710090149](https://github.com/yvsoucom/yvsou-cms/actions/runs/49710090149)
+
+Next: continue seeded public search-result navigation coverage, inspect remaining public/user-facing controllers, and keep the browser and database matrix running on `dev-4`.
