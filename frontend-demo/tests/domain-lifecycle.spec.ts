@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-type MockOptions = { domainOwnerId?: number; trashed?: string[]; writeDirectory?: boolean; scopes?: string[] };
+type MockOptions = { domainOwnerId?: number; trashed?: string[]; writeDirectory?: boolean; scopes?: string[]; expiredToken?: boolean };
 
 async function mockCmsApi(page: Page, options: MockOptions = {}) {
   const calls: Array<{ method: string; path: string; authorization: string | undefined }> = [];
@@ -27,6 +27,9 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
         body: JSON.stringify({ success: status < 400, message, data: status < 400 ? data : null, error: status < 400 ? null : { message }, meta: null }),
       });
 
+    if (options.expiredToken && method === 'GET' && ['/posts', '/domains', '/search'].includes(path) && request.headers()['authorization']) {
+      return respond(null, 401, 'Token expired');
+    }
     if (path === '/auth/login' && method === 'POST') {
       return respond({
         token_type: 'Bearer',
@@ -34,7 +37,8 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
         user: { id: 1, name: 'Domain Owner', email: 'owner@example.test', role: 'user' },
       });
     }
-    if (path === '/posts' && method === 'GET') return respond([]);
+    if (path === '/posts' && method === 'GET') return respond([{ id: 11, post_title: 'Public welcome', post_content: 'Publicly readable article', post_date: '2026-12-16', updated_at: '2026-12-16', post_status: 0, domain_id: '101' }]);
+    if (path === '/search' && method === 'GET') return respond({ data: [{ id: 11, post_title: 'Public welcome', post_content: 'Publicly readable article', post_date: '2026-12-16', updated_at: '2026-12-16', post_status: 0, domain_id: '101' }] });
     if (path === '/domains' && method === 'GET') {
       return respond([{ domainid: '101', userid: options.domainOwnerId ?? 1 }]);
     }
@@ -98,6 +102,34 @@ async function signIn(page: Page) {
   await page.locator('.nav-item').filter({ hasText: 'Domains' }).click();
   await expect(page.getByRole('heading', { name: 'Domain management' })).toBeVisible();
 }
+
+test('anonymous visitor can browse public domains and published posts without a bearer token', async ({ page }) => {
+  const calls = await mockCmsApi(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Welcome to YVSOU-CMS' })).toBeVisible();
+  await expect(page.getByText('Public welcome')).toBeVisible();
+  await expect(page.getByText('Public visitor · read-only')).toBeVisible();
+  await expect(page.getByRole('button', { name: '＋ Create content' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '＋ New domain' })).toHaveCount(0);
+  expect(calls.filter(call => call.method === 'GET' && ['/posts', '/domains'].includes(call.path)).every(call => call.authorization === undefined)).toBeTruthy();
+  await page.locator('.nav-item').filter({ hasText: 'Content' }).click();
+  await page.getByPlaceholder('Search published content...').fill('welcome');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByText('1 public result(s) found.')).toBeVisible();
+  expect(calls.some(call => call.method === 'GET' && call.path === '/search' && call.authorization === undefined)).toBeTruthy();
+});
+
+test('expired stored token falls back to anonymous public browsing', async ({ page }) => {
+  const calls = await mockCmsApi(page, { expiredToken: true });
+  await page.addInitScript(() => localStorage.setItem('yvsou-cms-api-token', 'expired-token'));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Welcome to YVSOU-CMS' })).toBeVisible();
+  await expect(page.getByText('Public welcome')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  expect(calls.some(call => call.path === '/posts' && call.authorization === 'Bearer expired-token')).toBeTruthy();
+  expect(calls.some(call => call.path === '/posts' && call.authorization === undefined)).toBeTruthy();
+  expect(calls.some(call => call.path === '/domains' && call.authorization === undefined)).toBeTruthy();
+});
 
 test('domain owner can restore a trashed domain without changing its children', async ({ page }) => {
   const calls = await mockCmsApi(page);
