@@ -10,7 +10,7 @@
         <header class="domain-page-header">
             <div class="domain-title-block">
                 <p class="domain-eyebrow">{{ __('Domain workspace') }}</p>
-                <h1 class="domain-title">{{ $domaintitle }}</h1>
+                <h1 class="domain-title">{{ filled($domaintitle) ? $domaintitle : $groupid }}</h1>
                 @if (!empty($domaindescription))
                     <p class="domain-description">{{ $domaindescription }}</p>
                 @endif
