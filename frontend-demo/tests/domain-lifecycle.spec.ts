@@ -64,6 +64,8 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
         } : null,
       });
     }
+    if (path === '/tokens' && method === 'GET') return respond([{ id: 9, name: 'Vue frontend demo', is_revoked: false, scopes: ['posts.write'] }]);
+    if (path === '/tokens/9' && method === 'DELETE') return respond(null);
     if (path === '/bookings' && method === 'GET') return respond([]);
     if (path === '/domains/trash' && method === 'GET') {
       return respond((options.trashed ?? ['202']).map(domainid => ({ domainid, userid: 1 })));
@@ -104,7 +106,9 @@ test('domain owner can restore a trashed domain without changing its children', 
   const restoreCall = calls.find(call => call.method === 'POST' && call.path === '/domains/202/restore');
   expect(restoreCall).toBeTruthy();
   expect(restoreCall?.authorization).toBe('Bearer primary-test-token');
-  expect(calls.some(call => call.path === '/tokens')).toBeFalsy();
+  expect(calls.some(call => call.method === 'POST' && call.path === '/tokens')).toBeFalsy();
+  expect(calls.find(call => call.method === 'GET' && call.path === '/tokens')?.authorization).toBe('Bearer primary-test-token');
+  expect(calls.find(call => call.method === 'DELETE' && call.path === '/tokens/9')?.authorization).toBe('Bearer primary-test-token');
 });
 
 test('domain owner can request permanent deletion from trash after confirmation', async ({ page }) => {
