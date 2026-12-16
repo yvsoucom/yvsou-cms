@@ -60,3 +60,26 @@ test('administrator workspace has responsive navigation without the public heade
     }));
     expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
 });
+
+test('all account and administration screens share the management shell', async ({ page }) => {
+    await signInAsAdministrator(page);
+
+    const managementPages = [
+        '/admin/profile/edit',
+        '/admin/usercenter',
+        '/admin/plugins',
+        '/admin/setmail/edit',
+        '/admin/setcustomconfig/edit',
+        '/admin/castmsg/edit',
+    ];
+
+    for (const path of managementPages) {
+        const response = await page.goto(path);
+        expect(response, `expected an HTTP response for ${path}`).not.toBeNull();
+        expect(response.status(), `unexpected status for ${path}`).toBe(200);
+        await expect(page.locator('.admin-shell'), `missing management shell on ${path}`).toBeVisible();
+        await expect(page.locator('.admin-sidebar')).toBeVisible();
+        await expect(page.locator('.admin-topbar')).toBeVisible();
+        await expect(page.locator('body > header')).toHaveCount(0);
+    }
+});
