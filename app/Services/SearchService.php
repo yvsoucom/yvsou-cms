@@ -40,8 +40,6 @@ class SearchService
         $results = $this->getpostfromkeys($keyword);
         $postlines = [];
         foreach ($results as $item) {
-            logger("getKeywordPosts item", [$item]);
-            logger("getKeywordPosts id", [$item->id]);
             $postsQuery = DB::table('domain_post_ids')
                 ->select('postid', 'lang', 'groupid')
                 ->where('isTrash', 0)
@@ -49,7 +47,6 @@ class SearchService
                 ->where('lang', $langid)
                 ->get();
             foreach ($postsQuery as $row) {
-                logger("getKeywordPosts row", [$row]);
                 $postId = $row->postid;
                 $groupId = trim($row->groupid);
                 $title = (new PostService())->getPostTitle($postId);
@@ -212,12 +209,14 @@ class SearchService
         $currentUserId = Auth::id();
 
         $items = DomainManager::where('userid', $currentUserId)
+            ->where('bTrash', false)
             ->limit(200)
             ->get(['domainid']);
         foreach ($items as $item) {
-            $domainId = $item['domainid'];
-            if (trim($domainId) == "")
+            $domainId = trim((string) $item['domainid']);
+            if ($domainId === '' || !$domainService->isActiveDomainPath($domainId)) {
                 continue;
+            }
             $url = route('post.postview', ['groupid' => urlencode($domainId)]);
             $title = $domainService->get_jointitle_by_uniqid($domainId);
             $dirlines[] = [
@@ -232,9 +231,7 @@ class SearchService
 
     public function getMyALLGroups(): array
     {
-        $langid = (new LocaleService())->getcurlang();
         $dirlines = [];
-        $rightsService = new RightsService();
         $domainService = new DomainService();
         $currentUserId = Auth::id();
         $items = DB::table('domain_names')
@@ -242,8 +239,10 @@ class SearchService
             ->where('checked', 0)
             ->pluck('domainid');
         foreach ($items as $domainId) {
-            if (trim($domainId) == "")
+            $domainId = trim((string) $domainId);
+            if ($domainId === '' || !$domainService->isActiveDomainPath($domainId)) {
                 continue;
+            }
             $url = route('post.postview', ['groupid' => urlencode($domainId)]);
             $title = $domainService->get_jointitle_by_uniqid($domainId);
             $dirlines[] = [
