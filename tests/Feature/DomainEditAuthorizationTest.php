@@ -67,6 +67,63 @@ final class DomainEditAuthorizationTest extends TestCase
     }
 
     #[Test]
+    public function a_domain_owner_cannot_open_the_metadata_editor_for_a_trashed_domain(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.789',
+            'm_type' => 'c',
+            'bTrash' => true,
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('domainview.editdomain', ['groupid' => 'root.789']))
+            ->assertNotFound();
+    }
+
+    #[Test]
+    public function a_domain_owner_cannot_update_metadata_while_the_domain_is_trashed(): void
+    {
+        $owner = User::factory()->create(['role' => 'user']);
+        $lang = app(LocaleService::class)->getcurlang();
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.790',
+            'm_type' => 'c',
+            'bTrash' => true,
+            'cDate' => now(),
+        ]);
+
+        DB::table('domain_dicts')->insert([
+            'id' => 790,
+            'title' => 'Trashed title',
+            'lang' => $lang,
+            'description' => 'Original description',
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('domainview.updatedomain'), [
+                'groupid' => 'root.790',
+                'id' => 790,
+                'lang' => $lang,
+                'title' => 'Changed while trashed',
+                'description' => 'Must remain unchanged',
+            ])
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('domain_dicts', [
+            'id' => 790,
+            'lang' => $lang,
+            'title' => 'Trashed title',
+            'description' => 'Original description',
+        ]);
+    }
+
+    #[Test]
     public function owner_getting_an_editor_for_a_missing_localized_entry_receives_not_found(): void
     {
         $owner = User::factory()->create(['role' => 'user']);
