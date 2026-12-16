@@ -195,7 +195,8 @@ test('a non-owner does not see domain trash controls for an active domain', asyn
   await signIn(page);
 
   await expect(page.getByRole('button', { name: 'Move domain to trash' })).toHaveCount(0);
-  await expect(page.getByText('The core has not granted domain-management permission.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Add subdirectory/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Post in this domain/ })).toBeVisible();
 });
 
 test('directory writer sees file-write permission but not domain-management controls', async ({ page }) => {
