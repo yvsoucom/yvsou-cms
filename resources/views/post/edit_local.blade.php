@@ -26,81 +26,25 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center px-4 py-8">
-  <div class="w-full max-w-3xl bg-white dark:bg-gray-400 p-6 rounded-2xl shadow-lg transition-colors duration-200">
-    <h1 class="text-center text-2xl md:text-3xl font-bold text-gray-800 dark:text-gray-800 mb-6">
-      {{ __('post.Edit Post (Local File Reference)') }}
-    </h1>
-
-    <form method="POST" action="{{ route('post.update') }}" class="space-y-5">
-      @csrf
-      <input type="hidden" name="groupid" value="{{ $groupid }}">
-      <input type="hidden" name="postid" value="{{ $post->id }}">
-
-      <!-- Title Input -->
-      <div>
-        <label for="title" class="block text-sm font-medium text-gray-700 dark:text-gray-700">
-          {{ __('post.posttitle') }}
-        </label>
-        <input type="text" id="title" name="title"
-          class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-400 shadow-sm
-                 focus:ring-blue-500 focus:border-blue-500 sm:text-sm
-                 bg-white dark:bg-gray-100 text-gray-900 dark:text-gray-800 placeholder-gray-400"
-          value="{{ old('title', $post->post_title) }}" required>
-      </div>
-
-      <!-- Content Editor -->
-      <div>
-        <label for="ys_editor" class="block text-sm font-medium text-gray-700 dark:text-gray-700">
-          {{ __('post.postcontent') }}
-        </label>
-        <textarea id="ys_editor" name="content"
-          class="mt-1 block w-full h-48 rounded-md border-gray-300 dark:border-gray-400 shadow-sm
-                 focus:ring-blue-500 focus:border-blue-500 sm:text-sm
-                 bg-white dark:bg-gray-100 text-gray-900 dark:text-gray-800 placeholder-gray-400"
-          required>{{ old('content', $post_content) }}</textarea>
-      </div>
-
-      <!-- Local File Reference -->
-      <div>
-        <label for="local_file" class="block text-sm font-medium text-gray-700 dark:text-gray-700">
-          {{ __('post.localfile') }}
-        </label>
-        <input type="text" id="local_file" name="local_file"
-          placeholder="{{ __('post.localfile') }}"
-          value="{{ old('local_file', $post->local_file) }}"
-          class="mt-1 w-full block text-sm text-gray-700 dark:text-gray-700 border border-gray-300 rounded-md p-2 bg-white dark:bg-gray-100">
-      </div>
-
-      <!-- Submit Button -->
-      <div class="flex justify-end">
-        <a href="{{ route('domainview.index', ['groupid' => $groupid]) }}"
-           class="inline-flex items-center px-6 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm
-                  text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2
-                  focus:ring-offset-2 focus:ring-blue-500">
-          {{ __('post.Cancel') }}
-        </a>
-        <button type="submit"
-                class="ml-3 inline-flex items-center px-6 py-2 border border-transparent text-sm font-medium rounded-md
-                       shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none
-                       focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-200 transition-colors">
-          {{ __('post.update') }}
-        </button>
-      </div>
-    </form>
-  </div>
-</div>
+    @include('post.partials.editor-form', [
+        'formTitle' => __('post.Edit Post (Local File Reference)'),
+        'submitLabel' => __('post.update'),
+        'action' => route('post.update'),
+        'cancelUrl' => route('domainview.index', ['groupid' => $groupid]),
+        'isEdit' => true,
+        'isLocal' => true,
+    ])
 @endsection
 
 @push('styles')
-<script>window.shouldLoadEditor = true;</script>
-@vite('resources/css/editor.css')
+    <script>window.shouldLoadEditor = true;</script>
+    @vite('resources/css/editor.css')
 @endpush
 
 @push('scripts')
-<script>
-  window.trumbowygSvgPath = "{{ asset('build/icons/vendor/trumbowyg/icons.svg') }}";
-  window.shouldLoadEditor = true;
-</script>
-@vite('resources/js/editor.js')
+    <script>
+        window.trumbowygSvgPath = "{{ asset('build/icons/vendor/trumbowyg/icons.svg') }}";
+        window.shouldLoadEditor = true;
+    </script>
+    @vite('resources/js/editor.js')
 @endpush
