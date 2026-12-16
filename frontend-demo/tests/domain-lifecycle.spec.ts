@@ -40,7 +40,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
     if (path === '/posts' && method === 'GET') return respond([{ id: 11, post_title: 'Public welcome', post_content: 'Publicly readable article', post_date: '2026-12-16', updated_at: '2026-12-16', post_status: 0, domain_id: '101' }]);
     if (path === '/search' && method === 'GET') return respond({ data: [{ id: 11, post_title: 'Public welcome', post_content: 'Publicly readable article', post_date: '2026-12-16', updated_at: '2026-12-16', post_status: 0, domain_id: '101' }] });
     if (path === '/domains' && method === 'GET') {
-      return respond([{ domainid: '101', userid: options.domainOwnerId ?? 1 }]);
+      return respond([{ domainid: '101', userid: options.domainOwnerId ?? 1, title: 'Public domain title', title_lang: 30, original_title: 'Original domain title', original_lang: 30, dictionary_id: 101, description: 'A public domain description' }]);
     }
     if (path === '/auth/me' && method === 'GET') {
       return respond({ id: 1, name: 'Domain Owner', email: 'owner@example.test', role: 'user' });
@@ -109,6 +109,10 @@ test('anonymous visitor can browse public domains and published posts without a 
   await expect(page.getByRole('heading', { name: 'Welcome to YVSOU-CMS' })).toBeVisible();
   await expect(page.getByText('Public welcome')).toBeVisible();
   await expect(page.getByText('Public visitor · read-only')).toBeVisible();
+  await page.locator('.nav-item').filter({ hasText: 'Domains' }).click();
+  await expect(page.getByRole('button', { name: /Public domain title/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Public domain title' })).toBeVisible();
+  await expect(page.getByText('Original domain title')).toBeVisible();
   await expect(page.locator('.profile').getByText('Public visitor')).toBeVisible();
   await expect(page.locator('.profile').getByText('Read-only access')).toBeVisible();
   await expect(page.locator('.sidebar .nav-item').filter({ hasText: 'Bookings' })).toHaveCount(0);
