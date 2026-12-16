@@ -38,7 +38,9 @@
 
 </head>
 
-<body class="bg-[#FDFDFC] dark:bg-[#0a0a0a] text-[#1b1b18] p-6 lg:p-8 min-h-screen">
+@php($isAdminArea = request()->routeIs('dashboard', 'admin.*'))
+
+<body class="{{ $isAdminArea ? 'bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen' : 'bg-[#FDFDFC] dark:bg-[#0a0a0a] text-[#1b1b18] p-6 lg:p-8 min-h-screen' }}">
 
     @if (session('message'))
         <div class="alert alert-success">
@@ -51,9 +53,9 @@
     @endif
 
     @include('components.header')
-    <div class="mt-8"></div> {{-- Adds 2rem (32px) of vertical space --}}
+    <div class="{{ $isAdminArea ? 'h-3' : 'mt-8' }}"></div>
 
-    <div class="min-h-[200px] bg-white text-black dark:bg-gray-800 dark:text-white p-4">
+    <div class="{{ $isAdminArea ? 'min-h-[200px] bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100' : 'min-h-[200px] bg-white text-black dark:bg-gray-800 dark:text-white p-4' }}">
         @if(config('yvsou_config.BLOCKBOT'))
             @if(session('human_verified') || Auth::check())
                 @yield('content')
@@ -68,7 +70,7 @@
     </div>
 
 
-    <div class="mt-8"></div> {{-- Space between content and footer --}}
+    <div class="{{ $isAdminArea ? 'h-3' : 'mt-8' }}"></div>
     @include('components.footer')
     <!-- Page-specific scripts -->
 
