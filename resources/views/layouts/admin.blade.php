@@ -23,6 +23,13 @@
                     <span>{{ __('dashboard.dashboard') }}</span>
                 </a>
 
+                <a href="{{ route('admin.profile.edit') }}"
+                   @class(['admin-nav-link', 'is-active' => request()->routeIs('admin.profile.*')])
+                   @if(request()->routeIs('admin.profile.*')) aria-current="page" @endif>
+                    <span class="admin-nav-icon" aria-hidden="true">♙</span>
+                    <span>{{ __('profile.title') }}</span>
+                </a>
+
                 @can('admin')
                     <div class="admin-nav-section">{{ __('Administration') }}</div>
                     <a href="{{ route('admin.usercenter.index') }}"
