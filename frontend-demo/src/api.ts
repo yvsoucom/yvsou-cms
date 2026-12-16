@@ -34,6 +34,12 @@ export type ApiDomain = {
   m_type?: string;
   cDate?: string;
   sem?: string;
+  dictionary_id?: number;
+  title?: string;
+  title_lang?: number | null;
+  original_title?: string;
+  original_lang?: number | null;
+  description?: string | null;
 };
 
 export type ApiDomainCreate = { parent_domainid: string; title: string; lang: number; description?: string };
@@ -188,8 +194,9 @@ export async function searchPosts(query: string): Promise<ApiPost[]> {
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
-export async function listDomains(): Promise<ApiDomain[]> {
-  const result = await publicRequest<{ data?: ApiDomain[] } | ApiDomain[]>('/domains');
+export async function listDomains(lang?: number): Promise<ApiDomain[]> {
+  const query = lang ? `?lang=${encodeURIComponent(String(lang))}` : '';
+  const result = await publicRequest<{ data?: ApiDomain[] } | ApiDomain[]>(`/domains${query}`);
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
