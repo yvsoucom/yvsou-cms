@@ -1182,3 +1182,80 @@ del {
 @media (prefers-reduced-motion: reduce) {
   .comment-inline-reply { transition: none; }
 }
+
+
+/* Authentication pages share a responsive guest workspace and card. */
+.auth-shell {
+  display: grid;
+  min-height: min(76vh, 52rem);
+  place-items: center;
+  padding: 1.25rem .75rem 2.5rem;
+  background: var(--ui-surface-muted);
+}
+.auth-card {
+  width: 100%;
+  max-width: 30rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-surface);
+  padding: 1.25rem;
+  color: var(--ui-text);
+  box-shadow: 0 12px 32px rgb(15 23 42 / .07);
+}
+.auth-card input[type="text"],
+.auth-card input[type="email"],
+.auth-card input[type="password"] {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-surface);
+  padding: .65rem .8rem;
+  color: var(--ui-text);
+  font-size: .9rem;
+}
+.auth-card input[type="text"]:focus,
+.auth-card input[type="email"]:focus,
+.auth-card input[type="password"]:focus {
+  border-color: var(--ui-accent);
+  outline: 2px solid color-mix(in srgb, var(--ui-accent) 22%, transparent);
+  outline-offset: 1px;
+}
+.auth-card input[type="checkbox"] {
+  accent-color: var(--ui-accent);
+}
+.auth-card a:focus-visible,
+.auth-card button:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+.auth-card form > div + div {
+  margin-top: 1rem;
+}
+.auth-card .text-sm {
+  line-height: 1.5;
+}
+.dark .auth-shell {
+  background: #0b1220;
+}
+.dark .auth-card {
+  border-color: var(--ui-border);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  box-shadow: 0 12px 32px rgb(0 0 0 / .2);
+}
+@media (min-width: 640px) {
+  .auth-shell { padding: 2rem 1.5rem 3rem; }
+  .auth-card { padding: 1.75rem; }
+}
+@media (max-width: 420px) {
+  .auth-card { padding: 1rem; }
+  .auth-card form > div.flex.items-center.justify-end,
+  .auth-card form > div.flex.items-center.justify-between {
+    flex-wrap: wrap;
+    gap: .75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-card * { scroll-behavior: auto; }
+}
