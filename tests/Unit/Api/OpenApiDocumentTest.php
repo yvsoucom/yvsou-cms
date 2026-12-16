@@ -25,6 +25,10 @@ class OpenApiDocumentTest extends TestCase
             '/users' => ['requestBody:', 'password:', 'minLength: 8', 'role is assigned by the server'],
             '/messages' => ['requestBody:', 'to_userid:', 'message:', 'maxLength: 60000', 'self-delivery is rejected', "'422'"],
             '/files' => ['requestBody:', 'multipart/form-data', 'format: binary'],
+            '/bookings' => ['bookings.read', 'post_title', 'storage paths are excluded'],
+            '/posts/{post}/bookings' => ['bookings.write', 'Pending booking created', 'Authors cannot request'],
+            '/bookings/{booking}/upload' => ['bookings.write', 'multipart/form-data', '20 MiB'],
+            '/bookings/{booking}/download' => ['bookings.read', 'application/octet-stream', 'requester or post owner'],
         ];
 
         foreach ($contracts as $path => $expectedFragments) {
