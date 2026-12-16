@@ -137,7 +137,16 @@ export async function listUsers(): Promise<ApiUser[]> {
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
-export async function listTokens(): Promise<ApiToken[]> {\n  const result = await request<{ data?: ApiToken[] } | ApiToken[]>('/tokens');\n  return Array.isArray(result) ? result : (result.data ?? []);\n}\n\nexport function revokeToken(id: number): Promise<null> {\n  return request<null>(`/tokens/${id}`, { method: 'DELETE' });\n}\n\nexport async function createWriteToken(): Promise<string> {
+export async function listTokens(): Promise<ApiToken[]> {
+  const result = await request<{ data?: ApiToken[] } | ApiToken[]>('/tokens');
+  return Array.isArray(result) ? result : (result.data ?? []);
+}
+
+export function revokeToken(id: number): Promise<null> {
+  return request<null>(`/tokens/${id}`, { method: 'DELETE' });
+}
+
+export async function createWriteToken(): Promise<string> {
   const result = await request<{ id: number; access_token: string }>('/tokens', {
     method: 'POST',
     body: JSON.stringify({ name: 'Vue frontend demo', scopes: ['posts.write', 'domains.write'], expires_in_days: 30 }),
