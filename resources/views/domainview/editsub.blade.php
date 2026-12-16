@@ -22,16 +22,7 @@
             </a>
         </header>
 
-        @if ($errors->any())
-            <div role="alert" class="domain-alert domain-alert-error">
-                <p class="font-semibold">{{ __('Please correct the following errors:') }}</p>
-                <ul class="mt-2 list-inside list-disc">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+        <x-form-error-summary />
 
         <form method="POST" action="{{ route('domainview.updatedomain') }}" class="domain-form-card">
             @csrf
@@ -40,24 +31,34 @@
             <input type="hidden" name="lang" value="{{ $domainproperty->first()->lang }}">
 
             <div class="domain-form-grid">
-                <div class="domain-form-field">
-                    <label for="title" class="domain-form-label">{{ __('domain.domaintitle') }}</label>
-                    <input type="text" id="title" name="title" required
-                        value="{{ old('title', $domainproperty->first()->domain_dict_name ?? '') }}"
-                        class="domain-form-input">
-                    @error('title')
-                        <p class="domain-form-error">{{ $message }}</p>
-                    @enderror
-                </div>
+                <x-form-field
+                    id="title"
+                    :label="__('domain.domaintitle')"
+                    error-key="title"
+                    :required="true"
+                >
+                    <x-text-input
+                        id="title"
+                        type="text"
+                        name="title"
+                        :value="old('title', $domainproperty->first()->domain_dict_name ?? '')"
+                        required
+                        class="domain-form-input"
+                    />
+                </x-form-field>
 
-                <div class="domain-form-field">
-                    <label for="description" class="domain-form-label">{{ __('domain.domaindescription') }}</label>
-                    <textarea id="description" name="description" rows="5"
-                        class="domain-form-input">{{ old('description', $domainproperty->first()->description ?? '') }}</textarea>
-                    @error('description')
-                        <p class="domain-form-error">{{ $message }}</p>
-                    @enderror
-                </div>
+                <x-form-field
+                    id="description"
+                    :label="__('domain.domaindescription')"
+                    error-key="description"
+                >
+                    <textarea
+                        id="description"
+                        name="description"
+                        rows="5"
+                        class="domain-form-input"
+                    >{{ old('description', $domainproperty->first()->description ?? '') }}</textarea>
+                </x-form-field>
             </div>
 
             <div class="domain-form-footer">
