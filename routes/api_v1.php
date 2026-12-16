@@ -85,7 +85,10 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         });
 
         Route::middleware(['scope:domains.write'])->group(function (): void {
+            Route::get('/domains/trash', [DomainController::class, 'trashIndex']);
             Route::post('/domains', [DomainController::class, 'store']);
+            Route::post('/domains/{id}/restore', [DomainController::class, 'restore'])->where('id', '(?:[0-9]+\\.)*[0-9]+');
+            Route::delete('/domains/{id}/permanent', [DomainController::class, 'permanentlyDestroy'])->where('id', '(?:[0-9]+\\.)*[0-9]+');
             Route::match(['put', 'patch'], '/domains/{id}', [DomainController::class, 'update'])->where('id', '(?:[0-9]+\\.)*[0-9]+');
             Route::delete('/domains/{id}', [DomainController::class, 'destroy'])->where('id', '(?:[0-9]+\\.)*[0-9]+');
         });
