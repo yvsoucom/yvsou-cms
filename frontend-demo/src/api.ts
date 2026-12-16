@@ -177,6 +177,19 @@ export function trashDomain(id: string): Promise<{ id: string }> {
   return request<{ id: string }>(`/domains/${encodeURIComponent(id)}`, { method: 'DELETE' }, getWriteToken());
 }
 
+export async function listTrashedDomains(): Promise<ApiDomain[]> {
+  const result = await request<{ data?: ApiDomain[] } | ApiDomain[]>('/domains/trash', {}, getWriteToken());
+  return Array.isArray(result) ? result : (result.data ?? []);
+}
+
+export function restoreDomain(id: string): Promise<{ id: string }> {
+  return request<{ id: string }>(`/domains/${encodeURIComponent(id)}/restore`, { method: 'POST' }, getWriteToken());
+}
+
+export function permanentlyDeleteDomain(id: string): Promise<{ id: string }> {
+  return request<{ id: string }>(`/domains/${encodeURIComponent(id)}/permanent`, { method: 'DELETE' }, getWriteToken());
+}
+
 export async function revokeWriteToken(): Promise<void> {
   const id = getWriteTokenId();
   if (id !== null) await request<null>(`/tokens/${id}`, { method: 'DELETE' });
