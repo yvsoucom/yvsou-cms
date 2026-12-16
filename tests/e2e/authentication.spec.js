@@ -152,3 +152,44 @@ test.describe('registered user browser journey', () => {
         await expect(page.locator('form[method="POST"] button[type="submit"]')).toBeFocused();
     });
 });
+
+
+test.describe('administration workspace browser journey', () => {
+    test('renders consistent admin pages and remains usable on a mobile viewport', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/login');
+        await page.locator('#email').fill('e2e-admin@example.test');
+        await page.locator('#password').fill('SecureE2EBrowserPass!2026');
+        await page.locator('form[method="POST"] button[type="submit"]').click();
+        await expect(page).toHaveURL(/dashboard$/);
+
+        await expect(page.locator('.admin-shell')).toBeVisible();
+        await expect(page.locator('.admin-sidebar')).toBeVisible();
+        await expect(page.locator('.admin-nav')).toBeVisible();
+        await expect(page.locator('.admin-main')).toBeVisible();
+
+        const adminPages = [
+            ['/admin/profile/edit', 'Profile'],
+            ['/admin/plugins', 'Plugin Manager'],
+            ['/admin/setmail/edit', 'Mail Settings'],
+            ['/admin/setcustomconfig/edit', 'Edit Pages'],
+            ['/admin/castmsg/edit', 'New Platform Broadcast'],
+            ['/admin/usercenter', 'User Center'],
+        ];
+
+        for (const [path, heading] of adminPages) {
+            const response = await page.goto(path);
+            expect(response, `the ${path} route should return an HTTP response`).not.toBeNull();
+            expect(response.status()).toBe(200);
+            await expect(page.locator('.admin-shell')).toBeVisible();
+            await expect(page.locator('.admin-topbar')).toBeVisible();
+            await expect(page.locator('.admin-main h1').first()).toBeVisible();
+        }
+
+        const dimensions = await page.evaluate(() => ({
+            viewport: document.documentElement.clientWidth,
+            content: document.documentElement.scrollWidth,
+        }));
+        expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
+    });
+});
