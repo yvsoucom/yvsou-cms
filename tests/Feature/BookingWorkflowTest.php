@@ -122,6 +122,42 @@ final class BookingWorkflowTest extends TestCase
     }
 
     #[Test]
+    public function ordinary_user_cannot_request_a_file_from_a_trashed_domain(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $reader = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider, 'booking-trashed-domain.example');
+
+        DomainManager::query()
+            ->where('domainid', 'booking-trashed-domain.example')
+            ->update(['bTrash' => true]);
+
+        $this->actingAs($reader)
+            ->postJson("/book/posts/{$post->id}/book")
+            ->assertNotFound();
+
+        self::assertDatabaseCount('bookings', 0);
+    }
+
+    #[Test]
+    public function ordinary_user_cannot_request_a_file_through_a_trashed_post_association(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $reader = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider, 'booking-trashed-association.example');
+
+        DomainPostId::query()
+            ->where('postid', $post->id)
+            ->update(['isTrash' => true]);
+
+        $this->actingAs($reader)
+            ->postJson("/book/posts/{$post->id}/book")
+            ->assertNotFound();
+
+        self::assertDatabaseCount('bookings', 0);
+    }
+
+    #[Test]
     public function ordinary_user_cannot_request_a_file_from_an_unpublished_post(): void
     {
         $provider = User::factory()->create(['role' => 'user']);
