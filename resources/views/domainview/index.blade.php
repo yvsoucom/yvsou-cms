@@ -24,9 +24,9 @@
                 @if (isset($viewdomainposts))
                     <form id="view-post-form" action="{{ $viewdomainposts->url }}" method="GET">
                         @csrf
-                        <button type="submit" class="domain-button domain-button-secondary">
+                        <x-secondary-button type="submit">
                             <span aria-hidden="true">📄</span>{{ __('domain.viewpost') ?? 'View Domain Posts' }}
-                        </button>
+                        </x-secondary-button>
                     </form>
                 @endif
 
@@ -34,9 +34,9 @@
                     <form id="create-post-form" action="{{ route('post.create', compact('groupid')) }}" method="GET">
                         @csrf
                         <input type="hidden" name="groupid" value="{{ $groupid }}">
-                        <button type="submit" class="domain-button domain-button-primary">
+                        <x-primary-button>
                             <span aria-hidden="true">✍️</span>{{ __('domain.createpost') ?? 'Create New Post' }}
-                        </button>
+                        </x-primary-button>
                     </form>
                 @endif
 
@@ -44,9 +44,9 @@
                     <form id="create-local-post-form" action="{{ route('post.localcreate', compact('groupid')) }}" method="GET">
                         @csrf
                         <input type="hidden" name="groupid" value="{{ $groupid }}">
-                        <button type="submit" class="domain-button domain-button-primary">
+                        <x-primary-button>
                             <span aria-hidden="true">✍️</span>{{ __('domain.createlocalpost') ?? 'Create New Local Post' }}
-                        </button>
+                        </x-primary-button>
                     </form>
                 @endif
             </div>
@@ -158,14 +158,14 @@
                             <form method="POST" action="{{ route('group.joingroup', $groupid) }}">
                                 @csrf
                                 @method('PATCH')
-                                <button type="submit" class="domain-button domain-button-primary">{{ __('domain.joingroup') }}</button>
+                                <x-primary-button>{{ __('domain.joingroup') }}</x-primary-button>
                             </form>
                         @elseif ($joinStatus === 2)
                             <div class="domain-status-message domain-status-pending">{{ __('domain.join_pending') }}</div>
                             <form method="POST" action="{{ route('group.quitgroup', $groupid) }}">
                                 @csrf
                                 @method('PATCH')
-                                <button type="submit" class="domain-button domain-button-secondary">{{ __('domain.cancel_join_request') }}</button>
+                                <x-secondary-button type="submit">{{ __('domain.cancel_join_request') }}</x-secondary-button>
                             </form>
                         @elseif ($joinStatus === 1)
                             <div class="domain-status-message domain-status-blocked">{{ __('domain.join_blocked') }}</div>
@@ -197,7 +197,7 @@
                         <form method="POST" action="{{ route('group.setprivate') }}">
                             @csrf
                             <input type="hidden" name="groupid" value="{{ $groupid }}">
-                            <button type="submit" class="domain-button domain-button-primary">{{ __('domain.setprivate') }}</button>
+                            <x-primary-button>{{ __('domain.setprivate') }}</x-primary-button>
                         </form>
                     @else
                         <x-confirm-dialog
