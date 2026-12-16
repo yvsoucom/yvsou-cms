@@ -116,3 +116,29 @@ test('owner creates, edits, comments, restores, copies, and moves posts through 
   await expect(page.getByRole('link', { name: 'Browser-created post' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'E2E movable post' })).toBeVisible();
 });
+
+
+test('ALIST preference toggles and persists across page reloads', async ({ page }) => {
+  await page.goto('/login');
+  await page.locator('#email').fill('e2e-owner@example.test');
+  await page.locator('#password').fill('SecureE2EBrowserPass!2026');
+  await page.locator('form[method="POST"] button[type="submit"]').click();
+  await expect(page).toHaveURL(/dashboard$/);
+
+  await page.goto('/post/postview/root.987654321');
+  const toggle = page.locator('form[action$="/toggle/alist"] button[type="submit"]');
+  await expect(toggle).toBeVisible();
+
+  const initialLabel = (await toggle.innerText()).trim();
+  const nextLabel = initialLabel.includes('ON') ? 'ALIST: OFF' : 'ALIST: ON';
+
+  await toggle.click();
+  await expect(page.locator('form[action$="/toggle/alist"] button[type="submit"]')).toContainText(nextLabel);
+
+  await page.reload();
+  await expect(page.locator('form[action$="/toggle/alist"] button[type="submit"]')).toContainText(nextLabel);
+
+  await page.locator('form[action$="/toggle/alist"] button[type="submit"]').click();
+  await page.reload();
+  await expect(page.locator('form[action$="/toggle/alist"] button[type="submit"]')).toContainText(initialLabel);
+});
