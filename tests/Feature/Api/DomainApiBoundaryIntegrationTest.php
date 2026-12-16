@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api;
 
+use App\Models\DomainDict;
 use App\Models\DomainManager;
+use Illuminate\Support\Facades\DB;
 use App\Models\User;
 use App\Services\ApiTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -67,7 +69,7 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
             ->assertForbidden();
 
         $this->withToken($token)
-            ->deleteJson('/api/v1/domains/private-domain.example')
+            ->deleteJson('/api/v1/domains/' . $domain->domainid)
             ->assertForbidden();
 
         $this->assertFalse((bool) $domain->fresh()->bTrash);
@@ -100,8 +102,7 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
                 'description' => 'Created through the API',
                 'bTrash' => true,
             ])
-            ->assertCreated()
-            ->assertJsonPath('data.domainid', (string) $response->json('data.domainid'));
+            ->assertCreated();
 
         $domainId = (string) $response->json('data.domainid');
         $this->assertMatchesRegularExpression('/^[0-9]+$/', $domainId);
