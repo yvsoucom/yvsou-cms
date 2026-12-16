@@ -55,3 +55,21 @@ hiding a link is never an authorization boundary.
 - Keep the default public-site header and footer unchanged on non-administration routes.
 - The Playwright suite includes mobile menu behavior and a narrow-viewport check for the
   management workspace.
+
+## Domain workspace reference screen
+
+- The domain overview remains a public-site page and continues to use `layouts.app`;
+  it is not part of the authenticated administration shell.
+- The overview is organized into a domain identity header, primary content actions,
+  domain/group action menus, membership statistics, visibility controls, applications,
+  hierarchy breadcrumb, and subdomain list.
+- Child-domain creation and metadata editing share the `domain-form-card` pattern.
+  Multilingual fields retain the existing language set and validation rules.
+- The rights editor uses a horizontally scrollable table. Radio inputs associate with
+  the corresponding per-role form through the HTML `form` attribute, avoiding invalid
+  form elements wrapped around table rows.
+- The view redesign preserves existing route names, form methods, hidden domain IDs,
+  group membership states, and server-side authorization. Presentation changes do not
+  grant permissions or replace controller/middleware enforcement.
+- The localized domain title falls back to the domain path when no title is available
+  in the current locale, so the page still has a meaningful heading.
