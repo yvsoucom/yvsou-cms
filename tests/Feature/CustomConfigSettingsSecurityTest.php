@@ -26,7 +26,7 @@ final class CustomConfigSettingsSecurityTest extends TestCase
     #[Test]
     public function symlinked_locale_content_file_cannot_escape_the_language_directory(): void
     {
-        $locale = 'zz-test-' . bin2hex(random_bytes(4));
+        $locale = 'zz-' . strtoupper(bin2hex(random_bytes(4)));
         $localeDirectory = resource_path('lang/' . $locale);
         $outsideFile = tempnam(sys_get_temp_dir(), 'yvsou-pages-');
 
