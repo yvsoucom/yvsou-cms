@@ -724,3 +724,44 @@ Workflow evidence:
 - [Database concurrency integration run 49706035700](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706035700)
 - [SPDX compliance run 49706035697](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706035697)
 
+## Search visibility and public-help browser coverage — 16 December 2026
+
+### Search findings and remediation
+
+The keyword-post search path previously logged each complete post record before applying the post/domain access check. Since the record includes `post_content`, private content could be copied into application logs even when the visitor was not authorized to read it. Removed the unfiltered record and row debug logging from keyword and personal-keyword search. A regression test now verifies the search path does not emit those info logs.
+
+Personal directory and group search results previously relied on owner/membership rows without checking the complete domain lifecycle path. A trashed directory could therefore remain in a user's personal directory list, and an active membership row could keep a group listed after its domain was trashed. These methods now require an active domain path and omit trashed directory records. Keyword directory search now also rejects a child whose registered parent has been trashed.
+
+Added service tests for private-content log safety, personal directory results, personal group results, and a child directory below a trashed parent. Existing controller tests continue to cover blank/invalid terms, unknown actions, and guest redirects for personal search actions. Directory title search retains the translated-title-first and canonical-title fallback behavior.
+
+### Administration browser journeys
+
+Extended the Playwright admin journey to open the current-locale custom-page settings form, verify all four content fields are rendered, submit a platform broadcast through the real form, and verify ordinary members receive HTTP 403 for both admin routes. This complements the existing admin user-center, mail-settings, and plugin-manager browser checks.
+
+### Remaining search/help/CAPTCHA gaps
+
+- Authenticated personal keyword/directory/group search still needs seeded end-to-end coverage, including empty states and inaccessible/trashed results.
+- Directory keyword search needs a full controller/browser fixture with visible and hidden domains across public/private membership states.
+- Help pages/search have controller rendering, matching, validation and empty-result tests; browser navigation and keyboard interaction remain outstanding.
+- CAPTCHA tests cover screen rendering and required-field failures. A deterministic successful CAPTCHA verification test, rate-limit behavior, session expiry/reset, and the BLOCKBOT layout journey remain outstanding.
+- The public list-toggle cookie has tests for missing, true and malformed cookie values; browser-level persistence across refresh and preference interaction remains outstanding.
+
+### Verified CI
+
+At branch head `e7421c1f4f143f2f2753c08010f6e6829ea513dc` on `dev-4`:
+
+- **622 PHPUnit tests passed, 2,141 assertions.**
+- **19 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49706834303](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706834303)
+- [Database installer compatibility run 49706833967](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706833967)
+- [Database concurrency integration run 49706833940](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706833940)
+- [SPDX compliance run 49706833984](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706833984)
+
+Next: add browser-level personal search and CAPTCHA/BLOCKBOT journeys, then continue route/controller coverage for remaining public and user-facing endpoints.
+
