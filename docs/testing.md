@@ -633,3 +633,15 @@ Added reusable `x-form-field` and `x-form-error-summary` components. The field c
 The child-domain creation and domain metadata editing views now use these shared components while preserving their existing request field names, hidden domain IDs, route names, HTTP methods, language handling, and validation behavior. The components are presentation-only; controller authorization and validation remain authoritative.
 
 Feature coverage verifies that both domain forms render the shared field wrapper and that an invalid child-domain submission returns to the form with an accessible validation summary.
+
+## Shared Laravel UI components — 16 December 2026
+
+Standardized the existing primary, secondary, and danger Blade button components without changing their public component names or default button types. Added shared `x-alert`, `x-responsive-table`, and `x-confirm-dialog` components, and added accessible dialog semantics to the existing modal component.
+
+Applied the new components to the domain overview and rights editor:
+- Flash messages use polite status announcements.
+- Domain exit and public-visibility changes require explicit confirmation; the original routes, CSRF protection, PATCH method override, and hidden domain ID are preserved.
+- The rights table is wrapped in a keyboard-focusable, labelled horizontal-scroll region.
+- Rights-page success and validation feedback use the shared alert and error-summary components.
+
+Regression coverage verifies alert severity semantics, confirmation form fields and dialog labels, responsive table rendering, and the browser confirmation/cancel flow. Frontend presentation does not replace server-side authorization.
