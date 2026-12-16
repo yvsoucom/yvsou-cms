@@ -103,7 +103,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
             Route::patch('/domains/{domainId}/membership-requests/{userId}/approve', [DomainMembershipController::class, 'approve'])
                 ->whereNumber('userId')->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
             Route::delete('/domains/{domainId}/members/{userId}', [DomainMembershipController::class, 'remove'])
-                ->whereNumber('userId');
+                ->whereNumber('userId')->where('domainId', '(?:[0-9]+\\.)*[0-9]+');
         });
         Route::middleware(['scope:files.read'])->group(function (): void {
             Route::get('/files', [FileController::class, 'index']);
