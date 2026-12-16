@@ -68,8 +68,6 @@ class SearchService
         $results = $this->getmypostfromkeys($keyword);
         $postlines = [];
         foreach ($results as $item) {
-            logger("getKeywordPosts item", [$item]);
-            logger("getKeywordPosts id", [$item->id]);
             $postsQuery = DB::table('domain_post_ids')
                 ->select('postid', 'lang', 'groupid')
                 ->where('isTrash', 0)
@@ -77,7 +75,6 @@ class SearchService
                 ->where('lang', $langid)
                 ->get();
             foreach ($postsQuery as $row) {
-                logger("getKeywordPosts row", [$row]);
                 $postId = $row->postid;
                 $groupId = trim($row->groupid);
                 $title = (new PostService())->getPostTitle($postId);
