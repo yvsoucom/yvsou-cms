@@ -10,10 +10,59 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 
 return new class extends Migration {
     public function up(): void
     {
+        $locale = (string) config('app.locale', 'en');
+        $defaultLang = ConstantService::LANGUAGE_CONFIG[$locale]['id'] ?? null;
+        $backfill = [];
+        $seenTitles = [];
+
+        // Validate the complete legacy data set before changing any schema or
+        // rows. This avoids a half-migrated installation when a title is missing
+        // or already duplicated across original/translated language entries.
+        foreach (DB::table('domain_dicts')->orderBy('id')->get() as $dict) {
+            $entries = DB::table('domain_trees')
+                ->where('id', $dict->id)
+                ->orderBy('lang')
+                ->get();
+
+            $usable = $entries->filter(
+                static fn ($entry): bool => trim((string) $entry->domain_dict_name) !== ''
+            );
+
+            $original = $defaultLang === null
+                ? null
+                : $usable->firstWhere('lang', $defaultLang);
+            $original ??= $usable->first();
+
+            if ($original === null) {
+                throw new RuntimeException(
+                    "Cannot migrate domain_dicts.id={$dict->id}: no non-empty localized title exists. Add a title before retrying."
+                );
+            }
+
+            $backfill[(int) $dict->id] = [
+                'original' => $original,
+                'translations' => $usable->reject(
+                    static fn ($entry): bool => (int) $entry->lang === (int) $original->lang
+                )->values(),
+            ];
+
+            foreach ($usable as $entry) {
+                $normalized = mb_strtolower(trim((string) $entry->domain_dict_name), 'UTF-8');
+                $key = (int) $entry->lang . ':' . $normalized;
+                if (isset($seenTitles[$key]) && $seenTitles[$key] !== (int) $dict->id) {
+                    throw new RuntimeException(
+                        "Cannot migrate duplicate domain title '{$entry->domain_dict_name}' in language {$entry->lang}; it is used by domain IDs {$seenTitles[$key]} and {$dict->id}."
+                    );
+                }
+                $seenTitles[$key] = (int) $dict->id;
+            }
+        }
+
         Schema::table('domain_dicts', function (Blueprint $table): void {
             $table->string('title', 200)->nullable();
             $table->unsignedInteger('lang')->nullable();
@@ -29,62 +78,37 @@ return new class extends Migration {
             $table->unique(['lang', 'normalized_title'], 'domain_title_language_unique');
         });
 
-        $locale = (string) config('app.locale', 'en');
-        $defaultLang = ConstantService::LANGUAGE_CONFIG[$locale]['id'] ?? null;
-
-        foreach (DB::table('domain_dicts')->orderBy('id')->get() as $dict) {
-            $entries = DB::table('domain_trees')
-                ->where('id', $dict->id)
-                ->orderBy('lang')
-                ->get();
-
-            $usable = $entries->filter(
-                static fn ($entry): bool => trim((string) $entry->domain_dict_name) !== ''
-            );
-
-            $original = $defaultLang === null
-                ? null
-                : $usable->firstWhere('lang', $defaultLang);
-
-            $original ??= $usable->first();
-
-            if ($original === null) {
-                throw new RuntimeException(
-                    "Cannot migrate domain_dicts.id={$dict->id}: no non-empty localized title exists. Add a title before retrying."
-                );
-            }
-
+        foreach ($backfill as $domainId => $data) {
+            $original = $data['original'];
             $title = trim((string) $original->domain_dict_name);
-            $normalized = mb_strtolower($title, 'UTF-8');
 
-            DB::table('domain_dicts')->where('id', $dict->id)->update([
+            DB::table('domain_dicts')->where('id', $domainId)->update([
                 'title' => $title,
                 'lang' => (int) $original->lang,
                 'description' => $original->description,
             ]);
 
             DB::table('domain_title_registry')->insert([
-                'domain_id' => (int) $dict->id,
+                'domain_id' => $domainId,
                 'lang' => (int) $original->lang,
                 'title' => $title,
-                'normalized_title' => $normalized,
+                'normalized_title' => mb_strtolower($title, 'UTF-8'),
             ]);
 
-            // The original title now lives only in domain_dicts. Keep all other
-            // localized rows as optional translations.
+            // The original title now lives only in domain_dicts. Translation
+            // rows remain optional and are retained exactly as supplied.
             DB::table('domain_trees')
-                ->where('id', $dict->id)
+                ->where('id', $domainId)
                 ->where('lang', $original->lang)
                 ->delete();
 
-            foreach ($usable->reject(
-                static fn ($entry): bool => (int) $entry->lang === (int) $original->lang
-            ) as $translation) {
+            foreach ($data['translations'] as $translation) {
+                $translationTitle = trim((string) $translation->domain_dict_name);
                 DB::table('domain_title_registry')->insert([
-                    'domain_id' => (int) $dict->id,
+                    'domain_id' => $domainId,
                     'lang' => (int) $translation->lang,
-                    'title' => trim((string) $translation->domain_dict_name),
-                    'normalized_title' => mb_strtolower(trim((string) $translation->domain_dict_name), 'UTF-8'),
+                    'title' => $translationTitle,
+                    'normalized_title' => mb_strtolower($translationTitle, 'UTF-8'),
                 ]);
             }
         }
