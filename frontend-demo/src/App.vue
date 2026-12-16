@@ -197,6 +197,7 @@ onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiTok
 
         <template v-else-if="page==='settings'">
           <div class="page-head"><div><p class="eyebrow">MANAGEMENT / CONFIGURATION</p><h1>Settings</h1><p class="muted">Workspace configuration and platform preferences.</p></div></div>
+          <section v-if="permissionSnapshot" class="panel"><div class="panel-head"><div><h2>Current API token scopes</h2><p>These are the endpoint scopes attached to your single login token.</p></div></div><div class="domain-actions"><span v-for="scope in permissionSnapshot.api_scopes" :key="scope" class="status review">{{ scope }}</span><span v-if="!permissionSnapshot.api_scopes.length" class="muted">No API scopes are assigned to this token.</span></div><p class="muted">Domain permissions are loaded separately when you select a domain. API scopes do not grant access to every domain.</p></section>
           <section class="panel settings"><div><span><b>Workspace name</b><small>Displayed in the administration sidebar.</small></span><input value="Hangzhou Workspace" /></div><div><span><b>Default language</b><small>Initial browser interface language.</small></span><select><option>English</option><option>简体中文</option></select></div><div><span><b>Public registration</b><small>Allow visitors to request an account.</small></span><input type="checkbox" checked /></div><div><span><b>Demo data</b><small>This prototype uses local sample data only.</small></span><span class="status pending">Enabled</span></div></section>
         </template>
 
