@@ -216,6 +216,30 @@ final class DomainApiBoundaryIntegrationTest extends TestCase
         $this->assertDatabaseCount('domain_dicts', 0);
     }
 
+    public function test_domain_list_does_not_return_legacy_non_numeric_identifiers(): void
+    {
+        $owner = User::factory()->create();
+        $canonical = $this->makeDomain($owner, 'Canonical domain');
+
+        DomainManager::query()->create([
+            'domainid' => 'legacy-domain.example',
+            'userid' => $owner->id,
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+
+        $response = $this->getJson('/api/v1/domains')->assertOk();
+        $identifiers = collect($response->json('data.data'))
+            ->pluck('domainid')
+            ->all();
+
+        $this->assertContains($canonical->domainid, $identifiers);
+        $this->assertNotContains('legacy-domain.example', $identifiers);
+    }
+
     private function makeDomain(User $owner, string $title): DomainManager
     {
         $dict = DomainDict::query()->create([
