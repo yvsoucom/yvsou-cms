@@ -106,7 +106,7 @@ class DomainViewController extends Controller
         $canWritePosts = $user !== null && $user->canDomainRights((string) $groupid, 'WRITEDIR');
 
         // These flags control presentation only. They do not grant access;
-        // destination controllers and middleware enforce every permission independently, including web and API requests.
+        // destination controllers and middleware enforce every permission independently, including both web forms and API requests.
         $createpost = $canWritePosts ? (object) [
             'url' => route('post.create', ['groupid' => $groupid]),
         ] : null;
