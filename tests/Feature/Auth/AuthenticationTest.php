@@ -54,4 +54,17 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
         $response->assertRedirect('/');
     }
+
+    public function test_logout_invalidates_the_human_verification_session_flag(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)
+            ->withSession(['human_verified' => true])
+            ->post('/logout');
+
+        $this->assertGuest();
+        $response->assertRedirect('/');
+        $response->assertSessionMissing('human_verified');
+    }
 }
