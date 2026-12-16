@@ -56,7 +56,7 @@ hiding a link is never an authorization boundary.
 - The Playwright suite includes mobile menu behavior and a narrow-viewport check for the
   management workspace.
 
-## Domain workspace reference screen
+## Shared page heading component\n\n- Management pages use the shared `x-admin.page-heading` component for consistent\n  page titles, explanatory text, and optional action content.\n- Keep page-specific forms and data tables in their page templates; share presentation\n  primitives without moving business logic into Blade components.\n\n## Domain workspace reference screen
 
 - The domain overview remains a public-site page and continues to use `layouts.app`;
   it is not part of the authenticated administration shell.
