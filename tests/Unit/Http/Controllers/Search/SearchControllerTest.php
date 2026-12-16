@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http\Controllers\Search;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
