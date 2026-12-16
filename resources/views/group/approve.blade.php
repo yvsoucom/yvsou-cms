@@ -13,11 +13,13 @@
 @extends('layouts.app')
 
 @section('content')
-  <div class="overflow-x-auto">
+  <x-ui.page>
+    <x-ui.panel>
+    <div class="ui-table-scroll">
     <form method="POST" action="{{ route('group.storeapprove') }}">
     @csrf
     <input type="hidden" name="groupid" value="{{$groupid}}">
-    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 border border-gray-200 dark:border-gray-700">
+    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
       <thead class="bg-gray-50 dark:bg-gray-800">
       <tr>
         <th class="px-4 py-2">
@@ -52,12 +54,14 @@
     </table>
 
     <div class="mt-4">
-      <button type="submit" class="px-4 py-2 bg-indigo-600 dark:bg-indigo-700 text-white rounded hover:bg-indigo-700 dark:hover:bg-indigo-800 transition-colors">
+      <button type="submit" class="ui-button ui-button-primary">
       {{ __('domain.Submit Selected') }} 
       </button>
     </div>
     </form>
-  </div>
+    </div>
+    </x-ui.panel>
+  </x-ui.page>
 
 @endsection
 
