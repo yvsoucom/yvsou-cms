@@ -130,28 +130,20 @@ class SearchService
             ->limit(200)
             ->pluck('id');
 
-        // Then search canonical/original titles as well, including domains that
-        // have a translation in the active language. Translation matches retain
-        // priority; canonical matches are appended and duplicate IDs removed.
-        $remaining = max(0, 200 - $translationIds->count());
-        if ($remaining === 0) {
+        // Original titles are a fallback, not an additional search source.
+        // Fall back only when the translated-title search returns no matches.
+        if ($translationIds->isNotEmpty()) {
             return $translationIds
                 ->map(static fn ($id): int => (int) $id)
                 ->all();
         }
 
-        $canonicalIds = DB::table('domain_dicts as dictionaries')
-            ->whereRaw("REPLACE(UPPER(TRIM(dictionaries.title)), ' ', '') LIKE ?", ["%{$domainName}%"])
-            ->whereNotIn('dictionaries.id', $translationIds)
-            ->orderBy('dictionaries.id')
-            ->limit($remaining)
-            ->pluck('dictionaries.id');
-
-        return $translationIds
-            ->concat($canonicalIds)
-            ->unique()
+        return DB::table('domain_dicts')
+            ->whereRaw("REPLACE(UPPER(TRIM(title)), ' ', '') LIKE ?", ["%{$domainName}%"])
+            ->orderBy('id')
+            ->limit(200)
+            ->pluck('id')
             ->map(static fn ($id): int => (int) $id)
-            ->values()
             ->all();
     }
 
