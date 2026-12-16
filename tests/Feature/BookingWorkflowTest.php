@@ -177,7 +177,7 @@ final class BookingWorkflowTest extends TestCase
         Storage::fake('local');
         $provider = User::factory()->create(['role' => 'user']);
         $requester = User::factory()->create(['role' => 'user']);
-        $post = $this->makePost($provider);
+        $post = $this->makeReadablePost($provider);
         $booking = Booking::query()->create([
             'post_id' => $post->id,
             'requester_id' => $requester->id,
@@ -201,7 +201,7 @@ final class BookingWorkflowTest extends TestCase
         Storage::fake('local');
         $provider = User::factory()->create(['role' => 'user']);
         $requester = User::factory()->create(['role' => 'user']);
-        $post = $this->makePost($provider);
+        $post = $this->makeReadablePost($provider);
         $booking = Booking::query()->create([
             'post_id' => $post->id,
             'requester_id' => $requester->id,
@@ -219,7 +219,7 @@ final class BookingWorkflowTest extends TestCase
         Storage::fake('local');
         $provider = User::factory()->create(['role' => 'user']);
         $requester = User::factory()->create(['role' => 'user']);
-        $post = $this->makePost($provider);
+        $post = $this->makeReadablePost($provider);
         $booking = Booking::query()->create([
             'post_id' => $post->id,
             'requester_id' => $requester->id,
@@ -239,7 +239,7 @@ final class BookingWorkflowTest extends TestCase
         Storage::fake('local');
         $provider = User::factory()->create(['role' => 'user']);
         $requester = User::factory()->create(['role' => 'user']);
-        $post = $this->makePost($provider);
+        $post = $this->makeReadablePost($provider);
         $booking = Booking::query()->create([
             'post_id' => $post->id,
             'requester_id' => $requester->id,
@@ -258,7 +258,7 @@ final class BookingWorkflowTest extends TestCase
         Storage::fake('local');
         $provider = User::factory()->create(['role' => 'user']);
         $requester = User::factory()->create(['role' => 'user']);
-        $post = $this->makePost($provider);
+        $post = $this->makeReadablePost($provider);
         $booking = Booking::query()->create([
             'post_id' => $post->id,
             'requester_id' => $requester->id,
@@ -290,7 +290,7 @@ final class BookingWorkflowTest extends TestCase
         Storage::fake('local');
         $provider = User::factory()->create(['role' => 'user']);
         $requester = User::factory()->create(['role' => 'user']);
-        $post = $this->makePost($provider);
+        $post = $this->makeReadablePost($provider);
         $booking = Booking::query()->create([
             'post_id' => $post->id,
             'requester_id' => $requester->id,
@@ -318,7 +318,7 @@ final class BookingWorkflowTest extends TestCase
         Storage::fake('local');
         $provider = User::factory()->create(['role' => 'user']);
         $requester = User::factory()->create(['role' => 'user']);
-        $post = $this->makePost($provider);
+        $post = $this->makeReadablePost($provider);
         $booking = Booking::query()->create([
             'post_id' => $post->id,
             'requester_id' => $requester->id,
@@ -344,7 +344,7 @@ final class BookingWorkflowTest extends TestCase
         Storage::fake('local');
         $provider = User::factory()->create(['role' => 'user']);
         $requester = User::factory()->create(['role' => 'user']);
-        $post = $this->makePost($provider);
+        $post = $this->makeReadablePost($provider);
         $booking = Booking::query()->create([
             'post_id' => $post->id,
             'requester_id' => $requester->id,
@@ -368,7 +368,7 @@ final class BookingWorkflowTest extends TestCase
         $provider = User::factory()->create(['role' => 'user']);
         $requester = User::factory()->create(['role' => 'user']);
         $other = User::factory()->create(['role' => 'user']);
-        $post = $this->makePost($provider);
+        $post = $this->makeReadablePost($provider);
 
         $booking = Booking::query()->create([
             'post_id' => $post->id,
@@ -390,7 +390,7 @@ final class BookingWorkflowTest extends TestCase
         $provider = User::factory()->create(['role' => 'user']);
         $requester = User::factory()->create(['role' => 'user']);
         $other = User::factory()->create(['role' => 'user']);
-        $post = $this->makePost($provider);
+        $post = $this->makeReadablePost($provider);
 
         $booking = Booking::query()->create([
             'post_id' => $post->id,
@@ -406,6 +406,61 @@ final class BookingWorkflowTest extends TestCase
 
         self::assertSame('pending', $booking->fresh()->status);
         self::assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    #[Test]
+    public function booking_upload_and_download_are_blocked_after_the_post_domain_is_trashed(): void
+    {
+        Storage::fake('local');
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider, 'booking-lifecycle.example');
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'pending',
+        ]);
+
+        DomainManager::query()->where('domainid', 'booking-lifecycle.example')->update(['bTrash' => true]);
+
+        $this->actingAs($provider)
+            ->postJson("/book/bookings/{$booking->id}/upload", [
+                'file' => UploadedFile::fake()->create('document.pdf', 32, 'application/pdf'),
+            ])
+            ->assertNotFound();
+
+        $booking->update([
+            'status' => 'relay',
+            'tmp_file' => "bookings/{$booking->id}/document.pdf",
+        ]);
+        Storage::disk('local')->put($booking->tmp_file, 'private document');
+
+        $this->actingAs($requester)
+            ->get("/book/bookings/{$booking->id}/download")
+            ->assertNotFound();
+
+        self::assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    #[Test]
+    public function booking_download_is_blocked_when_every_post_domain_association_is_trashed(): void
+    {
+        Storage::fake('local');
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider, 'booking-association-lifecycle.example');
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'relay',
+            'tmp_file' => 'bookings/1/document.pdf',
+        ]);
+        Storage::disk('local')->put($booking->tmp_file, 'private document');
+        DomainPostId::query()->where('postid', $post->id)->update(['isTrash' => true]);
+
+        $this->actingAs($requester)
+            ->get("/book/bookings/{$booking->id}/download")
+            ->assertNotFound();
     }
 
     #[Test]
