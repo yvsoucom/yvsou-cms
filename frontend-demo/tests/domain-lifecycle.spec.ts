@@ -59,7 +59,7 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: 'Connect / sign in' }).click();
   await page.getByLabel('Email').fill('owner@example.test');
   await page.getByLabel('Password').fill('test-password');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByText('Connected as Domain Owner.')).toBeVisible();
 }
 
