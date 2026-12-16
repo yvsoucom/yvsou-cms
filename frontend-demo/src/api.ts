@@ -38,7 +38,25 @@ export type ApiDomain = {
 
 export type ApiDomainCreate = { parent_domainid: string; title: string; lang: number; description?: string };
 
-export type ApiToken = { id: number; name: string; is_revoked: boolean; scopes: string[] };
+export type ApiPermissions = {
+  user: { id: number; role: string; is_admin: boolean };
+  api_scopes: string[];
+  domain: null | {
+    id: string;
+    is_owner: boolean;
+    is_member: boolean;
+    is_granted_user: boolean;
+    is_granted_group: boolean;
+    can_view: boolean;
+    show_directory: boolean;
+    read_directory: boolean;
+    write_directory: boolean;
+    add_child: boolean;
+    manage_domain: boolean;
+    manage_members: boolean;
+    manage_permissions: boolean;
+  };
+};
 
 export type ApiLogin = {
   token_type: 'Bearer';
@@ -48,8 +66,6 @@ export type ApiLogin = {
 
 const configuredBase = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/$/, '');
 const TOKEN_KEY = 'yvsou-cms-api-token';
-const WRITE_TOKEN_KEY = 'yvsou-cms-write-token-v2';
-const WRITE_TOKEN_ID_KEY = 'yvsou-cms-write-token-id-v2';
 
 export function isApiConfigured(): boolean {
   return configuredBase.length > 0;
@@ -65,16 +81,13 @@ export function saveApiToken(token: string): void {
 
 export function clearApiToken(): void {
   localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(WRITE_TOKEN_KEY);
-  localStorage.removeItem(WRITE_TOKEN_ID_KEY);
+  // Remove tokens created by older demo versions; this demo now uses one bearer token.
+  localStorage.removeItem('yvsou-cms-write-token-v2');
+  localStorage.removeItem('yvsou-cms-write-token-id-v2');
   localStorage.removeItem('yvsou-cms-write-token');
   localStorage.removeItem('yvsou-cms-write-token-id');
 }
 
-export function getWriteToken(): string | null { return localStorage.getItem(WRITE_TOKEN_KEY); }
-export function getWriteTokenId(): number | null { const value = localStorage.getItem(WRITE_TOKEN_ID_KEY); return value ? Number(value) : null; }
-export function saveWriteToken(token: string, id: number): void { localStorage.setItem(WRITE_TOKEN_KEY, token); localStorage.setItem(WRITE_TOKEN_ID_KEY, String(id)); }
-export function clearWriteToken(): void { localStorage.removeItem(WRITE_TOKEN_KEY); localStorage.removeItem(WRITE_TOKEN_ID_KEY); }
 
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number, public readonly details?: unknown) {
@@ -120,6 +133,11 @@ export function currentUser(): Promise<ApiUser> {
   return request<ApiUser>('/auth/me');
 }
 
+export function currentPermissions(domainId?: string): Promise<ApiPermissions> {
+  const query = domainId ? `?domain_id=${encodeURIComponent(domainId)}` : '';
+  return request<ApiPermissions>(`/auth/permissions${query}`);
+}
+
 export function logout(): Promise<null> {
   return request<null>('/auth/logout', { method: 'POST' });
 }
@@ -139,34 +157,16 @@ export async function listUsers(): Promise<ApiUser[]> {
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
-export async function listTokens(): Promise<ApiToken[]> {
-  const result = await request<{ data?: ApiToken[] } | ApiToken[]>('/tokens');
-  return Array.isArray(result) ? result : (result.data ?? []);
-}
-
-export function revokeToken(id: number): Promise<null> {
-  return request<null>(`/tokens/${id}`, { method: 'DELETE' });
-}
-
-export async function createWriteToken(): Promise<string> {
-  const result = await request<{ id: number; access_token: string }>('/tokens', {
-    method: 'POST',
-    body: JSON.stringify({ name: 'Vue frontend demo', scopes: ['posts.write', 'domains.write', 'bookings.read', 'bookings.write'], expires_in_days: 30 }),
-  });
-  saveWriteToken(result.access_token, result.id);
-  return result.access_token;
-}
-
 export function createPost(payload: { groupid: string; post_title: string; post_content: string }): Promise<ApiPost> {
-  return request<ApiPost>('/posts', { method: 'POST', body: JSON.stringify(payload) }, getWriteToken());
+  return request<ApiPost>('/posts', { method: 'POST', body: JSON.stringify(payload) });
 }
 
 export function updatePost(id: number, payload: { post_title: string; post_content: string }): Promise<ApiPost> {
-  return request<ApiPost>(`/posts/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, getWriteToken());
+  return request<ApiPost>(`/posts/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
 }
 
 export function createDomain(payload: ApiDomainCreate): Promise<ApiDomain> {
-  return request<ApiDomain>('/domains', { method: 'POST', body: JSON.stringify(payload) }, getWriteToken());
+  return request<ApiDomain>('/domains', { method: 'POST', body: JSON.stringify(payload) });
 }
 
 export function updateDomain(id: string, payload: { bHide?: boolean }): Promise<ApiDomain> {
@@ -178,28 +178,16 @@ export function trashDomain(id: string): Promise<{ id: string }> {
 }
 
 export async function listTrashedDomains(): Promise<ApiDomain[]> {
-  const result = await request<{ data?: ApiDomain[] } | ApiDomain[]>('/domains/trash', {}, getWriteToken());
+  const result = await request<{ data?: ApiDomain[] } | ApiDomain[]>('/domains/trash');
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
 export function restoreDomain(id: string): Promise<{ id: string }> {
-  return request<{ id: string }>(`/domains/${encodeURIComponent(id)}/restore`, { method: 'POST' }, getWriteToken());
+  return request<{ id: string }>(`/domains/${encodeURIComponent(id)}/restore`, { method: 'POST' });
 }
 
 export function permanentlyDeleteDomain(id: string): Promise<{ id: string }> {
-  return request<{ id: string }>(`/domains/${encodeURIComponent(id)}/permanent`, { method: 'DELETE' }, getWriteToken());
-}
-
-export async function revokeWriteToken(): Promise<void> {
-  const id = getWriteTokenId();
-  if (id !== null) await request<null>(`/tokens/${id}`, { method: 'DELETE' });
-  else if (getWriteToken()) {
-    const tokens = await listTokens();
-    for (const token of tokens.filter(item => item.name === 'Vue frontend demo' && !item.is_revoked)) {
-      await revokeToken(token.id);
-    }
-  }
-  clearWriteToken();
+  return request<{ id: string }>(`/domains/${encodeURIComponent(id)}/permanent`, { method: 'DELETE' });
 }
 
 export type ApiBooking = {
@@ -214,23 +202,23 @@ export type ApiBooking = {
 };
 
 export async function listBookings(): Promise<ApiBooking[]> {
-  const result = await request<{ data?: ApiBooking[] } | ApiBooking[]>('/bookings', {}, getWriteToken());
+  const result = await request<{ data?: ApiBooking[] } | ApiBooking[]>('/bookings');
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
 export function requestBooking(postId: number): Promise<ApiBooking> {
-  return request<ApiBooking>(`/posts/${postId}/bookings`, { method: 'POST' }, getWriteToken());
+  return request<ApiBooking>(`/posts/${postId}/bookings`, { method: 'POST' });
 }
 
 export function uploadBookingFile(bookingId: number, file: File): Promise<ApiBooking> {
   const form = new FormData();
   form.append('file', file);
-  return request<ApiBooking>(`/bookings/${bookingId}/upload`, { method: 'POST', body: form }, getWriteToken());
+  return request<ApiBooking>(`/bookings/${bookingId}/upload`, { method: 'POST', body: form });
 }
 
 export async function downloadBookingFile(bookingId: number): Promise<Blob> {
   if (!isApiConfigured()) throw new ApiError('API is not configured.', 0);
-  const token = getWriteToken();
+  const token = getApiToken();
   if (!token) throw new ApiError('Sign in to download booking files.', 401);
   let response: Response;
   try {
