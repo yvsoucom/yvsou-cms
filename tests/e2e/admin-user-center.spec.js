@@ -94,3 +94,43 @@ test('administrator can open the plugin manager while a regular user is denied',
         await memberContext.close();
     }
 });
+
+
+test('administrator opens custom page settings and submits a platform broadcast', async ({ page, browser }) => {
+    await page.goto('/login');
+    await page.locator('#email').fill('e2e-admin@example.test');
+    await page.locator('#password').fill('SecureE2EBrowserPass!2026');
+    await page.locator('form[method="POST"] button[type="submit"]').click();
+    await expect(page).toHaveURL(/dashboard$/);
+
+    await page.goto('/admin/setcustomconfig/edit');
+    const pageSettingsForm = page.locator('form[action$="/admin/setcustomconfig/update"]');
+    await expect(pageSettingsForm).toBeVisible();
+    for (const field of ['about', 'contact', 'terms', 'privacy']) {
+        await expect(pageSettingsForm.locator(`textarea[name="${field}"]`)).toBeVisible();
+        await expect(pageSettingsForm.locator(`textarea[name="${field}"]`)).not.toHaveValue('');
+    }
+
+    await page.goto('/admin/castmsg/edit');
+    const broadcastForm = page.locator('form[action$="/admin/castmsg/update"]');
+    await expect(broadcastForm).toBeVisible();
+    await broadcastForm.locator('textarea[name="message"]').fill('Scheduled maintenance notice from browser test.');
+    await broadcastForm.locator('button[type="submit"]').click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('body')).toBeVisible();
+
+    const memberContext = await browser.newContext();
+    try {
+        const memberPage = await memberContext.newPage();
+        await memberPage.goto('/login');
+        await memberPage.locator('#email').fill('e2e-member@example.test');
+        await memberPage.locator('#password').fill('SecureE2EBrowserPass!2026');
+        await memberPage.locator('form[method="POST"] button[type="submit"]').click();
+        await expect(memberPage).toHaveURL(/dashboard$/);
+
+        expect((await memberPage.goto('/admin/setcustomconfig/edit')).status()).toBe(403);
+        expect((await memberPage.goto('/admin/castmsg/edit')).status()).toBe(403);
+    } finally {
+        await memberContext.close();
+    }
+});
