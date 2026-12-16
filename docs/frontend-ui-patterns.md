@@ -38,8 +38,7 @@ hiding a link is never an authorization boundary.
 ## Next implementation steps
 
 1. Continue standardizing shared form, table, button, alert, and confirmation patterns.
-2. Add responsive browser coverage for domain overview, child-domain creation, metadata editing,
-   and the rights editor.
+2. Expand browser coverage to the child-domain and metadata forms and the rights editor.
 3. Apply the established Laravel patterns to the independent Vue frontend without coupling
    it to Blade or moving authorization out of Core.
 
@@ -90,5 +89,7 @@ hiding a link is never an authorization boundary.
   light and dark themes.
 - Feature tests cover a directory writer who lacks `ADDSUB`, a user who has `ADDSUB`, and
   permission-aware visibility of post versus domain-management actions.
+- Playwright covers the domain overview at a narrow viewport for a directory writer and
+  checks that the owner receives the domain-management menus.
 - The localized domain title falls back to the domain path when no title is available
   in the current locale, so the page still has a meaningful heading.
