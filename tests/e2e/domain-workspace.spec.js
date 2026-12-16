@@ -65,8 +65,27 @@ test.describe('domain workspace browser journey', () => {
         await expect(page.locator('.domain-menu-trigger')).toHaveCount(2);
         await page.locator('.domain-menu-trigger').first().click();
         await expect(page.locator(`a[href$="/domainview/editdomain/${domainId}"]`)).toBeVisible();
-        const visibilityAction = page.locator('form[action$="/group/setprivate"], form[action$="/group/setpublic"]');
-        await expect(visibilityAction).toHaveCount(1);
-        await expect(visibilityAction).toBeVisible();
+        const visibilityCard = page.locator('section[aria-labelledby="domain-visibility-heading"]');
+        const makePrivateForm = visibilityCard.locator('form[action$="/group/setprivate"]');
+        const makePublicForm = visibilityCard.locator('form[action$="/group/setpublic"]');
+
+        if (await makePrivateForm.count()) {
+            await expect(makePrivateForm).toBeVisible();
+        } else {
+            await expect(makePublicForm).toHaveCount(1);
+            await expect(makePublicForm).toBeHidden();
+
+            const confirmationTrigger = visibilityCard.locator('button').first();
+            await expect(confirmationTrigger).toBeVisible();
+            await confirmationTrigger.click();
+
+            const confirmationDialog = page.getByRole('dialog', { name: 'Make this domain public?' });
+            await expect(confirmationDialog).toBeVisible();
+            await expect(makePublicForm).toBeVisible();
+            await expect(makePublicForm.locator('input[name="groupid"]')).toHaveValue(domainId);
+
+            await makePublicForm.getByRole('button').first().click();
+            await expect(confirmationDialog).toBeHidden();
+        }
     });
 });
