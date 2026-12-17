@@ -20,7 +20,8 @@ Route::middleware(['web', 'prevent.reinstall'])->prefix('install')->name('instal
 
 
     Route::get('/migrate-stream', [InstallController::class, 'migrateStream'])->name('migrateStream');
-    Route::get('/done', [InstallController::class, 'done'])->name('done');
+    Route::get('/done', [InstallController::class, 'showCompletion'])->name('done');
+    Route::post('/done', [InstallController::class, 'done'])->middleware('throttle:5,1')->name('finalize');
     Route::get('/migrate', [InstallController::class, 'showMigrate'])->name('migrate');
     Route::post('/run-migrate', [InstallController::class, 'runMigrate'])->middleware('throttle:10,1')->name('runMigrate');
     Route::get('/step3', [InstallController::class, 'step3'])->name('step3');
