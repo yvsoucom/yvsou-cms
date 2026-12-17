@@ -49,6 +49,7 @@ final class InstallerAccessTest extends TestCase
             'install.saveAdmin' => '5,1',
             'install.runMigrate' => '10,1',
             'install.websocket.store' => '5,1',
+            'install.finalize' => '5,1',
         ];
 
         foreach ($expected as $name => $limit) {
