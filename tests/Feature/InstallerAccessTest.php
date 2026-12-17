@@ -41,6 +41,35 @@ final class InstallerAccessTest extends TestCase
     }
 
     #[Test]
+    public function websocket_installer_routes_have_a_session_and_are_blocked_after_admin_creation(): void
+    {
+        @unlink(storage_path('installed.lock'));
+        User::factory()->create(['role' => 'admin']);
+
+        // The websocket installer route is in the web middleware group, so
+        // reinstall protection can safely inspect the session and reject it.
+        $this->get('/install/websocket')->assertRedirect('/');
+    }
+
+    #[Test]
+    public function installer_mutation_routes_are_rate_limited(): void
+    {
+        $routes = app('router')->getRoutes();
+        $expected = [
+            'install.saveEnv' => '10,1',
+            'install.saveAdmin' => '5,1',
+            'install.runMigrate' => '10,1',
+            'install.websocket.store' => '5,1',
+        ];
+
+        foreach ($expected as $name => $limit) {
+            $route = $routes->getByName($name);
+            self::assertNotNull($route, "Missing installer route {$name}");
+            self::assertContains('throttle:' . $limit, $route->middleware());
+        }
+    }
+
+    #[Test]
     public function an_existing_admin_cannot_complete_installation_without_verifying_credentials(): void
     {
         @unlink(storage_path('installed.lock'));
