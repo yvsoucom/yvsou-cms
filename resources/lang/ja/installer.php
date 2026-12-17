@@ -93,4 +93,16 @@ return [
   'migration_unexpected_error' => '予期しないエラーが発生しました。もう一度お試しください。',
   'migration_completed' => 'データベースのマイグレーションが完了しました。リダイレクトしています…',
 
+  'environment_setup_title' => '環境設定',
+  'environment_setup_intro' => 'データベーステーブルを作成する前に、サイト、デプロイモード、データベース接続、オプション機能を設定してください。',
+  'configuration_errors_title' => '次の設定を確認してください：',
+  'general_settings' => '基本設定',
+  'database_settings' => 'データベース設定',
+  'database_engine_help' => 'このインストールで使用するデータベースエンジンを選択してください。',
+  'database_name_help' => 'SQLite ではデータベースファイル名（例：database.sqlite）を入力してください。MySQL または PostgreSQL では管理者が作成したデータベース名を入力してください。',
+  'sqlite_help' => 'SQLite データベースはアプリケーションの storage/sqlite ディレクトリに保存されます。ホスト、ポート、ユーザー名、パスワードは不要です。',
+  'optional_settings' => 'オプション設定',
+  'languages_help' => '対応言語を1つ以上選択してください。デフォルト言語は自動的に含まれます。',
+  'continue_to_database' => '設定を保存して続行',
+
 ];
