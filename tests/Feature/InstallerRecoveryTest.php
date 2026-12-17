@@ -327,6 +327,58 @@ final class InstallerRecoveryTest extends TestCase
     }
 
     #[Test]
+    public function recovery_rejects_wrong_email_or_password_without_granting_completion_access(): void
+    {
+        @unlink(storage_path('installed.lock'));
+
+        User::factory()->create([
+            'email' => 'owner@example.test',
+            'password' => \\Illuminate\\Support\\Facades\\Hash::make('CorrectOwnerPassword123!'),
+            'role' => 'admin',
+        ]);
+
+        $this->post('/install/saveAdmin', [
+            'name' => 'Owner',
+            'email' => 'owner@example.test',
+            'password' => 'WrongOwnerPassword123!',
+            'password_confirmation' => 'WrongOwnerPassword123!',
+        ])->assertStatus(409)
+            ->assertSessionMissing('installer.admin_verified');
+
+        $this->post('/install/saveAdmin', [
+            'name' => 'Owner',
+            'email' => 'another@example.test',
+            'password' => 'CorrectOwnerPassword123!',
+            'password_confirmation' => 'CorrectOwnerPassword123!',
+        ])->assertStatus(409)
+            ->assertSessionMissing('installer.admin_verified');
+
+        $this->get('/install/done')->assertRedirect('/');
+        self::assertFileDoesNotExist(storage_path('installed.lock'));
+        self::assertSame(1, User::query()->where('role', 'admin')->count());
+    }
+
+    #[Test]
+    public function an_installed_marker_blocks_all_installer_recovery_routes(): void
+    {
+        User::factory()->create([
+            'email' => 'owner@example.test',
+            'role' => 'admin',
+        ]);
+        file_put_contents(storage_path('installed.lock'), now()->toIso8601String());
+
+        $this->get('/install/')->assertRedirect('/');
+        $this->get('/install/step3')->assertRedirect('/');
+        $this->post('/install/saveAdmin', [
+            'name' => 'Owner',
+            'email' => 'owner@example.test',
+            'password' => 'AnyPassword123!',
+            'password_confirmation' => 'AnyPassword123!',
+        ])->assertRedirect('/');
+        $this->get('/install/done')->assertRedirect('/');
+    }
+
+    #[Test]
     public function an_existing_admin_exposes_only_the_credential_verified_recovery_screen(): void
     {
         @unlink(storage_path('installed.lock'));
