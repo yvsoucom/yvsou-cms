@@ -348,6 +348,7 @@ class InstallController extends Controller
                 },
             ],
             'db_connection' => ['required', 'in:mysql,pgsql,sqlite'],
+            'deployment_mode' => ['sometimes', 'required', 'in:web,headless,both'],
             'db_host' => ['nullable', 'string', 'max:255', 'regex:/\A[A-Za-z0-9_.:-]{1,255}\z/D'],
             'db_port' => ['nullable', 'integer', 'between:1,65535'],
             'db_username' => ['nullable', 'string', 'max:255', 'not_regex:/[\r\n]/'],
@@ -357,6 +358,9 @@ class InstallController extends Controller
             'lang_set.*' => ['string', 'in:en,zh,ja,fr'],
         ]);
 
+
+        $deploymentMode = $validated['deployment_mode'] ?? 'both';
+        Config::set('cms.deployment_mode', $deploymentMode);
 
         $isAdmin = $request->boolean('is_adminsp', false);
         $isBlockBot = $request->boolean('is_blockbot', false);
@@ -432,6 +436,13 @@ class InstallController extends Controller
 
         $env = str_replace('APP_NAME=yvsou-cms', 'APP_NAME=' . $this->formatEnvValue($validated['app_name']), $env);
         $env = str_replace('APP_URL=http://127.0.0.1:8000', 'APP_URL=' . $this->formatEnvValue($validated['app_url']), $env);
+
+        // Persist the selected interface/API exposure mode for subsequent requests.
+        if (preg_match('/^CMS_DEPLOYMENT_MODE=.*$/m', $env) === 1) {
+            $env = preg_replace('/^CMS_DEPLOYMENT_MODE=.*$/m', 'CMS_DEPLOYMENT_MODE=' . $deploymentMode, $env, 1);
+        } else {
+            $env = rtrim($env) . PHP_EOL . 'CMS_DEPLOYMENT_MODE=' . $deploymentMode . PHP_EOL;
+        }
 
         logger("before  put env", [""]);
 
