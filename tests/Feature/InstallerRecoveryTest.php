@@ -333,7 +333,7 @@ final class InstallerRecoveryTest extends TestCase
 
         User::factory()->create([
             'email' => 'owner@example.test',
-            'password' => \\Illuminate\\Support\\Facades\\Hash::make('CorrectOwnerPassword123!'),
+            'password' => \Illuminate\Support\Facades\Hash::make('CorrectOwnerPassword123!'),
             'role' => 'admin',
         ]);
 
