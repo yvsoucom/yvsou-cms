@@ -29,6 +29,12 @@ return [
   'description' => 'This installer will guide you through the setup of your new yvsou-cms site.',
   'start' => 'Start Installation',
   'start_installation' => 'Start Installation',
+  'deployment_mode' => 'Deployment Mode',
+  'deployment_web' => 'Web — Laravel CMS interface only',
+  'deployment_headless' => 'Headless — REST API only',
+  'deployment_both' => 'Both — Laravel CMS interface and REST API',
+  'deployment_mode_help' => 'The installer and health endpoint remain available in every mode. The shared Laravel backend and database are always enabled.',
+
   'Database Engine' => 'Database Engine',
 
   'env_setup' => '1: Environment Setup',
