@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\InstallController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -398,6 +399,50 @@ final class InstallerRecoveryTest extends TestCase
         ])->assertStatus(409);
 
         self::assertSame(1, User::query()->where('role', 'admin')->count());
+    }
+
+
+    #[Test]
+    public function sqlite_environment_configuration_is_prepared_without_creating_the_database_file(): void
+    {
+        $databaseName = 'installer-atomic-test.sqlite';
+        $databasePath = storage_path('sqlite/' . $databaseName);
+        @unlink($databasePath);
+
+        $originalEnvironment = file_get_contents(base_path('.env'));
+        self::assertIsString($originalEnvironment);
+
+        $controller = app(InstallController::class);
+        $method = new \ReflectionMethod(InstallController::class, 'updateEnvDatabaseEngine');
+        $environment = $method->invoke($controller, 'sqlite', [
+            'DB_DATABASE' => $databaseName,
+        ]);
+
+        self::assertStringContainsString('DB_CONNECTION=sqlite', $environment);
+        self::assertStringContainsString('DB_DATABASE="' . $databasePath . '"', $environment);
+        self::assertStringContainsString('APP_URL=' . (preg_match('/^APP_URL=.*$/m', $originalEnvironment, $matches) ? substr($matches[0], 8) : ''), $environment);
+        self::assertStringContainsString('# DB_CONNECTION=mysql', $environment);
+        self::assertStringContainsString('# DB_CONNECTION=pgsql', $environment);
+        self::assertFileDoesNotExist($databasePath);
+    }
+
+    #[Test]
+    public function environment_configuration_writer_replaces_the_file_with_complete_content(): void
+    {
+        $environmentPath = base_path('.env');
+        $originalEnvironment = file_get_contents($environmentPath);
+        self::assertIsString($originalEnvironment);
+
+        $replacement = $originalEnvironment . PHP_EOL . '# installer-atomic-write-test' . PHP_EOL;
+        $controller = app(InstallController::class);
+        $method = new \ReflectionMethod(InstallController::class, 'writeEnvAtomically');
+
+        try {
+            $method->invoke($controller, $replacement);
+            self::assertSame($replacement, file_get_contents($environmentPath));
+        } finally {
+            file_put_contents($environmentPath, $originalEnvironment, LOCK_EX);
+        }
     }
 
 }
