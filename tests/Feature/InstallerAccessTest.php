@@ -41,12 +41,25 @@ final class InstallerAccessTest extends TestCase
     }
 
     #[Test]
-    public function an_existing_admin_can_complete_installation_and_write_the_marker(): void
+    public function an_existing_admin_cannot_complete_installation_without_verifying_credentials(): void
     {
         @unlink(storage_path('installed.lock'));
         User::factory()->create(['role' => 'admin']);
 
-        $this->get('/install/done')->assertOk();
+        $this->get('/install/done')->assertRedirect('/');
+        self::assertFileDoesNotExist(storage_path('installed.lock'));
+    }
+
+    #[Test]
+    public function a_verified_administrator_session_can_complete_installation(): void
+    {
+        @unlink(storage_path('installed.lock'));
+        User::factory()->create(['role' => 'admin']);
+
+        $this->withSession(['installer.admin_verified' => true])
+            ->get('/install/done')
+            ->assertOk();
+
         self::assertFileExists(storage_path('installed.lock'));
     }
     #[Test]
@@ -86,7 +99,7 @@ final class InstallerAccessTest extends TestCase
         User::factory()->create(['role' => 'admin']);
         config(['cms.deployment_mode' => 'web']);
 
-        $response = $this->get('/install/done');
+        $response = $this->withSession(['installer.admin_verified' => true])->get('/install/done');
 
         $response->assertOk()
             ->assertSee(__('installer.deployment_web'))
