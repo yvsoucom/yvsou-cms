@@ -403,6 +403,30 @@ final class InstallerRecoveryTest extends TestCase
 
 
     #[Test]
+    public function sqlite_database_names_cannot_escape_the_storage_directory_or_modify_environment(): void
+    {
+        @unlink(storage_path('installed.lock'));
+
+        $environmentPath = base_path('.env');
+        $originalEnvironment = file_get_contents($environmentPath);
+        self::assertIsString($originalEnvironment);
+
+        $response = $this->from('/install/envForm')->post('/install/saveEnv', [
+            'app_name' => 'Installer Path Test',
+            'app_url' => 'https://example.test',
+            'db_connection' => 'sqlite',
+            'db_database' => '../outside.sqlite',
+            'deployment_mode' => 'both',
+        ]);
+
+        $response->assertRedirect('/install/envForm')
+            ->assertSessionHasErrors('db_database');
+
+        self::assertSame($originalEnvironment, file_get_contents($environmentPath));
+        self::assertFileDoesNotExist(storage_path('outside.sqlite'));
+    }
+
+    #[Test]
     public function sqlite_environment_configuration_is_prepared_without_creating_the_database_file(): void
     {
         $databaseName = 'installer-atomic-test.sqlite';
