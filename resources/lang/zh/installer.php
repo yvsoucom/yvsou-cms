@@ -93,4 +93,16 @@ return [
   'migration_unexpected_error' => '发生意外错误，请重试。',
   'migration_completed' => '数据库迁移已完成，正在跳转……',
 
+  'environment_setup_title' => '环境配置',
+  'environment_setup_intro' => '在创建数据库表之前，请配置网站、部署模式、数据库连接和可选功能。',
+  'configuration_errors_title' => '请检查以下配置：',
+  'general_settings' => '基本设置',
+  'database_settings' => '数据库设置',
+  'database_engine_help' => '选择本次安装使用的数据库引擎。',
+  'database_name_help' => 'SQLite 请填写数据库文件名（例如 database.sqlite）；MySQL 或 PostgreSQL 请填写由主机管理员创建的数据库名称。',
+  'sqlite_help' => 'SQLite 数据库文件保存在应用程序的 storage/sqlite 目录中，无需填写主机、端口、用户名和密码。',
+  'optional_settings' => '可选设置',
+  'languages_help' => '可选择一种或多种支持的语言。默认语言会自动加入。',
+  'continue_to_database' => '保存设置并继续',
+
 ];
