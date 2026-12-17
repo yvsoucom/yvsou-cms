@@ -80,4 +80,17 @@ return [
             After reading, click “Next” to run the migrations and setup your admin account.'
   => 'データベースと環境が準備できていることを確認してください。まずデータベースをバックアップしてください。内容を読んだ後、「次へ」をクリックしてマイグレーションを実行し、管理者アカウントを設定してください。',
   'Next' => '次へ',
+  'migration_page_title' => 'データベース設定',
+  'migration_step' => 'データベース設定',
+  'preparing_database' => 'データベースを準備しています',
+  'migration_intro' => 'YVSOU CMS がデータベーステーブルを作成または更新しています。このページを開いたままお待ちください。',
+  'migration_running' => 'データベースのマイグレーションを実行しています。しばらくお待ちください…',
+  'migration_failed' => 'データベースのマイグレーションを完了できませんでした。',
+  'migration_retry' => 'マイグレーションを再試行',
+  'migration_keep_open' => 'マイグレーション中は、このページを閉じたり更新したりしないでください。',
+  'migration_unexpected_response' => 'サーバーから予期しない応答がありました。アプリケーションログを確認してください。',
+  'migration_redirect_error' => 'マイグレーションは完了しましたが、次のインストールページを開けませんでした。',
+  'migration_unexpected_error' => '予期しないエラーが発生しました。もう一度お試しください。',
+  'migration_completed' => 'データベースのマイグレーションが完了しました。リダイレクトしています…',
+
 ];
