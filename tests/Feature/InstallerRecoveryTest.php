@@ -25,6 +25,25 @@ final class InstallerRecoveryTest extends TestCase
     }
 
     #[Test]
+    public function migration_screen_posts_with_csrf_and_exposes_accessible_retry_and_status_feedback(): void
+    {
+        @unlink(storage_path('installed.lock'));
+
+        $response = $this->get('/install/migrate');
+
+        $response->assertOk()
+            ->assertSee('name="csrf-token"', false)
+            ->assertSee('id="status"', false)
+            ->assertSee('role="status"', false)
+            ->assertSee('aria-live="polite"', false)
+            ->assertSee('id="retry-migration"', false)
+            ->assertSee("method: 'POST'", false)
+            ->assertSee("'X-CSRF-TOKEN': csrfToken", false)
+            ->assertSee('window.location.assign(data.redirect)', false)
+            ->assertSee('migration_error', false);
+    }
+
+    #[Test]
     public function migration_command_failure_returns_a_safe_error_without_raw_output(): void
     {
         @unlink(storage_path('installed.lock'));
