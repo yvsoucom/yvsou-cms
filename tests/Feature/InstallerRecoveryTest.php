@@ -40,7 +40,7 @@ final class InstallerRecoveryTest extends TestCase
             ->assertSee("method: 'POST'", false)
             ->assertSee("'X-CSRF-TOKEN': csrfToken", false)
             ->assertSee('window.location.assign(data.redirect)', false)
-            ->assertSee('migration_error', false);
+            ->assertSee('id="migration-error"', false);
     }
 
     #[Test]
