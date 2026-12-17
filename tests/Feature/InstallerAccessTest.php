@@ -141,7 +141,8 @@ final class InstallerAccessTest extends TestCase
         User::factory()->create(['role' => 'admin']);
         config(['cms.deployment_mode' => 'headless']);
 
-        $response = $this->withSession(['installer.admin_verified' => true])->get('/install/done');
+        $this->withSession(['installer.admin_verified' => true])->get('/install/done')->assertViewIs('install.finalizing');
+        $response = $this->post('/install/done');
 
         $response->assertOk()
             ->assertSee(__('installer.deployment_headless'))
@@ -159,7 +160,8 @@ final class InstallerAccessTest extends TestCase
         User::factory()->create(['role' => 'admin']);
         config(['cms.deployment_mode' => 'both']);
 
-        $response = $this->withSession(['installer.admin_verified' => true])->get('/install/done');
+        $this->withSession(['installer.admin_verified' => true])->get('/install/done')->assertViewIs('install.finalizing');
+        $response = $this->post('/install/done');
 
         $response->assertOk()
             ->assertSee(__('installer.deployment_both'))
