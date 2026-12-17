@@ -556,10 +556,10 @@ class InstallController extends Controller
             if ($validated['db_connection'] === 'sqlite') {
                 $sqlitePath = storage_path('sqlite/' . $validated['db_database']);
                 if (!file_exists($sqlitePath) && !@touch($sqlitePath)) {
-                    throw new \\RuntimeException('Unable to create the SQLite database file.');
+                    throw new \RuntimeException('Unable to create the SQLite database file.');
                 }
                 if (!is_file($sqlitePath) || !is_readable($sqlitePath) || !is_writable($sqlitePath)) {
-                    throw new \\RuntimeException('The SQLite database file must be readable and writable.');
+                    throw new \RuntimeException('The SQLite database file must be readable and writable.');
                 }
                 @chmod($sqlitePath, 0664);
             }
