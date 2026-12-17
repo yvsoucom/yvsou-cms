@@ -79,5 +79,17 @@ return [
             After reading, click “Next” to run the migrations and setup your admin account.'
   => 'Veuillez vous assurer que votre base de données et votre environnement sont prêts. Veuillez d’abord sauvegarder votre base de données. Après lecture, cliquez sur « Suivant » pour exécuter les migrations et configurer votre compte administrateur.',
   'Next' => 'Suivant',
-];
+  'migration_page_title' => 'Configuration de la base de données',
+  'migration_step' => 'Configuration de la base de données',
+  'preparing_database' => 'Préparation de votre base de données',
+  'migration_intro' => 'YVSOU CMS crée ou met à jour les tables de la base de données. Veuillez laisser cette page ouverte. Cela peut prendre quelques instants.',
+  'migration_running' => 'Exécution des migrations de la base de données. Veuillez patienter…',
+  'migration_failed' => 'La migration de la base de données n’a pas pu être terminée.',
+  'migration_retry' => 'Réessayer la migration',
+  'migration_keep_open' => 'Ne fermez pas et n’actualisez pas cette page pendant la migration.',
+  'migration_unexpected_response' => 'Le serveur a renvoyé une réponse inattendue. Veuillez consulter le journal de l’application.',
+  'migration_redirect_error' => 'La migration est terminée, mais la page d’installation suivante n’a pas pu être ouverte.',
+  'migration_unexpected_error' => 'Une erreur inattendue s’est produite. Veuillez réessayer.',
+  'migration_completed' => 'Migration de la base de données terminée. Redirection…',
 
+];
