@@ -421,8 +421,8 @@ final class InstallerRecoveryTest extends TestCase
         self::assertStringContainsString('DB_CONNECTION=sqlite', $environment);
         self::assertStringContainsString('DB_DATABASE="' . $databasePath . '"', $environment);
         self::assertStringContainsString('APP_URL=' . (preg_match('/^APP_URL=.*$/m', $originalEnvironment, $matches) ? substr($matches[0], 8) : ''), $environment);
-        self::assertStringContainsString('# DB_CONNECTION=mysql', $environment);
-        self::assertStringContainsString('# DB_CONNECTION=pgsql', $environment);
+        self::assertStringNotContainsString('DB_CONNECTION=mysql', $environment);
+        self::assertStringNotContainsString('DB_CONNECTION=pgsql', $environment);
         self::assertFileDoesNotExist($databasePath);
     }
 
