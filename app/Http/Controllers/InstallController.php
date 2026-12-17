@@ -440,7 +440,7 @@ class InstallController extends Controller
         #  file_put_contents(config_path('yvsou_example_config.php'), json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         $env = File::get(base_path('.env'));
         $defaultLang = $validated['default_lang'] ?? 'en';
-        $env = str_replace('APP_LOCALE=en', 'APP_LOCALE=' . $defaultLang, $env);
+        $env = preg_replace('/^APP_LOCALE=.*$/m', 'APP_LOCALE=' . $defaultLang, $env, 1);
 
         $languages = $validated['lang_set'] ?? [];
 
@@ -467,13 +467,13 @@ class InstallController extends Controller
         if ($isAdmin)
             $adminstring = 'true';
 
-        $env = str_replace("ADMINHASRIGHTS=true", "ADMINHASRIGHTS=$adminstring", $env);
+        $env = preg_replace('/^ADMINHASRIGHTS=.*$/m', "ADMINHASRIGHTS=$adminstring", $env, 1);
 
         $blockbotstring = 'false';
         if ($isBlockBot)
             $blockbotstring = 'true';
 
-        $env = str_replace("BLOCKBOT=false", "BLOCKBOT=$blockbotstring ", $env);
+        $env = preg_replace('/^BLOCKBOT=.*$/m', "BLOCKBOT=$blockbotstring", $env, 1);
 
         $websocketEnabledString = $websocket_enabled ? 'true' : 'false';
         $env = preg_replace(
@@ -493,8 +493,8 @@ class InstallController extends Controller
             'DB_PASSWORD' => $validated['db_password'] ?? '',
         ];
 
-        $env = str_replace('APP_NAME=yvsou-cms', 'APP_NAME=' . $this->formatEnvValue($validated['app_name']), $env);
-        $env = str_replace('APP_URL=http://127.0.0.1:8000', 'APP_URL=' . $this->formatEnvValue($validated['app_url']), $env);
+        $env = preg_replace('/^APP_NAME=.*$/m', 'APP_NAME=' . $this->formatEnvValue($validated['app_name']), $env, 1);
+        $env = preg_replace('/^APP_URL=.*$/m', 'APP_URL=' . $this->formatEnvValue($validated['app_url']), $env, 1);
 
         // Persist the selected interface/API exposure mode for subsequent requests.
         if (preg_match('/^CMS_DEPLOYMENT_MODE=.*$/m', $env) === 1) {
