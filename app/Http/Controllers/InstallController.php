@@ -326,6 +326,8 @@ class InstallController extends Controller
                 && is_string($request->input('password'))
                 && Hash::check($request->input('password'), $existingAdmin->password)
             ) {
+                $request->session()->put('installer.admin_verified', true);
+
                 return redirect()->route('install.done');
             }
 
@@ -341,6 +343,8 @@ class InstallController extends Controller
         DB::transaction(function () use ($validated): void {
             $this->insert_admin($validated['name'], $validated['email'], $validated['password']);
         });
+
+        $request->session()->put('installer.admin_verified', true);
 
         return redirect()->route('install.done');
     }
@@ -588,6 +592,12 @@ class InstallController extends Controller
     public function done()
     {
         abort_unless(
+            request()->session()->get('installer.admin_verified') === true,
+            403,
+            'Administrator verification is required before installation can be completed.'
+        );
+
+        abort_unless(
             Schema::hasTable('users')
                 && \App\Models\User::query()->where('role', 'admin')->exists(),
             403,
@@ -607,6 +617,8 @@ class InstallController extends Controller
             500,
             'Unable to write the installation marker. Check storage permissions.'
         );
+
+        request()->session()->forget('installer.admin_verified');
 
         return view('install.done', [
             'deploymentMode' => config('cms.deployment_mode', 'both'),
