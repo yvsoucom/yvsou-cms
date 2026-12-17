@@ -93,7 +93,7 @@ class InstallController extends Controller
         return '"' . $escaped . '"';
     }
 
-    protected function updateEnvDatabaseEngine($selectedEngine, $data): string
+    protected function updateEnvDatabaseEngine($selectedEngine, $data, ?string $content = null): string
     {
         $dbName = (string) ($data['DB_DATABASE'] ?? '');
         if ($dbName === '.' || $dbName === '..' || preg_match('/\A[A-Za-z0-9_.-]{1,64}\z/D', $dbName) !== 1) {
@@ -102,10 +102,11 @@ class InstallController extends Controller
             ]);
         }
 
-        $envPath = base_path('.env');
-        $content = file_get_contents($envPath);
+        if ($content === null) {
+            $content = file_get_contents(base_path('.env'));
+        }
         if ($content === false) {
-            throw new \RuntimeException('Unable to read the environment configuration.');
+            throw new RuntimeException('Unable to read the environment configuration.');
         }
 
         $blocks = [
@@ -550,7 +551,7 @@ class InstallController extends Controller
         logger("before  put env", [""]);
 
         try {
-            $env = $this->updateEnvDatabaseEngine($validated['db_connection'], $envData);
+            $env = $this->updateEnvDatabaseEngine($validated['db_connection'], $envData, $env);
             $this->writeEnvAtomically($env);
 
             if ($validated['db_connection'] === 'sqlite') {
