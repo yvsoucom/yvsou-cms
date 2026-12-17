@@ -31,6 +31,7 @@ Route::middleware(['web', 'prevent.reinstall'])->prefix('install')->name('instal
     Route::get('websocket', [\App\Http\Controllers\Install\WebSocketController::class, 'show'])
         ->name('websocket');
     Route::post('websocket', [\App\Http\Controllers\Install\WebSocketController::class, 'store'])
+        ->middleware('throttle:5,1')
         ->name('websocket.store');
 
     // Example: next step after WebSocket
