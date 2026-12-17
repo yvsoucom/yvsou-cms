@@ -171,7 +171,9 @@ final class InstallerRecoveryTest extends TestCase
             ->once()
             ->andReturn('partial migration failure');
 
-        $this->get('/install/done')->assertServerError();
+        $this->withSession(['installer.admin_verified' => true])
+            ->get('/install/done')
+            ->assertServerError();
 
         self::assertFileDoesNotExist(storage_path('installed.lock'));
     }
