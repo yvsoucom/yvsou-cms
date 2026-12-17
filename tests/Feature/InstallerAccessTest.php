@@ -76,8 +76,10 @@ final class InstallerAccessTest extends TestCase
 
         $this->withSession(['installer.admin_verified' => true])
             ->get('/install/done')
-            ->assertOk();
+            ->assertOk()
+            ->assertViewIs('install.finalizing');
 
+        $this->post('/install/done')->assertOk()->assertViewIs('install.done');
         self::assertFileExists(storage_path('installed.lock'));
     }
     #[Test]
@@ -85,7 +87,9 @@ final class InstallerAccessTest extends TestCase
     {
         @unlink(storage_path('installed.lock'));
 
-        $this->get('/install/done')->assertForbidden();
+        $this->withSession(['installer.admin_verified' => true])
+            ->post('/install/done')
+            ->assertForbidden();
         self::assertFileDoesNotExist(storage_path('installed.lock'));
     }
 
@@ -117,7 +121,8 @@ final class InstallerAccessTest extends TestCase
         User::factory()->create(['role' => 'admin']);
         config(['cms.deployment_mode' => 'web']);
 
-        $response = $this->withSession(['installer.admin_verified' => true])->get('/install/done');
+        $this->withSession(['installer.admin_verified' => true])->get('/install/done')->assertViewIs('install.finalizing');
+        $response = $this->post('/install/done');
 
         $response->assertOk()
             ->assertSee(__('installer.deployment_web'))
