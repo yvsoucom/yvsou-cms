@@ -141,4 +141,7 @@ return [
   'completion_backup_note' => 'Set up regular, tested backups of your database and uploaded files.',
   'completion_credentials_note' => 'Keep administrator credentials private and use a unique, strong password.',
 
+    'finalizing_title' => 'Complete installation',
+    'finalizing_description' => 'Your administrator account has been verified. Submit this form to run the final migration check and secure the installation.',
+    'finalize_button' => 'Complete installation',
 ];
