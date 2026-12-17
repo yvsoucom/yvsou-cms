@@ -156,7 +156,8 @@ class InstallerWizardTest extends TestCase
             'password_confirmation' => 'CI-only-Temporary-Password-2026!',
         ])->assertRedirect(route('install.done'));
 
-        $this->get('/install/done')->assertOk();
+        $this->get('/install/done')->assertOk()->assertViewIs('install.finalizing');
+        $this->post('/install/done')->assertOk()->assertViewIs('install.done');
 
         $this->assertDatabaseHas('users', [
             'name' => 'YVSOU CI Administrator',
