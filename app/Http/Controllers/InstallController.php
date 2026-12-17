@@ -93,7 +93,7 @@ class InstallController extends Controller
         return '"' . $escaped . '"';
     }
 
-    protected function updateEnvDatabaseEngine($selectedEngine, $data): void
+    protected function updateEnvDatabaseEngine($selectedEngine, $data): string
     {
         $dbName = (string) ($data['DB_DATABASE'] ?? '');
         if ($dbName === '.' || $dbName === '..' || preg_match('/\A[A-Za-z0-9_.-]{1,64}\z/D', $dbName) !== 1) {
@@ -104,6 +104,9 @@ class InstallController extends Controller
 
         $envPath = base_path('.env');
         $content = file_get_contents($envPath);
+        if ($content === false) {
+            throw new \RuntimeException('Unable to read the environment configuration.');
+        }
 
         $blocks = [
             'mysql' => ['### MYSQL_START ###', '### MYSQL_END ###'],
@@ -111,10 +114,14 @@ class InstallController extends Controller
             'sqlite' => ['### SQLITE_START ###', '### SQLITE_END ###'],
         ];
 
+        if (!array_key_exists($selectedEngine, $blocks)) {
+            throw new \InvalidArgumentException('Unsupported installer database connection.');
+        }
+
         foreach ($blocks as $engine => [$startMarker, $endMarker]) {
             $pattern = '/(' . preg_quote($startMarker, '/') . ')(.*?)(' . preg_quote($endMarker, '/') . ')/s';
             if (!preg_match($pattern, $content, $matches)) {
-                continue;
+                throw new \RuntimeException("Missing {$engine} environment configuration block.");
             }
 
             $blockContent = $matches[2];
@@ -123,10 +130,10 @@ class InstallController extends Controller
 
                 if ($engine === 'sqlite') {
                     $dbPath = storage_path('sqlite/' . $dbName);
-                    File::ensureDirectoryExists(dirname($dbPath));
-                    if (!file_exists($dbPath)) {
-                        touch($dbPath);
-                        chmod($dbPath, 0664);
+                    $directory = dirname($dbPath);
+                    File::ensureDirectoryExists($directory);
+                    if (!is_dir($directory) || !is_writable($directory)) {
+                        throw new \RuntimeException('The SQLite database directory is not writable.');
                     }
 
                     $blockContent = preg_replace_callback(
@@ -168,7 +175,33 @@ class InstallController extends Controller
             );
         }
 
-        File::put($envPath, $content);
+        return $content;
+    }
+
+    /**
+     * Replace .env atomically so a failed write cannot leave a truncated file.
+     */
+    protected function writeEnvAtomically(string $content): void
+    {
+        $envPath = base_path('.env');
+        $directory = dirname($envPath);
+        $temporaryPath = $directory . DIRECTORY_SEPARATOR . '.env.' . bin2hex(random_bytes(8)) . '.tmp';
+        $permissions = is_file($envPath) ? (fileperms($envPath) & 0777) : 0640;
+
+        try {
+            if (file_put_contents($temporaryPath, $content, LOCK_EX) === false) {
+                throw new \RuntimeException('Unable to write temporary environment configuration.');
+            }
+
+            @chmod($temporaryPath, $permissions);
+            if (!@rename($temporaryPath, $envPath)) {
+                throw new \RuntimeException('Unable to replace environment configuration.');
+            }
+        } finally {
+            if (is_file($temporaryPath)) {
+                @unlink($temporaryPath);
+            }
+        }
     }
 
 
@@ -288,9 +321,7 @@ class InstallController extends Controller
                 $contents = rtrim($contents) . PHP_EOL . 'APP_KEY=' . $key . PHP_EOL;
             }
 
-            if (File::put($envPath, $contents, true) === false) {
-                return false;
-            }
+            $this->writeEnvAtomically($contents);
 
             putenv('APP_KEY=' . $key);
             $_ENV['APP_KEY'] = $key;
@@ -474,11 +505,19 @@ class InstallController extends Controller
 
         logger("before  put env", [""]);
 
-        File::put(base_path('.env'), $env);
-        logger("After  put env", [""]);
+        try {
+            $env = $this->updateEnvDatabaseEngine($validated['db_connection'], $envData);
+            $this->writeEnvAtomically($env);
+        } catch (\Throwable $e) {
+            Log::error('Unable to persist installer environment configuration.', [
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
 
-        $this->updateEnvDatabaseEngine($validated['db_connection'], $envData);
-        logger("After  updateEnvDatabaseEngine", [""]);
+            return back()->withErrors([
+                'configuration' => 'Unable to save the environment configuration. Check file and directory permissions.',
+            ])->withInput();
+        }
         if (!$this->generateAppKey()) {
             return back()->withErrors([
                 'configuration' => 'Unable to create or preserve the application encryption key. Check .env permissions.',
