@@ -18,11 +18,11 @@ The normal release package should include Composer runtime dependencies (`vendor
 
 ## 2. Prepare the database
 
-Create an empty database using your hosting control panel or database administrator. Create a database user and grant it the permissions needed to create, alter, index, and access tables in that database.
+For MySQL or PostgreSQL, create an empty database using your hosting control panel or database administrator. Create a database user and grant it permission to connect to that database and create, alter, index, and access tables. The installer verifies the supplied connection; it does not create the database itself, so the web application does not need server-level `CREATE DATABASE` privileges.
 
-You do **not** need to create CMS tables manually. You do **not** need to import `install.sql`, `install57.sql`, or any other SQL dump.
+For SQLite, select a database filename in the installer. YVSOU-CMS stores the SQLite file under `storage/sqlite/`; the installer creates the directory and database file when possible. The PHP process must be able to write to `storage/` and the SQLite file.
 
-For SQLite, ensure the application can create and write the configured database file and its parent directory.
+You do **not** need to create CMS tables manually. You do **not** need to import `install.sql`, `install57.sql`, or any other SQL dump. Laravel migrations create and update the CMS schema.
 
 ## 3. Upload the release package
 
@@ -30,7 +30,7 @@ For SQLite, ensure the application can create and write the configured database 
 2. Verify the package checksum before extracting it.
 3. Upload and extract the package on your server.
 4. Configure the web server document root to the package's `public/` directory.
-5. Ensure `storage/` and `bootstrap/cache/` are writable by the PHP process.
+5. Ensure `storage/` and `bootstrap/cache/` are writable by the PHP process. The installer also needs to write the root `.env` file.
 
 Do not expose the project root, `.env`, `vendor/`, or other application source directories directly through the web server. Only the `public/` directory should be web-accessible.
 
@@ -42,18 +42,31 @@ Open:
 https://your-domain.example/install
 ```
 
-Follow the installer steps:
+The installer is a multi-step, browser-based workflow:
 
-1. Select the site language and enter the site name and URL.
-2. Select MySQL, PostgreSQL, or SQLite and enter the database connection details.
-3. Let the installer verify the connection and prepare the application configuration.
-4. Run the database migration step. Laravel migrations create the required CMS tables and record the applied migration versions.
-5. Create the initial administrator account.
-6. Complete installation and sign in to the administration dashboard.
+1. **Choose the site settings.** Select the site language, enter the site name and public URL, and choose a deployment mode:
+   - `web`: enable the Laravel CMS web interface and disable the REST API routes.
+   - `headless`: disable the CMS web interface routes and enable the REST API.
+   - `both`: enable both the CMS web interface and REST API.
+   
+   The installer and application health endpoint remain available in each mode.
+2. **Configure the database.** Select MySQL, PostgreSQL, or SQLite and enter the connection details. For MySQL/PostgreSQL, use the database and account prepared in the previous section. For SQLite, enter a filename; the application places it in `storage/sqlite/`. The installer writes the selected settings to `.env`, prepares the SQLite file when selected, generates an application key if one is missing, and tests the database connection.
+3. **Review the setup guide.** Continue to the migration page after the connection check succeeds.
+4. **Run migrations.** The migration page starts Laravel migrations and displays their status. If a migration fails, use the retry control after correcting the underlying database or permission problem. Migrations create the required CMS tables and record applied migration versions.
+5. **Create the initial administrator.** Enter the administrator name, email address, password, and password confirmation. The installer requires a password of at least 12 characters.
+6. **Confirm finalization.** After administrator credentials are accepted, the installer rotates the session and displays a final confirmation page. Submit the confirmation form to finalize installation and write `storage/installed.lock`. A normal GET request to the confirmation page does not finalize installation.
 
-The installer generates an application encryption key when one is not already configured. It must preserve an existing key during upgrades; changing it can invalidate encrypted data and sessions.
+The installer generates an application encryption key only when one is not already configured. Keep the existing `APP_KEY` during upgrades; changing it can invalidate encrypted data and sessions.
 
-If the installer reports a database connection or migration error, check the database credentials and permissions and review the Laravel log in `storage/logs/`. Do not try to fix the problem by importing an SQL dump.
+### Installation troubleshooting and recovery
+
+- **Database connection fails:** verify the database name, host, port, username, password, network access, and database grants. The database itself must already exist for MySQL/PostgreSQL. For SQLite, verify that the PHP process can write to `storage/` and `storage/sqlite/`.
+- **Environment settings cannot be saved:** verify that the application can write the root `.env` file and that the filesystem has enough free space. The installer uses a temporary file and atomic replacement when saving `.env`; inspect `storage/logs/` for details.
+- **Migration fails:** correct the database connectivity or schema-permission problem and retry from the migration page. Do not import an SQL dump as a workaround.
+- **Administrator setup was interrupted:** if the administrator account was created but finalization did not complete, return to the administrator recovery step and prove ownership with that administrator's email and password. Do not create a second administrator to bypass recovery.
+- **Installation is already complete:** the `storage/installed.lock` marker blocks another installation. Do not delete it on a live site to rerun setup.
+
+If the installer reports a database connection or migration error, review the Laravel log in `storage/logs/`. Error messages shown in the browser are intentionally limited and do not expose database passwords or raw migration output.
 
 ## 5. After installation
 
