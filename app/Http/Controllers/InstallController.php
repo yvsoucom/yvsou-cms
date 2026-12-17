@@ -584,10 +584,10 @@ class InstallController extends Controller
 
 
 
-    public function done()
+    public function done(Request $request)
     {
         abort_unless(
-            request()->session()->get('installer.admin_verified') === true,
+            $request->session()->get('installer.admin_verified') === true,
             403,
             'Administrator verification is required before installation can be completed.'
         );
@@ -613,7 +613,7 @@ class InstallController extends Controller
             'Unable to write the installation marker. Check storage permissions.'
         );
 
-        request()->session()->forget('installer.admin_verified');
+        $request->session()->forget('installer.admin_verified');
 
         return view('install.done', [
             'deploymentMode' => config('cms.deployment_mode', 'both'),
