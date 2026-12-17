@@ -78,4 +78,59 @@ final class InstallerAccessTest extends TestCase
         self::assertFileDoesNotExist(storage_path('installed.lock'));
     }
 
+
+    #[Test]
+    public function completion_screen_shows_web_destinations_only_in_web_mode(): void
+    {
+        @unlink(storage_path('installed.lock'));
+        User::factory()->create(['role' => 'admin']);
+        config(['cms.deployment_mode' => 'web']);
+
+        $response = $this->get('/install/done');
+
+        $response->assertOk()
+            ->assertSee(__('installer.deployment_web'))
+            ->assertSee(route('home'), false)
+            ->assertSee(route('login'), false)
+            ->assertDontSee('/api/v1/openapi.yaml')
+            ->assertSee('/up');
+        self::assertFileExists(storage_path('installed.lock'));
+    }
+
+    #[Test]
+    public function completion_screen_shows_api_destinations_only_in_headless_mode(): void
+    {
+        @unlink(storage_path('installed.lock'));
+        User::factory()->create(['role' => 'admin']);
+        config(['cms.deployment_mode' => 'headless']);
+
+        $response = $this->get('/install/done');
+
+        $response->assertOk()
+            ->assertSee(__('installer.deployment_headless'))
+            ->assertSee('/api/v1/openapi.yaml')
+            ->assertSee('/up')
+            ->assertDontSee(route('home'), false)
+            ->assertDontSee(route('login'), false);
+        self::assertFileExists(storage_path('installed.lock'));
+    }
+
+    #[Test]
+    public function completion_screen_shows_web_and_api_destinations_in_both_mode(): void
+    {
+        @unlink(storage_path('installed.lock'));
+        User::factory()->create(['role' => 'admin']);
+        config(['cms.deployment_mode' => 'both']);
+
+        $response = $this->get('/install/done');
+
+        $response->assertOk()
+            ->assertSee(__('installer.deployment_both'))
+            ->assertSee(route('home'), false)
+            ->assertSee(route('login'), false)
+            ->assertSee('/api/v1/openapi.yaml')
+            ->assertSee('/up');
+        self::assertFileExists(storage_path('installed.lock'));
+    }
+
 }

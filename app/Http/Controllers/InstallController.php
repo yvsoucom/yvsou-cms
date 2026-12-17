@@ -608,7 +608,9 @@ class InstallController extends Controller
             'Unable to write the installation marker. Check storage permissions.'
         );
 
-        return view('install.done');
+        return view('install.done', [
+            'deploymentMode' => config('cms.deployment_mode', 'both'),
+        ]);
     }
 
 

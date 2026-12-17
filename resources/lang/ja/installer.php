@@ -123,4 +123,17 @@ return [
   'password_strength_strong' => '強度：強い',
   'password_confirmation_mismatch' => '確認用パスワードが一致しません。',
 
+
+  'completion_mode_label' => '選択されたデプロイモード',
+  'completion_next_steps_title' => 'サイトへ進む',
+  'completion_security_title' => '推奨されるセキュリティ対策',
+  'completion_headless_note' => 'REST API が有効です。このモードでは Laravel CMS のウェブ画面は無効になります。',
+  'completion_web_note' => 'Laravel CMS のウェブ画面が有効です。このモードでは REST API エンドポイントは無効になります。',
+  'completion_both_note' => 'Laravel CMS のウェブ画面と REST API の両方が有効です。',
+  'completion_api_docs' => 'API 仕様を開く',
+  'completion_health_check' => 'サービスの状態を確認',
+  'completion_https_note' => '本番環境では HTTPS を使用し、信頼できるプロキシとドメイン設定を正しく構成してください。',
+  'completion_backup_note' => 'データベースとアップロードファイルの定期バックアップを設定し、復元可能であることを確認してください。',
+  'completion_credentials_note' => '管理者の認証情報を安全に保管し、他のサイトで使い回していない強力なパスワードを使用してください。',
+
 ];

@@ -123,4 +123,17 @@ return [
   'password_strength_strong' => '强度：强',
   'password_confirmation_mismatch' => '两次输入的密码不一致。',
 
+
+  'completion_mode_label' => '已选择的部署模式',
+  'completion_next_steps_title' => '继续访问您的站点',
+  'completion_security_title' => '建议完成的安全事项',
+  'completion_headless_note' => 'REST API 已启用。在此模式下，Laravel CMS 网页界面会被禁用。',
+  'completion_web_note' => 'Laravel CMS 网页界面已启用。在此模式下，REST API 端点会被禁用。',
+  'completion_both_note' => 'Laravel CMS 网页界面和 REST API 均已启用。',
+  'completion_api_docs' => '打开 API 规范',
+  'completion_health_check' => '检查服务健康状态',
+  'completion_https_note' => '生产环境请使用 HTTPS，并正确配置可信代理和域名。',
+  'completion_backup_note' => '为数据库和上传文件设置定期备份，并定期验证备份可用。',
+  'completion_credentials_note' => '妥善保管管理员凭据，并使用唯一且强度足够的密码。',
+
 ];

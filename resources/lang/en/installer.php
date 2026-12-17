@@ -128,4 +128,17 @@ return [
   'password_strength_strong' => 'Strength: strong',
   'password_confirmation_mismatch' => 'The password confirmation does not match.',
 
+
+  'completion_mode_label' => 'Selected deployment mode',
+  'completion_next_steps_title' => 'Continue to your site',
+  'completion_security_title' => 'Recommended security steps',
+  'completion_headless_note' => 'The REST API is enabled. The Laravel CMS web interface is intentionally disabled in this mode.',
+  'completion_web_note' => 'The Laravel CMS web interface is enabled. REST API endpoints are disabled in this mode.',
+  'completion_both_note' => 'Both the Laravel CMS web interface and the REST API are enabled.',
+  'completion_api_docs' => 'Open API specification',
+  'completion_health_check' => 'Check service health',
+  'completion_https_note' => 'Use HTTPS in production and configure your trusted proxy and domain settings correctly.',
+  'completion_backup_note' => 'Set up regular, tested backups of your database and uploaded files.',
+  'completion_credentials_note' => 'Keep administrator credentials private and use a unique, strong password.',
+
 ];

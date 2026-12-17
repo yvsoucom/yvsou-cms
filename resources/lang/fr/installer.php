@@ -122,4 +122,17 @@ return [
   'password_strength_strong' => 'Robustesse : forte',
   'password_confirmation_mismatch' => 'La confirmation du mot de passe ne correspond pas.',
 
+
+  'completion_mode_label' => 'Mode de déploiement sélectionné',
+  'completion_next_steps_title' => 'Accéder à votre site',
+  'completion_security_title' => 'Mesures de sécurité recommandées',
+  'completion_headless_note' => 'L’API REST est activée. Dans ce mode, l’interface web du CMS Laravel est désactivée.',
+  'completion_web_note' => 'L’interface web du CMS Laravel est activée. Dans ce mode, les points de terminaison de l’API REST sont désactivés.',
+  'completion_both_note' => 'L’interface web du CMS Laravel et l’API REST sont toutes deux activées.',
+  'completion_api_docs' => 'Ouvrir la spécification API',
+  'completion_health_check' => 'Vérifier l’état du service',
+  'completion_https_note' => 'En production, utilisez HTTPS et configurez correctement les proxys de confiance et le domaine.',
+  'completion_backup_note' => 'Planifiez des sauvegardes régulières de la base de données et des fichiers téléversés, puis vérifiez leur restauration.',
+  'completion_credentials_note' => 'Protégez les identifiants administrateur et utilisez un mot de passe robuste et unique.',
+
 ];
