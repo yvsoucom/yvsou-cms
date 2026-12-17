@@ -321,6 +321,9 @@ class InstallController extends Controller
                 && is_string($request->input('password'))
                 && Hash::check($request->input('password'), $existingAdmin->password)
             ) {
+                // Rotate the session after proving administrator ownership to
+                // prevent a pre-authentication session identifier being reused.
+                $request->session()->regenerate();
                 $request->session()->put('installer.admin_verified', true);
 
                 return redirect()->route('install.done');
@@ -339,6 +342,8 @@ class InstallController extends Controller
             $this->insert_admin($validated['name'], $validated['email'], $validated['password']);
         });
 
+        // Rotate the session before granting the installer verification state.
+        $request->session()->regenerate();
         $request->session()->put('installer.admin_verified', true);
 
         return redirect()->route('install.done');
