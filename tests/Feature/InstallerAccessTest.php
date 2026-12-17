@@ -147,8 +147,8 @@ final class InstallerAccessTest extends TestCase
             ->assertSee(__('installer.deployment_headless'))
             ->assertSee('/api/v1/openapi.yaml')
             ->assertSee('/up')
-            ->assertDontSee(route('home'), false)
-            ->assertDontSee(route('login'), false);
+            ->assertDontSee(__('installer.goto_home'))
+            ->assertDontSee(__('installer.goto_admin'));
         self::assertFileExists(storage_path('installed.lock'));
     }
 
