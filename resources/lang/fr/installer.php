@@ -135,4 +135,7 @@ return [
   'completion_backup_note' => 'Planifiez des sauvegardes régulières de la base de données et des fichiers téléversés, puis vérifiez leur restauration.',
   'completion_credentials_note' => 'Protégez les identifiants administrateur et utilisez un mot de passe robuste et unique.',
 
+    'finalizing_title' => 'Terminer l’installation',
+    'finalizing_description' => 'Votre compte administrateur a été vérifié. Envoyez ce formulaire pour effectuer la dernière vérification des migrations et verrouiller l’installation.',
+    'finalize_button' => 'Terminer l’installation',
 ];
