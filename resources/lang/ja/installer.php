@@ -29,6 +29,12 @@ return [
   'description' => 'このインストーラーは、新しい yvsou-cms サイトのセットアップをガイドします。',
   'start' => 'インストール開始',
   'start_installation' => 'インストール開始',
+  'deployment_mode' => 'デプロイモード',
+  'deployment_web' => 'Web — Laravel CMS のウェブ画面のみ',
+  'deployment_headless' => 'Headless — REST API のみ',
+  'deployment_both' => 'Both — Laravel CMS の画面と REST API の両方',
+  'deployment_mode_help' => 'どのモードでもインストーラーとヘルスチェックは利用できます。Laravel バックエンドとデータベースは常に有効です。',
+
   'Database Engine' => 'データベースエンジン',
 
 
