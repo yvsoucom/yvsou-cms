@@ -92,4 +92,16 @@ return [
   'migration_unexpected_error' => 'Une erreur inattendue s’est produite. Veuillez réessayer.',
   'migration_completed' => 'Migration de la base de données terminée. Redirection…',
 
+  'environment_setup_title' => 'Configuration de l’environnement',
+  'environment_setup_intro' => 'Configurez le site, le mode de déploiement, la connexion à la base de données et les options avant de créer les tables.',
+  'configuration_errors_title' => 'Veuillez vérifier les paramètres suivants :',
+  'general_settings' => 'Paramètres généraux',
+  'database_settings' => 'Paramètres de la base de données',
+  'database_engine_help' => 'Choisissez le moteur de base de données utilisé par cette installation.',
+  'database_name_help' => 'Pour SQLite, indiquez un nom de fichier (par exemple database.sqlite). Pour MySQL ou PostgreSQL, indiquez le nom de la base créée par votre administrateur.',
+  'sqlite_help' => 'SQLite stocke la base dans le répertoire storage/sqlite de l’application. L’hôte, le port, le nom d’utilisateur et le mot de passe ne sont pas nécessaires.',
+  'optional_settings' => 'Paramètres facultatifs',
+  'languages_help' => 'Sélectionnez une ou plusieurs langues prises en charge. La langue par défaut est ajoutée automatiquement.',
+  'continue_to_database' => 'Enregistrer et continuer',
+
 ];
