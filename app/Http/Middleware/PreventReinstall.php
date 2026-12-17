@@ -57,7 +57,13 @@ class PreventReinstall
             }
 
             $isCompletionRoute = $request->is('install/done');
-            if ($isInstalled || ($adminAccountExists && !$isCompletionRoute)) {
+            // A missing marker after admin creation is a recoverable partial install.
+            // Only show the admin form and accept a credential-verified retry; the
+            // controller rejects any email/password pair that does not match.
+            $isAdminRecoveryRoute = $request->is('install/step3')
+                || $request->is('install/saveAdmin');
+
+            if ($isInstalled || ($adminAccountExists && !$isCompletionRoute && !$isAdminRecoveryRoute)) {
                 return redirect('/')->with('message', 'Site already installed.');
             }
         }
