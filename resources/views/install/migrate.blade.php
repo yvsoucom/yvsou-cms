@@ -3,7 +3,7 @@
 {{-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary --}}
 @extends('layouts.install')
 
-@section('title', __('installer.title') . ' — ' . __('installer.migrating', [], 'en'))
+@section('title', __('installer.migration_page_title'))
 
 @section('content')
     <section class="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-10"
@@ -11,7 +11,7 @@
         <div class="mb-8 flex items-center justify-between gap-4">
             <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">YVSOU CMS</span>
             <span class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                {{ __('installer.Step 3') }}
+                {{ __('installer.migration_step') }}
             </span>
         </div>
 
@@ -27,16 +27,16 @@
 
         <div class="text-center">
             <h2 id="migration-title" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                {{ __('installer.Preparing your database') }}
+                {{ __('installer.preparing_database') }}
             </h2>
             <p class="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-300">
-                {{ __('installer.Please keep this page open while YVSOU CMS creates or updates the database tables. This may take a few moments.') }}
+                {{ __('installer.migration_intro') }}
             </p>
         </div>
 
         <div class="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950/60">
             <p id="status" class="text-center text-sm font-medium text-slate-700 dark:text-slate-200" role="status" aria-live="polite">
-                {{ __('installer.Running database migrations. Please wait…') }}
+                {{ __('installer.migration_running') }}
             </p>
             <p id="migration-error" class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200" role="alert"></p>
         </div>
@@ -44,9 +44,9 @@
         <div class="mt-7 flex flex-col items-center gap-3">
             <button id="retry-migration" type="button"
                     class="hidden rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900">
-                {{ __('installer.Try migration again') }}
+                {{ __('installer.migration_retry') }}
             </button>
-            <p class="text-xs text-slate-500 dark:text-slate-400">{{ __('installer.Do not close or refresh this page while the migration is running.') }}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">{{ __('installer.migration_keep_open') }}</p>
         </div>
     </section>
 
@@ -69,7 +69,7 @@
             };
 
             const setFailed = (message) => {
-                status.textContent = @json(__('installer.Database migration could not be completed.'));
+                status.textContent = @json(__('installer.migration_failed'));
                 errorMessage.textContent = message;
                 errorMessage.classList.remove('hidden');
                 spinner.classList.add('hidden');
@@ -95,17 +95,17 @@
                     const data = await response.json().catch(() => ({}));
 
                     if (!response.ok || data.success !== true) {
-                        throw new Error(data.message || @json(__('installer.The server returned an unexpected response. Please review the application log.')));
+                        throw new Error(data.message || @json(__('installer.migration_unexpected_response')));
                     }
 
                     if (typeof data.redirect !== 'string' || data.redirect.length === 0) {
-                        throw new Error(@json(__('installer.Migration completed, but the next installation page could not be opened.')));
+                        throw new Error(@json(__('installer.migration_redirect_error')));
                     }
 
-                    status.textContent = @json(__('installer.Database migration completed. Redirecting…'));
+                    status.textContent = @json(__('installer.migration_completed'));
                     window.location.assign(data.redirect);
                 } catch (error) {
-                    setFailed(error instanceof Error ? error.message : @json(__('installer.An unexpected error occurred. Please try again.')));
+                    setFailed(error instanceof Error ? error.message : @json(__('installer.migration_unexpected_error')));
                 }
             };
 
