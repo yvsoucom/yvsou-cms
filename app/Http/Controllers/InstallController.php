@@ -106,7 +106,7 @@ class InstallController extends Controller
             $content = file_get_contents(base_path('.env'));
         }
         if ($content === false) {
-            throw new RuntimeException('Unable to read the environment configuration.');
+            throw new \RuntimeException('Unable to read the environment configuration.');
         }
 
         $blocks = [
