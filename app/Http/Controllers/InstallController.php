@@ -584,6 +584,17 @@ class InstallController extends Controller
 
 
 
+    public function showCompletion(Request $request)
+    {
+        abort_unless(
+            $request->session()->get('installer.admin_verified') === true,
+            403,
+            'Administrator verification is required before installation can be completed.'
+        );
+
+        return view('install.finalizing');
+    }
+
     public function done(Request $request)
     {
         abort_unless(
