@@ -29,6 +29,12 @@ return [
   'description' => '本安装器将指导你完成 yvsou-cms 网站的配置。',
   'start' => '开始安装',
   'start_installation' => '开始安装',
+  'deployment_mode' => '部署模式',
+  'deployment_web' => 'Web — 仅启用 Laravel CMS 网页界面',
+  'deployment_headless' => 'Headless — 仅启用 REST API',
+  'deployment_both' => 'Both — 同时启用 Laravel CMS 网页界面和 REST API',
+  'deployment_mode_help' => '所有模式均保留安装器和健康检查端点。Laravel 后端与数据库始终启用。',
+
   'Database Engine' => '数据库引擎',
 
 
