@@ -98,4 +98,16 @@ return [
   'migration_unexpected_error' => 'An unexpected error occurred. Please try again.',
   'migration_completed' => 'Database migration completed. Redirecting…',
 
+  'environment_setup_title' => 'Environment configuration',
+  'environment_setup_intro' => 'Configure the site, deployment mode, database connection, and optional features before creating the database tables.',
+  'configuration_errors_title' => 'Please review the following settings:',
+  'general_settings' => 'General settings',
+  'database_settings' => 'Database settings',
+  'database_engine_help' => 'Choose the database server used by this installation.',
+  'database_name_help' => 'For SQLite, enter a file name (for example, database.sqlite). For MySQL or PostgreSQL, enter the database name created by your hosting administrator.',
+  'sqlite_help' => 'SQLite stores the database in the application storage/sqlite directory. Host, port, username, and password are not needed.',
+  'optional_settings' => 'Optional settings',
+  'languages_help' => 'Select one or more supported languages. The default language is included automatically.',
+  'continue_to_database' => 'Save settings and continue',
+
 ];
