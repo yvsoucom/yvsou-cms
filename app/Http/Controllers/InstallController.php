@@ -73,11 +73,6 @@ class InstallController extends Controller
     public function envForm()
     {
 
-        // Optionally clear old temp files
-        array_map('unlink', glob('../storage/logs/*.log'));
-        array_map('unlink', glob('../storage/framework/sessions/*'));
-        array_map('unlink', glob('../storage/framework/views/*'));
-
         return view('install.step1');
     }
 
