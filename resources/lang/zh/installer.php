@@ -80,4 +80,17 @@ return [
             After reading, click “Next” to run the migrations and setup your admin account.'
   => '请确保您的数据库和环境已准备就绪。请先备份数据库。阅读后，点击“下一步”以运行迁移并设置管理员账户。',
   'Next' => '下一步',
+  'migration_page_title' => '数据库设置',
+  'migration_step' => '数据库设置',
+  'preparing_database' => '正在准备数据库',
+  'migration_intro' => 'YVSOU CMS 正在创建或更新数据库表，请保持此页面打开。此过程可能需要一些时间。',
+  'migration_running' => '正在运行数据库迁移，请稍候……',
+  'migration_failed' => '数据库迁移未能完成。',
+  'migration_retry' => '重试数据库迁移',
+  'migration_keep_open' => '迁移运行期间，请勿关闭或刷新此页面。',
+  'migration_unexpected_response' => '服务器返回了意外响应，请检查应用程序日志。',
+  'migration_redirect_error' => '迁移已完成，但无法打开下一步安装页面。',
+  'migration_unexpected_error' => '发生意外错误，请重试。',
+  'migration_completed' => '数据库迁移已完成，正在跳转……',
+
 ];
