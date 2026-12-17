@@ -25,6 +25,64 @@ final class InstallerRecoveryTest extends TestCase
     }
 
     #[Test]
+    public function environment_setup_screen_exposes_database_modes_and_accessible_configuration_sections(): void
+    {
+        @unlink(storage_path('installed.lock'));
+
+        $response = $this->get('/install/envForm');
+
+        $response->assertOk()
+            ->assertSee('id="general-settings-title"', false)
+            ->assertSee('id="database-settings-title"', false)
+            ->assertSee('id="optional-settings-title"', false)
+            ->assertSee('name="deployment_mode"', false)
+            ->assertSee('value="web"', false)
+            ->assertSee('value="headless"', false)
+            ->assertSee('value="both"', false)
+            ->assertSee('value="mysql"', false)
+            ->assertSee('value="pgsql"', false)
+            ->assertSee('value="sqlite"', false)
+            ->assertSee('id="sqlite-help"', false)
+            ->assertSee('id="db_connection"', false)
+            ->assertSee('id="lang_set"', false)
+            ->assertSee('name="_token"', false);
+    }
+
+    #[Test]
+    public function environment_setup_screen_restores_old_database_and_language_selections(): void
+    {
+        @unlink(storage_path('installed.lock'));
+
+        $response = $this->withSession([
+            '_old_input' => [
+                'app_name' => 'Example CMS',
+                'app_url' => 'https://example.test',
+                'deployment_mode' => 'headless',
+                'db_connection' => 'pgsql',
+                'db_database' => 'example_db',
+                'db_host' => 'db.example.test',
+                'db_port' => '5432',
+                'db_username' => 'example_user',
+                'default_lang' => 'zh',
+                'lang_set' => ['en', 'zh', 'ja'],
+                'is_blockbot' => '1',
+            ],
+        ])->get('/install/envForm');
+
+        $response->assertOk()
+            ->assertSee('value="Example CMS"', false)
+            ->assertSee('value="https://example.test"', false)
+            ->assertSee('value="headless" selected', false)
+            ->assertSee('value="pgsql" selected', false)
+            ->assertSee('value="example_db"', false)
+            ->assertSee('value="db.example.test"', false)
+            ->assertSee('value="5432"', false)
+            ->assertSee('value="zh" selected', false)
+            ->assertSee('value="ja" selected', false)
+            ->assertSee('id="is_blockbot" value="1" checked', false);
+    }
+
+    #[Test]
     public function migration_screen_posts_with_csrf_and_exposes_accessible_retry_and_status_feedback(): void
     {
         @unlink(storage_path('installed.lock'));
