@@ -6,6 +6,7 @@
 @extends('layouts.install')
 
 @section('content')
+    @php($errors = $errors ?? new \\Illuminate\\Support\\ViewErrorBag())
     <section class="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
         <header class="mb-7">
             <p class="text-sm font-medium text-indigo-600 dark:text-indigo-400">{{ __('installer.admin_setup') }}</p>
