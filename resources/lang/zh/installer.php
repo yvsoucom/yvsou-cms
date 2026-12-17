@@ -136,4 +136,7 @@ return [
   'completion_backup_note' => '为数据库和上传文件设置定期备份，并定期验证备份可用。',
   'completion_credentials_note' => '妥善保管管理员凭据，并使用唯一且强度足够的密码。',
 
+    'finalizing_title' => '完成安装',
+    'finalizing_description' => '管理员账户已验证。提交此表单以执行最终迁移检查并锁定安装程序。',
+    'finalize_button' => '完成安装',
 ];
