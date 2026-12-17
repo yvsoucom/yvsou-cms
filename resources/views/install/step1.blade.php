@@ -23,6 +23,16 @@
                 </div>
 
                 <div class="mb-5">
+                    <label for="deployment_mode" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('installer.deployment_mode') }}</label>
+                    <select name="deployment_mode" id="deployment_mode" required class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-600 dark:bg-slate-900">
+                        <option value="web" {{ old('deployment_mode', 'both') === 'web' ? 'selected' : '' }}>{{ __('installer.deployment_web') }}</option>
+                        <option value="headless" {{ old('deployment_mode', 'both') === 'headless' ? 'selected' : '' }}>{{ __('installer.deployment_headless') }}</option>
+                        <option value="both" {{ old('deployment_mode', 'both') === 'both' ? 'selected' : '' }}>{{ __('installer.deployment_both') }}</option>
+                    </select>
+                    <p class="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{{ __('installer.deployment_mode_help') }}</p>
+                </div>
+
+                <div class="mb-5">
                     <label for="db_connection" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('installer.Database Engine') }}</label>
                     <select name="db_connection" id="db_connection" required class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-600 dark:bg-slate-900">
                         <option value="mysql">MySQL</option>
