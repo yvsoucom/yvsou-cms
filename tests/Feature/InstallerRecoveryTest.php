@@ -319,4 +319,26 @@ final class InstallerRecoveryTest extends TestCase
         self::assertDatabaseMissing('users', ['email' => 'replacement@example.test']);
     }
 
+    #[Test]
+    public function an_existing_admin_exposes_only_the_credential_verified_recovery_screen(): void
+    {
+        @unlink(storage_path('installed.lock'));
+
+        User::factory()->create([
+            'email' => 'owner@example.test',
+            'role' => 'admin',
+        ]);
+
+        $this->get('/install/step3')->assertOk();
+        $this->get('/install/envForm')->assertRedirect('/');
+        $this->post('/install/saveAdmin', [
+            'name' => 'Replacement Admin',
+            'email' => 'replacement@example.test',
+            'password' => 'VeryStrongPassword123!',
+            'password_confirmation' => 'VeryStrongPassword123!',
+        ])->assertStatus(409);
+
+        self::assertSame(1, User::query()->where('role', 'admin')->count());
+    }
+
 }
