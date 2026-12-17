@@ -29,6 +29,12 @@ return [
   'description' => 'Cet assistant vous guidera pour configurer votre nouveau site yvsou-cms.',
   'start' => 'Commencer l’installation',
   'start_installation' => 'Commencer l’installation',
+  'deployment_mode' => 'Mode de déploiement',
+  'deployment_web' => 'Web — interface CMS Laravel uniquement',
+  'deployment_headless' => 'Headless — API REST uniquement',
+  'deployment_both' => 'Both — interface CMS Laravel et API REST',
+  'deployment_mode_help' => 'L’installateur et le contrôle de santé restent disponibles dans tous les modes. Le backend Laravel et la base de données restent toujours actifs.',
+
   'Database Engine' => 'Moteur de base de données',
 
 
