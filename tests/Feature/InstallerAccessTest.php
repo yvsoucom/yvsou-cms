@@ -32,22 +32,11 @@ final class InstallerAccessTest extends TestCase
     }
 
     #[Test]
-    public function an_existing_admin_account_blocks_reinstallation_without_a_marker_file(): void
+    public function websocket_installer_route_has_a_session_and_blocks_reinstallation_without_a_marker_file(): void
     {
         @unlink(storage_path('installed.lock'));
         User::factory()->create(['role' => 'admin']);
 
-        $this->get('/install/websocket')->assertRedirect('/');
-    }
-
-    #[Test]
-    public function websocket_installer_routes_have_a_session_and_are_blocked_after_admin_creation(): void
-    {
-        @unlink(storage_path('installed.lock'));
-        User::factory()->create(['role' => 'admin']);
-
-        // The websocket installer route is in the web middleware group, so
-        // reinstall protection can safely inspect the session and reject it.
         $this->get('/install/websocket')->assertRedirect('/');
     }
 
