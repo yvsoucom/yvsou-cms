@@ -110,4 +110,22 @@ return [
   'languages_help' => 'Select one or more supported languages. The default language is included automatically.',
   'continue_to_database' => 'Save settings and continue',
 
+
+  'admin_setup_title' => 'Create your administrator account',
+  'admin_setup_intro' => 'This account manages your CMS. Use a unique email address and a strong password that you do not use on other sites.',
+  'admin_errors_title' => 'Please correct the following:',
+  'admin_password_confirmation' => 'Confirm administrator password',
+  'admin_password_help' => 'At least 12 characters. A mix of uppercase and lowercase letters, numbers, and symbols is recommended.',
+  'admin_password_confirmation_help' => 'Enter the same password again to avoid typing mistakes.',
+  'admin_password_security_note' => 'Your password is sent only to this site over the form submission and is never restored into the form.',
+  'show_password' => 'Show',
+  'hide_password' => 'Hide',
+  'password_strength' => 'Password strength',
+  'password_strength_empty' => 'Password strength guidance (advisory only).',
+  'password_strength_weak' => 'Strength: weak',
+  'password_strength_fair' => 'Strength: fair',
+  'password_strength_good' => 'Strength: good',
+  'password_strength_strong' => 'Strength: strong',
+  'password_confirmation_mismatch' => 'The password confirmation does not match.',
+
 ];

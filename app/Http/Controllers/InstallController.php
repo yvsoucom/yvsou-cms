@@ -33,6 +33,7 @@ use Illuminate\Http\Request;
 use Dotenv\Dotenv;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Symfony\Component\Process\Process;
 
@@ -310,15 +311,32 @@ class InstallController extends Controller
 
     public function saveAdmin(Request $request)
     {
+        // If account creation succeeded but writing installed.lock failed, allow
+        // the same administrator to safely resume installation with their password.
+        $existingAdmin = \App\Models\User::query()->where('role', 'admin')->first();
+        if ($existingAdmin) {
+            if (
+                hash_equals((string) $existingAdmin->email, (string) $request->input('email'))
+                && is_string($request->input('password'))
+                && Hash::check($request->input('password'), $existingAdmin->password)
+            ) {
+                return redirect()->route('install.done');
+            }
+
+            abort(409, 'An administrator account already exists. Use that account to resume installation.');
+        }
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:12', 'max:255'],
+            'password' => ['required', 'string', 'min:12', 'max:255', 'confirmed'],
         ]);
 
-        $this->insert_admin($validated['name'], $validated['email'], $validated['password']);
-        return redirect(route('install.done'));
+        DB::transaction(function () use ($validated): void {
+            $this->insert_admin($validated['name'], $validated['email'], $validated['password']);
+        });
+
+        return redirect()->route('install.done');
     }
     public function saveEnv(Request $request)
     {

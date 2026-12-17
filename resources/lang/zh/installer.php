@@ -105,4 +105,22 @@ return [
   'languages_help' => '可选择一种或多种支持的语言。默认语言会自动加入。',
   'continue_to_database' => '保存设置并继续',
 
+
+  'admin_setup_title' => '创建管理员账户',
+  'admin_setup_intro' => '此账户用于管理 CMS。请使用专用邮箱，并设置一个未在其他网站使用过的强密码。',
+  'admin_errors_title' => '请修正以下问题：',
+  'admin_password_confirmation' => '确认管理员密码',
+  'admin_password_help' => '至少 12 个字符。建议混合使用大小写字母、数字和符号。',
+  'admin_password_confirmation_help' => '请再次输入相同密码，以避免输入错误。',
+  'admin_password_security_note' => '密码仅通过表单提交至本站，不会在页面重新显示。',
+  'show_password' => '显示',
+  'hide_password' => '隐藏',
+  'password_strength' => '密码强度',
+  'password_strength_empty' => '密码强度提示（仅供参考）。',
+  'password_strength_weak' => '强度：弱',
+  'password_strength_fair' => '强度：一般',
+  'password_strength_good' => '强度：良好',
+  'password_strength_strong' => '强度：强',
+  'password_confirmation_mismatch' => '两次输入的密码不一致。',
+
 ];

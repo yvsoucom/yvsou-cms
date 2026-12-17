@@ -218,4 +218,106 @@ final class InstallerRecoveryTest extends TestCase
 
         self::assertFileDoesNotExist(storage_path('installed.lock'));
     }
+
+    #[Test]
+    public function administrator_setup_screen_has_accessible_password_confirmation_and_strength_guidance(): void
+    {
+        @unlink(storage_path('installed.lock'));
+
+        $response = $this->get('/install/step3');
+
+        $response->assertOk()
+            ->assertSee('id="admin-setup-form"', false)
+            ->assertSee('id="admin-password"', false)
+            ->assertSee('id="admin-password-confirmation"', false)
+            ->assertSee('minlength="12"', false)
+            ->assertSee('role="progressbar"', false)
+            ->assertSee('aria-live="polite"', false)
+            ->assertSee('data-toggle-password', false)
+            ->assertSee('role="alert"', false)
+            ->assertSee('name="_token"', false);
+    }
+
+    #[Test]
+    public function administrator_creation_requires_a_matching_confirmed_password(): void
+    {
+        @unlink(storage_path('installed.lock'));
+
+        $response = $this->from('/install/step3')->post('/install/saveAdmin', [
+            'name' => 'Initial Admin',
+            'email' => 'admin@example.test',
+            'password' => 'VeryStrongPassword123!',
+            'password_confirmation' => 'DifferentPassword123!',
+        ]);
+
+        $response->assertRedirect('/install/step3')
+            ->assertSessionHasErrors('password');
+        self::assertDatabaseMissing('users', ['email' => 'admin@example.test']);
+    }
+
+    #[Test]
+    public function administrator_can_be_created_with_a_confirmed_password(): void
+    {
+        @unlink(storage_path('installed.lock'));
+
+        $password = 'VeryStrongPassword123!';
+        $response = $this->post('/install/saveAdmin', [
+            'name' => 'Initial Admin',
+            'email' => 'admin@example.test',
+            'password' => $password,
+            'password_confirmation' => $password,
+        ]);
+
+        $response->assertRedirect(route('install.done'));
+        $admin = User::query()->where('email', 'admin@example.test')->firstOrFail();
+        self::assertSame('admin', $admin->role);
+        self::assertTrue(\Illuminate\Support\Facades\Hash::check($password, $admin->password));
+    }
+
+    #[Test]
+    public function administrator_creation_retry_with_the_same_credentials_does_not_duplicate_the_account(): void
+    {
+        @unlink(storage_path('installed.lock'));
+
+        $password = 'VeryStrongPassword123!';
+        User::factory()->create([
+            'name' => 'Initial Admin',
+            'email' => 'admin@example.test',
+            'password' => \Illuminate\Support\Facades\Hash::make($password),
+            'role' => 'admin',
+        ]);
+
+        $response = $this->post('/install/saveAdmin', [
+            'name' => 'Initial Admin',
+            'email' => 'admin@example.test',
+            'password' => $password,
+            'password_confirmation' => $password,
+        ]);
+
+        $response->assertRedirect(route('install.done'));
+        self::assertSame(1, User::query()->where('role', 'admin')->count());
+    }
+
+    #[Test]
+    public function administrator_creation_cannot_replace_an_existing_admin_account(): void
+    {
+        @unlink(storage_path('installed.lock'));
+
+        User::factory()->create([
+            'email' => 'owner@example.test',
+            'role' => 'admin',
+        ]);
+
+        $response = $this->post('/install/saveAdmin', [
+            'name' => 'Replacement Admin',
+            'email' => 'replacement@example.test',
+            'password' => 'VeryStrongPassword123!',
+            'password_confirmation' => 'VeryStrongPassword123!',
+        ]);
+
+        $response->assertStatus(409);
+        self::assertSame(1, User::query()->where('role', 'admin')->count());
+        self::assertDatabaseMissing('users', ['email' => 'replacement@example.test']);
+    }
+
 }

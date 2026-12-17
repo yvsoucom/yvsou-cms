@@ -104,4 +104,22 @@ return [
   'languages_help' => 'Sélectionnez une ou plusieurs langues prises en charge. La langue par défaut est ajoutée automatiquement.',
   'continue_to_database' => 'Enregistrer et continuer',
 
+
+  'admin_setup_title' => 'Créer votre compte administrateur',
+  'admin_setup_intro' => 'Ce compte gère votre CMS. Utilisez une adresse e-mail dédiée et un mot de passe robuste que vous n’utilisez pas sur d’autres sites.',
+  'admin_errors_title' => 'Veuillez corriger les éléments suivants :',
+  'admin_password_confirmation' => 'Confirmer le mot de passe administrateur',
+  'admin_password_help' => '12 caractères minimum. Il est recommandé de mélanger majuscules, minuscules, chiffres et symboles.',
+  'admin_password_confirmation_help' => 'Saisissez à nouveau le même mot de passe pour éviter les erreurs de frappe.',
+  'admin_password_security_note' => 'Votre mot de passe est envoyé uniquement à ce site lors de la soumission et ne sera jamais réaffiché dans le formulaire.',
+  'show_password' => 'Afficher',
+  'hide_password' => 'Masquer',
+  'password_strength' => 'Robustesse du mot de passe',
+  'password_strength_empty' => 'Indication de robustesse (à titre informatif).',
+  'password_strength_weak' => 'Robustesse : faible',
+  'password_strength_fair' => 'Robustesse : moyenne',
+  'password_strength_good' => 'Robustesse : bonne',
+  'password_strength_strong' => 'Robustesse : forte',
+  'password_confirmation_mismatch' => 'La confirmation du mot de passe ne correspond pas.',
+
 ];

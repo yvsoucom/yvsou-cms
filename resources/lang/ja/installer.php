@@ -105,4 +105,22 @@ return [
   'languages_help' => '対応言語を1つ以上選択してください。デフォルト言語は自動的に含まれます。',
   'continue_to_database' => '設定を保存して続行',
 
+
+  'admin_setup_title' => '管理者アカウントの作成',
+  'admin_setup_intro' => 'このアカウントで CMS を管理します。専用のメールアドレスと、他のサイトで使い回していない強力なパスワードを使用してください。',
+  'admin_errors_title' => '次の項目を修正してください：',
+  'admin_password_confirmation' => '管理者パスワードの確認',
+  'admin_password_help' => '12文字以上にしてください。大文字・小文字・数字・記号の組み合わせを推奨します。',
+  'admin_password_confirmation_help' => '入力ミスを防ぐため、同じパスワードをもう一度入力してください。',
+  'admin_password_security_note' => 'パスワードはフォーム送信でこのサイトに送られ、画面に再表示されることはありません。',
+  'show_password' => '表示',
+  'hide_password' => '非表示',
+  'password_strength' => 'パスワードの強度',
+  'password_strength_empty' => 'パスワード強度の目安（参考情報）。',
+  'password_strength_weak' => '強度：弱い',
+  'password_strength_fair' => '強度：普通',
+  'password_strength_good' => '強度：良好',
+  'password_strength_strong' => '強度：強い',
+  'password_confirmation_mismatch' => '確認用パスワードが一致しません。',
+
 ];
