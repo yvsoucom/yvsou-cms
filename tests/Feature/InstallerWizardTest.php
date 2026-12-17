@@ -124,11 +124,9 @@ class InstallerWizardTest extends TestCase
             ];
         }
 
-        $environmentResponse = $this->post('/install/saveEnv', $settings);
-        if ($environmentResponse->getStatusCode() !== 200 && File::exists(storage_path('logs/laravel.log'))) {
-            fwrite(STDERR, File::get(storage_path('logs/laravel.log')));
-        }
-        $environmentResponse->assertOk()->assertViewIs('install.step2');
+        $this->post('/install/saveEnv', $settings)
+            ->assertOk()
+            ->assertViewIs('install.step2');
 
         $this->assertSame($this->databaseDriver, config('database.default'));
         if ($this->databaseDriver === 'sqlite') {
