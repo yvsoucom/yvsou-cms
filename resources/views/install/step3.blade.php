@@ -101,6 +101,7 @@
         </form>
     </section>
 
+    {{-- Password guidance is advisory and is evaluated locally in the browser only. --}}
     <script>
         (() => {
             const form = document.getElementById('admin-setup-form');
