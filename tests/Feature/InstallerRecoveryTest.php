@@ -412,14 +412,19 @@ final class InstallerRecoveryTest extends TestCase
         $originalEnvironment = file_get_contents(base_path('.env'));
         self::assertIsString($originalEnvironment);
 
+        $environmentInput = preg_replace('/^APP_NAME=.*$/m', 'APP_NAME="Retry Attempt"', $originalEnvironment)
+            . PHP_EOL . 'CMS_DEPLOYMENT_MODE=headless' . PHP_EOL;
+
         $controller = app(InstallController::class);
         $method = new \ReflectionMethod(InstallController::class, 'updateEnvDatabaseEngine');
         $environment = $method->invoke($controller, 'sqlite', [
             'DB_DATABASE' => $databaseName,
-        ]);
+        ], $environmentInput);
 
         self::assertStringContainsString('DB_CONNECTION="sqlite"', $environment);
         self::assertStringContainsString('DB_DATABASE="' . $databasePath . '"', $environment);
+        self::assertStringContainsString('APP_NAME="Retry Attempt"', $environment);
+        self::assertStringContainsString('CMS_DEPLOYMENT_MODE=headless', $environment);
         self::assertStringContainsString('APP_URL=' . (preg_match('/^APP_URL=.*$/m', $originalEnvironment, $matches) ? substr($matches[0], 8) : ''), $environment);
         self::assertStringNotContainsString('DB_CONNECTION=mysql', $environment);
         self::assertStringNotContainsString('DB_CONNECTION=pgsql', $environment);
