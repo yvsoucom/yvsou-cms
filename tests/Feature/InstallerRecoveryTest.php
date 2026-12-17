@@ -172,7 +172,7 @@ final class InstallerRecoveryTest extends TestCase
             ->andReturn('partial migration failure');
 
         $this->withSession(['installer.admin_verified' => true])
-            ->get('/install/done')
+            ->post('/install/done')
             ->assertServerError();
 
         self::assertFileDoesNotExist(storage_path('installed.lock'));
@@ -299,7 +299,8 @@ final class InstallerRecoveryTest extends TestCase
         self::assertSame(1, User::query()->where('role', 'admin')->count());
 
         // The verified session from the credential check is required to finalize.
-        $this->get('/install/done')->assertOk();
+        $this->get('/install/done')->assertOk()->assertViewIs('install.finalizing');
+        $this->post('/install/done')->assertOk()->assertViewIs('install.done');
         self::assertFileExists(storage_path('installed.lock'));
     }
 
