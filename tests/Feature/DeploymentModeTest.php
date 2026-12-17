@@ -17,23 +17,33 @@ final class DeploymentModeTest extends TestCase
 
         $this->get('/about')->assertOk();
         $this->get('/api/v1/openapi.yaml')->assertNotFound();
-    }
-
-    public function test_headless_mode_exposes_the_api_and_keeps_installer_routes_available(): void
-    {
-        config(['cms.deployment_mode' => 'headless']);
-
-        $this->get('/about')->assertNotFound();
-        $this->get('/api/v1/openapi.yaml')->assertOk();
+        $this->get('/api/v1/auth/me')->assertNotFound();
         $this->get('/install/')->assertOk();
         $this->get('/up')->assertOk();
     }
 
-    public function test_both_mode_exposes_the_cms_interface_and_the_rest_api(): void
+    public function test_headless_mode_exposes_the_api_and_keeps_installer_and_health_available(): void
+    {
+        config(['cms.deployment_mode' => 'headless']);
+
+        $this->get('/about')->assertNotFound();
+        $this->get('/login')->assertNotFound();
+        $this->get('/api/v1/openapi.yaml')->assertOk();
+        $this->get('/api/v1/auth/me')->assertUnauthorized();
+        $this->get('/install/')->assertOk();
+        $this->get('/install/envForm')->assertOk();
+        $this->get('/up')->assertOk();
+    }
+
+    public function test_both_mode_exposes_the_cms_interface_rest_api_installer_and_health(): void
     {
         config(['cms.deployment_mode' => 'both']);
 
         $this->get('/about')->assertOk();
+        $this->get('/login')->assertOk();
         $this->get('/api/v1/openapi.yaml')->assertOk();
+        $this->get('/api/v1/auth/me')->assertUnauthorized();
+        $this->get('/install/')->assertOk();
+        $this->get('/up')->assertOk();
     }
 }
