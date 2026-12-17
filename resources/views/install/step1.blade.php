@@ -61,7 +61,7 @@
                 </div>
 
                 <div class="mb-5">
-                    <x-install.input name="db_database" label="installer.db_name" value="database.sqlite" required />
+                    <x-install.input name="db_database" label="installer.db_name" value="yvsou_cms" required />
                     <p class="-mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ __('installer.database_name_help') }}</p>
                 </div>
 
@@ -150,8 +150,10 @@
                     port.value = '5432';
                 }
 
-                if (isSqlite && (!databaseName.value || databaseName.value === '')) {
+                if (isSqlite && (!databaseName.value || databaseName.value === 'yvsou_cms')) {
                     databaseName.value = 'database.sqlite';
+                } else if (!isSqlite && databaseName.value === 'database.sqlite') {
+                    databaseName.value = 'yvsou_cms';
                 }
 
                 sqliteHelp.classList.toggle('hidden', !isSqlite);
