@@ -297,6 +297,10 @@ final class InstallerRecoveryTest extends TestCase
 
         $response->assertRedirect(route('install.done'));
         self::assertSame(1, User::query()->where('role', 'admin')->count());
+
+        // The verified session from the credential check is required to finalize.
+        $this->get('/install/done')->assertOk();
+        self::assertFileExists(storage_path('installed.lock'));
     }
 
     #[Test]
