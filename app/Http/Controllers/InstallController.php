@@ -318,6 +318,7 @@ class InstallController extends Controller
             return true;
         } catch (\Exception $e) {
             logger('Database reload failed: ' . $e->getMessage());
+            error_log('Database reload failed: ' . $e->getMessage());
             return false;
         }
 
