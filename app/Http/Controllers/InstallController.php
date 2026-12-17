@@ -118,6 +118,49 @@ class InstallController extends Controller
             throw new \InvalidArgumentException('Unsupported installer database connection.');
         }
 
+
+        // Support existing .env files that do not use the env.example marker blocks.
+        // This is also useful for minimal deployments and CI-created environments.
+        $hasAllBlocks = true;
+        foreach ($blocks as [$startMarker, $endMarker]) {
+            if (!str_contains($content, $startMarker) || !str_contains($content, $endMarker)) {
+                $hasAllBlocks = false;
+                break;
+            }
+        }
+
+        if (!$hasAllBlocks) {
+            $values = [
+                'DB_CONNECTION' => $selectedEngine,
+            ];
+
+            if ($selectedEngine === 'sqlite') {
+                $dbPath = storage_path('sqlite/' . $dbName);
+                $directory = dirname($dbPath);
+                File::ensureDirectoryExists($directory);
+                if (!is_dir($directory) || !is_writable($directory)) {
+                    throw new \RuntimeException('The SQLite database directory is not writable.');
+                }
+                $values['DB_DATABASE'] = $dbPath;
+            } else {
+                $values += [
+                    'DB_HOST' => (string) (($data['DB_HOST'] ?? '') ?: '127.0.0.1'),
+                    'DB_PORT' => (string) (($data['DB_PORT'] ?? '') ?: ($selectedEngine === 'mysql' ? '3306' : '5432')),
+                    'DB_DATABASE' => $dbName,
+                    'DB_USERNAME' => (string) (($data['DB_USERNAME'] ?? '') ?: ($selectedEngine === 'mysql' ? 'root' : 'postgres')),
+                    'DB_PASSWORD' => (string) ($data['DB_PASSWORD'] ?? ''),
+                ];
+            }
+
+            $content = preg_replace('/^(?:DB_CONNECTION|DB_HOST|DB_PORT|DB_DATABASE|DB_USERNAME|DB_PASSWORD)=.*(?:\R|$)/m', '', $content);
+            $lines = [];
+            foreach ($values as $key => $value) {
+                $lines[] = $key . '=' . $this->formatEnvValue((string) $value);
+            }
+
+            return rtrim($content) . PHP_EOL . implode(PHP_EOL, $lines) . PHP_EOL;
+        }
+
         foreach ($blocks as $engine => [$startMarker, $endMarker]) {
             $pattern = '/(' . preg_quote($startMarker, '/') . ')(.*?)(' . preg_quote($endMarker, '/') . ')/s';
             if (!preg_match($pattern, $content, $matches)) {
