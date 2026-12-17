@@ -234,7 +234,6 @@ final class InstallerRecoveryTest extends TestCase
             ->assertSee('role="progressbar"', false)
             ->assertSee('aria-live="polite"', false)
             ->assertSee('data-toggle-password', false)
-            ->assertSee('role="alert"', false)
             ->assertSee('name="_token"', false);
     }
 

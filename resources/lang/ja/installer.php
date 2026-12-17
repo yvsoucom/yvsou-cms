@@ -112,7 +112,7 @@ return [
   'admin_password_confirmation' => '管理者パスワードの確認',
   'admin_password_help' => '12文字以上にしてください。大文字・小文字・数字・記号の組み合わせを推奨します。',
   'admin_password_confirmation_help' => '入力ミスを防ぐため、同じパスワードをもう一度入力してください。',
-  'admin_password_security_note' => 'パスワードはフォーム送信でこのサイトに送られ、画面に再表示されることはありません。',
+  'admin_password_security_note' => 'パスワードがフォームに再表示されたり、強度ガイドに保存されたりすることはありません。',
   'show_password' => '表示',
   'hide_password' => '非表示',
   'password_strength' => 'パスワードの強度',

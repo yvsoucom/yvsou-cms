@@ -111,7 +111,7 @@ return [
   'admin_password_confirmation' => 'Confirmer le mot de passe administrateur',
   'admin_password_help' => '12 caractères minimum. Il est recommandé de mélanger majuscules, minuscules, chiffres et symboles.',
   'admin_password_confirmation_help' => 'Saisissez à nouveau le même mot de passe pour éviter les erreurs de frappe.',
-  'admin_password_security_note' => 'Votre mot de passe est envoyé uniquement à ce site lors de la soumission et ne sera jamais réaffiché dans le formulaire.',
+  'admin_password_security_note' => 'Votre mot de passe n’est jamais réaffiché dans le formulaire ni enregistré par l’indicateur de robustesse.',
   'show_password' => 'Afficher',
   'hide_password' => 'Masquer',
   'password_strength' => 'Robustesse du mot de passe',

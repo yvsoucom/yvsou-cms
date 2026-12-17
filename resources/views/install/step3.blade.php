@@ -47,8 +47,11 @@
                 <label for="admin-password" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">{{ __('installer.admin_password') }}</label>
                 <div class="relative">
                     <input id="admin-password" name="password" type="password" required minlength="12" maxlength="255" autocomplete="new-password"
-                        aria-describedby="password-help password-strength-label"
-                        @error('password') aria-invalid="true" aria-describedby="password-help password-strength-label password-error" @enderror
+                        @error('password')
+                            aria-invalid="true" aria-describedby="password-help password-strength-label password-error"
+                        @else
+                            aria-describedby="password-help password-strength-label"
+                        @enderror
                         class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 pr-24 text-sm text-slate-900 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100">
                     <button type="button" data-toggle-password="admin-password"
                         data-show-label="{{ __('installer.show_password') }}" data-hide-label="{{ __('installer.hide_password') }}"

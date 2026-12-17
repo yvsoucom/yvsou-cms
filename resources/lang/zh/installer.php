@@ -112,7 +112,7 @@ return [
   'admin_password_confirmation' => '确认管理员密码',
   'admin_password_help' => '至少 12 个字符。建议混合使用大小写字母、数字和符号。',
   'admin_password_confirmation_help' => '请再次输入相同密码，以避免输入错误。',
-  'admin_password_security_note' => '密码仅通过表单提交至本站，不会在页面重新显示。',
+  'admin_password_security_note' => '密码不会重新显示在表单中，也不会被密码强度提示功能保存。',
   'show_password' => '显示',
   'hide_password' => '隐藏',
   'password_strength' => '密码强度',

@@ -311,6 +311,12 @@ class InstallController extends Controller
 
     public function saveAdmin(Request $request)
     {
+        abort_unless(
+            Schema::hasTable('users'),
+            409,
+            'Database migrations must complete before creating an administrator account.'
+        );
+
         // If account creation succeeded but writing installed.lock failed, allow
         // the same administrator to safely resume installation with their password.
         $existingAdmin = \App\Models\User::query()->where('role', 'admin')->first();

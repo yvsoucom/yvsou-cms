@@ -117,7 +117,7 @@ return [
   'admin_password_confirmation' => 'Confirm administrator password',
   'admin_password_help' => 'At least 12 characters. A mix of uppercase and lowercase letters, numbers, and symbols is recommended.',
   'admin_password_confirmation_help' => 'Enter the same password again to avoid typing mistakes.',
-  'admin_password_security_note' => 'Your password is sent only to this site over the form submission and is never restored into the form.',
+  'admin_password_security_note' => 'Your password is never restored into the form or stored by the password-strength guidance.',
   'show_password' => 'Show',
   'hide_password' => 'Hide',
   'password_strength' => 'Password strength',
