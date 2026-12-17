@@ -85,5 +85,17 @@ return [
   'Next' => 'Next',
 
 
-];
+  'migration_page_title' => 'Database setup',
+  'migration_step' => 'Database setup',
+  'preparing_database' => 'Preparing your database',
+  'migration_intro' => 'Please keep this page open while YVSOU CMS creates or updates the database tables. This may take a few moments.',
+  'migration_running' => 'Running database migrations. Please wait…',
+  'migration_failed' => 'Database migration could not be completed.',
+  'migration_retry' => 'Try migration again',
+  'migration_keep_open' => 'Do not close or refresh this page while the migration is running.',
+  'migration_unexpected_response' => 'The server returned an unexpected response. Please review the application log.',
+  'migration_redirect_error' => 'Migration completed, but the next installation page could not be opened.',
+  'migration_unexpected_error' => 'An unexpected error occurred. Please try again.',
+  'migration_completed' => 'Database migration completed. Redirecting…',
 
+];
