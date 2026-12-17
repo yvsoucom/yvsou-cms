@@ -15,19 +15,19 @@ use App\Http\Controllers\InstallController;
 Route::middleware(['web', 'prevent.reinstall'])->prefix('install')->name('install.')->group(function () {
     Route::get('/', [InstallController::class, 'welcome']);
     Route::get('/envForm', [InstallController::class, 'envForm'])->name('envForm');
-    Route::post('/saveEnv', [InstallController::class, 'saveEnv'])->name('saveEnv');
-    Route::post('/saveAdmin', [InstallController::class, 'saveAdmin'])->name('saveAdmin');
+    Route::post('/saveEnv', [InstallController::class, 'saveEnv'])->middleware('throttle:10,1')->name('saveEnv');
+    Route::post('/saveAdmin', [InstallController::class, 'saveAdmin'])->middleware('throttle:5,1')->name('saveAdmin');
 
 
     Route::get('/migrate-stream', [InstallController::class, 'migrateStream'])->name('migrateStream');
     Route::get('/done', [InstallController::class, 'done'])->name('done');
     Route::get('/migrate', [InstallController::class, 'showMigrate'])->name('migrate');
-    Route::post('/run-migrate', [InstallController::class, 'runMigrate'])->name('runMigrate');
+    Route::post('/run-migrate', [InstallController::class, 'runMigrate'])->middleware('throttle:10,1')->name('runMigrate');
     Route::get('/step3', [InstallController::class, 'step3'])->name('step3');
 
 });
 
-Route::middleware(['prevent.reinstall'])->prefix('install')->name('install.')->group(function () {
+Route::middleware(['web', 'prevent.reinstall'])->prefix('install')->name('install.')->group(function () {
     Route::get('websocket', [\App\Http\Controllers\Install\WebSocketController::class, 'show'])
         ->name('websocket');
     Route::post('websocket', [\App\Http\Controllers\Install\WebSocketController::class, 'store'])
