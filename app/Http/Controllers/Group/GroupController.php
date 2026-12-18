@@ -47,13 +47,17 @@ class GroupController extends Controller
 
     public function joingroup($groupid)
     {
-        if (!DomainName::joinGroup((string) $groupid)) {
+        $actor = auth()->user();
+        abort_unless($actor instanceof User, 401);
+
+        $result = app(DomainMembershipService::class)->join($actor, (string) $groupid);
+        if ($result['outcome'] !== 'created') {
             return back()->withErrors([
                 'group' => 'You already have a membership or join request, or this group is unavailable.',
             ]);
         }
 
-        $status = DomainName::getJoinStatus((string) $groupid);
+        $status = (int) $result['status'];
         $message = $status === 2
             ? 'Your request to join the group has been submitted.'
             : 'You have joined the group.';
@@ -63,7 +67,10 @@ class GroupController extends Controller
 
     public function quitgroup($groupid)
     {
-        if (!DomainName::quitGroup($groupid)) {
+        $actor = auth()->user();
+        abort_unless($actor instanceof User, 401);
+
+        if (app(DomainMembershipService::class)->leave($actor, (string) $groupid) !== 'left') {
             return back()->withErrors([
                 'group' => 'You cannot leave a group while your membership is blocked or does not exist.',
             ]);
@@ -95,24 +102,7 @@ class GroupController extends Controller
         $groupid = $validated['groupid'];
         $userids = array_map('intval', $validated['selected_users']);
 
-        // Approve only pending requests. Blocked and already-active memberships
-        // remain unchanged, and the batch is applied in one transaction.
-        DB::transaction(function () use ($groupid, $userids): void {
-            $pendingMemberships = DomainName::query()
-                ->where('domainid', $groupid)
-                ->where('checked', 2)
-                ->whereIn('userid', $userids)
-                ->lockForUpdate()
-                ->get();
-
-            if ($pendingMemberships->isNotEmpty()) {
-                DomainName::query()
-                    ->where('domainid', $groupid)
-                    ->where('checked', 2)
-                    ->whereIn('userid', $pendingMemberships->pluck('userid'))
-                    ->update(['checked' => 0]);
-            }
-        });
+        app(DomainMembershipService::class)->approvePending($groupid, $userids);
 
         return redirect()->route('domainview.index', $groupid);
     }
