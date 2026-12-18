@@ -1,0 +1,288 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
+namespace App\\Services;
+
+use App\\Models\\DomainManager;
+use App\\Models\\DomainName;
+use App\\Models\\DomainGrantUser;
+use App\\Models\\DomainGrantGroup;
+use App\\Models\\DomainPost;
+use App\\Models\\DomainPostId;
+use App\\Models\\User;
+
+/**
+ * Transport-neutral authorization for post/domain operations.
+ *
+ * The actor is an explicit argument so authorization does not depend on the
+ * current HTTP guard. A null actor represents a guest.
+ */
+final class PostAccessService
+{
+    public function __construct(private readonly DomainService $domains)
+    {
+    }
+
+    public function canWriteToDomain(?User $actor, string $groupId): bool
+    {
+        if ($actor === null || !$this->domains->isActiveDomainPath($groupId)) {
+            return false;
+        }
+
+        $domain = DomainManager::query()
+            ->where('domainid', $groupId)
+            ->where('m_type', 'c')
+            ->where('bTrash', false)
+            ->first();
+
+        if ($domain === null || !$this->canSeeDomain($actor, $domain, $groupId)) {
+            return false;
+        }
+
+        return $this->domainRight($actor, $domain, $groupId, 'WRITEDIR');
+    }
+
+    public function canRead(?User $actor, DomainPost $post): bool
+    {
+        $associations = DomainPostId::query()
+            ->where('postid', $post->id)
+            ->where('isTrash', false)
+            ->pluck('groupid');
+
+        foreach ($associations as $groupId) {
+            $groupId = (string) $groupId;
+            if (!$this->domains->isActiveDomainPath($groupId)) {
+                continue;
+            }
+
+            $domain = DomainManager::query()
+                ->where('domainid', $groupId)
+                ->where('m_type', 'c')
+                ->where('bTrash', false)
+                ->first();
+
+            if ($domain === null || !$this->canSeeDomain($actor, $domain, $groupId, $post)) {
+                continue;
+            }
+
+            // Preserve the established privileged/author override, but only
+            // after validating the active post-domain association and path.
+            if ($actor !== null && ($actor->isAdmin() || $actor->isAuthorOfPost((string) $post->id))) {
+                return true;
+            }
+
+            if ((int) $post->post_status !== 0) {
+                continue;
+            }
+
+            if (
+                $this->fileRight($actor, $post, $groupId, 'READ')
+                && $this->domainRight($actor, $domain, $groupId, 'READDIR')
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function canComment(?User $actor, DomainPost $post): bool
+    {
+        if ((int) $post->post_status !== 0 || !$this->canRead($actor, $post)) {
+            return false;
+        }
+
+        $associations = DomainPostId::query()
+            ->where('postid', $post->id)
+            ->where('isTrash', false)
+            ->pluck('groupid');
+
+        foreach ($associations as $groupId) {
+            $groupId = (string) $groupId;
+            if (!$this->domains->isActiveDomainPath($groupId)) {
+                continue;
+            }
+
+            $domain = DomainManager::query()
+                ->where('domainid', $groupId)
+                ->where('m_type', 'c')
+                ->where('bTrash', false)
+                ->first();
+
+            if (
+                $domain !== null
+                && $this->canSeeDomain($actor, $domain, $groupId, $post)
+                && $this->commentRight($actor, $post, $groupId)
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function canSeeDomain(?User $actor, DomainManager $domain, string $groupId, ?DomainPost $post = null): bool
+    {
+        if (!(bool) $domain->bHide) {
+            return true;
+        }
+
+        if ($actor === null) {
+            return false;
+        }
+
+        return $this->isMember($actor, $groupId)
+            || $this->isGranted($actor, $groupId)
+            || (int) $domain->userid === (int) $actor->id
+            || ($post !== null && $actor->isAuthorOfPost((string) $post->id))
+            || $actor->isAdmin();
+    }
+
+    private function isMember(User $actor, string $groupId): bool
+    {
+        return DomainName::query()
+            ->where('domainid', $groupId)
+            ->where('userid', (int) $actor->id)
+            ->where('checked', 0)
+            ->exists();
+    }
+
+    private function isGranted(User $actor, string $groupId): bool
+    {
+        return DomainGrantUser::query()
+            ->where('domainid', $groupId)
+            ->where('userid', (int) $actor->id)
+            ->exists()
+            || $actor->isGrantUser($groupId)
+            || $actor->withingrantgroup($groupId);
+    }
+
+    private function domainRight(?User $actor, DomainManager $domain, string $groupId, string $permission): bool
+    {
+        if ($actor === null) {
+            return $this->hasDomainBit($domain->any_user_rights, $permission);
+        }
+
+        if (ConstantService::$adminHasAllRights && $actor->isAdmin()) {
+            return true;
+        }
+
+        $sources = [
+            ['owner_rights', $actor->isManageDomainOwner($groupId)],
+            ['own_group_rights', $this->isMember($actor, $groupId)],
+            ['grant_group_rights', $actor->withingrantgroup($groupId)],
+            ['grant_user_rights', $actor->isGrantUser($groupId)],
+            ['any_user_rights', true],
+        ];
+
+        foreach ($sources as [$column, $eligible]) {
+            if ($eligible && $this->hasDomainBit($domain->{$column}, $permission)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function hasDomainBit(mixed $rights, string $permission): bool
+    {
+        $bit = match ($permission) {
+            'SHOWDIR' => 0,
+            'ADDSUB' => 1,
+            'READDIR' => 2,
+            'WRITEDIR' => 3,
+            default => null,
+        };
+
+        return $bit !== null && is_numeric($rights) && (((int) $rights >> $bit) & 1) === 1;
+    }
+
+    private function fileRight(?User $actor, DomainPost $post, string $groupId, string $permission): bool
+    {
+        $rights = trim((string) $post->rights);
+        if (strlen($rights) < 5) {
+            return false;
+        }
+
+        $checks = [
+            [$rights[4], true],
+            [$rights[0], $actor !== null && (ConstantService::$adminHasAllRights
+                ? ($actor->isAdmin() || $actor->isManageDomainOwner($groupId))
+                : $actor->isManageDomainOwner($groupId))],
+            [$rights[1], $actor !== null && (ConstantService::$adminHasAllRights
+                ? ($actor->isAdmin() || $this->isMember($actor, $groupId))
+                : $this->isMember($actor, $groupId))],
+            [$rights[2], $actor !== null && (ConstantService::$adminHasAllRights
+                ? ($actor->isAdmin() || $actor->withingrantgroup($groupId))
+                : $actor->withingrantgroup($groupId))],
+            [$rights[3], $actor !== null && (ConstantService::$adminHasAllRights
+                ? ($actor->isAdmin() || $actor->isGrantUser($groupId))
+                : $actor->isGrantUser($groupId))],
+        ];
+
+        foreach ($checks as [$value, $eligible]) {
+            if ($eligible && $this->hasFileBit((string) $value, $permission)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function commentRight(?User $actor, DomainPost $post, string $groupId): bool
+    {
+        $rights = trim((string) $post->comment_rights);
+        if (strlen($rights) < 5) {
+            return false;
+        }
+
+        $checks = [
+            [$rights[4], true],
+            [$rights[0], $actor !== null && (ConstantService::$adminHasAllRights
+                ? ($actor->isAdmin() || $actor->isManageDomainOwner($groupId))
+                : $actor->isManageDomainOwner($groupId))],
+            [$rights[1], $actor !== null && (ConstantService::$adminHasAllRights
+                ? ($actor->isAdmin() || $this->isMember($actor, $groupId))
+                : $this->isMember($actor, $groupId))],
+            [$rights[2], $actor !== null && (ConstantService::$adminHasAllRights
+                ? ($actor->isAdmin() || $actor->withingrantgroup($groupId))
+                : $actor->withingrantgroup($groupId))],
+            [$rights[3], $actor !== null && (ConstantService::$adminHasAllRights
+                ? ($actor->isAdmin() || $actor->isGrantUser($groupId))
+                : $actor->isGrantUser($groupId))],
+        ];
+
+        foreach ($checks as [$value, $eligible]) {
+            if ($eligible && $this->hasFileBit((string) $value, 'WRITE')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function hasFileBit(string $value, string $permission): bool
+    {
+        $character = strtoupper($value);
+        if (strlen($character) !== 1 || !ctype_xdigit($character)) {
+            return false;
+        }
+
+        $number = hexdec($character);
+        $bit = match ($permission) {
+            'AUDIT' => 3,
+            'READ' => 2,
+            'WRITE' => 1,
+            'EXECUTE' => 0,
+            default => null,
+        };
+
+        return $bit !== null && (($number >> $bit) & 1) === 1;
+    }
+}
