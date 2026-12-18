@@ -79,6 +79,36 @@ final class BookingController extends Controller
         }
     }
 
+    public function cancel(Request $request, Booking $booking, BookingService $bookings): JsonResponse
+    {
+        try {
+            $updated = $bookings->cancelRequest($request->user(), $booking);
+
+            return ApiResponse::success($bookings->payload($updated), 'Booking request cancelled');
+        } catch (HttpExceptionInterface $exception) {
+            return ApiResponse::error($exception->getMessage(), null, $exception->getStatusCode());
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return ApiResponse::error('Failed to cancel booking request', null, 500);
+        }
+    }
+
+    public function reject(Request $request, Booking $booking, BookingService $bookings): JsonResponse
+    {
+        try {
+            $updated = $bookings->rejectRequest($request->user(), $booking);
+
+            return ApiResponse::success($bookings->payload($updated), 'Booking request rejected');
+        } catch (HttpExceptionInterface $exception) {
+            return ApiResponse::error($exception->getMessage(), null, $exception->getStatusCode());
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return ApiResponse::error('Failed to reject booking request', null, 500);
+        }
+    }
+
     public function download(
         Request $request,
         Booking $booking,
