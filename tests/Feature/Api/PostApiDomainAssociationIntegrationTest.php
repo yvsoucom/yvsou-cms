@@ -133,6 +133,39 @@ final class PostApiDomainAssociationIntegrationTest extends TestCase
         $this->assertSame(md5($post->post_content), $post->md5code);
     }
 
+    public function test_api_post_update_rejects_posts_already_moved_to_trash(): void
+    {
+        $owner = $this->makeUser('trashed-api-owner');
+        $domain = $this->makeDomain($owner, 'trashed-api-post.example', false, 8);
+        $token = $this->token($owner);
+
+        $created = $this->withToken($token)
+            ->postJson('/api/v1/posts', [
+                'groupid' => $domain->domainid,
+                'post_title' => 'Post before trash',
+                'post_content' => '<p>Original content</p>',
+            ])
+            ->assertCreated();
+
+        $postId = (int) $created->json('data.id');
+
+        $this->withToken($token)
+            ->deleteJson('/api/v1/posts/'.$postId)
+            ->assertOk();
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/posts/'.$postId, [
+                'post_title' => 'Must not overwrite trashed post',
+            ])
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('domain_posts', [
+            'id' => $postId,
+            'post_title' => 'Post before trash',
+            'post_status' => 2,
+        ]);
+    }
+
     public function test_api_post_update_rejects_a_stale_editor_timestamp_after_a_concurrent_change(): void
     {
         $owner = $this->makeUser('stale-api-owner');
