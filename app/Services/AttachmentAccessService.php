@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\DomainPost;
-use App\\Models\\DomainPostId;
-use App\\Models\\DomainUploadAttach;
-use App\\Models\\User;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Models\DomainUploadAttach;
+use App\Models\User;
 
 /**
  * Shared authorization for registered private attachments.
@@ -35,7 +35,7 @@ final class AttachmentAccessService
             return null;
         }
 
-        $relativePath = ltrim(str_replace('\\\\', '/', $path), '/');
+        $relativePath = ltrim(str_replace('\\', '/', $path), '/');
         if (str_starts_with($relativePath, 'protected/')) {
             $relativePath = substr($relativePath, strlen('protected/'));
         }
