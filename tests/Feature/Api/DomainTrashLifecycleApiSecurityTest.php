@@ -21,6 +21,13 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['app.pro' => true]);
+    }
+
     public function test_trashed_domain_rejects_domain_updates_membership_management_and_grant_management(): void
     {
         $owner = User::factory()->create();
