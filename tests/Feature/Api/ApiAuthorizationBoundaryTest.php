@@ -171,6 +171,51 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         }
     }
 
+    public function test_api_domain_lifecycle_uses_shared_owner_authorization_and_state_transitions(): void
+    {
+        $owner = $this->makeUser();
+        $outsider = $this->makeUser();
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => '603',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+        $ownerToken = app(ApiTokenService::class)->issue($owner, 'user', ['domains.write'], 'lifecycle-owner');
+        $outsiderToken = app(ApiTokenService::class)->issue($outsider, 'user', ['domains.write'], 'lifecycle-outsider');
+
+        $this->withToken($outsiderToken)
+            ->deleteJson('/api/v1/domains/603')
+            ->assertForbidden();
+
+        $this->withToken($ownerToken)
+            ->deleteJson('/api/v1/domains/603')
+            ->assertOk()
+            ->assertJsonPath('message', 'Domain moved to trash');
+
+        $this->assertDatabaseHas('domain_managers', ['domainid' => '603', 'bTrash' => true]);
+
+        $this->withToken($ownerToken)
+            ->postJson('/api/v1/domains/603/restore')
+            ->assertOk()
+            ->assertJsonPath('message', 'Domain restored');
+
+        $this->assertDatabaseHas('domain_managers', ['domainid' => '603', 'bTrash' => false]);
+
+        $this->withToken($ownerToken)
+            ->deleteJson('/api/v1/domains/603')
+            ->assertOk();
+
+        $this->withToken($ownerToken)
+            ->deleteJson('/api/v1/domains/603/permanent')
+            ->assertOk()
+            ->assertJsonPath('message', 'Domain permanently deleted');
+
+        $this->assertDatabaseMissing('domain_managers', ['domainid' => '603']);
+    }
+
     public function test_api_post_creation_uses_the_shared_domain_write_policy_inside_its_transaction(): void
     {
         $owner = $this->makeUser();
