@@ -955,10 +955,28 @@ The shared-service pass was extended to post creation:
 - Web copy/move destination checks now use `PostAccessService::canWriteToDomain()`, avoiding a second authorization implementation.
 - API domain trash, restore, permanent deletion and trash listing now enforce the same Pro entitlement gate that the Web lifecycle actions already enforce. The API lifecycle feature test verifies the disabled-Pro denial as well as the owner-authorized lifecycle transitions.
 - API comment creation's content limit now matches the Web limit (10,000 characters), and the OpenAPI contract has been updated accordingly.
+- Booking upload now rechecks the active domain path and published post under the same domain → post → association → booking lock order used by permanent deletion. Uploads staged before a conflict are compensated by deleting the staged file.
+- Permanent subtree deletion now removes booking rows for orphaned posts and schedules their private upload files for deletion after the outer transaction commits.
+- The independent-process harness now races provider upload against permanent subtree deletion and verifies that neither a booking record nor an orphaned private file survives.
 
 ### Current verification state
 
-The latest application and database-concurrency workflow attempts were cancelled during runner setup, before PHPUnit, frontend/Playwright, or independent-process database tests executed. SPDX header compliance passed. The cancelled runs are neither failures nor passing validation. A complete uninterrupted CI run on the final `dev-4` head remains required.
+<badge>Verified 19 December 2026</badge>
+
+Final CI passed at commit `8abf5a8216115038ef6d323d71edeaba2fd90758` on `dev-4`:
+
+- PHPUnit: **718 passed, 2,692 assertions**; targeted lifecycle regressions passed.
+- Frontend Vitest: **3 passed**; Playwright: **33 passed**; production build passed.
+- Installer wizard compatibility passed.
+- Independent-process contention passed on **MySQL 8.4** and **PostgreSQL 17**, including post-edit/domain-deletion and booking-upload/domain-deletion races.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849668)
+- [Database concurrency integration](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849602)
+- [SPDX Header Compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849679)
+
+Earlier cancelled workflow attempts and intermediate failures belong to superseded commits; they are not the result for this verified commit.
 
 
 ### Follow-up: domain lifecycle edge cases and validation reset — 19 December 2026
