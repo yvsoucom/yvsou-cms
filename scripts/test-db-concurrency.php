@@ -47,12 +47,39 @@ if (($argv[1] ?? null) === 'worker') {
         usleep(1000);
     }
 
-    if (isset($payload['association_operation']) || isset($payload['domain_delete_operation']) || isset($payload['booking_upload_operation']) || isset($payload['domain_lifecycle_delete_operation']) || isset($payload['post_audit_operation'])) {
+    if (isset($payload['association_operation']) || isset($payload['domain_delete_operation']) || isset($payload['booking_upload_operation']) || isset($payload['domain_lifecycle_delete_operation']) || isset($payload['domain_parent_delete_operation']) || isset($payload['domain_child_create_operation']) || isset($payload['post_audit_operation'])) {
         require dirname(__DIR__).'/vendor/autoload.php';
         $app = require dirname(__DIR__).'/bootstrap/app.php';
         $app->make(Kernel::class)->bootstrap();
 
         try {
+            if (isset($payload['domain_child_create_operation'])) {
+                $domainId = app(\\App\\Services\\DomainService::class)->insertApiDomain(
+                    $payload['parent_domain_id'],
+                    $payload['title'],
+                    30,
+                    null,
+                    (int) $payload['user_id'],
+                    '127.0.0.1',
+                );
+                echo json_encode(['status' => 200, 'domain_id' => $domainId], JSON_THROW_ON_ERROR);
+                exit(0);
+            }
+
+            if (isset($payload['domain_parent_delete_operation'])) {
+                $actor = User::query()->findOrFail((int) $payload['user_id']);
+                $lifecycle = app(DomainLifecycleService::class);
+                $trashed = $lifecycle->trash($actor, $payload['domain_id']);
+                $deleted = $trashed === 'trashed'
+                    ? $lifecycle->permanentlyDelete($actor, $payload['domain_id'])
+                    : $trashed;
+                echo json_encode([
+                    'status' => $deleted === 'deleted' ? 200 : 409,
+                    'outcome' => $deleted,
+                ], JSON_THROW_ON_ERROR);
+                exit(0);
+            }
+
             if (isset($payload['domain_lifecycle_delete_operation'])) {
                 $actor = User::query()->findOrFail((int) $payload['user_id']);
                 $lifecycle = app(DomainLifecycleService::class);
