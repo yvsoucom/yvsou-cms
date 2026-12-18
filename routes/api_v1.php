@@ -80,6 +80,9 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         });
 
         Route::middleware(['scope:posts.write'])->group(function (): void {
+            Route::patch('/posts/{id}/restore', [PostController::class, 'restore'])->whereNumber('id');
+            Route::delete('/posts/{id}/associations/{groupid}', [PostController::class, 'permanentlyDestroyAssociation'])
+                ->whereNumber('id')->where('groupid', '(?:[0-9]+\\.)*[0-9]+');
             Route::apiResource('posts', PostController::class)->except(['index', 'show']);
         });
         Route::middleware(['scope:comments.write'])->group(function (): void {
