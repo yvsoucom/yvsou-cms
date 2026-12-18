@@ -150,8 +150,15 @@ final class PostApiDomainAssociationIntegrationTest extends TestCase
         $postId = (int) $created->json('data.id');
 
         $this->withToken($token)
-            ->deleteJson('/api/v1/posts/'.$postId)
-            ->assertOk();
+            ->deleteJson('/api/v1/posts/'.$postId.'?groupid='.$domain->domainid)
+            ->assertOk()
+            ->assertJsonPath('data.isTrash', true);
+
+        $this->assertDatabaseHas('domain_post_ids', [
+            'postid' => $postId,
+            'groupid' => $domain->domainid,
+            'isTrash' => 1,
+        ]);
 
         $this->withToken($token)
             ->patchJson('/api/v1/posts/'.$postId, [
@@ -162,7 +169,7 @@ final class PostApiDomainAssociationIntegrationTest extends TestCase
         $this->assertDatabaseHas('domain_posts', [
             'id' => $postId,
             'post_title' => 'Post before trash',
-            'post_status' => 2,
+            'post_status' => 0,
         ]);
     }
 
