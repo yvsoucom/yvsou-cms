@@ -786,3 +786,14 @@ A static backend concurrency review was recorded in [backend-concurrency-audit.m
 The review identified seven findings covering domain-tree creation versus deletion, concurrent post revisions, post association deletion, domain grant uniqueness, duplicate booking requests, booking upload versus post/domain lifecycle changes, and membership authorization rechecks under lock.
 
 This is an audit report, not a concurrency-test pass. No runtime behavior was changed in this audit commit. The findings require independent-connection integration tests against MySQL and PostgreSQL; SQLite-only tests are insufficient to validate row-lock behavior. Remediation is prioritized in the audit document.
+
+
+### Backend concurrency remediation — C-01 and C-02 — 18 December 2026
+
+Implemented the first two high-priority concurrency fixes on `dev-4`:
+
+- C-01: Web and API child-domain creation lock registered ancestors root-to-leaf and revalidate the active parent path inside the transaction. Functional tests cover active and trashed ancestor paths.
+- C-02: Web post edits/restores lock the post row before revision allocation. The editor sends its original `updated_at` value and stale submissions receive HTTP 409. A migration preflights duplicate revision numbers and adds a unique `(postid, version)` constraint without modifying legacy data.
+- Added tests for stale edit rejection and database rejection of duplicate revision numbers.
+
+These changes are not yet considered fully validated. The application and SPDX workflows for the latest code are still running. SQLite functional tests do not prove row-lock serialization; independent-connection concurrency tests on MySQL and PostgreSQL remain outstanding. API optimistic concurrency also remains to be assessed.
