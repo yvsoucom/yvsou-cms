@@ -519,7 +519,7 @@ try {
     $membershipRaceLifecycle = app(DomainLifecycleService::class);
     ensure($membershipRaceLifecycle->trash($owner, $membershipRaceChild) === 'trashed', 'Unable to trash the membership race child.');
     ensure($membershipRaceLifecycle->permanentlyDelete($owner, $membershipRaceRoot) === 'deleted', 'Unable to clean up the membership path race fixture.');
-    echo "PASS: child membership join waits for parent trash (200,404)\\n";
+    echo "PASS: child membership join waits for parent trash (200,404)\n";
 
     $grantBody = ['type' => 'user', 'user_id' => $grantee->id];
     $grantResponses = concurrentRequests([
