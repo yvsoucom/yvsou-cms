@@ -226,6 +226,8 @@ final class ApiAuthorizationBoundaryTest extends TestCase
     {
         [$owner, $commenter, $post] = array_slice($this->createPublicPosts(), 0, 3);
         $comment = $this->createComment($commenter, $post);
+        $comment->comment_approved = DomainComment::STATUS_PENDING;
+        $comment->save();
         $ownerToken = app(ApiTokenService::class)->issue(
             $owner,
             'user',
@@ -251,6 +253,8 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         self::assertSame(DomainComment::STATUS_APPROVED, (int) $comment->fresh()->comment_approved);
 
         $pending = $this->createComment($commenter, $post);
+        $pending->comment_approved = DomainComment::STATUS_PENDING;
+        $pending->save();
         $this->withToken($ownerToken)
             ->patchJson('/api/v1/comments/'.$pending->id.'/reject')
             ->assertOk()
