@@ -46,7 +46,10 @@ final class PostCommentService
             abort_unless($allowed, 403, 'You do not have permission to comment on this post.');
 
             if ($groupId !== null) {
-                abort_unless($this->activeAssociation($postId, $groupId), 404);
+                $hasActiveAssociation = $groupId === null
+                ? DomainPostId::query()->where('postid', $postId)->where('isTrash', false)->exists()
+                : $this->activeAssociation($postId, $groupId);
+            abort_unless($hasActiveAssociation, 404);
             }
 
             $parentId = (int) ($parentId ?? 0);
@@ -120,7 +123,7 @@ final class PostCommentService
         }, 3);
     }
 
-    public function moderate(User $actor, string $groupId, int $postId, int $commentId, int $status): DomainComment
+    public function moderate(User $actor, ?string $groupId, int $postId, int $commentId, int $status): DomainComment
     {
         abort_unless(in_array($status, [DomainComment::STATUS_APPROVED, DomainComment::STATUS_REJECTED], true), 422);
 
