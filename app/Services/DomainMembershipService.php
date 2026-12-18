@@ -197,7 +197,7 @@ final class DomainMembershipService
 
     /**
      * Approve only pending requests; active and blocked rows are untouched.
-     * The caller is responsible for transport-level manager authorization.
+     * Manager authority is rechecked after locking the active domain path.
      */
     public function approvePending(User $actor, string $domainId, array $userIds): int
     {
