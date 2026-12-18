@@ -45,11 +45,6 @@ final class PostCommentService
                     && app(DomainService::class)->isActiveDomainPath($groupId));
             abort_unless($hasActiveAssociation, 404, 'The post has no active domain association.');
 
-            $allowed = $groupId === null
-                ? $this->access->canComment($actor, $post)
-                : $this->access->canCommentInDomain($actor, $post, $groupId);
-            abort_unless($allowed, 403, 'You do not have permission to comment on this post.');
-
             $parentId = (int) ($parentId ?? 0);
             if ($parentId > 0) {
                 abort_unless(
@@ -58,6 +53,11 @@ final class PostCommentService
                     'Parent comment must belong to the same post'
                 );
             }
+
+            $allowed = $groupId === null
+                ? $this->access->canComment($actor, $post)
+                : $this->access->canCommentInDomain($actor, $post, $groupId);
+            abort_unless($allowed, 403, 'You do not have permission to comment on this post.');
 
             $purifier = new \HTMLPurifier(\HTMLPurifier_Config::createDefault());
             $lastVersion = (int) (DB::table('post_reversions')->where('postid', $postId)->max('version') ?? 0);
