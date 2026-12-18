@@ -432,7 +432,7 @@ class PostController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'title' => 'required|string|max:255',
+            'title' => 'required|string|max:220',
             'content' => 'required|string',
             'groupid' => 'required|string',
             'local_file' => 'nullable|string|max:2048',
