@@ -543,7 +543,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertSame(DomainComment::STATUS_PENDING, (int) $comment->fresh()->comment_approved);
     }
 
-    public function test_comment_moderation_is_blocked_when_api_trash_marks_the_post_but_keeps_its_mapping_active(): void
+    public function test_comment_moderation_respects_the_independent_global_post_workflow_status(): void
     {
         [$owner, $groupId] = $this->makeGroup();
         $post = $this->makePost($owner, $groupId);
@@ -558,9 +558,8 @@ final class PostWorkflowAuthorizationTest extends TestCase
             'comment_approved' => DomainComment::STATUS_PENDING,
         ]);
 
-        // The API trash endpoint changes post_status but deliberately leaves
-        // domain_post_ids untouched. Moderation must recheck the locked post,
-        // not infer its lifecycle from the association alone.
+        // Association trash is independent of global workflow status. This
+        // verifies that a non-published global status still blocks moderation.
         $post->update(['post_status' => 2]);
 
         $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
@@ -616,7 +615,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
         $this->patch(route('post.trash', ['groupid' => $groupId, 'pid' => $post->id]))
             ->assertRedirect(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]));
         self::assertTrue(DomainPostId::isTrashedFor($post->id, $groupId));
-        self::assertSame(2, (int) $post->fresh()->post_status);
+        self::assertSame(0, (int) $post->fresh()->post_status);
 
         $this->patch(route('post.untrash', ['groupid' => $groupId, 'pid' => $post->id]))
             ->assertRedirect();
