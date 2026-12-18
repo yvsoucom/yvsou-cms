@@ -988,3 +988,34 @@ Earlier cancelled workflow attempts and intermediate failures belong to supersed
 - Confirmed the OpenAPI contract separates the 10,000-character comment-creation limit from the 60,000-character comment-update limit, matching the respective FormRequests.
 
 The previous PHPUnit failure report was produced before these follow-up corrections and test updates. It must not be treated as the result for the current branch. Conversely, later cancelled workflow attempts do not establish a pass. A fresh, uninterrupted run on the updated \`dev-4\` head is still required.
+
+
+### Follow-up: booking lifecycle and membership authorization concurrency — 19 December 2026
+
+- **C-06 implemented:** booking uploads now stage the file, then lock candidate active domain paths root-to-leaf, the post, its active association rows, and finally the booking. The transaction rechecks publication state, provider ownership, active association, and pending booking state before setting \`relay\`. Failed checks remove the staged file.
+- Permanent domain-subtree deletion now captures safe private booking paths for orphaned posts and removes those files only after the outermost database transaction commits. Shared posts retain their bookings and files while another association remains.
+- Added functional API tests for upload rejection after a domain is trashed or a post is unpublished, plus a domain-service cleanup regression.
+- Extended the independent-process MySQL/PostgreSQL harness to race provider upload against root/child trash and permanent subtree deletion. It verifies that the post, booking, domain rows, and any staged private file are absent after deletion.
+- **C-07 implemented:** membership approval and removal now receive the actor explicitly. The service locks the active domain path root-to-leaf and rechecks current owner/administrator authority inside the transaction. Both API and Web approval paths use this service contract; API removal also maps the service's forbidden outcome consistently.
+- Added API regression tests proving a former owner cannot approve or remove members after ownership has changed, and that membership rows remain unchanged.
+- The API booking-request creation endpoint now has a 30-per-minute throttle.
+- Raised the file-library modal above the rich-text editor toolbar to eliminate the pointer-interception flake in its Playwright workflow.
+
+### Verified CI — 19 December 2026
+
+Verified \`dev-4\` code at commit \`8abf5a8216115038ef6d323d71edeaba2fd90758\`:
+
+- **718 PHPUnit tests passed, 2,692 assertions.**
+- Installer wizard: passed (1 test, 28 assertions).
+- PHP syntax scan, generated-test quality guard, and Laravel route registration: passed.
+- Frontend unit tests: **3 passed**; production asset build: passed.
+- Playwright browser tests: **33 passed**, with no flaky retries.
+- Independent-process concurrency checks: **MySQL 8.4 passed** and **PostgreSQL 17 passed**, including the booking-upload/domain-deletion race.
+- SPDX header compliance: passed.
+
+Workflow evidence:
+- [Application test suite run 50388849668](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849668)
+- [Database concurrency integration run 50388849602](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849602)
+- [SPDX compliance run 50388849679](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849679)
+
+C-05 remains open as a product-policy decision: whether one requester may have only one active booking per post or may create multiple requests. No uniqueness constraint was added without that decision.

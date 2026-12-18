@@ -140,3 +140,46 @@ The state transitions themselves are better protected: join, leave, approve, and
 7. C-05 booking duplicate policy decision and implementation.
 
 The initial audit was static. C-01 and the Web portion of C-02 have since been implemented on `dev-4` with functional regression coverage. The remaining work includes C-02 API concurrency semantics and independent-connection race tests on MySQL and PostgreSQL, followed by remediation of C-03 through C-07.
+
+
+## Follow-up implementation and validation — 19 December 2026
+
+### C-06 — Booking upload versus post/domain lifecycle
+
+**Status:** Implemented and verified on \`dev-4\`; independent-process MySQL/PostgreSQL race test passed.
+
+Provider upload stages the file, then locks active domain paths root-to-leaf, the post, association rows, and finally the booking. It rechecks provider identity, post publication state, active association, and pending booking state before committing the transition. Any failed transaction removes the staged file.
+
+Permanent deletion of an orphaned post captures only safe paths inside the corresponding private booking directory and deletes them after the outermost database transaction commits. Shared posts retain their booking rows and files while another association remains.
+
+The independent-process harness races upload against root/child trash and permanent subtree deletion. It verifies that the domain rows, post, booking, and staged private file are all absent after deletion.
+
+### C-07 — Membership authorization recheck under lock
+
+**Status:** Implemented and functionally verified on \`dev-4\`; API regression tests passed.
+
+Membership approval/removal receive an explicit actor, lock the active domain path root-to-leaf, and recheck \`DomainAdministrationService::canManage()\` inside the transaction. Web and API approval now share this service contract. API removal maps the service's forbidden outcome to HTTP 403.
+
+Regression tests verify that a former owner cannot approve or remove members after ownership changes and that denied requests leave membership state unchanged.
+
+### Database lock order
+
+Provider upload uses the following lock order to match domain deletion:
+
+1. Active domain path, root-to-leaf.
+2. Post row.
+3. Active post/domain association rows.
+4. Booking row.
+
+Filesystem writes remain outside the transaction. Failed uploads remove their staged file; successful uploads racing with permanent deletion are cleaned up by the post-deletion after-commit callback.
+
+### Verification
+
+At \`dev-4\` code commit \`8abf5a8216115038ef6d323d71edeaba2fd90758\`:
+
+- 718 PHPUnit tests passed (2,692 assertions).
+- 33 Playwright browser tests passed.
+- MySQL 8.4 and PostgreSQL 17 independent-process concurrency workflows passed.
+- SPDX header compliance passed.
+
+C-05 remains policy-dependent: whether one requester may have one active booking per post or multiple historical requests. No uniqueness constraint has been imposed pending that product decision.

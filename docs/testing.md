@@ -905,3 +905,30 @@ The lifecycle regression uses the registered PATCH routes for trash/untrash and 
 - The migration checks for legacy duplicates first and aborts with the conflicting key; it does not discard or merge grants automatically.
 - Model regression tests cover duplicate rejection and digest maintenance.
 - SPDX and application workflows are being checked for the current branch head. Independent-connection MySQL/PostgreSQL race tests remain outstanding.
+
+
+## Booking and membership concurrency validation — 19 December 2026
+
+The latest \`dev-4\` implementation closes two remaining concurrency gaps from the backend audit:
+
+- Provider uploads now recheck the post, provider, active domain association, and pending booking state under the shared domain → post → association → booking lock order.
+- Permanent deletion of an orphaned post removes its private booking file only after the database transaction commits.
+- The independent-process harness races booking upload against domain-subtree trash and permanent deletion on both MySQL and PostgreSQL.
+- Membership approval/removal now recheck owner/admin authority after locking the active domain path; Web and API callers share this service decision.
+- API booking creation is rate-limited; the file-library modal stacking issue that caused one flaky Playwright retry is corrected.
+
+Verified at code commit \`8abf5a8216115038ef6d323d71edeaba2fd90758\` on \`dev-4\`:
+
+- PHPUnit: **718 passed, 2,692 assertions**.
+- Installer wizard: passed.
+- Frontend unit tests: **3 passed**; production build passed.
+- Playwright: **33 passed**, no flaky retries.
+- Independent-process concurrency: MySQL 8.4 and PostgreSQL 17 both passed, including booking upload versus permanent domain-subtree deletion.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 50388849668](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849668)
+- [Database concurrency integration run 50388849602](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849602)
+- [SPDX compliance run 50388849679](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849679)
+
+The duplicate-booking policy in C-05 remains intentionally undecided; no uniqueness rule has been imposed.
