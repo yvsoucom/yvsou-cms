@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 # Backend Concurrency Audit
 
 **Audit branch:** `dev-4`  
-**Audited commit:** `e94b25b8032e41bcb67248bc0fefd20746eb3b47`  
+**Audited commit:** `cbe5c8edf9e66dcb6f7a82d105afdde846c81fdb`  
 **Scope:** Laravel backend transaction boundaries, row locking, database invariants, and filesystem/database coordination.
 
 This is a static code audit. The findings below are not claims that concurrent production requests have already reproduced the failures. Database-engine behavior and interleavings still need dedicated integration tests.
@@ -215,3 +215,17 @@ C-05 product policy is now confirmed and implemented: one active request per req
 
 **Regression coverage:** A feature test marks a post as trashed while deliberately leaving its association active, then verifies that the moderation service rejects the transition. The existing test continues to cover trashed domain and association paths.
 
+
+
+### C-10 — Post content mutations remained possible after trash
+
+**Severity:** Medium  
+**Status:** Corrected on `dev-4`; Web and API regression tests added; CI pending.
+
+**Finding:** The Web editor, revision restore flow, and API update endpoint all serialized on the post row, but did not recheck the post lifecycle state after acquiring that lock. A stale editor request or a caller using the API could therefore modify a post after another request had moved it to trash. Revision restore had the same gap.
+
+**Correction:** Web post update and revision restore now reject `post_status = 2` after locking and reloading the post. API post update returns HTTP 409 for a trashed post after its row lock and authorization check. No content, revision, or metadata write is performed in that case.
+
+**Regression coverage:** Added Web tests for edit and revision-restore rejection, plus an API test that trashes a post and verifies a subsequent update returns 409 while preserving the original title and trash status.
+
+**Locking invariant:** The lifecycle check occurs only after the shared post row lock is held. This prevents a check-then-write race with API/Web trash transitions.
