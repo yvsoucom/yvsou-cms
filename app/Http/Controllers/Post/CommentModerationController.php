@@ -48,22 +48,15 @@ final class CommentModerationController extends Controller
     {
         $this->authorizeModeration($groupid, $pid);
 
-        DB::transaction(function () use ($pid, $commentid, $status): void {
-            $comment = DomainComment::query()
-                ->where('id', $commentid)
-                ->where('postid', $pid)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            abort_unless(
-                $comment->comment_approved === DomainComment::STATUS_PENDING,
-                409,
-                'Only pending comments can be moderated.'
-            );
-
-            $comment->comment_approved = $status;
-            $comment->save();
-        }, 3);
+        $actor = Auth::user();
+        abort_unless($actor !== null, 403);
+        app(\App\Services\PostCommentService::class)->moderate(
+            $actor,
+            $groupid,
+            $pid,
+            $commentid,
+            $status,
+        );
 
         return redirect()
             ->route('post.comments.moderation', compact('groupid', 'pid'))
