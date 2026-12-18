@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\User;
-use Illuminate\\Support\\Facades\\DB;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Serialized post moderation-state transitions shared by Web and API callers.
