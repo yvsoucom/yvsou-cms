@@ -47,7 +47,6 @@ class PagelineService
             }
             $post = DomainPost::query()->find((int) $postId);
             if ($post !== null && app(PostAccessService::class)->canReadInDomain(Auth::user(), $post, $groupId)) {
-                //   if ((new RightsService())->checkRightPermission($groupId, 'SHOWDIR')) {
                 $url = route('post.index', ['groupid' => $groupId, 'pid' => $postId]);
                 $headlines[] = ['url' => $url, 'title' => $title];
             }
