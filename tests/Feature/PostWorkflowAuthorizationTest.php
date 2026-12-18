@@ -833,17 +833,17 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertSame(0, (int) $post->fresh()->post_status);
         self::assertTrue(DomainPostId::isTrashedFor($post->id, $groupId));
 
-        $this->post(route('post.trash', ['groupid' => $secondGroup, 'pid' => $post->id]))
+        $this->patch(route('post.trash', ['groupid' => $secondGroup, 'pid' => $post->id]))
             ->assertRedirect();
 
         self::assertSame(2, (int) $post->fresh()->post_status);
 
-        $this->post(route('post.untrash', ['groupid' => $secondGroup, 'pid' => $post->id]))
+        $this->patch(route('post.untrash', ['groupid' => $secondGroup, 'pid' => $post->id]))
             ->assertRedirect();
 
         self::assertSame(0, (int) $post->fresh()->post_status);
 
-        $this->post(route('post.trash', ['groupid' => $secondGroup, 'pid' => $post->id]))
+        $this->patch(route('post.trash', ['groupid' => $secondGroup, 'pid' => $post->id]))
             ->assertRedirect();
 
         $this->delete(route('post.destroy', ['groupid' => $groupId, 'pid' => $post->id]))
