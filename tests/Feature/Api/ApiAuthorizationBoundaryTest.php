@@ -75,7 +75,7 @@ final class ApiAuthorizationBoundaryTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('message', 'Domain grant saved');
 
-        $grantId = (int) \\Illuminate\\Support\\Facades\\DB::table('domain_grant_users')
+        $grantId = (int) \Illuminate\\Support\\Facades\\DB::table('domain_grant_users')
             ->where('domainid', '400')
             ->where('userid', $grantee->id)
             ->value('id');
