@@ -939,20 +939,12 @@ class PostController extends Controller
         $groupid = $validated['groupid'];
         $pid = (int) $validated['pid'];
         $lang = (int) $validated['language'];
-        $post = DomainPost::findOrFail($pid);
-        $this->authorizePostManagement($post);
-        $allowedLanguageIds = array_column((new LocaleService())->getlangIdSet(), 'langid');
+        $allowedLanguageIds = array_map('intval', array_column((new LocaleService())->getlangIdSet(), 'langid'));
         abort_unless(in_array($lang, $allowedLanguageIds, true), 422, 'Unsupported post language.');
 
-        DB::transaction(function () use ($pid, $groupid, $lang): void {
-            $post = app(\App\Services\PostMutationService::class)->lockPost((int) $pid);
-            $this->authorizePostManagement($post);
-
-            $mapping = app(\App\Services\PostMutationService::class)->lockAssociation((int) $pid, (string) $groupid);
-
-            $mapping->lang = $lang;
-            $mapping->save();
-        }, 3);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
+        app(PostDomainAssociationService::class)->changeLanguage($pid, $groupid, $lang, $actor);
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
 
