@@ -186,4 +186,4 @@ At \`dev-4\` code commit \`8abf5a8216115038ef6d323d71edeaba2fd90758\`:
 - MySQL 8.4 and PostgreSQL 17 independent-process concurrency workflows passed.
 - SPDX header compliance passed.
 
-C-05 remains policy-dependent: whether one requester may have one active booking per post or multiple historical requests. No uniqueness constraint has been imposed pending that product decision.
+C-05 product policy is now confirmed and implemented: one active request per requester/post pair; cancellation permits immediate reapplication; rejection imposes a seven-day cooldown. Historical booking rows are retained, and no permanent unique constraint is used.
