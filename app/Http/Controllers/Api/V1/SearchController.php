@@ -11,7 +11,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\DomainPost;
-use App\Services\ApiPostAccessService;
+use App\Services\PostAccessService;
 use App\Support\Api\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
