@@ -88,13 +88,13 @@ final class PostCommentService
 
             if (array_key_exists('comment_parent', $payload)) {
                 $parentId = (int) $payload['comment_parent'];
-                abort_unless($parentId !== (int) $comment->id, 422, 'A comment cannot be its own parent');
                 if ($parentId > 0) {
                     abort_unless(
                         DomainComment::query()->whereKey($parentId)->where('postid', $comment->postid)->exists(),
                         422,
                         'Parent comment must belong to the same post'
                     );
+                    $this->assertParentDoesNotCreateCycle((int) $comment->id, (int) $comment->postid, $parentId);
                 }
             }
 
@@ -152,6 +152,33 @@ final class PostCommentService
 
             return $comment->fresh();
         }, 3);
+    }
+
+    /**
+     * Reject reparenting a comment beneath one of its own descendants.
+     *
+     * All comment mutations for a post serialize on the post row, so this
+     * ancestry snapshot cannot race another comment-parent update.
+     */
+    private function assertParentDoesNotCreateCycle(int $commentId, int $postId, int $parentId): void
+    {
+        $parents = DomainComment::query()
+            ->where('postid', $postId)
+            ->pluck('comment_parent', 'id');
+
+        $ancestorId = $parentId;
+        $visited = [];
+
+        while ($ancestorId > 0 && !isset($visited[$ancestorId])) {
+            abort_unless(
+                $ancestorId !== $commentId,
+                422,
+                'A comment cannot be nested beneath its own descendant'
+            );
+
+            $visited[$ancestorId] = true;
+            $ancestorId = (int) ($parents[$ancestorId] ?? 0);
+        }
     }
 
     private function canManageComment(User $actor, DomainComment $comment): bool
