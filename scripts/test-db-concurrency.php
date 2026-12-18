@@ -56,12 +56,13 @@ if (($argv[1] ?? null) === 'worker') {
             }
 
             $service = app(PostDomainAssociationService::class);
+            $actor = User::query()->findOrFail((int) $payload['user_id']);
             if ($payload['association_operation'] === 'copy') {
                 $service->copy(
                     (int) $payload['post_id'],
                     $payload['source_group'],
                     $payload['destination_group'],
-                    (int) $payload['user_id'],
+                    $actor,
                     30,
                 );
             } else {
@@ -69,6 +70,7 @@ if (($argv[1] ?? null) === 'worker') {
                     (int) $payload['post_id'],
                     $payload['source_group'],
                     $payload['destination_group'],
+                    $actor,
                 );
             }
             echo json_encode(['status' => 200], JSON_THROW_ON_ERROR);
