@@ -48,15 +48,36 @@ return new class extends Migration {
             $table->unique(['domainid', 'userid'], 'domain_grant_users_domainid_userid_unique');
         });
 
+        // domainid and grant_domain are each up to 600 characters. Indexing
+        // both directly exceeds MySQL's portable utf8mb4 index-byte limit.
+        // Keep the exact values, but index a SHA-256 target digest instead.
         Schema::table('domain_grant_groups', function (Blueprint $table): void {
-            $table->unique(['domainid', 'grant_domain'], 'domain_grant_groups_domainid_grant_domain_unique');
+            $table->char('grant_domain_hash', 64)->default(str_repeat('0', 64));
+        });
+
+        DB::table('domain_grant_groups')
+            ->orderBy('id')
+            ->chunkById(500, function ($grants): void {
+                foreach ($grants as $grant) {
+                    DB::table('domain_grant_groups')
+                        ->where('id', $grant->id)
+                        ->update(['grant_domain_hash' => hash('sha256', $grant->grant_domain)]);
+                }
+            });
+
+        Schema::table('domain_grant_groups', function (Blueprint $table): void {
+            $table->unique(
+                ['domainid', 'grant_domain_hash'],
+                'domain_grant_groups_domainid_target_hash_unique',
+            );
         });
     }
 
     public function down(): void
     {
         Schema::table('domain_grant_groups', function (Blueprint $table): void {
-            $table->dropUnique('domain_grant_groups_domainid_target_hash_unique');\n            $table->dropColumn('grant_domain_hash');
+            $table->dropUnique('domain_grant_groups_domainid_target_hash_unique');
+            $table->dropColumn('grant_domain_hash');
         });
 
         Schema::table('domain_grant_users', function (Blueprint $table): void {
