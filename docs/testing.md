@@ -1,3 +1,43 @@
+## Backend concurrency audit continuation — 18 December 2026
+
+### Findings and remediation
+
+The cross-interface review found that post mutation paths did not all share the same concurrency guarantees:
+
+- Web comment creation read the latest revision without locking the post. It now locks the post row, records the latest committed revision in a transaction, and sends notifications only after commit. The active post/domain association and parent-comment relationship are rechecked under the lock.
+- New web-created posts did not initialize `updated_at`. Because the editor uses that value for optimistic concurrency, new posts could fail to save through the browser editor. Creation now initializes the timestamp, and the regression suite checks it.
+- API post update and deletion previously wrote without the web editor's post-row lock. Both operations now lock and recheck ownership before mutation.
+- API updates accept optional `expected_updated_at`. Clients that submit the timestamp returned by the API receive HTTP 409 when the post has changed; clients omitting it retain backward-compatible behavior.
+- Comment submission now rechecks that the post/domain association is still active after acquiring the post lock, preventing a comment from being attached through an association trashed while the request was waiting.
+
+### Parallel contention coverage
+
+`scripts/test-db-concurrency.php` now uses independent PHP processes and separate API tokens to test:
+
+- Duplicate concurrent membership joins and grant creation.
+- Concurrent token revocation.
+- Duplicate post copy and move operations, including conflicting destinations.
+- Two API edits against the same post version: exactly one succeeds and the other receives HTTP 409.
+- API edit/delete contention: the final post lifecycle state remains trashed regardless of lock acquisition order.
+
+The database concurrency workflow now runs automatically on `dev-4` when the concurrency-sensitive controllers, services, harness, or workflow change. It tests MySQL 8.4 and PostgreSQL 17 rather than relying on SQLite to simulate row locks.
+
+### Verified CI
+
+Verified code and tests at commit `794f8fe394027ff42d01a075100a28996e50622c` on `dev-4`:
+
+- **700 PHPUnit tests passed, 2,591 assertions.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Playwright browser tests: **33 passed**.
+- Independent-process concurrency checks passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 50326367319](https://github.com/yvsoucom/yvsou-cms/actions/runs/50326367319)
+- [Database concurrency integration run 50326367288](https://github.com/yvsoucom/yvsou-cms/actions/runs/50326367288)
+- [SPDX compliance run 50326367334](https://github.com/yvsoucom/yvsou-cms/actions/runs/50326367334)
+
+
 ## Canonical domain titles and optional translations — 16 December 2026
 
 ### Data model and validation
