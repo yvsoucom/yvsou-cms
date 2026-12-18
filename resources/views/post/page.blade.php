@@ -125,7 +125,7 @@
                                             </form>
                                         </li>
                                     @endif
-                                    @if ($post->post_status == 2)
+                                    @if (\App\Models\DomainPostId::isTrashedFor($pid, $groupid))
                                         <li>
                                             <x-confirm-dialog
                                                 :name="'post-delete-' . $pid"
