@@ -238,6 +238,30 @@ paths:
         '403': { description: Only the post owner may upload }
         '409': { description: Booking is no longer pending }
         '422': { description: Unsupported file or file too large }
+  /bookings/{booking}/cancel:
+    patch:
+      summary: Cancel the caller's pending booking request (bookings.write)
+      parameters:
+        - in: path
+          name: booking
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Booking moved to cancelled; requester must own the booking }
+        '403': { description: Only the requester may cancel }
+        '409': { description: Booking is no longer pending }
+  /bookings/{booking}/reject:
+    patch:
+      summary: Reject a pending booking request as the post owner (bookings.write)
+      parameters:
+        - in: path
+          name: booking
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Booking moved to rejected; caller must own the post }
+        '403': { description: Only the post owner may reject }
+        '409': { description: Booking is no longer pending }
   /bookings/{booking}/download:
     get:
       summary: Download a relayed file as the requester or post owner (bookings.read)
