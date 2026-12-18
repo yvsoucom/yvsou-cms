@@ -571,6 +571,48 @@ try {
     ensure(in_array($finalAssociations->first()->groupid, [$moveGroupA, $moveGroupB], true), 'Conflicting concurrent move ended at an unexpected destination.');
     echo "PASS: conflicting concurrent post moves (".implode(',', $conflictingMoveStatuses).")\n";
 
+    // API domain-settings updates must serialize with the same domain
+    // lifecycle locks used by trash and permanent deletion.
+    $settingsRaceDomain = (string) random_int(970000001, 990000000);
+    DomainManager::query()->create([
+        'domainid' => $settingsRaceDomain,
+        'userid' => $owner->id,
+        'm_type' => 'c',
+        'bHide' => false,
+        'bTrash' => false,
+        'IP' => '127.0.0.1',
+        'cDate' => now(),
+    ]);
+    $domainSettingsToken = $tokenService->issue(
+        $owner,
+        'user',
+        ['domains.write'],
+        'parallel-domain-settings'
+    );
+    $settingsDeleteRace = concurrentAssociationCalls([
+        [
+            'url' => $baseUrl.'/api/v1/domains/'.$settingsRaceDomain,
+            'method' => 'PATCH',
+            'token' => $domainSettingsToken,
+            'body' => ['bHide' => true],
+        ],
+        [
+            'domain_parent_delete_operation' => true,
+            'user_id' => $owner->id,
+            'domain_id' => $settingsRaceDomain,
+        ],
+    ]);
+    ensure(
+        in_array($settingsDeleteRace[0]['status'], [200, 404], true)
+            && $settingsDeleteRace[1]['status'] === 200,
+        'API domain-settings/deletion race produced an unexpected result: '.json_encode($settingsDeleteRace)
+    );
+    ensure(
+        !DomainManager::query()->where('domainid', $settingsRaceDomain)->exists(),
+        'Domain-settings/deletion race left the target domain behind.'
+    );
+    echo "PASS: concurrent API domain settings/permanent deletion\\n";
+
     // Group grants reference both source and target domains. Opposite-direction
     // grants must use one deterministic lock order, and target deletion must
     // remove every grant that references the deleted domain.
