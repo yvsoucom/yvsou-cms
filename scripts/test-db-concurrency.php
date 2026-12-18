@@ -187,6 +187,7 @@ function createConcurrencyTestPost(User $owner, string $groupId, string $title):
         'post_author' => $owner->id,
         'post_content' => $content,
         'post_date' => now(),
+        'updated_at' => now()->subMinute(),
         'post_status' => 0,
         'ip' => '127.0.0.1',
         'md5code' => md5($content),
@@ -253,7 +254,7 @@ foreach ([$domainId, $grantDomainId] as $id) {
 
 $tokenService = app(ApiTokenService::class);
 $memberToken = $tokenService->issue($member, 'user', ['domains.members'], 'parallel-member');
-$ownerToken = $tokenService->issue($owner, 'user', ['domains.permissions', 'tokens.manage'], 'parallel-owner');
+$ownerToken = $tokenService->issue($owner, 'user', ['domains.permissions', 'tokens.manage', 'posts.write'], 'parallel-owner');
 $revokedPlainToken = $tokenService->issue($owner, 'user', ['posts.read'], 'parallel-revoke-target');
 $revokedTokenId = ApiToken::query()
     ->where('token_hash', hash('sha256', $revokedPlainToken))
@@ -339,6 +340,61 @@ try {
             'cDate' => now(),
         ]);
     }
+
+    // Two API editors submit the same version concurrently. The row lock
+    // serializes them and the optimistic timestamp lets exactly one commit.
+    $apiRacePost = createConcurrencyTestPost($owner, $sourceGroup, 'Concurrent API edit');
+    $apiExpectedAt = $apiRacePost->updated_at?->toISOString();
+    ensure(is_string($apiExpectedAt), 'Concurrent API edit fixture has no updated_at timestamp.');
+    $apiEditRace = concurrentRequests([
+        [
+            'url' => $baseUrl.'/api/v1/posts/'.$apiRacePost->id,
+            'method' => 'PATCH',
+            'token' => $ownerToken,
+            'body' => ['expected_updated_at' => $apiExpectedAt, 'post_title' => 'API editor A'],
+        ],
+        [
+            'url' => $baseUrl.'/api/v1/posts/'.$apiRacePost->id,
+            'method' => 'PATCH',
+            'token' => $ownerToken,
+            'body' => ['expected_updated_at' => $apiExpectedAt, 'post_title' => 'API editor B'],
+        ],
+    ]);
+    $apiEditStatuses = array_column($apiEditRace, 'status');
+    sort($apiEditStatuses);
+    ensure($apiEditStatuses === [200, 409], 'Concurrent API edits must produce one success and one HTTP 409; got '.json_encode($apiEditStatuses));
+    ensure(
+        in_array($apiRacePost->fresh()->post_title, ['API editor A', 'API editor B'], true),
+        'Concurrent API edits did not persist exactly one submitted title.'
+    );
+    echo "PASS: concurrent API post edits (".implode(',', $apiEditStatuses).")\n";
+
+    // A delete and a stale edit must serialize on the same post row. Deletion
+    // always wins the final lifecycle state, regardless of lock acquisition order.
+    $deleteRacePost = createConcurrencyTestPost($owner, $sourceGroup, 'Concurrent API delete');
+    $deleteExpectedAt = $deleteRacePost->updated_at?->toISOString();
+    ensure(is_string($deleteExpectedAt), 'Concurrent API delete fixture has no updated_at timestamp.');
+    $deleteEditRace = concurrentRequests([
+        [
+            'url' => $baseUrl.'/api/v1/posts/'.$deleteRacePost->id,
+            'method' => 'PATCH',
+            'token' => $ownerToken,
+            'body' => ['expected_updated_at' => $deleteExpectedAt, 'post_title' => 'Edit racing with delete'],
+        ],
+        [
+            'url' => $baseUrl.'/api/v1/posts/'.$deleteRacePost->id,
+            'method' => 'DELETE',
+            'token' => $ownerToken,
+        ],
+    ]);
+    $deleteEditStatuses = array_column($deleteEditRace, 'status');
+    sort($deleteEditStatuses);
+    ensure(
+        $deleteEditStatuses === [200, 200] || $deleteEditStatuses === [200, 409],
+        'Concurrent API edit/delete returned unexpected statuses: '.json_encode($deleteEditStatuses)
+    );
+    ensure((int) $deleteRacePost->fresh()->post_status === 2, 'Concurrent API delete did not leave the post in trash.');
+    echo "PASS: concurrent API post edit/delete (".implode(',', $deleteEditStatuses).")\n";
 
     $copyPost = createConcurrencyTestPost($owner, $sourceGroup, 'Concurrent copy');
     $copyCalls = [
