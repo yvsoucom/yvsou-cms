@@ -111,7 +111,7 @@ class DomainMembershipController extends Controller
                 $domainId,
                 [$userId]
             );
-        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface $exception) {
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception) {
             return ApiResponse::error($exception->getMessage(), null, $exception->getStatusCode());
         }
 

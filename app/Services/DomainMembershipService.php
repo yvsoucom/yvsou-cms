@@ -191,7 +191,7 @@ final class DomainMembershipService
                 // Lock the complete path root-to-leaf before checking current
                 // ownership. This matches domain trash/deletion lock ordering.
                 $this->domains->lockActiveDomainPathForMutation($domainId);
-            } catch (\\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException) {
+            } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
                 return 0;
             }
 
@@ -236,7 +236,7 @@ final class DomainMembershipService
                 // Lock the complete path root-to-leaf before checking current
                 // ownership. This matches domain trash/deletion lock ordering.
                 $this->domains->lockActiveDomainPathForMutation($domainId);
-            } catch (\\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException) {
+            } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
                 return 'domain_not_found';
             }
 
