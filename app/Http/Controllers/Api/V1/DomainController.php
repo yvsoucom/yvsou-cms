@@ -351,10 +351,6 @@ class DomainController extends Controller
 
     private function canManage(DomainManager $domain): bool
     {
-        $user = auth()->user();
-
-        return $user !== null && (
-            $user->isAdmin() || (int) $domain->userid === (int) $user->id
-        );
+        return app(DomainAdministrationService::class)->canManage(auth()->user(), $domain);
     }
 }
