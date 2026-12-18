@@ -167,3 +167,8 @@ Added `AttachmentAccessService` to centralize registered attachment ownership lo
 `ProtectedFileController` now calls the shared service with the actor explicitly. The Web Post controller uses it for attachment-owner lookup. The old `RightsService` methods remain as compatibility wrappers, while its duplicated attachment authorization implementation has been removed. Existing `ProtectedFileAccessSecurityTest` exercises the protected download route for unregistered files, exact-path collisions, unrelated domains, active sharing, trashed associations, and uploader access under trashed-domain conditions.
 
 The application and SPDX workflows for the current batch are still pending; no test-pass claim is made.
+
+
+### Web response separation — 18 December 2026
+
+Moved the Web post-view access response handling out of `RightsService`. `PostController` now asks `PostAccessService::canReadInDomain()` for the authorization decision and retains the existing transport behavior: guests are redirected to login with the original URL, while authenticated visitors receive the 403 response containing the group-join link. The legacy `RightsService::fileAccess()` response-producing method has been removed. This keeps redirects and HTTP responses in the Web controller rather than in a shared authorization service.
