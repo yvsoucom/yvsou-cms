@@ -94,6 +94,10 @@ final class BookingApiIntegrationTest extends TestCase
             ->getJson('/api/v1/bookings')
             ->assertOk()
             ->assertJsonCount(0, 'data.data');
+
+        $this->withToken($this->token($requester, ['bookings.write']))
+            ->getJson('/api/v1/bookings')
+            ->assertForbidden();
     }
 
     public function test_only_post_owner_can_upload_a_file_and_storage_path_is_not_returned(): void
@@ -169,6 +173,13 @@ final class BookingApiIntegrationTest extends TestCase
         $this->withToken($this->token($provider, ['bookings.write']))
             ->postJson('/api/v1/bookings/' . $booking->id . '/upload', [
                 'file' => UploadedFile::fake()->create('payload.exe', 32, 'application/octet-stream'),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('file');
+
+        $this->withToken($this->token($provider, ['bookings.write']))
+            ->postJson('/api/v1/bookings/' . $booking->id . '/upload', [
+                'file' => UploadedFile::fake()->create('oversized.pdf', 20481, 'application/pdf'),
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('file');
