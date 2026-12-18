@@ -11,6 +11,7 @@ namespace Tests\Unit\Http\Controllers\Post;
 
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
+use App\Models\DomainManager;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -102,6 +103,18 @@ final class PostControllerTest extends TestCase
             'rights' => '44444',
             'comment_rights' => $commentRights,
         ]);
+
+        DomainManager::query()->firstOrCreate(
+            ['domainid' => 'root.1', 'm_type' => 'c'],
+            [
+                'userid' => $author->id,
+                'any_user_rights' => 4,
+                'bHide' => false,
+                'bTrash' => false,
+                'IP' => '127.0.0.1',
+                'cDate' => now(),
+            ],
+        );
 
         DomainPostId::query()->create([
             'postid' => $post->id,
