@@ -683,4 +683,15 @@ The installer compatibility workflow was retried, but both database jobs were bl
 
 The Web booking controller and API V1 booking controller now delegate booking request creation, provider upload/state transition, participant download authorization, active-domain checks, safe booking-file path validation, and booking payload construction to the shared `App\\Services\\BookingService`.
 
-The existing `tests/Feature/BookingWorkflowTest.php` covers the Web booking endpoints and exercises the shared service through that interface. A dedicated API V1 booking contract test remains to be added so both transports are explicitly verified for matching authorization and lifecycle behavior. GitHub Actions validation for this refactor is pending; do not interpret previous booking test results as validation of these new commits.
+The existing `tests/Feature/BookingWorkflowTest.php` covers the Web booking endpoints, and `tests/Feature/Api/BookingApiIntegrationTest.php` already covers the API V1 booking contract (request scope, author self-request denial, participant listing, provider upload, participant download, and invalid file rejection). These suites must be rerun against the shared-service commits; an explicit API upload-persistence-failure cleanup regression remains a useful addition. GitHub Actions validation for the refactor was pending when this entry was first written.
+
+
+## Transport-neutral post authorization service — 18 December 2026
+
+Added `app/Services/PostAccessService.php` as a shared authorization service whose post-read, comment-write, and domain-write decisions receive an explicit `User|null` actor. The service checks active post/domain associations and complete active domain paths before applying author/admin overrides, and evaluates hidden-domain membership/grants and the existing numeric domain/file/comment rights.
+
+The API Post, Comment, and Search controllers now call this service with the authenticated actor. The existing `ApiPostAccessService` remains as a backward-compatible adapter for other API call sites while migration continues. `BookingService` now depends directly on `PostAccessService` and passes the requester explicitly, removing its dependency on the API-named adapter and current request guard.
+
+Added a regression test that calls the shared service with an explicit member while no authenticated guard actor is set, and verifies that the same private-domain post is denied to a null/guest actor. The test also exercises the domain `WRITEDIR` decision. Existing visibility integration tests continue to cover private-domain membership, direct and group grants, owner/author/admin visibility, and trashed-path denial.
+
+This is an incremental extraction, not yet a complete authorization consolidation: legacy `RightsService` still contains request-global checks used by other application areas, and the compatibility adapter remains until all callers are migrated. Full PHPUnit, browser, and database-matrix validation for these commits is pending; no pass claim is made here.
