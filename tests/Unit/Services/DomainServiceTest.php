@@ -50,14 +50,8 @@ final class DomainServiceTest extends TestCase
 
         $method = new \\ReflectionMethod(DomainService::class, 'lockActiveParentPathForChildCreation');
 
-        try {
-            $method->invoke(new DomainService(), 'root.1');
-            self::fail('A child must not be created beneath a trashed ancestor.');
-        } catch (\\ReflectionException $exception) {
-            throw $exception;
-        } catch (\\Throwable $exception) {
-            self::assertSame(404, (int) $exception->getCode());
-        }
+        $this->expectException(\\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException::class);
+        $method->invoke(new DomainService(), 'root.1');
     }
 
     public function test_child_creation_accepts_an_active_locked_parent_path(): void
