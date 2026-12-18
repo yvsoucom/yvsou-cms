@@ -276,6 +276,43 @@ final class PostWorkflowAuthorizationTest extends TestCase
         ]);
     }
 
+    public function test_comment_records_the_latest_revision_while_serializing_with_post_edits(): void
+    {
+        Notification::fake();
+        [$owner, $groupId] = $this->makeGroup(['any_user_rights' => 4]);
+        $post = $this->makePost($owner, $groupId, '<p>Original body</p>');
+
+        $this->actingAs($owner)
+            ->post(route('post.update'), [
+                'groupid' => $groupId,
+                'postid' => $post->id,
+                'title' => 'Revised title',
+                'content' => '<p>Original body</p>',
+            ])
+            ->assertRedirect();
+
+        $latestVersion = (int) PostReversion::query()
+            ->where('postid', $post->id)
+            ->max('version');
+        self::assertSame(1, $latestVersion);
+
+        $commenter = User::factory()->create(['role' => 'user']);
+        $this->actingAs($commenter)
+            ->post(route('post.commentstore'), [
+                'groupid' => $groupId,
+                'comment_postid' => $post->id,
+                'comment_content' => 'Comment on the latest revision',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('domain_comments', [
+            'postid' => $post->id,
+            'userid' => $commenter->id,
+            'post_version' => $latestVersion,
+            'comment_content' => 'Comment on the latest revision',
+        ]);
+    }
+
     public function test_comment_submission_requires_a_real_post_group_mapping_and_same_post_parent(): void
     {
         Notification::fake();
