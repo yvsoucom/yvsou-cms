@@ -83,6 +83,8 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
             Route::apiResource('posts', PostController::class)->except(['index', 'show']);
         });
         Route::middleware(['scope:comments.write'])->group(function (): void {
+            Route::patch('/comments/{id}/approve', [CommentController::class, 'approve'])->whereNumber('id');
+            Route::patch('/comments/{id}/reject', [CommentController::class, 'reject'])->whereNumber('id');
             Route::apiResource('comments', CommentController::class)->except(['index', 'show']);
         });
 
