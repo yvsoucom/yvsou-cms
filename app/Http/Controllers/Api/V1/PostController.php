@@ -72,13 +72,18 @@ class PostController extends Controller
             $title = $payload['post_title'];
             $content = $payload['post_content'];
             unset($payload['post_title'], $payload['post_content']);
+            $attributes = array_merge([
+                'rights' => '44444',
+                'comment_rights' => '66666',
+                'canzip' => false,
+            ], $payload);
 
             $post = app(\App\Services\PostCreationService::class)->create(
                 $actor,
                 $groupId,
                 $title,
                 $content,
-                $payload,
+                $attributes,
                 $request->ip(),
             );
 
