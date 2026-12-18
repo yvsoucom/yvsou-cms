@@ -419,7 +419,11 @@ class PostController extends Controller
                 $post = DomainPost::query()->whereKey($pid)->lockForUpdate()->firstOrFail();
 
                 abort_unless(
-                    DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(),
+                    DomainPostId::query()
+                        ->where('postid', $pid)
+                        ->where('groupid', $groupid)
+                        ->where('isTrash', false)
+                        ->exists(),
                     404
                 );
 
