@@ -57,6 +57,37 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         $this->withToken($outsiderToken)
             ->getJson('/api/v1/domains/400/grants')
             ->assertForbidden();
+
+        $grantee = $this->makeUser();
+
+        $this->withToken($outsiderToken)
+            ->postJson('/api/v1/domains/400/grants', [
+                'type' => 'user',
+                'user_id' => $grantee->id,
+            ])
+            ->assertForbidden();
+
+        $this->withToken($ownerToken)
+            ->postJson('/api/v1/domains/400/grants', [
+                'type' => 'user',
+                'user_id' => $grantee->id,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('message', 'Domain grant saved');
+
+        $grantId = (int) \\Illuminate\\Support\\Facades\\DB::table('domain_grant_users')
+            ->where('domainid', '400')
+            ->where('userid', $grantee->id)
+            ->value('id');
+
+        self::assertGreaterThan(0, $grantId);
+
+        $this->withToken($ownerToken)
+            ->deleteJson('/api/v1/domains/400/grants/user/'.$grantId)
+            ->assertOk()
+            ->assertJsonPath('message', 'Domain grant deleted');
+
+        self::assertDatabaseMissing('domain_grant_users', ['id' => $grantId]);
     }
 
     public function test_api_comment_creation_rejects_a_parent_from_another_post(): void
