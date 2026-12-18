@@ -131,12 +131,12 @@ The state transitions themselves are better protected: join, leave, approve, and
 
 ## Recommended remediation order
 
-1. C-01 domain-tree create/delete serialization.
-2. C-02 post revision serialization and unique version constraint.
+1. C-01 domain-tree create/delete serialization — code implemented; DB-engine race tests outstanding.
+2. C-02 post revision serialization and unique version constraint — Web path implemented; API optimistic concurrency and DB-engine race tests outstanding.
 3. C-03 post deletion/association mutation serialization.
 4. C-04 grant uniqueness and shared mutation lock.
 5. C-07 membership authorization recheck under lock.
 6. C-06 booking upload/lifecycle coordination.
 7. C-05 booking duplicate policy decision and implementation.
 
-No application behavior was changed as part of this static audit. The next implementation pass should fix each finding with database-engine-specific concurrency regression tests.
+The initial audit was static. C-01 and the Web portion of C-02 have since been implemented on `dev-4` with functional regression coverage. The remaining work includes C-02 API concurrency semantics and independent-connection race tests on MySQL and PostgreSQL, followed by remediation of C-03 through C-07.
