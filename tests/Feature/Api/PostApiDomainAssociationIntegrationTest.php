@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api;
 
+use App\Models\Booking;
 use App\Models\DomainManager;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
