@@ -26,416 +26,80 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use App\Models\DomainName;
-use App\Models\DomainGrantUser;
 use App\Models\DomainPost;
-use App\Models\DomainPostId;
-use App\Models\DomainManager;
-use App\Models\DomainUnreadSub;
-use App\Models\DomainGrantGroup;
-use App\Models\DomainUploadAttach;
 
-
+/**
+ * Backward-compatible adapter for legacy callers.
+ * New application code should depend directly on PostAccessService or
+ * AttachmentAccessService and pass the actor explicitly.
+ */
 class RightsService
 {
-
-    /**
-     * Get the userid of the domain owner.
-     */
-
-    public function getManageDomainOwner(string $domainID): ?string
+    public function checkPermition($right, $type): bool
     {
-        return DomainManager::where('domainid', $domainID)
-            ->where('m_type', 'c')
-            ->value('userid');
+        if (!is_numeric($right)) {
+            return false;
+        }
+
+        $bit = match ($type) {
+            'SHOWDIR' => 0,
+            'ADDSUB' => 1,
+            'READDIR' => 2,
+            'WRITEDIR' => 3,
+            default => null,
+        };
+
+        return $bit !== null && (((int) $right >> $bit) & 1) === 1;
     }
 
-
-    function checkPermition($right, $type)
-    {
-        if ($type === 'ADDSUB') {
-            if (($right >> 1) & 1)
-                return true;
-        }
-        if ($type === 'READDIR') {
-
-            if (($right >> 2) & 1)
-                return true;
-        }
-        // WRITEDIR grants write access to files/posts inside the domain.
-        // It does not grant authority to modify domain metadata.
-        if ($type === 'WRITEDIR') {
-            if (($right >> 3) & 1)
-                return true;
-        }
-        if ($type === 'SHOWDIR') {
-            if (($right >> 0) & 1)
-                return true;
-        }
-        return false;
-    }
-
-
-
-    /**
-     * Compatibility wrapper. Shared authorization rules live in PostAccessService.
-     */
-    function checkRightPermission(string $groupId, string $type): bool
+    public function checkRightPermission(string $groupId, string $type): bool
     {
         return app(PostAccessService::class)->canAccessDomainRight(
             auth()->user(),
             $groupId,
-            $type
+            $type,
         );
     }
 
-    function checkAnyUser($right, $groupid, $type)
-    {
-
-        return $this->checkPermition($right, $type);
-
-    }
-
-
-
-    function checkOwnerRight(string $right, string $groupId, string $type): bool
-    {
-        if (auth()->check())
-            // Check if user is admin or manages the domain
-            if (ConstantService::$adminHasAllRights) {
-
-                if (auth()->user()->isAdmin() || auth()->user()->isManageDomainOwner($groupId)) {
-                    return $this->checkPermition($right, $type);
-                }
-            } else {
-                if (auth()->user()->isManageDomainOwner($groupId)) {
-                    return $this->checkPermition($right, $type);
-                }
-            }
-        return false;
-    }
-
-
-    function checkOwnGroup($right, $groupid, $type)
-    {
-        if (auth()->check()) {
-
-            if (ConstantService::$adminHasAllRights) {
-
-                if (auth()->user()->isAdmin() || auth()->user()->withinGroup($groupid)) {
-                    return $this->checkPermition($right, $type);
-                }
-            } else {
-                if (auth()->user()->withinGroup($groupid)) {
-                    return $this->checkPermition($right, $type);
-                }
-            }
-        }
-        return false;
-
-    }
-
-
-    function checkGrantGroup($right, $groupid, $type)
-    {
-        if (auth()->check()) {
-
-            if (ConstantService::$adminHasAllRights) {
-
-                if (auth()->user()->isAdmin() || auth()->user()->withingrantgroup($groupid)) {
-                    return $this->checkPermition($right, $type);
-                }
-            } else {
-                if (auth()->user()->withingrantgroup($groupid)) {
-                    return $this->checkPermition($right, $type);
-                }
-            }
-        }
-
-        return false;
-
-    }
-
-
-    function checkGrantUser($right, $groupid, $type)
-    {
-
-        if (auth()->check()) {
-
-            if (ConstantService::$adminHasAllRights) {
-
-                if (auth()->user()->isAdmin() || auth()->user()->isGrantuser($groupid)) {
-                    return $this->checkPermition($right, $type);
-                }
-            } else {
-                if (auth()->user()->isGrantuser($groupid)) {
-                    return $this->checkPermition($right, $type);
-                }
-            }
-        }
-
-        return false;
-
-    }
-
-
-    /**
-     * Check comment right permission on a post.
-     *
-     * @param int $postId
-     * @param string $groupId
-     * @param string $type
-     * @return bool
-     */
     public function checkCommentRightPermission(int $postId, string $groupId, string $type): bool
     {
         $post = DomainPost::query()->find($postId);
 
-        return $post !== null
-            && app(PostAccessService::class)->canCommentInDomain(
-                auth()->user(),
-                $post,
-                $groupId,
-                $type
-            );
+        return $post !== null && app(PostAccessService::class)->canCommentInDomain(
+            auth()->user(),
+            $post,
+            $groupId,
+            $type,
+        );
     }
 
-    function check_cotablerightpermision($id, $groupid, $type, $rights)
+    public function checkFileAccess(string $groupId, string $postId): bool
     {
-        // type : READ //WRITE //EXCUTE 
+        if (!ctype_digit($postId)) {
+            return false;
+        }
 
-        $rightarr = str_split(trim($rights));
-        // print_r($rightarr);
-        if ($this->checkfileanyuser($rightarr[4], $groupid, $type))
-            return true;
-        if ($this->checkfileownerright($rightarr[0], $groupid, $type))
-            return true;
-        if ($this->checkfileowngroup($rightarr[1], $groupid, $type))
-            return true;
-        if ($this->checkfilegrantgroup($rightarr[2], $groupid, $type))
-            return true;
-        if ($this->checkfilegrantuser($rightarr[3], $groupid, $type))
-            return true;
-        return false;
+        $post = DomainPost::query()->find((int) $postId);
 
+        return $post !== null && app(PostAccessService::class)->canReadInDomain(
+            auth()->user(),
+            $post,
+            $groupId,
+        );
     }
 
-    function getUploadOwnerId(string $filename): ?int
+    public function getUploadOwnerId(string $filename): ?int
     {
         return app(AttachmentAccessService::class)->getUploadOwnerId($filename);
     }
 
-    public function attachfileAccess(string $filename, string $groupid, string $pid): bool
+    public function attachfileAccess(string $filename, string $groupId, string $postId): bool
     {
         return app(AttachmentAccessService::class)->canAccess(
             auth()->user(),
             $filename,
-            $groupid,
-            $pid
+            $groupId,
+            $postId,
         );
     }
-
-    public function checkFileAccess(string $groupid, string $pid): bool
-    {
-        if (!ctype_digit($pid)) {
-            return false;
-        }
-
-        $post = DomainPost::query()->find((int) $pid);
-
-        return $post !== null
-            && app(PostAccessService::class)->canReadInDomain(
-                auth()->user(),
-                $post,
-                $groupid
-            );
-    }
-
-    function unreadcheck(string $groupid): bool
-    {
-        $results = DomainUnreadSub::where('bUnread', 1)
-            ->whereRaw("LOCATE(domainid, ?) = 1", [$groupid])
-            ->get();
-
-        if ($results->isEmpty()) {
-            return true;
-        }
-
-        $groupid = trim($groupid);
-        $flag = true;
-
-        foreach ($results as $val) {
-            $domainname = trim($val->domainID);
-            $domainnamedot = $domainname . '.';
-            $substrvalue = substr($groupid, 0, strlen($domainnamedot));
-
-            if ($domainname === $groupid || $substrvalue === $domainnamedot) {
-                $flag = false;
-
-                if (!Auth::check()) {
-                    return false;
-                }
-
-                if (ConstantService::$adminHasAllRights) {
-                    if (Auth::user()->isAdmin())
-                        return true;
-                }
-                if (Auth::user()->isManageDomainOwner($groupid)) {
-                    return true;
-                }
-
-                if ($val->userid == Auth::id()) {
-                    return true;
-                }
-            }
-        }
-
-        return $flag;
-    }
-
-
-
-    function check_filerightpermision($id, $groupid, $type)
-    {
-        // type : READ //WRITE //EXCUTE 
-
-        $post = DomainPost::find($id);
-
-        if (!$post) {
-            return false;
-        }
-
-        $rights = trim($post->rights);
-
-        if (!$rights || strlen($rights) < 5) {
-            return false;
-        }
-
-        $rightarr = str_split(trim($rights));
-        // print_r($rightarr);
-        if ($this->checkfileanyuser($rightarr[4], $groupid, $type))
-            return true;
-        if ($this->checkfileownerright($rightarr[0], $groupid, $type))
-            return true;
-        if ($this->checkfileowngroup($rightarr[1], $groupid, $type))
-            return true;
-        if ($this->checkfilegrantgroup($rightarr[2], $groupid, $type))
-            return true;
-        if ($this->checkfilegrantuser($rightarr[3], $groupid, $type))
-            return true;
-        return false;
-
-    }
-
-
-    function checkfilepermition($right, $type)
-    {
-        $ordnumber = ord(strtoupper($right));
-        if ($ordnumber > 47 && $ordnumber < 58)
-            $right = dechex($ordnumber - 48);
-        else if ($ordnumber > 64 && $ordnumber < 71)
-            $right = dechex($ordnumber - 55);
-        else
-            return false;
-
-        if ($type === 'AUDIT') {
-            if (($right >> 3) & 1)
-                return true;
-        }
-        if ($type === 'READ') {
-            if (($right >> 2) & 1)
-                return true;
-        }
-
-        if ($type === 'WRITE') {
-
-
-            if (($right >> 1) & 1)
-                return true;
-        }
-        if ($type === 'EXECUTE') {
-
-            if ($right & 1)
-                return true;
-        }
-
-        return false;
-
-    }
-
-
-
-    function checkfileanyuser($rights, $groupid, $type)
-    {
-
-        return $this->checkfilepermition($rights, $type);
-
-    }
-
-
-    function checkfileownerright($rights, $groupid, $type)
-    {
-        if (!Auth::check())
-            return false;
-        $user = Auth::user();
-        if (ConstantService::$adminHasAllRights) {
-            if (auth()->user()->isAdmin() || auth()->user()->ismanageDomainOwner($groupid))
-                return $this->checkfilepermition($rights, $type);
-        } else {
-            if (auth()->user()->ismanageDomainOwner($groupid))
-                return $this->checkfilepermition($rights, $type);
-        }
-        return false;
-
-    }
-
-
-    function checkfileowngroup($rights, $groupid, $type)
-    {
-        if (!Auth::check())
-            return false;
-        if (ConstantService::$adminHasAllRights) {
-            if (auth()->user()->isAdmin() || auth()->user()->withinGroup($groupid))
-                return $this->checkfilepermition($rights, $type);
-        } else {
-            if (auth()->user()->withinGroup($groupid))
-                return $this->checkfilepermition($rights, $type);
-        }
-        return false;
-    }
-
-
-    function checkfilegrantgroup($rights, $groupid, $type)
-    {
-        if (!Auth::check())
-            return false;
-        if (ConstantService::$adminHasAllRights) {
-            if (auth()->user()->isAdmin() || auth()->user()->withingrantgroup($groupid))
-                return $this->checkfilepermition($rights, $type);
-        } else {
-            if (auth()->user()->withingrantgroup($groupid))
-                return $this->checkfilepermition($rights, $type);
-        }
-        return false;
-    }
-
-
-    function checkfilegrantuser($rights, $groupid, $type)
-    {
-        if (!Auth::check())
-            return false;
-        if (ConstantService::$adminHasAllRights) {
-            if (auth()->user()->isAdmin() || auth()->user()->isGrantUser($groupid))
-                return $this->checkfilepermition($rights, $type);
-        } else {
-            if (auth()->user()->isGrantUser($groupid))
-                return $this->checkfilepermition($rights, $type);
-        }
-
-        return false;
-    }
-
-
 }
