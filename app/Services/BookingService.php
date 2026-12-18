@@ -45,6 +45,36 @@ final class BookingService
                 'Authors cannot request their own files.'
             );
 
+            // The post row is the serialization point for all booking
+            // submissions for this post. Check the requester's latest
+            // history while holding it so concurrent submissions cannot
+            // create duplicate active requests.
+            $previous = Booking::query()
+                ->where('post_id', $lockedPost->id)
+                ->where('requester_id', $requester->id)
+                ->orderByDesc('id')
+                ->lockForUpdate()
+                ->first();
+
+            if ($previous !== null) {
+                if (in_array($previous->status, ['pending', 'relay'], true)) {
+                    abort(409, 'You already have an active request for this post.');
+                }
+
+                if ($previous->status === 'rejected') {
+                    $retryAt = $previous->updated_at?->copy()->addDays(7);
+                    abort_if(
+                        $retryAt === null || now()->lt($retryAt),
+                        409,
+                        'You may submit another request 7 days after the rejection.'
+                    );
+                } elseif ($previous->status !== 'cancelled') {
+                    // Unknown or other terminal states are not silently
+                    // treated as eligible for another request.
+                    abort(409, 'A previous request for this post prevents a new request.');
+                }
+            }
+
             $booking = Booking::query()->create([
                 'post_id' => $lockedPost->id,
                 'requester_id' => $requester->id,
