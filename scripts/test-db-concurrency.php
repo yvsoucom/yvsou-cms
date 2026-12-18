@@ -458,7 +458,7 @@ try {
         DomainName::query()->where('domainid', $domainId)->where('userid', $member->id)->count() === 1,
         'Concurrent membership joins created more than one membership row.'
     );
-    echo "PASS: parallel membership join (".implode(',', array_column($membershipResponses, 'status')).")\\n";
+    echo "PASS: parallel membership join (".implode(',', array_column($membershipResponses, 'status')).")\n";
 
     // Hold the parent row while a child membership join starts. The join must
     // wait for the root-to-leaf lock and then reject the now-trashed path.
