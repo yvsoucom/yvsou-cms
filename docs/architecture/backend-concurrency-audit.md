@@ -189,3 +189,16 @@ At \`dev-4\` code commit \`8abf5a8216115038ef6d323d71edeaba2fd90758\`:
 - SPDX header compliance passed.
 
 C-05 product policy is now confirmed and implemented: one active request per requester/post pair; cancellation permits immediate reapplication; rejection imposes a seven-day cooldown. Historical booking rows are retained, and no permanent unique constraint is used.
+
+
+### C-08 — Post audit-status actions bypass the shared post lock
+
+**Severity:** Medium  
+**Status:** Implemented on `dev-4`; CI verification pending.
+
+**Finding:** The Web `auditcheck` and `audituncheck` actions previously authorized against a route-loaded post, checked the association, then updated `domain_posts.post_status` directly. They did not lock and reload the post row. These writes could race with ordinary edits, trash, association changes, or deletion, all of which use the post row as their serialization point. In particular, an audit action could overwrite a concurrent trash state.
+
+**Correction:** Added `PostModerationService::setAuditStatus()`. It starts a transaction, locks the post through `PostMutationService`, rechecks management authority, rejects trashed posts with HTTP 409, locks the exact active post/domain association, and then changes the audit status. Both Web actions now call this service. The lock order is post then association, matching other post lifecycle mutations.
+
+**Regression coverage:** Existing tests continue to verify successful audit/review transitions and reject unrelated domain IDs. A new test verifies that neither audit action can change a post already in trash.
+
