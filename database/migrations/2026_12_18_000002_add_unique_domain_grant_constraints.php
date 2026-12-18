@@ -52,7 +52,7 @@ return new class extends Migration {
         // both directly exceeds MySQL's portable utf8mb4 index-byte limit.
         // Keep the exact values, but index a SHA-256 target digest instead.
         Schema::table('domain_grant_groups', function (Blueprint $table): void {
-            $table->char('grant_domain_hash', 64)->default(str_repeat('0', 64));
+            $table->char('grant_pair_hash', 64)->default(str_repeat('0', 64));
         });
 
         DB::table('domain_grant_groups')
@@ -61,13 +61,13 @@ return new class extends Migration {
                 foreach ($grants as $grant) {
                     DB::table('domain_grant_groups')
                         ->where('id', $grant->id)
-                        ->update(['grant_domain_hash' => hash('sha256', $grant->grant_domain)]);
+                        ->update(['grant_pair_hash' => hash('sha256', $grant->grant_domain)]);
                 }
             });
 
         Schema::table('domain_grant_groups', function (Blueprint $table): void {
             $table->unique(
-                ['domainid', 'grant_domain_hash'],
+                ['grant_pair_hash'],
                 'domain_grant_groups_domainid_target_hash_unique',
             );
         });
@@ -77,7 +77,7 @@ return new class extends Migration {
     {
         Schema::table('domain_grant_groups', function (Blueprint $table): void {
             $table->dropUnique('domain_grant_groups_domainid_target_hash_unique');
-            $table->dropColumn('grant_domain_hash');
+            $table->dropColumn('grant_pair_hash');
         });
 
         Schema::table('domain_grant_users', function (Blueprint $table): void {
