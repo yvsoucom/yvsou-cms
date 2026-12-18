@@ -14,7 +14,7 @@ use App\Models\DomainName;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
 use App\Models\User;
-use App\Services\ApiPostAccessService;
+use App\Services\PostAccessService;
 use App\Services\PostAccessService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -129,7 +129,7 @@ class PostVisibilityIntegrationTest extends TestCase
 
         $this->actingAs($author);
 
-        self::assertTrue(app(ApiPostAccessService::class)->canComment($post));
+        self::assertTrue(app(PostAccessService::class)->canComment($author, $post));
     }
 
     public function test_private_domain_post_is_visible_to_domain_owner(): void
