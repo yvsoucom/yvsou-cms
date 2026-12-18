@@ -125,7 +125,7 @@ class PostController extends Controller
             }
 
             if (array_key_exists('post_content', $payload)) {
-                $purifier = new \\HTMLPurifier(\\HTMLPurifier_Config::createDefault());
+                $purifier = new \HTMLPurifier(\HTMLPurifier_Config::createDefault());
                 $payload['post_content'] = $purifier->purify($payload['post_content']);
                 $payload['md5code'] = md5($payload['post_content']);
             }
@@ -149,7 +149,7 @@ class PostController extends Controller
                 }
 
                 if ($expectedUpdatedAt !== null) {
-                    $expected = \\Illuminate\\Support\\Carbon::parse($expectedUpdatedAt);
+                    $expected = \Illuminate\Support\Carbon::parse($expectedUpdatedAt);
                     if ($post->updated_at === null || !$expected->equalTo($post->updated_at)) {
                         return [
                             'outcome' => 'conflict',
