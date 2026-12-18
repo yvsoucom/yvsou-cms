@@ -19,6 +19,7 @@ on:
       - app/Services/DomainService.php
       - app/Services/DomainLifecycleService.php
       - app/Services/PostCommentService.php
+      - app/Services/PostMutationService.php
       - app/Services/DomainMembershipService.php
       - app/Services/DomainGrantService.php
       - app/Services/PostDomainAssociationService.php
