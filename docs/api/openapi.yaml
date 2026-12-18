@@ -300,12 +300,19 @@ paths:
           name: id
           required: true
           schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                comment_content: { type: string, maxLength: 60000 }
+                comment_parent: { type: integer, minimum: 0 }
       responses:
         '200': { description: Comment updated }
-        '403': { description: Comment is not owned by caller }
-        '404': { description: Comment not found }
-        '422': { description: Invalid fields or parent comment }
-        '403': { description: Comment is not owned by caller }
+        '403': { description: Comment is not owned by caller or post owner }
         '404': { description: Comment not found }
         '422': { description: Invalid fields or parent comment }
     patch:
@@ -315,8 +322,21 @@ paths:
           name: id
           required: true
           schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                comment_content: { type: string, maxLength: 60000 }
+                comment_parent: { type: integer, minimum: 0 }
       responses:
         '200': { description: Comment updated }
+        '403': { description: Comment is not owned by caller or post owner }
+        '404': { description: Comment not found }
+        '422': { description: Invalid fields or parent comment }
     delete:
       summary: Delete a comment as its author or post owner (comments.write)
       parameters:
