@@ -724,9 +724,6 @@ class PostController extends Controller
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
             DB::rollBack();
             throw $e;
-        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
-            DB::rollBack();
-            throw $e;
         } catch (\Throwable $e) {
             DB::rollBack();
             $errorno = '2';
