@@ -100,6 +100,6 @@ final class PostDomainAssociationService
      */
     private function lockPost(int $postId): DomainPost
     {
-        return DomainPost::query()->whereKey($postId)->lockForUpdate()->firstOrFail();
+        return app(PostMutationService::class)->lockPost($postId);
     }
 }
