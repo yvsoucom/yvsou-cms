@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 # Backend Concurrency Audit
 
 **Audit branch:** `dev-4`  
-**Audited commit:** `3099245009398a57ecd623d737d407d9bcedd735`  
+**Audited commit:** `68adf6c004e09d2996df8de3cfbe10e07ff61066`  
 **Scope:** Laravel backend transaction boundaries, row locking, database invariants, and filesystem/database coordination.
 
 This is a static code audit. The findings below are not claims that concurrent production requests have already reproduced the failures. Database-engine behavior and interleavings still need dedicated integration tests.
@@ -75,16 +75,16 @@ The group target column can be 600 characters; indexing both 600-character strin
 
 **Regression tests:** Model tests verify duplicate user/group grants are rejected by the database and verify the group digest is maintained. The migration aborts with an actionable message if legacy duplicates exist, requiring explicit data review before deployment. Functional tests do not replace two-connection MySQL/PostgreSQL concurrency tests.
 
-### C-05 — Booking requests can be duplicated; policy needs confirmation
+### C-05 — Booking request multiplicity and stale-post checks
 
-**Severity:** Medium / policy-dependent  
-**Status:** Confirmed absence of invariant; impact depends on intended product semantics
+**Severity:** Medium  
+**Status:** Policy confirmed; transactional guard implemented on `dev-4`
 
-`BookingService::createRequest()` checks visibility, publication status, and requester ownership, then inserts a booking without a transaction, post-row lock, idempotency key, or uniqueness constraint. Repeated or concurrent submissions by the same requester can create multiple pending bookings for one post.
+**Product policy:** Multiple booking requests for the same post are allowed, including multiple requests by the same requester. Each accepted submission creates a distinct booking record. Do not add a unique constraint on `(post_id, requester_id)`, and do not silently deduplicate repeated submissions. The existing non-unique indexes on `(post_id, status)` and `(requester_id, status)` remain appropriate for lookup.
 
-**Recommended correction:** Decide whether one requester may have only one active booking per post. If yes, enforce that invariant in the database (using a portable strategy compatible with SQLite, MySQL, and PostgreSQL) and perform the state check/insert transactionally while locking the post row. If multiple historical bookings are allowed, define which statuses count as active and model idempotency explicitly rather than adding an unconditional unique key.
+**Concurrency correction:** `BookingService::createRequest()` now opens a transaction, locks and reloads the post row, and rechecks publication status, active domain association, read permission, and the self-request restriction before inserting. The post lock serializes request creation against post lifecycle changes; it does not impose a one-booking-per-requester policy.
 
-**Regression test:** Submit the same request concurrently and assert the intended duplicate policy.
+**Regression tests:** A feature test verifies that the same requester can create two distinct pending booking records for the same post. Another supplies a stale route-bound post after it has been unpublished and verifies that no booking is inserted. Dedicated simultaneous duplicate-submission tests may still be useful to confirm that both transactions can commit independently on MySQL and PostgreSQL.
 
 ### C-06 — Booking upload preconditions are checked before the booking lock
 
