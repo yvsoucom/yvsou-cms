@@ -39,12 +39,6 @@ final class PostCommentService
         return DB::transaction(function () use ($actor, $postId, $content, $parentId, $groupId, $ip): DomainComment {
             $post = app(PostMutationService::class)->lockPost($postId);
 
-            $hasActiveAssociation = $groupId === null
-                ? $this->hasAnyActiveDomainAssociation($postId)
-                : ($this->activeAssociation($postId, $groupId)
-                    && app(DomainService::class)->isActiveDomainPath($groupId));
-            abort_unless($hasActiveAssociation, 404, 'The post has no active domain association.');
-
             $parentId = (int) ($parentId ?? 0);
             if ($parentId > 0) {
                 abort_unless(
@@ -53,6 +47,12 @@ final class PostCommentService
                     'Parent comment must belong to the same post'
                 );
             }
+
+            $hasActiveAssociation = $groupId === null
+                ? $this->hasAnyActiveDomainAssociation($postId)
+                : ($this->activeAssociation($postId, $groupId)
+                    && app(DomainService::class)->isActiveDomainPath($groupId));
+            abort_unless($hasActiveAssociation, 404, 'The post has no active domain association.');
 
             $allowed = $groupId === null
                 ? $this->access->canComment($actor, $post)
