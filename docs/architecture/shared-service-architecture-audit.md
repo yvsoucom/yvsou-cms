@@ -206,3 +206,10 @@ Added `DomainAdministrationService` as the single owner/admin authority check us
 Added `DomainAdministrationService` as the shared owner/admin authority check. It is now used by API membership administration, API domain-grant administration, and the Web `EnsureGroupManager` middleware. The check preserves the configured `ConstantService::$adminHasAllRights` behavior: admins bypass ownership only when that setting is enabled; otherwise the domain owner remains the authorized manager.
 
 Added `DomainGrantService` for listing, creating, and deleting user/group grants. It accepts the actor explicitly, verifies active domain paths, serializes grant creation with a parent-domain row lock, validates active group-grant targets, and scopes deletion by both domain and grant type. The API controller now maps service outcomes to its existing JSON response contract.
+
+
+### Shared domain visibility, capability, and membership queries — 18 December 2026
+
+Added `DomainAccessService` as the read-side counterpart to the existing domain administration, membership, grant, and post-access services. It centralizes active-domain lookup, private-domain visibility, and the effective capability payload returned to API clients. Capability flags for domain metadata, membership, and permission management now use the same owner/admin rule as write-side authorization; administrator bypass respects `ConstantService::$adminHasAllRights`.
+
+The API domain detail endpoint and current-user permissions endpoint now share these visibility rules. Domain listing also applies the shared visibility decision and includes domains visible through group grants. Membership and pending-request lists have moved into `DomainMembershipService`, with explicit actor checks and active-domain validation. This leaves response formatting and HTTP status mapping in the API controller.
