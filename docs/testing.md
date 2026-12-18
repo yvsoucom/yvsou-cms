@@ -747,3 +747,18 @@ API domain grant listing, creation, and deletion now delegate to `DomainGrantSer
 ### Domain administration and grant service validation — 18 December 2026
 
 Added API authorization coverage for owner-only grant creation/deletion and outsider denial, plus a regression test proving that the shared domain administration service respects the configured administrator override. The Web `group.manager` middleware now uses the same service and rejects inactive domain paths. The SPDX workflow passed for the middleware integration commit; the full application suite is running for the latest changes and must complete before this batch is considered validated.
+
+
+Validation completed for shared domain administration and grants — 18 December 2026
+
+The first run exposed a missing test import for the configured administrator-override regression test; the imports were corrected and the complete workflow rerun.
+
+Validated on `dev-4` at commit `4baa49cdb8611a02198e51ffb08701e0a0a91532`:
+
+- Installer wizard: passed (1 test, 28 assertions).
+- PHP syntax and full PHPUnit suite: **689 passed, 2,550 assertions**.
+- Frontend unit tests and production build: passed.
+- Playwright browser tests: passed.
+- SPDX Header Compliance Check: passed.
+
+The API grant integration test verifies outsider denial, owner grant creation, and owner deletion. The domain administration regression test verifies that administrator bypass follows `ConstantService::$adminHasAllRights`.
