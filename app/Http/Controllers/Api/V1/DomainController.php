@@ -220,7 +220,7 @@ class DomainController extends Controller
             return match ($outcome) {
                 'trashed' => ApiResponse::success(['id' => $id], 'Domain moved to trash'),
                 'forbidden' => ApiResponse::error('Forbidden', null, 403),
-                'already_trashed' => ApiResponse::error('Domain is already in the trash', ['id' => $id], 409),
+                'already_trashed' => ApiResponse::error('Domain not found', ['id' => $id], 404),
                 default => ApiResponse::error('Domain not found', ['id' => $id], 404),
             };
         } catch (Throwable $e) {
