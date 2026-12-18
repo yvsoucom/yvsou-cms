@@ -164,7 +164,12 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
             ->assertNotFound();
         $this->withToken($token)
             ->deleteJson('/api/v1/domains/'.$child->domainid)
-            ->assertNotFound();
+            ->assertOk();
+
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $child->domainid,
+            'bTrash' => true,
+        ]);
 
         $response = $this->withToken($token)->getJson('/api/v1/domains');
         $response->assertOk();
