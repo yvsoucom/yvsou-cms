@@ -133,7 +133,7 @@ final class PostCommentService
                 : ($this->activeAssociation($postId, $groupId)
                     && app(DomainService::class)->isActiveDomainPath($groupId));
             abort_unless($hasActiveAssociation, 404, 'The post has no active domain association.');
-            abort_unless($actor->canManagePaper($postId), 403);
+            abort_unless($this->access->canManagePost($actor, $post), 403);
 
             $comment = DomainComment::query()
                 ->whereKey($commentId)
