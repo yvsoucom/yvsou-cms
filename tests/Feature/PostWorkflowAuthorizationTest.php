@@ -618,6 +618,15 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertSame(0, (int) $post->fresh()->post_status);
 
         $this->actingAs($owner)
+            ->post(route('post.update'), [
+                'groupid' => $groupId,
+                'postid' => $post->id,
+                'title' => 'Must not edit trashed association',
+                'content' => '<p>Changed content</p>',
+            ])
+            ->assertStatus(409);
+
+        $this->actingAs($owner)
             ->get(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]))
             ->assertOk()
             ->assertSee('post-delete-' . $post->id);
