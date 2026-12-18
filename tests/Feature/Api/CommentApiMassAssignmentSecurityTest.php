@@ -10,8 +10,9 @@ declare(strict_types=1);
 namespace Tests\Feature\Api;
 
 use App\Models\DomainComment;
+use App\Models\DomainManager;
+use App\Models\DomainPostId;
 use App\Models\User;
-use App\Services\PostAccessService;
 use App\Services\ApiTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -32,8 +33,31 @@ final class CommentApiMassAssignmentSecurityTest extends TestCase
             'post_author' => 1,
             'post_content' => 'Post content',
             'post_date' => now(),
+            'post_status' => 0,
+            'rights' => '44444',
+            'comment_rights' => '66666',
             'ip' => '127.0.0.1',
             'md5code' => md5('post-content'),
+        ]);
+
+        DomainManager::query()->create([
+            'userid' => 99999,
+            'domainid' => 'comment-security.example',
+            'm_type' => 'c',
+            'any_user_rights' => 12,
+            'bHide' => false,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => 1,
+            'groupid' => 'comment-security.example',
+            'lang' => 1,
+            'guserid' => 1,
+            'gDate' => now(),
+            'isTrash' => false,
         ]);
     }
 
@@ -41,11 +65,6 @@ final class CommentApiMassAssignmentSecurityTest extends TestCase
     {
         $actor = $this->makeUser('comment-actor');
         $attacker = $this->makeUser('comment-attacker');
-
-        $this->mock(PostAccessService::class)
-            ->shouldReceive('canComment')
-            ->once()
-            ->andReturn(true);
 
         $response = $this->withToken($this->token($actor))
             ->postJson('/api/v1/comments', [
@@ -143,11 +162,6 @@ final class CommentApiMassAssignmentSecurityTest extends TestCase
             'comment_parent' => 0,
             'comment_ip' => '127.0.0.1',
         ]);
-
-        $this->mock(PostAccessService::class)
-            ->shouldReceive('canRead')
-            ->twice()
-            ->andReturn(true);
 
         $this->getJson('/api/v1/comments')
             ->assertOk()
