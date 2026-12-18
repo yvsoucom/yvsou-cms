@@ -43,7 +43,7 @@ class PostController extends Controller
     public function show(int $id): JsonResponse
     {
         try {
-            $post = DomainPost::query()->select(['id', 'post_title', 'post_content', 'post_date', 'updated_at', 'post_status', 'post_author', 'revised_author'])->find($id);
+            $post = DomainPost::query()->select(['id', 'post_title', 'post_content', 'post_date', 'updated_at', 'post_status', 'post_author', 'revised_author', 'rights', 'comment_rights'])->find($id);
             if ($post === null) {
                 return ApiResponse::error('Post not found', ['id' => $id], 404);
             }
