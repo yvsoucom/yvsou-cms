@@ -102,7 +102,8 @@ final class PostAccessService
             ->first();
 
         return $domain !== null
-            && $this->canSeeDomain($actor, $domain, $groupId, $post)
+            && (int) $post->post_status === 0
+            && $this->canReadInDomain($actor, $post, $groupId)
             && $this->commentRight($actor, $post, $groupId, $permission);
     }
 
