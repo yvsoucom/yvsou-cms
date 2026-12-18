@@ -15,6 +15,7 @@ use App\Models\DomainName;
 use App\Models\User;
 use App\Support\Api\ApiResponse;
 use App\Services\DomainService;
+use App\Services\DomainMembershipService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
