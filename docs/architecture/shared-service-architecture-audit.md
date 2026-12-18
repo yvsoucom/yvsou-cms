@@ -146,7 +146,7 @@ This was the initial transitional state immediately after extracting `BookingSer
 
 Added `PostAccessService` with explicit actor parameters for domain write, post read, and comment write decisions. It is transport-neutral at the application-service boundary and no longer reads the current authenticated actor for these decisions. The API Post, Comment, and Search controllers now pass their authenticated actor explicitly. `BookingService` also uses the new service directly with its requester argument.
 
-The old `ApiPostAccessService` is retained as a thin compatibility adapter for remaining callers. This phase deliberately does not delete or rewrite the legacy `RightsService`: it is still used in other authorization paths, and its broader request-context dependencies need a separately tested migration. The next step is to inventory and migrate those callers, then remove the adapter only when no production call sites remain.
+The API-specific `ApiPostAccessService` was removed after verifying that no production controller or application service still referenced it. The legacy `RightsService` remains as a compatibility facade for Web response behavior and attachment-specific operations; its core post/domain decisions now delegate to `PostAccessService`.
 
 Regression coverage was added for explicit-actor access to a private-domain post without setting the global auth guard, guest denial, and the `WRITEDIR` decision. Existing API visibility coverage exercises membership, direct/group grants, owner/author/admin access, and trashed-path denial. The complete CI matrix for the new commits remains pending.
 
@@ -155,7 +155,7 @@ Regression coverage was added for explicit-actor access to a private-domain post
 
 The next authorization phase extends `PostAccessService` with exact post/domain checks (`canReadInDomain`, `canCommentInDomain`) and reusable domain capability checks (`canAccessDomainRight`). The legacy `RightsService` methods `checkFileAccess`, `checkCommentRightPermission`, and `checkRightPermission` now delegate their decisions to this shared service. The service validates active associations and complete active domain paths before evaluating permissions; comment permission must apply to the same association the actor can read.
 
-The Web `SearchService` and `User` model authorization helpers now call `PostAccessService` directly with an explicit actor. API Post, Comment, and Search controllers already use it, as does `BookingService`. `RightsService` remains as a compatibility facade for Web response behavior and attachment-specific operations. `ApiPostAccessService` remains only as a compatibility adapter while its remaining compatibility test is retained.
+The Web `SearchService` and `User` model authorization helpers now call `PostAccessService` directly with an explicit actor. API Post, Comment, and Search controllers already use it, as does `BookingService`. `RightsService` remains as a compatibility facade for Web response behavior and a few legacy helper methods. The API-specific `ApiPostAccessService` has been removed after its final test and production call sites were migrated.
 
 The regression test now also asserts the intended distinction: a member with `WRITEDIR` can write within a domain but cannot update domain metadata through `canUpdateDomainRights`. API comment mass-assignment tests now mock the shared service used by the controllers. Full CI validation is pending.
 
