@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 # Backend Concurrency Audit
 
 **Audit branch:** `dev-4`  
-**Audited commit:** `cbe5c8edf9e66dcb6f7a82d105afdde846c81fdb`  
+**Audited commit:** `ea0b641eb5dd5e467955887bcf3d97b759acc312`  
 **Scope:** Laravel backend transaction boundaries, row locking, database invariants, and filesystem/database coordination.
 
 This is a static code audit. The findings below are not claims that concurrent production requests have already reproduced the failures. Database-engine behavior and interleavings still need dedicated integration tests.
@@ -28,15 +28,13 @@ These controls do not yet cover all writers or all read-check-write sequences.
 ### C-01 — Child-domain creation can race with parent trash or permanent deletion
 
 **Severity:** High  
-**Status:** Confirmed by code inspection
+**Status:** Implementation present on `dev-4`; independent-process MySQL/PostgreSQL regression test added and awaiting CI.
 
-Both `DomainService::insertDomainTree()` and `insertApiDomain()` validate the parent path before entering their creation transaction. The transaction then inserts the dictionary, manager row, and parent-child link without locking and revalidating the parent manager row.
+**Original finding:** Child creation could validate an active parent before its transaction, then insert the child and hierarchy link without locking/revalidating the parent. Parent trash or subtree deletion could therefore race with creation.
 
-Permanent subtree deletion, by contrast, locks the domain rows it collects and removes the parent-child links. A child-creation request can therefore validate an active parent, pause, and then insert a child while another transaction trashes or permanently deletes that parent. Depending on timing, the result can be a child below a trashed parent or an orphaned child whose parent subtree has already been deleted.
+**Correction:** Both `DomainService::insertDomainTree()` and `insertApiDomain()` now call `lockActiveParentPathForChildCreation()` inside their creation transaction. It locks registered parent rows root-to-leaf, rejects trashed/missing requested parents, and revalidates the explicit hierarchy path before inserting the child. Domain trash locks the selected `domain_managers` row, while permanent subtree deletion locks the same hierarchy root-to-leaf. These operations therefore serialize on the parent row relevant to child creation. Root creation (`parentDomainId === '0'`) remains a separate path.
 
-**Recommended correction:** Inside the creation transaction, lock the parent `domain_managers` row with `lockForUpdate()`, verify it is still active, and only then create the child and link. Keep root creation (`parentDomainId === '0'`) as a separate path. Permanent deletion should use the same parent/child locking order where practical.
-
-**Regression test:** Coordinate two independent database connections: pause child creation after beginning its transaction, permanently delete or trash the parent on another connection, then verify exactly one legal outcome (creation commits before deletion and is included in the deleted subtree, or deletion wins and creation is rejected). Run against MySQL and PostgreSQL, not SQLite alone.
+**Regression test:** The database concurrency harness now races an independent child-creation worker against a parent-trash/permanent-delete worker. It accepts only two legal outcomes: child creation wins and deletion refuses the active descendant (HTTP-style status 409), or deletion wins and child creation rejects the now-missing/inactive parent (404). The test runs in the MySQL and PostgreSQL concurrency workflows.
 
 ### C-02 — Post revision numbers can collide and concurrent edits can overwrite one another
 
@@ -194,7 +192,7 @@ C-05 product policy is now confirmed and implemented: one active request per req
 ### C-08 — Post audit-status actions bypass the shared post lock
 
 **Severity:** Medium  
-**Status:** Implemented on `dev-4`; independent-process MySQL and PostgreSQL race checks passed on commit `4b4095e2c38e7dfa62e59e799ed28e5b7255ab9c`. The PHP namespace syntax issue found by the application workflow was corrected in the subsequent commit `0173f4e431a64da82f42aa636c6d165c7c4862f6`; the full application workflow is being rerun.
+**Status:** Implemented and validated on `dev-4`; independent-process MySQL/PostgreSQL race checks, the full application suite, frontend/browser tests, and SPDX compliance passed on commit `e310bb6a147352b5fc2884adb8a49401f3e65421`.
 
 **Finding:** The Web `auditcheck` and `audituncheck` actions previously authorized against a route-loaded post, checked the association, then updated `domain_posts.post_status` directly. They did not lock and reload the post row. These writes could race with ordinary edits, trash, association changes, or deletion, all of which use the post row as their serialization point. In particular, an audit action could overwrite a concurrent trash state.
 
@@ -207,7 +205,7 @@ C-05 product policy is now confirmed and implemented: one active request per req
 ### C-09 — Comment moderation can race with API post trash
 
 **Severity:** Medium  
-**Status:** Corrected on `dev-4`; regression test added; CI pending.
+**Status:** Corrected and validated on `dev-4`; regression test and full CI passed on commit `e310bb6a147352b5fc2884adb8a49401f3e65421`.
 
 **Finding:** The shared `PostCommentService::moderate()` locked and reloaded the post, then checked for an active post/domain association and management authority. The API post-trash endpoint marks `domain_posts.post_status = 2` but does not trash the association row. Consequently, an owner could still approve or reject a pending comment after the post had entered the trash state. The Web trash flow usually also trashes its association, so the gap was specific to the API lifecycle representation.
 
@@ -220,7 +218,7 @@ C-05 product policy is now confirmed and implemented: one active request per req
 ### C-10 — Post content mutations remained possible after trash
 
 **Severity:** Medium  
-**Status:** Corrected on `dev-4`; Web and API regression tests added; CI pending.
+**Status:** Corrected and validated on `dev-4`; Web/API regression tests and full CI passed on commit `e310bb6a147352b5fc2884adb8a49401f3e65421`.
 
 **Finding:** The Web editor, revision restore flow, and API update endpoint all serialized on the post row, but did not recheck the post lifecycle state after acquiring that lock. A stale editor request or a caller using the API could therefore modify a post after another request had moved it to trash. Revision restore had the same gap.
 
