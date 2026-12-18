@@ -79,38 +79,16 @@ class RightsService
 
 
 
+    /**
+     * Compatibility wrapper. Shared authorization rules live in PostAccessService.
+     */
     function checkRightPermission(string $groupId, string $type): bool
     {
-        $domain = DomainManager::selectRaw(' owner_rights ,   own_group_rights ,  grant_group_rights ,  grant_user_rights ,  any_user_rights ')
-            ->whereRaw('TRIM(domainid) = ?', [$groupId])
-            ->where('m_type', 'c')
-            ->first();
-
-        if (!$domain) {
-            return false;
-        }
-
-        if ($this->checkAnyUser($domain->any_user_rights, $groupId, $type)) {
-            return true;
-        }
-
-        if ($this->checkOwnerRight($domain->owner_rights, $groupId, $type)) {
-            return true;
-        }
-
-        if ($this->checkOwnGroup($domain->own_group_rights, $groupId, $type)) {
-            return true;
-        }
-
-        if ($this->checkGrantGroup($domain->grant_group_rights, $groupId, $type)) {
-            return true;
-        }
-
-        if ($this->checkGrantUser($domain->grant_user_rights, $groupId, $type)) {
-            return true;
-        }
-
-        return false;
+        return app(PostAccessService::class)->canAccessDomainRight(
+            auth()->user(),
+            $groupId,
+            $type
+        );
     }
 
     function checkAnyUser($right, $groupid, $type)
@@ -213,47 +191,16 @@ class RightsService
      */
     public function checkCommentRightPermission(int $postId, string $groupId, string $type): bool
     {
+        $post = DomainPost::query()->find($postId);
 
-        $post = DomainPost::find($postId);
-
-        if (!$post) {
-            return false;
-        }
-
-        $rights = trim($post->comment_rights);
-
-        if (!$rights || strlen($rights) < 5) {
-            return false;
-        }
-
-        $rightArr = str_split($rights);
-
-        // Make sure these helper functions exist or implement them in this class:
-        if ($this->checkfileanyuser($rightArr[4], $groupId, $type)) {
-            return true;
-        }
-
-        if ($this->checkfileownerright($rightArr[0], $groupId, $type)) {
-            return true;
-        }
-
-        if ($this->checkfileowngroup($rightArr[1], $groupId, $type)) {
-            return true;
-        }
-
-        if ($this->checkfilegrantgroup($rightArr[2], $groupId, $type)) {
-            return true;
-        }
-
-        if ($this->checkfilegrantuser($rightArr[3], $groupId, $type)) {
-            return true;
-        }
-
-        return false;
-
+        return $post !== null
+            && app(PostAccessService::class)->canCommentInDomain(
+                auth()->user(),
+                $post,
+                $groupId,
+                $type
+            );
     }
-
-
 
     function check_cotablerightpermision($id, $groupid, $type, $rights)
     {
@@ -360,54 +307,19 @@ class RightsService
 
     public function checkFileAccess(string $groupid, string $pid): bool
     {
-        // A caller must not combine a readable post with an unrelated domain.
-        // Bind the access decision to an active post/domain association before
-        // applying author, administrator, membership, or numeric-right overrides.
-        if (!ctype_digit($pid) || !DomainPostId::query()
-            ->where('postid', (int) $pid)
-            ->where('groupid', $groupid)
-            ->where('isTrash', false)
-            ->exists()) {
+        if (!ctype_digit($pid)) {
             return false;
         }
 
-        // Numeric rights cannot override private-domain membership or trash state.
-        if (!$this->canAccessDomainVisibility($groupid, $pid)) {
-            return false;
-        }
+        $post = DomainPost::query()->find((int) $pid);
 
-        // Only admins OR authors OR users with all 3 permissions can view
-        $user = auth()->user();
-
-        if ($user) {
-            if (ConstantService::$adminHasAllRights) {
-                if ($user->isAdmin() || $user->isAuthorOfPost($pid))
-                    return true;
-            } else {
-                if ($user->isAuthorOfPost($pid))
-                    return true;
-            }
-        }
-        //   logger("user ", [$user]);
-
-        $isReadfile = $this->check_filerightpermision($pid, $groupid, 'READ');
-        //   logger("isReadfile", [$isReadfile]);
-        if (!$isReadfile)
-            return false;
-        $isReaddir = $this->checkRightPermission($groupid, 'READDIR');
-        //  logger("isReaddir", [$isReaddir]);
-        if (!$isReaddir)
-            return false;
-
-        //  logger("isReadfile, isReaddir", [$isReadfile, $isReaddir]);
-        /*
-                 $isCheckUnread = (new RightsService())->unreadcheck( $groupid);
-                 if (!$isCheckUnread)
-                    return false;
-            */
-        return true;
+        return $post !== null
+            && app(PostAccessService::class)->canReadInDomain(
+                auth()->user(),
+                $post,
+                $groupid
+            );
     }
-
 
     private function canAccessDomainVisibility(string $groupid, string $pid): bool
     {
