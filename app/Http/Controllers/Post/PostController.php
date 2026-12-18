@@ -450,7 +450,8 @@ class PostController extends Controller
             $route = route('post.index', compact('groupid', 'pid'));
             $user->notify(new CommentPublished($user, $comment, $route));
 
-            $postOwner = User::query()->find($post->post_author);
+            $postOwnerId = DomainPost::query()->whereKey($pid)->value('post_author');
+            $postOwner = $postOwnerId === null ? null : User::query()->find((int) $postOwnerId);
             if ($postOwner !== null && (int) $postOwner->id !== (int) $user->id) {
                 $postOwner->notify(new PostCommented($user, $comment, $route));
             }
