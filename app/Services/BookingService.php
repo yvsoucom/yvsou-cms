@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\Booking;
-use App\\Models\\DomainPost;
-use App\\Models\\DomainPostId;
-use App\\Models\\User;
-use Illuminate\\Http\\UploadedFile;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Storage;
+use App\Models\Booking;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 final class BookingService
@@ -61,7 +61,7 @@ final class BookingService
 
                 $locked->update(['status' => 'relay', 'tmp_file' => $path]);
             }, 3);
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             Storage::disk('local')->delete($path);
             throw $exception;
         }
@@ -133,6 +133,6 @@ final class BookingService
             && $segments[2] !== ''
             && $segments[2] !== '.'
             && $segments[2] !== '..'
-            && !str_contains($segments[2], '\\\\');
+            && !str_contains($segments[2], '\\');
     }
 }
