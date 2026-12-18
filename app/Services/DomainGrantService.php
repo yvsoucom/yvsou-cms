@@ -15,6 +15,7 @@ use App\Models\DomainManager;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Shared domain grant queries and mutations for all application interfaces.
