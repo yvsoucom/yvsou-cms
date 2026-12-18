@@ -10,32 +10,27 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\DomainGrantGroup;
-use App\Models\DomainGrantUser;
-use App\Models\DomainManager;
-use App\Models\User;
-use App\Services\DomainService;
+use App\Services\DomainGrantService;
 use App\Support\Api\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class DomainPermissionController extends Controller
 {
-    public function index(string $domainId): JsonResponse
+    public function index(Request $request, string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)
-            ->where('m_type', 'c')->where('bTrash', false)->first();
-        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
+        $result = app(DomainGrantService::class)->list($request->user(), $domainId);
+
+        if ($result['outcome'] === 'domain_not_found') {
             return ApiResponse::error('Domain not found', null, 404);
         }
-        if (!$this->canManage($domain)) {
+        if ($result['outcome'] === 'forbidden') {
             return ApiResponse::error('Forbidden', null, 403);
         }
 
         return ApiResponse::success([
-            'users' => DomainGrantUser::query()->where('domainid', $domainId)->get(),
-            'groups' => DomainGrantGroup::query()->where('domainid', $domainId)->get(),
+            'users' => $result['users'],
+            'groups' => $result['groups'],
         ], 'Domain grants fetched');
     }
 
@@ -54,81 +49,39 @@ class DomainPermissionController extends Controller
             ],
         ]);
 
-        return DB::transaction(function () use ($request, $domainId, $payload): JsonResponse {
-            // A parent-row lock serializes grant creation for this domain,
-            // preventing concurrent check-then-insert requests from duplicating grants.
-            $domain = DomainManager::query()->where('domainid', $domainId)
-                ->where('m_type', 'c')->where('bTrash', false)
-                ->lockForUpdate()->first();
+        $result = app(DomainGrantService::class)->create(
+            $request->user(),
+            $domainId,
+            $payload['type'],
+            isset($payload['user_id']) ? (int) $payload['user_id'] : null,
+            isset($payload['group_id']) ? (string) $payload['group_id'] : null,
+        );
 
-            if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
-                return ApiResponse::error('Domain not found', null, 404);
-            }
-            if (!$this->canManage($domain)) {
-                return ApiResponse::error('Forbidden', null, 403);
-            }
-
-            if ($payload['type'] === 'group'
-                && !(new DomainService())->isActiveDomainPath((string) $payload['group_id'])) {
-                return ApiResponse::error('Grant target domain not found', null, 422);
-            }
-
-            if ($payload['type'] === 'user') {
-                DomainGrantUser::query()->firstOrCreate([
-                    'domainid' => $domainId,
-                    'userid' => (int) $payload['user_id'],
-                ]);
-            } else {
-                DomainGrantGroup::query()->firstOrCreate([
-                    'domainid' => $domainId,
-                    'grant_domain' => $payload['group_id'],
-                ]);
-            }
-
-            return ApiResponse::success([
+        return match ($result['outcome']) {
+            'domain_not_found' => ApiResponse::error('Domain not found', null, 404),
+            'forbidden' => ApiResponse::error('Forbidden', null, 403),
+            'grant_target_not_found' => ApiResponse::error('Grant target domain not found', null, 422),
+            'invalid_grant' => ApiResponse::error('Invalid domain grant', null, 422),
+            default => ApiResponse::success([
                 'domain_id' => $domainId,
                 'type' => $payload['type'],
                 'grant' => $payload['type'] === 'user'
                     ? ['user_id' => (int) $payload['user_id']]
                     : ['group_id' => $payload['group_id']],
-            ], 'Domain grant saved', 201);
-        });
-    }
-
-    public function destroy(string $domainId, string $type, int $grantId): JsonResponse
-    {
-        $domain = DomainManager::query()->where('domainid', $domainId)
-            ->where('m_type', 'c')->where('bTrash', false)->first();
-        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
-            return ApiResponse::error('Domain not found', null, 404);
-        }
-        if (!$this->canManage($domain)) {
-            return ApiResponse::error('Forbidden', null, 403);
-        }
-
-        $table = match ($type) {
-            'user' => 'domain_grant_users',
-            'group' => 'domain_grant_groups',
-            default => null,
+            ], 'Domain grant saved', 201),
         };
-        if ($table === null) {
-            return ApiResponse::error('Grant type must be user or group', null, 422);
-        }
-
-        $deleted = DB::table($table)->where('id', $grantId)
-            ->where('domainid', $domainId)->delete();
-
-        return $deleted
-            ? ApiResponse::success(['id' => $grantId], 'Domain grant deleted')
-            : ApiResponse::error('Grant not found', null, 404);
     }
 
-    private function canManage(DomainManager $domain): bool
+    public function destroy(Request $request, string $domainId, string $type, int $grantId): JsonResponse
     {
-        $user = request()->user();
+        $result = app(DomainGrantService::class)->delete($request->user(), $domainId, $type, $grantId);
 
-        return $user instanceof User && (
-            $user->isAdmin() || (int) $domain->userid === (int) $user->id
-        );
+        return match ($result['outcome']) {
+            'domain_not_found' => ApiResponse::error('Domain not found', null, 404),
+            'forbidden' => ApiResponse::error('Forbidden', null, 403),
+            'invalid_grant_type' => ApiResponse::error('Grant type must be user or group', null, 422),
+            'grant_not_found' => ApiResponse::error('Grant not found', null, 404),
+            default => ApiResponse::success(['id' => $grantId], 'Domain grant deleted'),
+        };
     }
 }
