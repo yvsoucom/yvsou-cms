@@ -114,6 +114,8 @@ class PostController extends Controller
             $post->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
 
             return ApiResponse::success($post, 'Post created', 201);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to create post', null, 500);
