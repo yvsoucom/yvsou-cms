@@ -172,3 +172,8 @@ The application and SPDX workflows for the current batch are still pending; no t
 ### Web response separation — 18 December 2026
 
 Moved the Web post-view access response handling out of `RightsService`. `PostController` now asks `PostAccessService::canReadInDomain()` for the authorization decision and retains the existing transport behavior: guests are redirected to login with the original URL, while authenticated visitors receive the 403 response containing the group-join link. The legacy `RightsService::fileAccess()` response-producing method has been removed. This keeps redirects and HTTP responses in the Web controller rather than in a shared authorization service.
+
+
+### CI failure diagnosis and regression fixture correction — 18 December 2026
+
+The failed application workflow for commit `829f7630` was traced to a duplicate `PostAccessService` import in `PostVisibilityIntegrationTest.php`; the duplicate import has been removed. The browser workflow had 32 passing tests and one failure: the directory-writer journey signed in a newly registered user who had not been seeded as a domain member. The browser fixture now signs in the seeded member and grants that member the intended directory-write bit, so the test exercises a real writer rather than relying on an unconfigured account. The Web private-domain access test now also checks that the authenticated denial response retains its group-join link. A fresh workflow run is required to validate these corrections.
