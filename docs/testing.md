@@ -706,3 +706,12 @@ The legacy `RightsService` remains as a Web compatibility facade for redirect/re
 Updated the API comment security tests to mock the service actually used by the migrated API controllers. Extended the explicit-actor visibility test to verify that a member with `WRITEDIR` can write within a domain but still cannot update domain metadata through `canUpdateDomainRights`.
 
 The API-named `ApiPostAccessService` is retained as a compatibility adapter and is still exercised by a legacy compatibility assertion. It should be removed only after that adapter contract is no longer needed. PHPUnit, browser, SPDX, and MySQL/PostgreSQL workflows for this batch have not yet been confirmed; no pass claim is made.
+
+
+### Protected attachment authorization extraction — 18 December 2026
+
+Added `AttachmentAccessService` to centralize registered attachment ownership lookup and protected-file authorization. It resolves ownership by the exact stored path (not basename), rejects unknown metadata records and unsafe paths, and permits sharing only through the exact active post/domain association. The uploader shortcut is evaluated only after any supplied post/domain context has passed the active-association and active-ancestor checks.
+
+`ProtectedFileController` now calls the shared service with the actor explicitly. The Web Post controller uses it for attachment-owner lookup. The old `RightsService` methods remain as compatibility wrappers, while its duplicated attachment authorization implementation has been removed. Existing `ProtectedFileAccessSecurityTest` exercises the protected download route for unregistered files, exact-path collisions, unrelated domains, active sharing, trashed associations, and uploader access under trashed-domain conditions.
+
+The application and SPDX workflows for the current batch are still pending; no test-pass claim is made.
