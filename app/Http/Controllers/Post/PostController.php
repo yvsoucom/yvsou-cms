@@ -630,9 +630,6 @@ class PostController extends Controller
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
             DB::rollBack();
             throw $e;
-        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
-            DB::rollBack();
-            throw $e;
         } catch (\Throwable $e) {
             DB::rollBack();
             $errorno = '2';
@@ -724,6 +721,9 @@ class PostController extends Controller
                 'md5code' => $reversion->md5code,
             ]);
             DB::commit();
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            DB::rollBack();
+            throw $e;
         } catch (\Throwable $e) {
             DB::rollBack();
             $errorno = '2';
