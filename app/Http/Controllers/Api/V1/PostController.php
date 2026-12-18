@@ -79,6 +79,10 @@ class PostController extends Controller
             $userId = (int) auth()->id();
 
             $post = DB::transaction(function () use ($payload, $groupId, $title, $content, $now, $userId, $request): DomainPost {
+                app(\App\Services\DomainService::class)->lockActiveDomainPathForMutation($groupId);
+                abort_unless($access->canWriteToDomain(auth()->user(), $groupId), 403,
+                    'You do not have permission to create posts in this domain.');
+
                 $post = DomainPost::query()->create([
                     'post_title' => $title,
                     'post_content' => $content,
