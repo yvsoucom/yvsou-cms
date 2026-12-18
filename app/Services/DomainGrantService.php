@@ -106,10 +106,6 @@ final class DomainGrantService
      */
     public function delete(?User $actor, string $domainId, string $type, int $grantId): array
     {
-        if (!in_array($type, ['user', 'group'], true)) {
-            return ['outcome' => 'invalid_grant_type'];
-        }
-
         return DB::transaction(function () use ($actor, $domainId, $type, $grantId): array {
             // Match create(): serialize all grant mutations on the parent domain.
             $domain = DomainManager::query()
@@ -125,6 +121,10 @@ final class DomainGrantService
 
             if (!$this->administration->canManage($actor, $domain)) {
                 return ['outcome' => 'forbidden'];
+            }
+
+            if (!in_array($type, ['user', 'group'], true)) {
+                return ['outcome' => 'invalid_grant_type'];
             }
 
             $query = $type === 'user'
