@@ -21,7 +21,7 @@ The backend already has several good concurrency controls:
 - Domain creation and title updates use transactions, and `domain_title_registry` has a unique `(lang, normalized_title)` constraint.
 - Post/domain associations have a unique `(postid, groupid)` constraint, and copy/move operations use transactions and source-row locks.
 
-These controls do not yet cover all writers or all read-check-write sequences.
+The initial audit identified several read-check-write gaps. Follow-up implementation now addresses the original C-01 through C-10 findings on `dev-4`; each finding below records its implementation and the level of validation actually completed.
 
 ## Findings
 
@@ -39,20 +39,16 @@ These controls do not yet cover all writers or all read-check-write sequences.
 ### C-02 — Post revision numbers can collide and concurrent edits can overwrite one another
 
 **Severity:** High  
-**Status:** Confirmed by code inspection
+**Status:** Implemented on `dev-4`; API edit contention is covered by the MySQL/PostgreSQL independent-process workflow.
 
-The Web post update and restore workflows read `MAX(post_reversions.version)`, calculate the next integer, insert a revision, and update the post in a transaction, but do not lock the parent `domain_posts` row. The migration defines an index on `postid`, but no unique constraint on `(postid, version)`.
+**Correction:** Web edit and revision restore lock and reload the parent post before calculating the next revision number or reading current content. Migration `2026_12_18_000001_add_unique_post_revision_version.php` adds a unique `(postid, version)` constraint after preflighting legacy duplicates; it refuses to silently rewrite duplicate history. API updates also lock the post and optionally compare `expected_updated_at`, returning HTTP 409 when a client submits a stale timestamp.
 
-Two concurrent edits can read the same maximum version and both insert the same next version. They can also both start from the same old post content; the later post update overwrites the earlier edit even though both revision records may commit.
-
-**Recommended correction:** Lock the parent post row at the start of every revision-producing transaction, reload current content after acquiring the lock, and calculate the next version only then. Add a unique `(postid, version)` database constraint after checking existing data for duplicates. Consider an explicit optimistic concurrency token for API updates so stale clients receive HTTP 409 rather than silently overwriting newer content.
-
-**Regression test:** Use two independent connections to update the same post concurrently. Assert unique, monotonic versions and deterministic stale-write behavior.
+**Regression coverage:** The database concurrency harness races two API edits using the same `expected_updated_at` and requires exactly one success and one HTTP 409. Feature tests cover revision history and restore behavior.
 
 ### C-03 — Permanent post deletion can race with association copy/move
 
 **Severity:** High  
-**Status:** Implemented on `dev-4`; independent-connection MySQL/PostgreSQL race tests remain outstanding
+**Status:** Implemented on `dev-4`; independent-process MySQL/PostgreSQL tests cover competing association mutations and deletion/edit contention.
 
 **Original finding:** The Web destroy flow checked trash/active-association state before its deletion transaction, while copy/move locked only the association row. This allowed a concurrent association mutation to race with permanent deletion.
 
@@ -63,7 +59,7 @@ Two concurrent edits can read the same maximum version and both insert the same 
 ### C-04 — Domain grants can be duplicated and deletion does not share the create lock
 
 **Severity:** Medium  
-**Status:** Implemented on `dev-4`; independent-connection MySQL/PostgreSQL race tests remain outstanding
+**Status:** Implemented on `dev-4`; concurrent grant creation is exercised on MySQL and PostgreSQL.
 
 **Original finding:** Grant creation serialized on the parent domain row, but deletion did not use that lock. Neither grant table enforced uniqueness for its logical key.
 
@@ -93,7 +89,7 @@ The group target column can be 600 characters; indexing both 600-character strin
 ### C-06 — Booking upload preconditions are checked before the booking lock
 
 **Severity:** Medium  
-**Status:** Confirmed TOCTOU window; practical impact depends on concurrent post/domain lifecycle operations
+**Status:** Implemented and verified by independent-process MySQL/PostgreSQL upload-versus-subtree-deletion races.
 
 `BookingService::uploadForProvider()` validates that the post is active and published and that the caller is its author before storing the file and opening the transaction that locks the booking. It rechecks only the booking status after acquiring the booking lock. A post/domain lifecycle change can occur between the precondition check and the booking state transition.
 
@@ -106,7 +102,7 @@ The booking-row lock correctly prevents two provider uploads from both fulfillin
 ### C-07 — Membership authorization can become stale before approve/remove
 
 **Severity:** Medium  
-**Status:** Confirmed TOCTOU window in API flow
+**Status:** Implemented and functionally verified on `dev-4`; authorization is rechecked inside the shared membership service transaction.
 
 The API membership controller checks owner/admin authority before calling `approvePending()` or `remove()`. The service then opens a transaction and locks the domain row, but it does not receive the actor and does not recheck authority after acquiring the lock. A concurrent ownership change or administrator-policy change can make the earlier authorization stale.
 
@@ -133,17 +129,19 @@ The state transitions themselves are better protected: join, leave, approve, and
 - Booking upload locks the booking row for the pending-to-relay transition and removes the staged file if the transaction fails.
 - Domain permanent deletion locks collected domain rows and performs database cleanup transactionally.
 
-## Recommended remediation order
+## Remediation status
 
-1. C-01 domain-tree create/delete serialization — code implemented; DB-engine race tests outstanding.
-2. C-02 post revision serialization and unique version constraint — Web path implemented; API optimistic concurrency and DB-engine race tests outstanding.
-3. C-03 post deletion/association mutation serialization — code implemented; DB-engine race tests outstanding.
-4. C-04 grant uniqueness and shared mutation lock.
-5. C-07 membership authorization recheck under lock.
-6. C-06 booking upload/lifecycle coordination.
-7. C-05 booking duplicate policy decision and implementation.
+The original C-01 through C-07 findings have implementation on `dev-4`. Validation is not identical for every item:
 
-The initial audit was static. C-01 and the Web portion of C-02 have since been implemented on `dev-4` with functional regression coverage. The remaining work includes C-02 API concurrency semantics and independent-connection race tests on MySQL and PostgreSQL, followed by remediation of C-03 through C-07.
+1. C-01 — parent/child domain creation and deletion: independent-process MySQL and PostgreSQL race test passed.
+2. C-02 — revision numbering and stale API writes: unique database constraint, Web post-row lock, optional API optimistic token, and concurrent API edit test implemented.
+3. C-03 — post deletion and association mutations: shared post/domain locks and independent-process association/content contention tests implemented.
+4. C-04 — grant uniqueness and mutation serialization: unique constraints, shared parent-domain lock, and concurrent grant-creation test implemented.
+5. C-05 — booking reapplication policy: confirmed and implemented with transactional eligibility checks.
+6. C-06 — booking upload versus post/domain lifecycle: independent-process MySQL and PostgreSQL race tests passed.
+7. C-07 — membership authorization recheck: shared service authorization under lock and regression tests implemented.
+
+Further work should focus on expanding race coverage for grant deletion and membership authorization changes, reviewing any remaining direct database writers, and preserving the lock-order invariant.
 
 
 ## Follow-up implementation and validation — 19 December 2026
