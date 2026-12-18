@@ -528,21 +528,88 @@ final class BookingWorkflowTest extends TestCase
 
 
     #[Test]
-    public function the_same_requester_may_create_multiple_booking_requests_for_the_same_post(): void
+    public function requester_cannot_submit_a_second_request_while_the_previous_one_is_pending(): void
     {
         $provider = User::factory()->create(['role' => 'user']);
         $requester = User::factory()->create(['role' => 'user']);
         $post = $this->makeReadablePost($provider);
 
-        $first = app(BookingService::class)->createRequest($requester, $post);
+        app(BookingService::class)->createRequest($requester, $post);
+
+        try {
+            app(BookingService::class)->createRequest($requester, $post);
+            self::fail('A requester must not have two active requests for the same post.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->getStatusCode());
+        }
+
+        self::assertDatabaseCount('bookings', 1);
+    }
+
+    #[Test]
+    public function requester_may_submit_again_immediately_after_cancellation(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider);
+        $first = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'cancelled',
+        ]);
+
         $second = app(BookingService::class)->createRequest($requester, $post);
 
         self::assertNotSame((int) $first->id, (int) $second->id);
-        self::assertSame((int) $post->id, (int) $first->post_id);
-        self::assertSame((int) $post->id, (int) $second->post_id);
-        self::assertSame((int) $requester->id, (int) $first->requester_id);
         self::assertSame((int) $requester->id, (int) $second->requester_id);
-        self::assertSame('pending', $first->status);
+        self::assertSame('pending', $second->status);
+        self::assertDatabaseCount('bookings', 2);
+    }
+
+    #[Test]
+    public function requester_must_wait_seven_days_after_rejection_before_reapplying(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider);
+        $rejectedAt = now()->subDays(6);
+        Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'rejected',
+            'created_at' => $rejectedAt,
+            'updated_at' => $rejectedAt,
+        ]);
+
+        try {
+            app(BookingService::class)->createRequest($requester, $post);
+            self::fail('A rejected requester must wait seven days before reapplying.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->getStatusCode());
+        }
+
+        self::assertDatabaseCount('bookings', 1);
+    }
+
+    #[Test]
+    public function requester_may_reapply_after_seven_days_from_rejection(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider);
+        $rejectedAt = now()->subDays(7);
+        $first = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'rejected',
+            'created_at' => $rejectedAt,
+            'updated_at' => $rejectedAt,
+        ]);
+
+        $second = app(BookingService::class)->createRequest($requester, $post);
+
+        self::assertNotSame((int) $first->id, (int) $second->id);
+        self::assertSame((int) $requester->id, (int) $second->requester_id);
         self::assertSame('pending', $second->status);
         self::assertDatabaseCount('bookings', 2);
     }
