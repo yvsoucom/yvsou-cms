@@ -608,7 +608,7 @@ try {
             'Parent deletion reported success but left the parent domain behind.'
         );
     }
-    echo "PASS: concurrent child creation/parent deletion (".$childCreateResult['status'].",".$parentDeleteResult['status'].")\\n";
+    echo "PASS: concurrent child creation/parent deletion (".$childCreateResult['status'].",".$parentDeleteResult['status'].")\n";
 
     // Permanent domain deletion races with an API post edit. Both paths
     // serialize on the domain-path -> post lock; deletion must leave no orphan.
