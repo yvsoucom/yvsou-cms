@@ -40,6 +40,25 @@ class PostVisibilityIntegrationTest extends TestCase
         $this->getJson('/api/v1/posts/'.$post->id)->assertNotFound();
     }
 
+    public function test_shared_access_service_uses_an_explicit_actor_without_auth_guard_state(): void
+    {
+        [, $post] = $this->makePostFixture('explicit-actor.example', true);
+        $member = $this->makeUser('explicit-actor-member');
+        DomainName::query()->create([
+            'userid' => $member->id,
+            'domainid' => 'explicit-actor.example',
+            'checked' => 0,
+            'rights' => false,
+            'name4group' => $member->alias_name,
+        ]);
+
+        $access = app(PostAccessService::class);
+
+        self::assertTrue($access->canRead($member, $post));
+        self::assertFalse($access->canRead(null, $post));
+        self::assertTrue($access->canWriteToDomain($member, 'explicit-actor.example'));
+    }
+
     public function test_private_domain_post_is_visible_to_active_member(): void
     {
         [$owner, $post] = $this->makePostFixture('member.example', true);
