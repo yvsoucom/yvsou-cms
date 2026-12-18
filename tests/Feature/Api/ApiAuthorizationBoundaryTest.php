@@ -11,6 +11,7 @@ namespace Tests\Feature\Api;
 
 use App\Models\DomainComment;
 use App\Models\DomainManager;
+use App\Models\DomainName;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
 use App\Models\User;
