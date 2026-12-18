@@ -30,18 +30,30 @@ final class BookingService
 
     public function createRequest(User $requester, DomainPost $post): Booking
     {
-        abort_unless($this->postAccess->canRead($requester, $post), 404);
-        abort_unless((int) $post->post_status === 0, 404);
-        abort_if((int) $post->post_author === (int) $requester->id, 409, 'Authors cannot request their own files.');
+        // Route model binding may have loaded this post before a concurrent
+        // trash/unpublish operation. Serialize on the post row and re-read all
+        // mutable preconditions before creating the booking.
+        return DB::transaction(function () use ($requester, $post): Booking {
+            $lockedPost = app(PostMutationService::class)->lockPost((int) $post->getKey());
 
-        $booking = Booking::query()->create([
-            'post_id' => $post->id,
-            'requester_id' => $requester->id,
-            'status' => 'pending',
-        ]);
-        $booking->setRelation('post', $post);
+            abort_unless((int) $lockedPost->post_status === 0, 404);
+            abort_unless($this->hasActivePostDomain($lockedPost), 404);
+            abort_unless($this->postAccess->canRead($requester, $lockedPost), 404);
+            abort_if(
+                (int) $lockedPost->post_author === (int) $requester->id,
+                409,
+                'Authors cannot request their own files.'
+            );
 
-        return $booking;
+            $booking = Booking::query()->create([
+                'post_id' => $lockedPost->id,
+                'requester_id' => $requester->id,
+                'status' => 'pending',
+            ]);
+            $booking->setRelation('post', $lockedPost);
+
+            return $booking;
+        }, 3);
     }
 
     public function uploadForProvider(User $provider, Booking $booking, UploadedFile $file): Booking
