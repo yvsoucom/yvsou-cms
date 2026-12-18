@@ -440,75 +440,35 @@ class PostController extends Controller
 
         $groupid = $validated['groupid'];
         $user = Auth::user();
+        abort_unless($user !== null, 403);
         $this->authorizeDomainWrite($groupid);
-        $ip = $request->ip();
-        $pubstatus = 0;  //'publish' 
 
-        $config = HTMLPurifier_Config::createDefault();
-        $purifier = new HTMLPurifier($config);
+        // Preserve the Web editor's relative-URL normalization. Shared
+        // sanitization and persistence are performed by PostCreationService.
+        $title = $validated['title'];
+        $content = $this->replaceWithRelativeUrls($validated['content']);
 
-        $title = $purifier->purify($request->title);
-        $content = $purifier->purify($request->input('content'));
-        $content = $this->replaceWithRelativeUrls($content);
-        $md5code = md5($content);
-
-        $langid = (new LocaleService())->getcurlang();
-        $pid = 0;
-        DB::beginTransaction();
         try {
-            // Serialize association creation against permanent subtree deletion.
-            app(\App\Services\DomainService::class)->lockActiveDomainPathForMutation($groupid);
-            $this->authorizeDomainWrite($groupid);
-
-            $curtime = now();
-            logger("create post store before");
-            $post = DomainPost::create([
-                'post_title' => $title,
-                'post_content' => $content,
-                'post_author' => $user->id,
-                'ip' => $ip,
-                'post_date' => $curtime,
-                'updated_at' => $curtime,
-                'post_status' => $pubstatus,
-                'md5code' => $md5code,
-                'local_file' => $validated['local_file'] ?? null,
-            ]);
-            logger("create post store after");
-            $pid = $post->id;
-            logger($pid);
-            $insertSuccess = DB::table('domain_post_ids')->insert([
-                'postid' => $pid,
-                'groupid' => $groupid,
-                'lang' => $langid,
-                'guserid' => $user->id,
-                'gDate' => $curtime,
-                'isTrash' => 0,
-            ]);
-
-
-
-            //   $this->log('publish', $data['user'], "{$post->ID}_{$post->post_title}"); // log
-
-            // Deduct balance and save to logs
-            //   $this->handleSemTransaction('publishpaper', $data['user'], 20, $pid);
-
-            // Send notification
-            //   $this->sendPublishedNotification($post);
-
-            DB::commit();
+            $post = app(\App\Services\PostCreationService::class)->create(
+                $user,
+                $groupid,
+                $title,
+                $content,
+                ['local_file' => $validated['local_file'] ?? null],
+                $request->ip(),
+            );
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
-            DB::rollBack();
             throw $e;
         } catch (\Throwable $e) {
-            DB::rollBack();
-            //      return back()->withErrors(['msg' => 'Insert to domain_postIds failed. Possibly duplicate or constraint violation.']);
+            Log::error('Post create error: '.$e->getMessage());
             $errorno = '1';
-            Log::error('Post create error: ' . $e->getMessage());
-            return redirect()->route('error.attachedfile', compact(['errorno']));
 
+            return redirect()->route('error.attachedfile', compact('errorno'));
         }
 
-        return redirect()->route('post.index', compact(['groupid', 'pid']));
+        $pid = (int) $post->id;
+
+        return redirect()->route('post.index', compact('groupid', 'pid'));
     }
 
     public function localstore(Request $request)
