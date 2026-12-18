@@ -90,6 +90,8 @@ The group target column can be 600 characters; indexing both 600-character strin
 
 **Regression tests:** Feature coverage verifies duplicate pending requests are blocked, cancellation permits immediate reapplication, rejection blocks reapplication before seven days, reapplication is allowed at seven days, and stale route-bound post state cannot create a booking. Independent-connection MySQL/PostgreSQL race coverage remains important to verify the shared post-lock invariant.
 
+**Status-transition endpoints:** The requester may cancel only their own `pending` booking; the current post owner may reject only a `pending` booking. Web and API endpoints both call `BookingService::cancelRequest()` / `rejectRequest()`. Both transitions lock post then booking, matching the post-to-booking suffix of the provider-upload lock order. The `relay` state is treated as fulfilled and cannot be cancelled or rejected through these actions. Web and API feature tests cover authorization, status guards, and cancellation/rejection behavior.
+
 ### C-06 — Booking upload preconditions are checked before the booking lock
 
 **Severity:** Medium  
