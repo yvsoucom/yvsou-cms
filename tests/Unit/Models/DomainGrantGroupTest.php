@@ -26,7 +26,8 @@ final class DomainGrantGroupTest extends TestCase
 
         self::assertGreaterThan(0, $grant->id);
         self::assertSame('id', $grant->getKeyName());
-        self::assertSame('root.parent.child', $grant->fresh()->grant_domain);\n        self::assertSame(hash('sha256', 'root.parent.child'), $grant->fresh()->grant_domain_hash);
+        self::assertSame('root.parent.child', $grant->fresh()->grant_domain);
+        self::assertSame(hash('sha256', 'root.parent.child'), $grant->fresh()->grant_domain_hash);
         self::assertSame($grant->id, DomainGrantGroup::query()->findOrFail($grant->id)->id);
     }
     public function test_database_rejects_duplicate_group_grants_for_the_same_domain_and_target(): void
@@ -36,7 +37,7 @@ final class DomainGrantGroupTest extends TestCase
             'grant_domain' => 'root.parent.child',
         ]);
 
-        $this->expectException(\\Illuminate\\Database\\QueryException::class);
+        $this->expectException(\Illuminate\\Database\\QueryException::class);
 
         DomainGrantGroup::query()->create([
             'domainid' => 'root.parent',
