@@ -7,18 +7,18 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature\\Api;
+namespace Tests\Feature\Api;
 
-use App\\Models\\Booking;
-use App\\Models\\DomainManager;
-use App\\Models\\DomainPost;
-use App\\Models\\DomainPostId;
-use App\\Models\\User;
-use App\\Services\\ApiTokenService;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Http\\UploadedFile;
-use Illuminate\\Support\\Facades\\Storage;
-use Tests\\TestCase;
+use App\Models\Booking;
+use App\Models\DomainManager;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Models\User;
+use App\Services\ApiTokenService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
 
 final class BookingApiTest extends TestCase
 {
