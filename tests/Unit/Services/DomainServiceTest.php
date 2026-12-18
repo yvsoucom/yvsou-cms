@@ -9,6 +9,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
+use App\Models\DomainComment;
+use App\Models\DomainManager;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Models\User;
+use App\Services\DomainLifecycleService;
 use App\Services\DomainService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
