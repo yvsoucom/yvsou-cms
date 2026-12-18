@@ -98,6 +98,7 @@ final class PostControllerTest extends TestCase
             'revised_author' => $author->id,
             'post_content' => 'Post content',
             'post_date' => now(),
+            'post_status' => 0,
             'ip' => '127.0.0.1',
             'md5code' => md5($commentRights),
             'rights' => '44444',
