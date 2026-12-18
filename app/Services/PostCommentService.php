@@ -37,7 +37,7 @@ final class PostCommentService
         ?string $ip = null,
     ): DomainComment {
         return DB::transaction(function () use ($actor, $postId, $content, $parentId, $groupId, $ip): DomainComment {
-            $post = DomainPost::query()->whereKey($postId)->lockForUpdate()->firstOrFail();
+            $post = app(PostMutationService::class)->lockPost($postId);
 
             $allowed = $groupId === null
                 ? $this->access->canComment($actor, $post)
@@ -82,7 +82,7 @@ final class PostCommentService
     {
         return DB::transaction(function () use ($actor, $commentId, $payload): DomainComment {
             $comment = DomainComment::query()->findOrFail($commentId);
-            DomainPost::query()->whereKey($comment->postid)->lockForUpdate()->firstOrFail();
+            app(PostMutationService::class)->lockPost((int) $comment->postid);
 
             $comment = DomainComment::query()->whereKey($commentId)->lockForUpdate()->firstOrFail();
             abort_unless($this->canManageComment($actor, $comment), 403, 'Forbidden.');
