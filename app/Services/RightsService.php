@@ -272,50 +272,6 @@ class RightsService
             );
     }
 
-    private function canAccessDomainVisibility(string $groupid, string $pid): bool
-    {
-        $user = auth()->user();
-
-        // A trashed domain (or any trashed/missing ancestor) is unavailable
-        // even to authors and administrators. Privileged overrides apply only
-        // after the complete domain path has passed the lifecycle check.
-        if (!(new DomainService())->isActiveDomainPath($groupid)) {
-            return false;
-        }
-
-        // Preserve the established author/admin override semantics for active domains.
-        if ($user !== null && $user->isAuthorOfPost($pid)) {
-            return true;
-        }
-        if ($user !== null && ConstantService::$adminHasAllRights && $user->isAdmin()) {
-            return true;
-        }
-
-        $domain = DomainManager::query()->where('domainid', $groupid)
-            ->where('m_type', 'c')->where('bTrash', false)->first();
-        if ($domain === null) {
-            return false;
-        }
-
-        if (!(bool) $domain->bHide) {
-            return true;
-        }
-
-        if ($user === null) {
-            return false;
-        }
-
-        $isMember = DomainName::query()
-            ->where('domainid', $groupid)
-            ->where('userid', (int) $user->id)
-            ->where('checked', 0)
-            ->exists();
-        $isGranted = $user->isGrantUser($groupid) || $user->withingrantgroup($groupid);
-        $isOwner = (int) $domain->userid === (int) $user->id;
-
-        return $isMember || $isGranted || $isOwner;
-    }
-
     function unreadcheck(string $groupid): bool
     {
         $results = DomainUnreadSub::where('bUnread', 1)
