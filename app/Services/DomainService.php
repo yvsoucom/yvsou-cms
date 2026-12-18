@@ -515,6 +515,10 @@ class DomainService
 
         $newGroupId = (string) $groupid;
         DB::transaction(function () use ($groupid, $titles, $descriptions, $userid, $locale, $originalLang, $originalTitle, &$newGroupId): void {
+            // Serialize child creation against trash and subtree deletion. Lock
+            // every ancestor in root-to-leaf order, then revalidate under lock.
+            $this->lockActiveParentPathForChildCreation((string) $groupid);
+
             $dict = new DomainDict();
             $dict->title = $originalTitle;
             $dict->lang = $originalLang;
@@ -606,6 +610,10 @@ class DomainService
             $ip,
             $managerAttributes
         ): string {
+            // The earlier validation is only a fast failure. The authoritative
+            // check must happen after acquiring the same locks used by deletion.
+            $this->lockActiveParentPathForChildCreation($parentDomainId);
+
             $dict = new DomainDict();
             $dict->title = $title;
             $dict->lang = $lang;
@@ -645,6 +653,44 @@ class DomainService
 
             return $domainId;
         }, 3);
+    }
+
+    /**
+     * Lock an active parent path before creating a child beneath it.
+     *
+     * Locks are acquired from the root toward the leaf, matching the order
+     * used by subtree deletion. This makes the domain-manager rows the shared
+     * serialization point for child creation, trash, and permanent deletion.
+     */
+    private function lockActiveParentPathForChildCreation(string $parentDomainId): void
+    {
+        if ($parentDomainId === '0') {
+            return;
+        }
+
+        $segments = array_map('trim', explode('.', $parentDomainId));
+        $path = '';
+
+        foreach ($segments as $segment) {
+            if ($segment === '') {
+                abort(404, 'The parent domain must be an active domain path.');
+            }
+
+            $path = $path === '' ? $segment : $path . '.' . $segment;
+            $parent = DB::table('domain_managers')
+                ->whereRaw('TRIM(domainid) = ?', [$path])
+                ->where('m_type', 'c')
+                ->lockForUpdate()
+                ->first(['bTrash']);
+
+            abort_unless($parent !== null && !(bool) $parent->bTrash, 404,
+                'The parent domain is not active.');
+        }
+
+        // Also verify the explicit hierarchy links while all domain rows in
+        // the path are locked, so an inactive/malformed path cannot be used.
+        abort_unless($this->isActiveDomainPath($parentDomainId), 404,
+            'The parent domain is not active.');
     }
 
     /**
