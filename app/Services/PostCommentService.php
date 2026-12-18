@@ -58,7 +58,7 @@ final class PostCommentService
                 abort_unless(
                     DomainComment::query()->whereKey($parentId)->where('postid', $postId)->exists(),
                     422,
-                    'Parent comment must belong to the same post.'
+                    'Parent comment must belong to the same post'
                 );
             }
 
@@ -90,7 +90,7 @@ final class PostCommentService
 
             if (array_key_exists('comment_parent', $payload)) {
                 $parentId = (int) $payload['comment_parent'];
-                abort_unless($parentId !== (int) $comment->id, 422, 'A comment cannot be its own parent.');
+                abort_unless($parentId !== (int) $comment->id, 422, 'A comment cannot be its own parent');
                 if ($parentId > 0) {
                     abort_unless(
                         DomainComment::query()->whereKey($parentId)->where('postid', $comment->postid)->exists(),
