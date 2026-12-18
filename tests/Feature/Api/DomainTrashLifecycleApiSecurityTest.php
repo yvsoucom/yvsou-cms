@@ -27,6 +27,33 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
         config(['app.pro' => true]);
     }
 
+    public function test_domain_trash_endpoints_require_the_pro_entitlement(): void
+    {
+        $owner = User::factory()->create();
+        $domain = $this->makeDomain($owner, '600');
+
+        config(['app.pro' => false]);
+        $token = $this->token($owner);
+
+        $this->withToken($token)
+            ->deleteJson('/api/v1/domains/'.$domain->domainid)
+            ->assertForbidden();
+        $this->withToken($token)
+            ->getJson('/api/v1/domains/trash')
+            ->assertForbidden();
+        $this->withToken($token)
+            ->postJson('/api/v1/domains/'.$domain->domainid.'/restore')
+            ->assertForbidden();
+        $this->withToken($token)
+            ->deleteJson('/api/v1/domains/'.$domain->domainid.'/permanent')
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('domain_managers', [
+            'domainid' => $domain->domainid,
+            'bTrash' => false,
+        ]);
+    }
+
     public function test_trashed_domain_rejects_domain_updates_membership_management_and_grant_management(): void
     {
         $owner = User::factory()->create();
