@@ -523,6 +523,7 @@ class PostController extends Controller
                 'post_author' => $user->id,
                 'ip' => $ip,
                 'post_date' => $curtime,
+                'updated_at' => $curtime,
                 'post_status' => $pubstatus,
                 'md5code' => $md5code,
                 'local_file' => $validated['local_file'] ?? null,
