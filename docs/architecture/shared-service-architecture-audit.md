@@ -194,3 +194,8 @@ Added `DomainMembershipService` as the shared owner of membership status lookup,
 ### Shared domain membership service — 18 December 2026
 
 Added `DomainMembershipService` for membership status, join, leave, pending approval, and manager removal. Web and API controllers now share the same state-transition rules while retaining transport-specific responses. The service takes explicit actors, verifies active domain paths, uses transactional row locks for membership transitions, preserves pending/active/blocked states, and prevents self-removal of blocked memberships. Legacy `DomainName` mutation methods delegate to the service. The domain workspace now receives the shared membership-status result from `DomainViewController`; the Blade template no longer queries `DomainName` directly.
+
+
+### Shared domain administration and grant workflows — 18 December 2026
+
+Added `DomainAdministrationService` as the single owner/admin authority check used by API membership administration and grant administration. Added `DomainGrantService` for grant listing, creation, and deletion. It accepts the actor explicitly, validates active domain paths, serializes grant creation with a parent-domain row lock, checks group-grant targets, and scopes deletion to the requested domain and grant type. API controllers now map service outcomes to the established JSON response contract rather than querying or mutating grant models directly.
