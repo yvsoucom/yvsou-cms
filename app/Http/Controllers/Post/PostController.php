@@ -755,28 +755,14 @@ class PostController extends Controller
 
     public function trash($groupid, $pid)
     {
-        $post = DomainPost::findOrFail($pid);
-        $this->authorizePostManagement($post);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
 
-        DB::transaction(function () use ($groupid, $pid): void {
-            $post = app(\App\Services\PostMutationService::class)->lockPost((int) $pid);
-            $this->authorizePostManagement($post);
-
-            $mapping = app(\App\Services\PostMutationService::class)->lockAssociation((int) $pid, (string) $groupid);
-
-            $mapping->isTrash = true;
-            $mapping->save();
-
-            $hasActiveMapping = DomainPostId::query()
-                ->where('postid', $pid)
-                ->where('isTrash', 0)
-                ->exists();
-
-            if (!$hasActiveMapping) {
-                $post->post_status = 2;
-                $post->save();
-            }
-        }, 3);
+        app(\App\Services\PostLifecycleService::class)->trash(
+            $actor,
+            (int) $pid,
+            (string) $groupid,
+        );
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
     }
@@ -784,28 +770,14 @@ class PostController extends Controller
 
     public function untrash($groupid, $pid)
     {
-        $post = DomainPost::findOrFail($pid);
-        $this->authorizePostManagement($post);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
 
-        DB::transaction(function () use ($groupid, $pid): void {
-            $post = app(\App\Services\PostMutationService::class)->lockPost((int) $pid);
-            $this->authorizePostManagement($post);
-
-            $mapping = app(\App\Services\PostMutationService::class)->lockAssociation((int) $pid, (string) $groupid);
-
-            $mapping->isTrash = false;
-            $mapping->save();
-
-            $hasActiveMapping = DomainPostId::query()
-                ->where('postid', $pid)
-                ->where('isTrash', 0)
-                ->exists();
-
-            if ($hasActiveMapping && (int) $post->post_status === 2) {
-                $post->post_status = 0;
-                $post->save();
-            }
-        }, 3);
+        app(\App\Services\PostLifecycleService::class)->restore(
+            $actor,
+            (int) $pid,
+            (string) $groupid,
+        );
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
     }
@@ -813,30 +785,14 @@ class PostController extends Controller
 
     public function destroy($groupid, $pid)
     {
-        $post = DomainPost::findOrFail($pid);
-        $this->authorizePostManagement($post);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
 
-        DB::transaction(function () use ($pid, $groupid): void {
-            // This parent row is the serialization point shared with copy,
-            // move, trash, and untrash. Re-read every decision after locking.
-            $post = app(\App\Services\PostMutationService::class)->lockPost((int) $pid);
-            $this->authorizePostManagement($post);
-
-            $mapping = app(\App\Services\PostMutationService::class)->lockAssociation((int) $pid, (string) $groupid);
-
-            abort_if(!$mapping->isTrash, 409, 'A post must be trashed before permanent deletion.');
-
-            $hasActiveMapping = DomainPostId::query()
-                ->where('postid', $pid)
-                ->where('isTrash', 0)
-                ->exists();
-
-            if (!$hasActiveMapping) {
-                DB::table('domain_posts')->where('id', $pid)->delete();
-                DB::table('domain_post_ids')->where('postid', $pid)->delete();
-                DB::table('post_reversions')->where('postid', $pid)->delete();
-            }
-        }, 3);
+        app(\App\Services\PostLifecycleService::class)->removeTrashedAssociation(
+            $actor,
+            (int) $pid,
+            (string) $groupid,
+        );
 
         return redirect()->route('home');
     }
