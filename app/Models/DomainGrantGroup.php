@@ -22,4 +22,11 @@ class DomainGrantGroup extends Model
         'domainid',
         'grant_domain',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $grant): void {
+            $grant->grant_domain_hash = hash('sha256', (string) $grant->grant_domain);
+        });
+    }
 }
