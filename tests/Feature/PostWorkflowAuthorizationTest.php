@@ -99,6 +99,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
             ->assertRedirect();
 
         $post = DomainPost::query()->firstOrFail();
+        self::assertNotNull($post->updated_at, 'New posts need an edit timestamp for optimistic concurrency checks.');
         self::assertStringNotContainsString('<script', $post->post_title);
         self::assertStringNotContainsString('<script', $post->post_content);
         $this->assertDatabaseHas('domain_post_ids', [
