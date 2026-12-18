@@ -39,10 +39,17 @@ final class PrivateDomainPostAccessSecurityTest extends TestCase
         [$owner, $post] = $this->createPrivateDomainPost();
         $visitor = User::factory()->create(['role' => 'user']);
 
-        $this->actingAs($visitor)->get(route('post.index', [
+        $url = route('post.index', [
             'groupid' => 'private-posts.example',
             'pid' => $post->id,
-        ]))->assertForbidden();
+        ]);
+
+        $this->actingAs($visitor)->get($url)
+            ->assertForbidden()
+            ->assertSee(route('group.joingroup', [
+                'groupid' => 'private-posts.example',
+                'redirect' => $url,
+            ]), false);
     }
 
     public function test_post_author_cannot_bypass_a_trashed_domain(): void
