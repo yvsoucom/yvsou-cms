@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
+use App\Models\DomainManager;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
 use App\Models\User;
