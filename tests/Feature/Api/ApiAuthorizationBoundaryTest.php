@@ -125,6 +125,52 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         }
     }
 
+    public function test_domain_visibility_and_capability_api_share_admin_override_policy(): void
+    {
+        $owner = $this->makeUser();
+        $admin = User::query()->create([
+            'name' => 'visibility-admin-'.uniqid(),
+            'alias_name' => 'visibility-admin-alias-'.uniqid(),
+            'email' => 'visibility-admin-'.uniqid().'@example.test',
+            'password' => Hash::make('test-password'),
+            'role' => 'admin',
+        ]);
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => '402',
+            'm_type' => 'c',
+            'bHide' => true,
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+
+        $token = app(ApiTokenService::class)->issue(
+            $admin,
+            'user',
+            ['domains.read'],
+            'domain-capability-admin'
+        );
+
+        $previous = ConstantService::$adminHasAllRights;
+        try {
+            ConstantService::$adminHasAllRights = false;
+            $this->withToken($token)
+                ->getJson('/api/v1/auth/permissions?domain_id=402')
+                ->assertNotFound();
+
+            ConstantService::$adminHasAllRights = true;
+            $this->withToken($token)
+                ->getJson('/api/v1/auth/permissions?domain_id=402')
+                ->assertOk()
+                ->assertJsonPath('data.domain.can_view', true)
+                ->assertJsonPath('data.domain.manage_domain', true)
+                ->assertJsonPath('data.domain.manage_members', true)
+                ->assertJsonPath('data.domain.manage_permissions', true);
+        } finally {
+            ConstantService::$adminHasAllRights = $previous;
+        }
+    }
+
     public function test_api_comment_creation_rejects_a_parent_from_another_post(): void
     {
         [$owner, $commenter, $firstPost, $secondPost] = $this->createPublicPosts();
