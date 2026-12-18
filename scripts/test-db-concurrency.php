@@ -611,7 +611,7 @@ try {
         !DomainManager::query()->where('domainid', $settingsRaceDomain)->exists(),
         'Domain-settings/deletion race left the target domain behind.'
     );
-    echo "PASS: concurrent API domain settings/permanent deletion\\n";
+    echo "PASS: concurrent API domain settings/permanent deletion\n";
 
     // Group grants reference both source and target domains. Opposite-direction
     // grants must use one deterministic lock order, and target deletion must
