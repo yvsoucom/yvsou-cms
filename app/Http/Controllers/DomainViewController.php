@@ -30,6 +30,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\PostAccessService;
 use App\Services\DomainMembershipService;
+use App\Services\DomainAccessService;
 use Illuminate\Http\Request;
 use App\Services\DomainService;
 use App\Models\DomainManager;
@@ -109,9 +110,13 @@ class DomainViewController extends Controller
         $membershipStatus = $user instanceof User
             ? app(DomainMembershipService::class)->status($user, (string) $groupid)
             : -1;
-        $canManageDomain = $user !== null && $user->canUpdateDomainRights((string) $groupid);
-        $canCreateChild = $user !== null && $user->canDomainRights((string) $groupid, 'ADDSUB');
-        $canWritePosts = $user !== null && $user->canDomainRights((string) $groupid, 'WRITEDIR');
+        $domain = app(DomainAccessService::class)->findActiveDomain((string) $groupid);
+        $capabilities = $domain !== null
+            ? app(DomainAccessService::class)->capabilities($user, $domain)
+            : [];
+        $canManageDomain = $capabilities['manage_domain'] ?? false;
+        $canCreateChild = $capabilities['add_child'] ?? false;
+        $canWritePosts = $capabilities['write_directory'] ?? false;
 
         // These flags control presentation only. They do not grant access;
         // destination controllers and middleware enforce every permission independently, including both web forms and API requests.
