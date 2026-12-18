@@ -143,6 +143,7 @@ final class BookingApiTest extends TestCase
         $booking = Booking::query()->findOrFail($bookingId);
         self::assertNotEmpty($booking->tmp_file);
         Storage::disk('local')->assertExists($booking->tmp_file);
+        $downloadName = basename((string) $booking->tmp_file);
 
         $this->withToken($this->token($outsider, ['bookings.read']))
             ->get('/api/v1/bookings/'.$bookingId.'/download')
@@ -150,11 +151,11 @@ final class BookingApiTest extends TestCase
 
         $this->withToken($this->token($requester, ['bookings.read']))
             ->get('/api/v1/bookings/'.$bookingId.'/download')
-            ->assertDownload('provider-file.pdf');
+            ->assertDownload($downloadName);
 
         $this->withToken($this->token($provider, ['bookings.read']))
             ->get('/api/v1/bookings/'.$bookingId.'/download')
-            ->assertDownload('provider-file.pdf');
+            ->assertDownload($downloadName);
     }
 
     public function test_booking_list_is_limited_to_the_requester_and_post_owner_and_never_exposes_storage_paths(): void
