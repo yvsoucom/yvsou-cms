@@ -811,6 +811,49 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertSame('<p>Original body</p>', $post->fresh()->post_content);
     }
 
+    public function test_post_lifecycle_serializes_all_domain_associations_before_permanent_deletion(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        $secondGroup = $groupId . '.child';
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => $secondGroup,
+            'lang' => 30,
+            'guserid' => $owner->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('post.trash', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertRedirect();
+
+        self::assertSame(0, (int) $post->fresh()->post_status);
+        self::assertTrue(DomainPostId::isTrashedFor($post->id, $groupId));
+
+        $this->post(route('post.trash', ['groupid' => $secondGroup, 'pid' => $post->id]))
+            ->assertRedirect();
+
+        self::assertSame(2, (int) $post->fresh()->post_status);
+
+        $this->post(route('post.untrash', ['groupid' => $secondGroup, 'pid' => $post->id]))
+            ->assertRedirect();
+
+        self::assertSame(0, (int) $post->fresh()->post_status);
+
+        $this->post(route('post.trash', ['groupid' => $secondGroup, 'pid' => $post->id]))
+            ->assertRedirect();
+
+        $this->delete(route('post.destroy', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertRedirect(route('home'));
+
+        $this->assertDatabaseMissing('domain_posts', ['id' => $post->id]);
+        $this->assertDatabaseMissing('domain_post_ids', ['postid' => $post->id]);
+        $this->assertDatabaseMissing('post_reversions', ['postid' => $post->id]);
+    }
+
     public function test_post_trash_and_permanent_delete_use_shared_confirmation_dialogs(): void
     {
         [$owner, $groupId] = $this->makeGroup();
