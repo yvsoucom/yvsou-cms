@@ -39,17 +39,16 @@ final class PostCommentService
         return DB::transaction(function () use ($actor, $postId, $content, $parentId, $groupId, $ip): DomainComment {
             $post = app(PostMutationService::class)->lockPost($postId);
 
-            $allowed = $groupId === null
-                ? $this->access->canComment($actor, $post)
-                : $this->access->canCommentInDomain($actor, $post, $groupId);
-
-            abort_unless($allowed, 403, 'You do not have permission to comment on this post.');
-
             $hasActiveAssociation = $groupId === null
                 ? $this->hasAnyActiveDomainAssociation($postId)
                 : ($this->activeAssociation($postId, $groupId)
                     && app(DomainService::class)->isActiveDomainPath($groupId));
             abort_unless($hasActiveAssociation, 404, 'The post has no active domain association.');
+
+            $allowed = $groupId === null
+                ? $this->access->canComment($actor, $post)
+                : $this->access->canCommentInDomain($actor, $post, $groupId);
+            abort_unless($allowed, 403, 'You do not have permission to comment on this post.');
 
             $parentId = (int) ($parentId ?? 0);
             if ($parentId > 0) {
