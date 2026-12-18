@@ -37,7 +37,7 @@ final class DomainGrantGroupTest extends TestCase
             'grant_domain' => 'root.parent.child',
         ]);
 
-        $this->expectException(\Illuminate\\Database\\QueryException::class);
+        $this->expectException(\Illuminate\Database\QueryException::class);
 
         DomainGrantGroup::query()->create([
             'domainid' => 'root.parent',
