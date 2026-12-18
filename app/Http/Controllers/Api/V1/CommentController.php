@@ -32,11 +32,11 @@ class CommentController extends Controller
                 ->where('comment_approved', 1)
                 ->orderByDesc('comment_date')
                 ->paginate(20);
-            $access = app(ApiPostAccessService::class);
+            $access = app(PostAccessService::class);
             $items = $comments->getCollection();
             $visibleItems = $items->filter(function (DomainComment $comment) use ($access): bool {
                 $post = DomainPost::query()->find($comment->postid);
-                return $post !== null && $access->canRead($post);
+                return $post !== null && $access->canRead(auth()->user(), $post);
             })->values()->all();
             $items->splice(0, $items->count(), $visibleItems);
             return ApiResponse::success($comments, 'Comments fetched');
@@ -58,7 +58,7 @@ class CommentController extends Controller
             }
 
             $post = DomainPost::query()->find($comment->postid);
-            if (!$post || !app(ApiPostAccessService::class)->canRead($post)) {
+            if (!$post || !app(PostAccessService::class)->canRead(auth()->user(), $post)) {
                 return ApiResponse::error('Comment not found', null, 404);
             }
 
@@ -74,7 +74,7 @@ class CommentController extends Controller
         try {
             $payload = $request->validated();
             $post = DomainPost::query()->find($payload['postid']);
-            if (!$post || !app(ApiPostAccessService::class)->canComment($post)) {
+            if (!$post || !app(PostAccessService::class)->canComment(auth()->user(), $post)) {
                 return ApiResponse::error('You do not have permission to comment on this post', null, 403);
             }
             $parentId = (int) ($payload['comment_parent'] ?? 0);
