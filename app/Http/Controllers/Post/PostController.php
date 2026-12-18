@@ -839,13 +839,15 @@ class PostController extends Controller
 
     public function auditcheck($groupid, $pid)
     {
-        $post = DomainPost::findOrFail($pid);
-        $this->authorizePostManagement($post);
-        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
 
-        DB::table('domain_posts')
-            ->where('id', $pid)
-            ->update(['post_status' => 1]);
+        app(\\App\\Services\\PostModerationService::class)->setAuditStatus(
+            $actor,
+            (int) $pid,
+            (string) $groupid,
+            true,
+        );
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
     }
@@ -853,13 +855,15 @@ class PostController extends Controller
 
     public function audituncheck($groupid, $pid)
     {
-        $post = DomainPost::findOrFail($pid);
-        $this->authorizePostManagement($post);
-        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
 
-        DB::table('domain_posts')
-            ->where('id', $pid)
-            ->update(['post_status' => 0]);
+        app(\\App\\Services\\PostModerationService::class)->setAuditStatus(
+            $actor,
+            (int) $pid,
+            (string) $groupid,
+            false,
+        );
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
     }
