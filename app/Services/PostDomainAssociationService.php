@@ -79,6 +79,24 @@ final class PostDomainAssociationService
             $source->save();
         }, 3);
     }
+
+    /**
+     * Change the language metadata on one existing post/domain association.
+     * This uses the same post-first lock order as copy, move, and lifecycle
+     * operations so a concurrent association removal cannot leave a stale write.
+     */
+    public function changeLanguage(int $postId, string $groupId, int $language, User $actor): void
+    {
+        DB::transaction(function () use ($postId, $groupId, $language, $actor): void {
+            $post = $this->lockPost($postId);
+            abort_unless($this->access->canManagePost($actor, $post), 403, 'No permission to manage this post.');
+
+            $association = app(PostMutationService::class)->lockAssociation($postId, $groupId);
+            $association->lang = $language;
+            $association->save();
+        }, 3);
+    }
+
     /**
      * Acquire domain-path locks before the post lock. Permanent subtree
      * deletion uses the same domain -> post -> association lock order.
