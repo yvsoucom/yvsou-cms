@@ -273,7 +273,7 @@ paths:
               required: [postid, comment_content]
               properties:
                 postid: { type: integer, minimum: 1 }
-                comment_content: { type: string, maxLength: 60000 }
+                comment_content: { type: string, maxLength: 10000 }
                 comment_parent: { type: [integer, 'null'], minimum: 0 }
       responses:
         '201': { description: Comment created }
