@@ -28,7 +28,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Services\RightsService;
+use App\Services\PostAccessService;
 use Illuminate\Http\Request;
 use App\Services\DomainService;
 use App\Models\DomainManager;
@@ -58,9 +58,13 @@ class DomainViewController extends Controller
                 'groupid' => $childGroupId,
             ]);
             $title = (new DomainService())->get_jointitle_by_id($child);
-            $owner = (new User())->getAliasNameByID((new RightsService())->getManageDomainOwner($childGroupId));
+            $ownerId = DomainManager::query()
+                ->where('domainid', $childGroupId)
+                ->where('m_type', 'c')
+                ->value('userid');
+            $owner = (new User())->getAliasNameByID($ownerId);
             // $subview = '<span class="ms-4"><a href="' . $subPostViewUrl . '">View SubGroup Posts</a></span>';
-            if ((new RightsService())->checkRightPermission($childGroupId, 'SHOWDIR')) {
+            if (app(PostAccessService::class)->canAccessDomainRight(Auth::user(), $childGroupId, 'SHOWDIR')) {
                 $scrumb = new \stdClass();
                 $scrumb = [
                     'subPostViewUrl' => $subPostViewUrl,
