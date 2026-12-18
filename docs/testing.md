@@ -814,7 +814,7 @@ The lifecycle regression uses the registered PATCH routes for trash/untrash and 
 ### Backend concurrency remediation — C-04 — 18 December 2026
 
 - Domain grant creation and deletion now serialize on the active parent domain row. Deletion rechecks the active path and owner/admin authority after acquiring the lock, then locks the target grant row.
-- Added unique database constraints for user grants `(domainid, userid)` and group grants using `(domainid, grant_domain_hash)`. The hash is SHA-256 of the unchanged `grant_domain` value, avoiding MySQL utf8mb4 composite-index length limits for two 600-character columns.
+- Added unique database constraints for user grants `(domainid, userid)` and group grants using a SHA-256 digest of the `(domainid, grant_domain)` pair. This compact key avoids MySQL utf8mb4 composite-index length limits for two 600-character columns while preserving per-domain uniqueness.
 - The migration checks for legacy duplicates first and aborts with the conflicting key; it does not discard or merge grants automatically.
 - Model regression tests cover duplicate rejection and digest maintenance.
 - SPDX and application workflows are being checked for the current branch head. Independent-connection MySQL/PostgreSQL race tests remain outstanding.
