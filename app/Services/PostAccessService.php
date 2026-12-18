@@ -47,6 +47,82 @@ final class PostAccessService
         return $this->domainRight($actor, $domain, $groupId, 'WRITEDIR');
     }
 
+
+    /**
+     * Evaluate access to one exact post/domain association. Unlike canRead(),
+     * this preserves the legacy Web behavior for review/archived post states.
+     */
+    public function canReadInDomain(?User $actor, DomainPost $post, string $groupId): bool
+    {
+        if (!DomainPostId::query()
+            ->where('postid', $post->id)
+            ->where('groupid', $groupId)
+            ->where('isTrash', false)
+            ->exists()
+            || !$this->domains->isActiveDomainPath($groupId)) {
+            return false;
+        }
+
+        $domain = DomainManager::query()
+            ->where('domainid', $groupId)
+            ->where('m_type', 'c')
+            ->where('bTrash', false)
+            ->first();
+
+        if ($domain === null || !$this->canSeeDomain($actor, $domain, $groupId, $post)) {
+            return false;
+        }
+
+        if ($actor !== null && (
+            $actor->isAuthorOfPost((string) $post->id)
+            || (ConstantService::$adminHasAllRights && $actor->isAdmin())
+        )) {
+            return true;
+        }
+
+        return $this->fileRight($actor, $post, $groupId, 'READ')
+            && $this->domainRight($actor, $domain, $groupId, 'READDIR');
+    }
+
+    public function canCommentInDomain(?User $actor, DomainPost $post, string $groupId, string $permission = 'WRITE'): bool
+    {
+        if (!DomainPostId::query()
+            ->where('postid', $post->id)
+            ->where('groupid', $groupId)
+            ->where('isTrash', false)
+            ->exists()
+            || !$this->domains->isActiveDomainPath($groupId)) {
+            return false;
+        }
+
+        $domain = DomainManager::query()
+            ->where('domainid', $groupId)
+            ->where('m_type', 'c')
+            ->where('bTrash', false)
+            ->first();
+
+        return $domain !== null
+            && $this->canSeeDomain($actor, $domain, $groupId, $post)
+            && $this->commentRight($actor, $post, $groupId, $permission);
+    }
+
+    public function canAccessDomainRight(?User $actor, string $groupId, string $permission): bool
+    {
+        if (!$this->domains->isActiveDomainPath($groupId)) {
+            return false;
+        }
+
+        $domain = DomainManager::query()
+            ->where('domainid', $groupId)
+            ->where('m_type', 'c')
+            ->where('bTrash', false)
+            ->first();
+
+        return $domain !== null
+            && $this->canSeeDomain($actor, $domain, $groupId)
+            && $this->domainRight($actor, $domain, $groupId, $permission);
+    }
+
     public function canRead(?User $actor, DomainPost $post): bool
     {
         $associations = DomainPostId::query()
@@ -72,7 +148,7 @@ final class PostAccessService
 
             // Preserve the established privileged/author override, but only
             // after validating the active post-domain association and path.
-            if ($actor !== null && ($actor->isAdmin() || $actor->isAuthorOfPost((string) $post->id))) {
+            if ($actor !== null && ($actor->isAuthorOfPost((string) $post->id) || (ConstantService::$adminHasAllRights && $actor->isAdmin()))) {
                 return true;
             }
 
@@ -140,7 +216,7 @@ final class PostAccessService
             || $this->isGranted($actor, $groupId)
             || (int) $domain->userid === (int) $actor->id
             || ($post !== null && $actor->isAuthorOfPost((string) $post->id))
-            || $actor->isAdmin();
+            || (ConstantService::$adminHasAllRights && $actor->isAdmin());
     }
 
     private function isMember(User $actor, string $groupId): bool
@@ -234,7 +310,7 @@ final class PostAccessService
         return false;
     }
 
-    private function commentRight(?User $actor, DomainPost $post, string $groupId): bool
+    private function commentRight(?User $actor, DomainPost $post, string $groupId, string $permission = 'WRITE'): bool
     {
         $rights = trim((string) $post->comment_rights);
         if (strlen($rights) < 5) {
@@ -258,7 +334,7 @@ final class PostAccessService
         ];
 
         foreach ($checks as [$value, $eligible]) {
-            if ($eligible && $this->hasFileBit((string) $value, 'WRITE')) {
+            if ($eligible && $this->hasFileBit((string) $value, $permission)) {
                 return true;
             }
         }
