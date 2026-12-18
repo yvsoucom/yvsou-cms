@@ -488,6 +488,11 @@ class PostController extends Controller
 
         $post = DomainPost::findOrFail($postid);
         $this->authorizePostManagement($post);
+        abort_if(
+            DomainPostId::isTrashedFor((int) $postid, (string) $groupid),
+            409,
+            'A trashed post association cannot be edited.'
+        );
         $post_content = $this->convertToMigrateRelative($post->post_content);
         $post_content = $this->addProtectedUrls($post_content);
 
@@ -499,6 +504,11 @@ class PostController extends Controller
 
         $post = DomainPost::findOrFail($postid);
         $this->authorizePostManagement($post);
+        abort_if(
+            DomainPostId::isTrashedFor((int) $postid, (string) $groupid),
+            409,
+            'A trashed post association cannot be edited.'
+        );
         $post_content = $this->convertToMigrateRelative($post->post_content);
         $post_content = $this->addProtectedUrls($post_content);
 
@@ -537,7 +547,12 @@ class PostController extends Controller
             // authoritative snapshot used to compute the diff and next version.
             $post = app(\App\Services\PostMutationService::class)->lockPost((int) $post->id);
             $this->authorizePostManagement($post);
-            abort_if((int) $post->post_status === 2, 409, 'A trashed post cannot be edited.');
+            $association = app(\App\Services\PostMutationService::class)->lockAssociation(
+                (int) $post->id,
+                (string) $validated['groupid']
+            );
+            abort_if($association->isTrash, 409, 'A trashed post association cannot be edited.');
+            abort_if((int) $post->post_status === 2, 409, 'A post in the legacy non-public workflow state cannot be edited.');
 
             // Browser forms submit the timestamp they originally edited.
             // A stale form receives 409 instead of silently overwriting a newer edit.
