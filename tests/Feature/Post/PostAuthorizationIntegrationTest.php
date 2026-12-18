@@ -225,6 +225,16 @@ final class PostAuthorizationIntegrationTest extends TestCase
         $commenter = User::factory()->create();
         $post = $this->createPost($author, 'group-a');
         $otherPost = $this->createPost($author, 'group-a');
+        DomainManager::query()->create([
+            'userid' => $author->id,
+            'domainid' => 'group-a',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'any_user_rights' => 0,
+            'cDate' => now(),
+        ]);
+
         $parent = DomainComment::query()->create([
             'postid' => $otherPost->id,
             'comment_ip' => '127.0.0.1',
