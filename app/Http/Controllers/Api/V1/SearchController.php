@@ -38,7 +38,7 @@ class SearchController extends Controller
             ->simplePaginate((int) ($payload['per_page'] ?? 20));
         $items = $posts->getCollection();
         $visibleItems = $items->filter(
-            fn (DomainPost $post): bool => app(ApiPostAccessService::class)->canRead($post)
+            fn (DomainPost $post): bool => app(PostAccessService::class)->canRead(auth()->user(), $post)
         )->values()->all();
         $items->splice(0, $items->count(), $visibleItems);
 
