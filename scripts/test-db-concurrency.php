@@ -255,6 +255,7 @@ foreach ([$domainId, $grantDomainId] as $id) {
 $tokenService = app(ApiTokenService::class);
 $memberToken = $tokenService->issue($member, 'user', ['domains.members'], 'parallel-member');
 $ownerToken = $tokenService->issue($owner, 'user', ['domains.permissions', 'tokens.manage', 'posts.write'], 'parallel-owner');
+$ownerTokenB = $tokenService->issue($owner, 'user', ['domains.permissions', 'tokens.manage', 'posts.write'], 'parallel-owner-b');
 $revokedPlainToken = $tokenService->issue($owner, 'user', ['posts.read'], 'parallel-revoke-target');
 $revokedTokenId = ApiToken::query()
     ->where('token_hash', hash('sha256', $revokedPlainToken))
@@ -356,7 +357,7 @@ try {
         [
             'url' => $baseUrl.'/api/v1/posts/'.$apiRacePost->id,
             'method' => 'PATCH',
-            'token' => $ownerToken,
+            'token' => $ownerTokenB,
             'body' => ['expected_updated_at' => $apiExpectedAt, 'post_title' => 'API editor B'],
         ],
     ]);
@@ -384,7 +385,7 @@ try {
         [
             'url' => $baseUrl.'/api/v1/posts/'.$deleteRacePost->id,
             'method' => 'DELETE',
-            'token' => $ownerToken,
+            'token' => $ownerTokenB,
         ],
     ]);
     $deleteEditStatuses = array_column($deleteEditRace, 'status');
