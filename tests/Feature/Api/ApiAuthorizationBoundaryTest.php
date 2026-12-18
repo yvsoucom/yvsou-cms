@@ -171,6 +171,43 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         }
     }
 
+    public function test_api_post_creation_uses_the_shared_domain_write_policy_inside_its_transaction(): void
+    {
+        $owner = $this->makeUser();
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'api-post-create-domain',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'owner_rights' => 8,
+            'cDate' => now(),
+        ]);
+        $token = app(ApiTokenService::class)->issue(
+            $owner,
+            'user',
+            ['posts.write'],
+            'api-post-creator'
+        );
+
+        $this->withToken($token)
+            ->postJson('/api/v1/posts', [
+                'groupid' => 'api-post-create-domain',
+                'post_title' => 'Created through shared access service',
+                'post_content' => '<p>API content</p>',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('message', 'Post created')
+            ->assertJsonPath('data.domain_id', 'api-post-create-domain');
+
+        $post = DomainPost::query()->where('post_title', 'Created through shared access service')->firstOrFail();
+        $this->assertDatabaseHas('domain_post_ids', [
+            'postid' => $post->id,
+            'groupid' => 'api-post-create-domain',
+            'isTrash' => false,
+        ]);
+    }
+
     public function test_api_post_management_matches_web_owner_and_admin_override_policy(): void
     {
         [$owner, $revisedAuthor, $firstPost, $secondPost] = $this->createPublicPosts();
