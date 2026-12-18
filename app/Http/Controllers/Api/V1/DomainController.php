@@ -31,6 +31,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 class DomainController extends Controller
@@ -190,7 +191,7 @@ class DomainController extends Controller
                 // only after the complete path is locked root-to-leaf.
                 try {
                     app(DomainService::class)->lockActiveDomainPathForMutation($id);
-                } catch (\\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException) {
+                } catch (NotFoundHttpException) {
                     return ['outcome' => 'not_found'];
                 }
 
