@@ -17,21 +17,10 @@ async function signIn(page, email) {
 }
 
 
-async function registerAndSignIn(page) {
-    const uniqueSuffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
-    await page.goto('/register');
-    await page.locator('#name').fill(`Domain Writer ${uniqueSuffix}`);
-    await page.locator('#email').fill(`domain-writer-${uniqueSuffix}@example.test`);
-    await page.locator('#password').fill(password);
-    await page.locator('#password_confirmation').fill(password);
-    await page.locator('form[action*="/register"] button[type="submit"]').click();
-    await expect(page).toHaveURL(/dashboard$/);
-}
-
 test.describe('domain workspace browser journey', () => {
     test('shows domain identity and responsive post actions to a directory writer', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        await registerAndSignIn(page);
+        await signIn(page, 'e2e-member@example.test');
 
         const response = await page.goto(`/domainview/${domainId}`);
         expect(response).not.toBeNull();
