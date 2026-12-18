@@ -96,6 +96,17 @@ class CommentApiTest extends TestCase
         $this->assertContains(ApiTokenMiddleware::class, $destroyRoute->gatherMiddleware());
     }
 
+    public function test_api_comment_moderation_routes_require_the_comment_write_scope_and_token_middleware(): void
+    {
+        foreach (['approve', 'reject'] as $action) {
+            $route = $this->resolveRoute('PATCH', '/api/v1/comments/1/'.$action);
+            $middleware = $route->gatherMiddleware();
+
+            $this->assertContains(ApiTokenMiddleware::class, $middleware);
+            $this->assertContains('scope:comments.write', $middleware);
+        }
+    }
+
     private function resolveRoute(string $method, string $uri)
     {
         $candidates = [$uri];
