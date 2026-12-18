@@ -59,15 +59,36 @@ final class DomainGrantService
         ?string $groupId = null,
     ): array {
         return DB::transaction(function () use ($actor, $domainId, $type, $userId, $groupId): array {
-            // Lock the domain row so concurrent grant inserts are serialized.
+            // A group grant references two independently managed domains.
+            // Lock both complete paths in the same deterministic order so a
+            // target cannot be deleted between validation and grant insertion,
+            // and opposite-direction grants cannot invert the lock order.
+            $domainIdsToLock = [$domainId];
+            if ($type === 'group' && $groupId !== null) {
+                $domainIdsToLock[] = $groupId;
+            }
+            $domainIdsToLock = array_values(array_unique($domainIdsToLock));
+            sort($domainIdsToLock, SORT_STRING);
+
+            foreach ($domainIdsToLock as $domainIdToLock) {
+                try {
+                    $this->domains->lockActiveDomainPathForMutation($domainIdToLock);
+                } catch (NotFoundHttpException) {
+                    return [
+                        'outcome' => $domainIdToLock === $domainId
+                            ? 'domain_not_found'
+                            : 'grant_target_not_found',
+                    ];
+                }
+            }
+
             $domain = DomainManager::query()
                 ->where('domainid', $domainId)
                 ->where('m_type', 'c')
                 ->where('bTrash', false)
-                ->lockForUpdate()
                 ->first();
 
-            if ($domain === null || !$this->domains->isActiveDomainPath($domainId)) {
+            if ($domain === null) {
                 return ['outcome' => 'domain_not_found'];
             }
 
@@ -85,10 +106,7 @@ final class DomainGrantService
             }
 
             if ($type === 'group' && $groupId !== null) {
-                if (!$this->domains->isActiveDomainPath($groupId)) {
-                    return ['outcome' => 'grant_target_not_found'];
-                }
-
+                // The target path is still locked from the ordered lock phase above.
                 DomainGrantGroup::query()->firstOrCreate([
                     'domainid' => $domainId,
                     'grant_domain' => $groupId,
