@@ -705,7 +705,7 @@ The legacy `RightsService` remains as a Web compatibility facade for redirect/re
 
 Updated the API comment security tests to mock the service actually used by the migrated API controllers. Extended the explicit-actor visibility test to verify that a member with `WRITEDIR` can write within a domain but still cannot update domain metadata through `canUpdateDomainRights`.
 
-The API-named `ApiPostAccessService` is retained as a compatibility adapter and is still exercised by a legacy compatibility assertion. It should be removed only after that adapter contract is no longer needed. PHPUnit, browser, SPDX, and MySQL/PostgreSQL workflows for this batch have not yet been confirmed; no pass claim is made.
+The API-named `ApiPostAccessService` and its legacy compatibility assertion have been removed; all current production callers use `PostAccessService`. PHPUnit, browser, SPDX, and MySQL/PostgreSQL workflows for this batch have not yet been confirmed; no pass claim is made.
 
 
 ### Protected attachment authorization extraction — 18 December 2026
