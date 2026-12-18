@@ -814,23 +814,30 @@ class PostController extends Controller
     {
         $post = DomainPost::findOrFail($pid);
         $this->authorizePostManagement($post);
-        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
 
-        DB::table('domain_post_ids')
-            ->where('postid', $pid)
-            ->where('groupid', $groupid)
-            ->update(['isTrash' => 1]);
+        DB::transaction(function () use ($groupid, $pid): void {
+            $post = DomainPost::query()->whereKey($pid)->lockForUpdate()->firstOrFail();
+            $this->authorizePostManagement($post);
 
-        $hasActiveMapping = DB::table('domain_post_ids')
-            ->where('postid', $pid)
-            ->where('isTrash', 0)
-            ->exists();
+            $mapping = DomainPostId::query()
+                ->where('postid', $pid)
+                ->where('groupid', $groupid)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if (!$hasActiveMapping) {
-            DB::table('domain_posts')
-                ->where('id', $pid)
-                ->update(['post_status' => 2]);
-        }
+            $mapping->isTrash = true;
+            $mapping->save();
+
+            $hasActiveMapping = DomainPostId::query()
+                ->where('postid', $pid)
+                ->where('isTrash', 0)
+                ->exists();
+
+            if (!$hasActiveMapping) {
+                $post->post_status = 2;
+                $post->save();
+            }
+        }, 3);
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
     }
@@ -840,24 +847,30 @@ class PostController extends Controller
     {
         $post = DomainPost::findOrFail($pid);
         $this->authorizePostManagement($post);
-        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
 
-        DB::table('domain_post_ids')
-            ->where('postid', $pid)
-            ->where('groupid', $groupid)
-            ->update(['isTrash' => 0]);
+        DB::transaction(function () use ($groupid, $pid): void {
+            $post = DomainPost::query()->whereKey($pid)->lockForUpdate()->firstOrFail();
+            $this->authorizePostManagement($post);
 
-        $hasActiveMapping = DB::table('domain_post_ids')
-            ->where('postid', $pid)
-            ->where('isTrash', 0)
-            ->exists();
+            $mapping = DomainPostId::query()
+                ->where('postid', $pid)
+                ->where('groupid', $groupid)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($hasActiveMapping) {
-            DB::table('domain_posts')
-                ->where('id', $pid)
-                ->where('post_status', 2)
-                ->update(['post_status' => 0]);
-        }
+            $mapping->isTrash = false;
+            $mapping->save();
+
+            $hasActiveMapping = DomainPostId::query()
+                ->where('postid', $pid)
+                ->where('isTrash', 0)
+                ->exists();
+
+            if ($hasActiveMapping && (int) $post->post_status === 2) {
+                $post->post_status = 0;
+                $post->save();
+            }
+        }, 3);
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
     }
@@ -867,30 +880,35 @@ class PostController extends Controller
     {
         $post = DomainPost::findOrFail($pid);
         $this->authorizePostManagement($post);
-        $mapping = DomainPostId::query()
-            ->where('postid', $pid)
-            ->where('groupid', $groupid)
-            ->firstOrFail();
-        abort_if(!$mapping->isTrash, 409, 'A post must be trashed before permanent deletion.');
 
-        $hasActiveMapping = DB::table('domain_post_ids')
-            ->where('postid', $pid)
-            ->where('isTrash', 0)
-            ->exists();
+        DB::transaction(function () use ($pid, $groupid): void {
+            // This parent row is the serialization point shared with copy,
+            // move, trash, and untrash. Re-read every decision after locking.
+            $post = DomainPost::query()->whereKey($pid)->lockForUpdate()->firstOrFail();
+            $this->authorizePostManagement($post);
 
-        if (!$hasActiveMapping) {
-            // Delete the post only after every group association has been trashed.
-            DB::transaction(function () use ($pid) {
+            $mapping = DomainPostId::query()
+                ->where('postid', $pid)
+                ->where('groupid', $groupid)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_if(!$mapping->isTrash, 409, 'A post must be trashed before permanent deletion.');
+
+            $hasActiveMapping = DomainPostId::query()
+                ->where('postid', $pid)
+                ->where('isTrash', 0)
+                ->exists();
+
+            if (!$hasActiveMapping) {
                 DB::table('domain_posts')->where('id', $pid)->delete();
                 DB::table('domain_post_ids')->where('postid', $pid)->delete();
                 DB::table('post_reversions')->where('postid', $pid)->delete();
-            });
-        }
-
+            }
+        }, 3);
 
         return redirect()->route('home');
     }
-
 
 
     public function auditcheck($groupid, $pid)
