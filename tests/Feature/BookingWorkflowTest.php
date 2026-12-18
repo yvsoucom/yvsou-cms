@@ -614,4 +614,93 @@ final class BookingWorkflowTest extends TestCase
         self::assertDatabaseCount('bookings', 2);
     }
 
+    #[Test]
+    public function requester_can_cancel_their_pending_booking_and_reapply(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider);
+        $first = app(BookingService::class)->createRequest($requester, $post);
+
+        $this->actingAs($requester)
+            ->patchJson("/book/bookings/{$first->id}/cancel")
+            ->assertOk()
+            ->assertJsonPath('booking.status', 'cancelled');
+
+        $second = app(BookingService::class)->createRequest($requester, $post);
+        self::assertNotSame((int) $first->id, (int) $second->id);
+        self::assertSame((int) $requester->id, (int) $second->requester_id);
+        self::assertSame('pending', $second->status);
+    }
+
+    #[Test]
+    public function only_the_requester_can_cancel_a_booking(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $outsider = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider);
+        $booking = app(BookingService::class)->createRequest($requester, $post);
+
+        $this->actingAs($outsider)
+            ->patchJson("/book/bookings/{$booking->id}/cancel")
+            ->assertForbidden();
+
+        self::assertSame('pending', $booking->fresh()->status);
+    }
+
+    #[Test]
+    public function post_owner_can_reject_a_pending_booking_and_reapplication_is_delayed(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider);
+        $booking = app(BookingService::class)->createRequest($requester, $post);
+
+        $this->actingAs($provider)
+            ->patchJson("/book/bookings/{$booking->id}/reject")
+            ->assertOk()
+            ->assertJsonPath('booking.status', 'rejected');
+
+        try {
+            app(BookingService::class)->createRequest($requester, $post);
+            self::fail('Reapplication must be blocked during the rejection cooldown.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->getStatusCode());
+        }
+    }
+
+    #[Test]
+    public function only_the_post_owner_can_reject_a_booking(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $outsider = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider);
+        $booking = app(BookingService::class)->createRequest($requester, $post);
+
+        $this->actingAs($outsider)
+            ->patchJson("/book/bookings/{$booking->id}/reject")
+            ->assertForbidden();
+
+        self::assertSame('pending', $booking->fresh()->status);
+    }
+
+    #[Test]
+    public function a_relayed_booking_cannot_be_cancelled_or_rejected(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider);
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'relay',
+        ]);
+
+        $this->actingAs($requester)->patchJson("/book/bookings/{$booking->id}/cancel")->assertStatus(409);
+        $this->actingAs($provider)->patchJson("/book/bookings/{$booking->id}/reject")->assertStatus(409);
+        self::assertSame('relay', $booking->fresh()->status);
+    }
+
 }
