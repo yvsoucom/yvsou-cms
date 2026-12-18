@@ -86,6 +86,47 @@ final class BookingService
         }, 3);
     }
 
+    /**
+     * Cancel a pending request. Only its requester may cancel it.
+     * The post-first lock order matches upload and request creation.
+     */
+    public function cancelRequest(User $requester, Booking $booking): Booking
+    {
+        return DB::transaction(function () use ($requester, $booking): Booking {
+            $post = app(PostMutationService::class)->lockPost((int) $booking->post_id);
+            $lockedBooking = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            abort_unless((int) $lockedBooking->post_id === (int) $post->id, 404);
+            abort_unless((int) $lockedBooking->requester_id === (int) $requester->id, 403);
+            abort_unless($lockedBooking->status === 'pending', 409, 'Only pending requests can be cancelled.');
+
+            $lockedBooking->update(['status' => 'cancelled']);
+            $lockedBooking->setRelation('post', $post);
+
+            return $lockedBooking;
+        }, 3);
+    }
+
+    /**
+     * Reject a pending request. Only the current post owner may reject it.
+     */
+    public function rejectRequest(User $provider, Booking $booking): Booking
+    {
+        return DB::transaction(function () use ($provider, $booking): Booking {
+            $post = app(PostMutationService::class)->lockPost((int) $booking->post_id);
+            $lockedBooking = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            abort_unless((int) $lockedBooking->post_id === (int) $post->id, 404);
+            abort_unless((int) $post->post_author === (int) $provider->id, 403);
+            abort_unless($lockedBooking->status === 'pending', 409, 'Only pending requests can be rejected.');
+
+            $lockedBooking->update(['status' => 'rejected']);
+            $lockedBooking->setRelation('post', $post);
+
+            return $lockedBooking;
+        }, 3);
+    }
+
     public function uploadForProvider(User $provider, Booking $booking, UploadedFile $file): Booking
     {
         $bookingId = (int) $booking->id;
