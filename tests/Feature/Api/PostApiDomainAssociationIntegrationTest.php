@@ -208,6 +208,41 @@ final class PostApiDomainAssociationIntegrationTest extends TestCase
         self::assertSame('Changed by another editor', $post->fresh()->post_title);
     }
 
+    public function test_api_restore_changes_only_the_selected_association_and_preserves_post_status(): void
+    {
+        $owner = $this->makeUser('association-restore-owner');
+        $domain = $this->makeDomain($owner, 'association-restore.example', false, 8);
+        $token = $this->token($owner);
+
+        $created = $this->withToken($token)->postJson('/api/v1/posts', [
+            'groupid' => $domain->domainid,
+            'post_title' => 'Restore test',
+            'post_content' => 'Content',
+        ])->assertCreated();
+        $postId = (int) $created->json('data.id');
+
+        $this->withToken($token)
+            ->deleteJson('/api/v1/posts/'.$postId.'?groupid='.$domain->domainid)
+            ->assertOk();
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/posts/'.$postId.'/restore', [
+                'groupid' => $domain->domainid,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.isTrash', false);
+
+        $this->assertDatabaseHas('domain_post_ids', [
+            'postid' => $postId,
+            'groupid' => $domain->domainid,
+            'isTrash' => 0,
+        ]);
+        $this->assertDatabaseHas('domain_posts', [
+            'id' => $postId,
+            'post_status' => 0,
+        ]);
+    }
+
     public function test_permanent_deletion_removes_only_the_selected_trashed_association_when_another_domain_remains(): void
     {
         $owner = $this->makeUser('association-delete-owner');
