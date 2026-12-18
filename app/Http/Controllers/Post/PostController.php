@@ -999,7 +999,11 @@ class PostController extends Controller
     private function authorizeDomainWrite(string $groupid): void
     {
         abort_unless((new DomainService())->isActiveDomainPath($groupid), 404, 'The domain is not active.');
-        abort_unless(Auth::user() && Auth::user()->canDomainRights($groupid, 'WRITEDIR'), 403);
+        abort_unless(
+            app(PostAccessService::class)->canWriteToDomain(Auth::user(), $groupid),
+            403,
+            'You do not have permission to write in this domain.'
+        );
     }
 
 }
