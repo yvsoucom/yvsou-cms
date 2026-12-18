@@ -24,12 +24,7 @@ final class PostDomainAssociationService
             $this->lockDomainPaths($sourceGroup, $destinationGroup);
             $this->lockPost($postId);
 
-            $source = DomainPostId::query()
-                ->where('postid', $postId)
-                ->where('groupid', $sourceGroup)
-                ->where('isTrash', false)
-                ->lockForUpdate()
-                ->first();
+            $source = app(PostMutationService::class)->lockAssociation($postId, $sourceGroup, false);
 
             abort_unless($source, 404, 'The source post association no longer exists.');
             abort_unless($destinationGroup !== $sourceGroup, 409, 'The destination group must differ from the source group.');
@@ -59,12 +54,7 @@ final class PostDomainAssociationService
             $this->lockDomainPaths($sourceGroup, $destinationGroup);
             $this->lockPost($postId);
 
-            $source = DomainPostId::query()
-                ->where('postid', $postId)
-                ->where('groupid', $sourceGroup)
-                ->where('isTrash', false)
-                ->lockForUpdate()
-                ->first();
+            $source = app(PostMutationService::class)->lockAssociation($postId, $sourceGroup, false);
 
             abort_unless($source, 404, 'The source post association no longer exists.');
             abort_unless($destinationGroup !== $sourceGroup, 409, 'The destination group must differ from the source group.');
