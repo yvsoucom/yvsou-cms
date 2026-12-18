@@ -29,7 +29,7 @@ const visibleNav=computed(()=>nav.map(group=>({...group,items:group.items.filter
  if(item.id==='domains')return hasApiScope('domains.read');
  if(item.id==='content')return hasApiScope('posts.read');
  if(item.id==='bookings')return hasApiScope('bookings.read');
- if(item.id==='users')return apiUser.value.role==='admin';
+ if(item.id==='users')return apiUser.value.role==='admin'&&hasApiScope('users.read');
  return true;
 })})).filter(group=>group.items.length>0));
 const heading:Record<Page,string>={overview:'Overview',domains:'Domain management',content:'Content',bookings:'Bookings',users:'Users & rights',settings:'Settings',website:'Website preview'};
@@ -70,12 +70,19 @@ function toggleDomainNode(domainId:string){
 }
 const mayManageSelectedDomain=computed(()=>!!selectedDomainRecord.value&&!!selectedDomainPermissions.value?.manage_domain);
 const selectedTrashedDomainRecord=computed(()=>trashedDomainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value));
-const canCreateChildDomain=computed(()=>!apiConfigured||(!!apiUser.value&&hasApiScope('domains.write')&&(apiUser.value.role==='admin'||!!selectedDomainPermissions.value?.add_child)));
+const canCreateChildDomain=computed(()=>!apiConfigured||(!!apiUser.value&&hasApiScope('domains.write')&&!!selectedDomainPermissions.value?.add_child));
 const canWriteContent=computed(()=>!apiConfigured||(!!apiUser.value&&hasApiScope('posts.write')&&!!selectedDomainPermissions.value?.write_directory));
 let permissionRequestVersion=0;
-const mayManageSelectedTrashedDomain=computed(()=>!!apiUser.value&&!!selectedTrashedDomainRecord.value&&(apiUser.value.role==='admin'||selectedTrashedDomainRecord.value.userid===apiUser.value.id));
+const mayManageSelectedTrashedDomain=computed(()=>!!apiUser.value&&!!selectedTrashedDomainRecord.value&&selectedTrashedDomainRecord.value.userid===apiUser.value.id);
 function notify(message:string){notice.value=message;window.setTimeout(()=>notice.value='',2600)}
-function go(target:string){page.value=target as Page;search.value=''}
+function go(target:string){
+ if(target==='domains'&&apiConfigured&&apiUser.value&&!hasApiScope('domains.read')){notify('Your API token does not include domain read access.');return}
+ if(target==='content'&&apiConfigured&&apiUser.value&&!hasApiScope('posts.read')){notify('Your API token does not include content read access.');return}
+ if(target==='bookings'&&apiConfigured&&(!apiUser.value||!hasApiScope('bookings.read'))){notify('Sign in with a token that has booking read access.');return}
+ if(target==='users'&&apiConfigured&&(!apiUser.value||apiUser.value.role!=='admin'||!hasApiScope('users.read'))){notify('User administration is not available to this account or token.');return}
+ if(target==='settings'&&apiConfigured&&!apiUser.value){notify('Sign in to view workspace settings.');return}
+ page.value=target as Page;search.value=''
+}
 async function refreshPermissions(){
  try{
   const snapshot=await currentPermissions();permissionSnapshot.value=snapshot;
@@ -216,14 +223,14 @@ async function showActiveDomains(){domainTrashMode.value=false;const first=domai
 async function restoreSelectedDomain(){
  const domain=selectedTrashedDomainRecord.value;
  if(!domain){notify('Select a trashed domain first.');return}
- if(!mayManageSelectedTrashedDomain.value){notify('Only the domain creator or an administrator may restore this trashed domain.');return}
+ if(!mayManageSelectedTrashedDomain.value){notify('Only the domain creator may restore this trashed domain.');return}
  if(!window.confirm('Restore '+selectedDomain.value+'? Its children will remain in their current trash state.'))return;
  try{await apiRestoreDomain(domain.domainid);await loadPublicData();await loadTrashedDomains();await showActiveDomains();notify('Domain restored. Children were not changed.')}catch(error){showApiError(error)}
 }
 async function permanentlyDeleteSelectedDomain(){
  const domain=selectedTrashedDomainRecord.value;
  if(!domain){notify('Select a trashed domain first.');return}
- if(!mayManageSelectedTrashedDomain.value){notify('Only the domain creator or an administrator may permanently delete this trashed domain.');return}
+ if(!mayManageSelectedTrashedDomain.value){notify('Only the domain creator may permanently delete this trashed domain.');return}
  if(!window.confirm('Permanently delete '+selectedDomain.value+' and its descendants? Every descendant must already be trashed. This cannot be undone.'))return;
  try{await apiPermanentlyDeleteDomain(domain.domainid);await loadTrashedDomains();const first=trashedDomainRecords.value[0];selectedDomain.value=first?'Domain '+first.domainid:'Company';notify('Domain subtree permanently deleted.')}catch(error){showApiError(error)}
 }
@@ -324,7 +331,7 @@ onMounted(async()=>{if(!apiConfigured)return;await loadPublicData();if(getApiTok
           </section>
             <section class="panel"><div class="panel-head"><div><p class="eyebrow">SELECTED DOMAIN</p><h2>{{ selectedDomainRecord?.title || selectedDomain }}</h2><p v-if="selectedDomainRecord?.description" class="muted">{{ selectedDomainRecord.description }}</p></div><span class="status" :class="domainTrashMode?'draft':'published'">{{ domainTrashMode?'Trashed':'Active' }}</span></div><dl class="details"><div><dt>Dictionary identity</dt><dd>{{ (domainTrashMode ? selectedTrashedDomainRecord?.domainid : selectedDomainRecord?.domainid) || '—' }}</dd></div><div><dt>Original title</dt><dd>{{ selectedDomainRecord?.original_title || selectedDomainRecord?.title || '—' }}</dd></div><div><dt>Original language ID</dt><dd>{{ selectedDomainRecord?.original_lang ?? '—' }}</dd></div><div><dt>Parent domain</dt><dd>{{ selectedDomainParentId }}</dd></div><div><dt>Access model</dt><dd>Creator + directory rights</dd></div></dl>
               <dl v-if="selectedDomainPermissions" class="details"><div><dt>Read directory</dt><dd>{{ selectedDomainPermissions.read_directory ? 'Allowed' : 'Not allowed' }}</dd></div><div><dt>Write directory</dt><dd>{{ selectedDomainPermissions.write_directory ? 'Allowed' : 'Not allowed' }}</dd></div><div><dt>Add child</dt><dd>{{ selectedDomainPermissions.add_child ? 'Allowed' : 'Not allowed' }}</dd></div><div><dt>Manage domain</dt><dd>{{ selectedDomainPermissions.manage_domain ? 'Allowed' : 'Not allowed' }}</dd></div><div><dt>Manage members</dt><dd>{{ selectedDomainPermissions.manage_members ? 'Allowed' : 'Not allowed' }}</dd></div><div><dt>Manage permissions</dt><dd>{{ selectedDomainPermissions.manage_permissions ? 'Allowed' : 'Not allowed' }}</dd></div></dl><p v-else-if="apiUser && permissionLoading" class="muted">Loading effective domain permissions…</p>
-              <div class="callout"><b>Permission boundary</b><p>Directory write permission allows content operations inside this domain. Adding a child requires the separate child-domain permission. Domain lifecycle actions remain restricted to its creator or an administrator.</p></div>
+              <div class="callout"><b>Permission boundary</b><p>Directory write permission allows content operations inside this domain. Adding a child requires the separate child-domain permission. Domain lifecycle actions remain restricted to the creator unless the core explicitly grants an applicable capability.</p></div>
               <div class="domain-actions" v-if="!domainTrashMode && selectedDomainRecord">
                 <button v-if="canCreateChildDomain" class="primary" @click="openCreateChildDomain">＋ Add subdirectory</button>
                 <button v-if="canWriteContent" class="secondary" @click="openNewPostForSelectedDomain">＋ Post in this domain</button>
