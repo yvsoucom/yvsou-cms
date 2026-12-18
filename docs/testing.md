@@ -807,3 +807,5 @@ Serialized post association changes and permanent deletion on the parent `domain
 - Permanent deletion rechecks the requested association's trashed state and the complete active-association set inside the transaction before deleting the post, associations, and revisions.
 - Added a feature regression test covering a post shared across two domain associations, including trash/untrash and final deletion.
 - The implementation is covered by the application workflow, which is running for the current `dev-4` head. Independent-connection race tests on MySQL and PostgreSQL remain required; SQLite functional tests do not prove row-lock behavior.
+
+The lifecycle regression uses the registered PATCH routes for trash/untrash and DELETE for permanent removal; the test was corrected before final CI validation.
