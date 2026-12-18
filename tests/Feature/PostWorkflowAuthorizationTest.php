@@ -135,6 +135,42 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertFalse(DomainPostId::isTrashedFor($post->id, $groupId));
     }
 
+    public function test_web_edit_and_revision_restore_are_rejected_after_post_trash(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+
+        $revision = PostReversion::query()->create([
+            'postid' => $post->id,
+            'userid' => $owner->id,
+            'post_title' => $post->post_title,
+            'version' => 0,
+            'base_content' => $post->post_content,
+            'diff' => null,
+            'ip' => '127.0.0.1',
+        ]);
+
+        $post->update(['post_status' => 2]);
+
+        $this->actingAs($owner)
+            ->post(route('post.update'), [
+                'groupid' => $groupId,
+                'postid' => $post->id,
+                'title' => 'Must not edit trashed post',
+                'content' => '<p>Changed content</p>',
+            ])
+            ->assertStatus(409);
+
+        $this->actingAs($owner)
+            ->post('/post/restore/'.$revision->id)
+            ->assertStatus(409);
+
+        self::assertSame('Original title', $post->fresh()->post_title);
+        self::assertSame('<p>Original body</p>', $post->fresh()->post_content);
+        self::assertSame(2, (int) $post->fresh()->post_status);
+        $this->assertDatabaseCount('post_reversions', 1);
+    }
+
     public function test_no_change_edit_returns_without_leaving_a_database_transaction_open(): void
     {
         [$owner, $groupId] = $this->makeGroup();
