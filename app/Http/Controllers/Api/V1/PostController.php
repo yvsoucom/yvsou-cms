@@ -91,6 +91,8 @@ class PostController extends Controller
             $post->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
 
             return ApiResponse::success($post, 'Post created', 201);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return ApiResponse::error('Validation failed', $e->errors(), 422);
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
@@ -203,6 +205,8 @@ class PostController extends Controller
                 'groupid' => (string) $validated['groupid'],
                 'isTrash' => true,
             ], 'Post association moved to trash');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return ApiResponse::error('Validation failed', $e->errors(), 422);
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
@@ -231,6 +235,8 @@ class PostController extends Controller
                 'groupid' => (string) $validated['groupid'],
                 'isTrash' => false,
             ], 'Post association restored');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return ApiResponse::error('Validation failed', $e->errors(), 422);
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
@@ -256,6 +262,8 @@ class PostController extends Controller
                 'groupid' => $groupid,
                 'post_deleted' => $postDeleted,
             ], $postDeleted ? 'Post permanently deleted' : 'Post association permanently deleted');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return ApiResponse::error('Validation failed', $e->errors(), 422);
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
