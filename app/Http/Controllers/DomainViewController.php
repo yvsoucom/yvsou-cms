@@ -336,7 +336,9 @@ class DomainViewController extends Controller
 
     public function destroy(string $groupid)
     {
-        abort_unless(config('app.pro'), 403, 'Permanent domain deletion requires Pro access.');
+        if (!config('app.pro')) {
+            return redirect('/upgrade')->with('error', 'Your company does not have Pro access.');
+        }
 
         $actor = Auth::user();
         abort_unless($actor !== null, 403);
