@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 # Backend Concurrency Audit
 
 **Audit branch:** `dev-4`  
-**Audited commit:** `925890cb1bbd7dc8bee1f29382bae103aaa6f183`  
+**Audited commit:** `5a57cfd77aa38d6dc7512b2e3fc53517a4c9c351`  
 **Scope:** Laravel backend transaction boundaries, row locking, database invariants, and filesystem/database coordination.
 
 This is a static code audit. The findings below are not claims that concurrent production requests have already reproduced the failures. Database-engine behavior and interleavings still need dedicated integration tests.
@@ -21,7 +21,7 @@ The backend already has several good concurrency controls:
 - Domain creation and title updates use transactions, and `domain_title_registry` has a unique `(lang, normalized_title)` constraint.
 - Post/domain associations have a unique `(postid, groupid)` constraint, and copy/move operations use transactions and source-row locks.
 
-The initial audit identified several read-check-write gaps. Follow-up implementation now addresses the original C-01 through C-11 findings on `dev-4`; each finding below records its implementation and the level of validation actually completed.
+The initial audit identified several read-check-write gaps. Follow-up implementation now addresses the original C-01 through C-12 findings on `dev-4`; each finding below records its implementation and the level of validation actually completed.
 
 ## Findings
 
@@ -133,7 +133,7 @@ The original C-01 through C-07 findings have implementation on `dev-4`. Validati
 6. C-06 — booking upload versus post/domain lifecycle: independent-process MySQL and PostgreSQL race tests passed.
 7. C-07 — membership authorization recheck: shared service authorization under lock and regression tests implemented.
 
-Further work should focus on expanding race coverage for grant deletion and membership authorization changes, reviewing any remaining direct database writers, and preserving the lock-order invariant. C-11 group-grant target locking is implemented and validated on both MySQL and PostgreSQL.
+Further work should focus on expanding race coverage for grant deletion and membership authorization changes, reviewing any remaining direct database writers, and preserving the lock-order invariant. C-11 group-grant target locking is implemented and validated on both MySQL and PostgreSQL; C-12 domain-settings locking is awaiting CI.
 
 
 ## Follow-up implementation and validation — 19 December 2026
@@ -202,6 +202,18 @@ C-05 product policy is now confirmed and implemented: one active request per req
 **Correction:** After acquiring the shared post lock and rechecking management authority, comment moderation now rejects `post_status = 2` with HTTP 409. This preserves the post-first, comment-second lock order and avoids relying on association state as a proxy for post lifecycle state.
 
 **Regression coverage:** A feature test marks a post as trashed while deliberately leaving its association active, then verifies that the moderation service rejects the transition. The existing test continues to cover trashed domain and association paths.
+
+
+### C-12 — API domain-settings updates can race with domain trash/deletion
+
+**Severity:** Medium  
+**Status:** Locking correction and independent-process MySQL/PostgreSQL regression test added; CI pending.
+
+**Finding:** The API `DomainController::update()` previously loaded and authorized an active domain before directly updating its rights/visibility fields. It did not hold the domain-path lock during the write. A concurrent trash or permanent subtree deletion could therefore race with a stale settings update.
+
+**Correction:** API settings updates now run in a transaction, lock the complete domain path root-to-leaf through `DomainService::lockActiveDomainPathForMutation()`, then reload the target domain and recheck current activity and management authority before saving. The lock order matches child creation, group-grant mutation, domain trash, and permanent deletion.
+
+**Regression coverage:** The independent-process harness races an authenticated API `PATCH /api/v1/domains/{id}` against domain trash/permanent deletion. It accepts only a successful update followed by deletion, or a 404 after deletion wins, and verifies that no domain row remains. The test runs on MySQL and PostgreSQL.
 
 
 ### C-11 — Group-grant creation can race with target-domain deletion
