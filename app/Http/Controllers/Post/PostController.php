@@ -372,112 +372,45 @@ class PostController extends Controller
 
     public function commentstore(Request $request)
     {
-
-        //    logger('Logging comment submission', ['request_data' => $request->all()]);
-
-
-        $request->validate([
-            'groupid' => 'required|string',
-            'comment_content' => 'required|string|max:10000',
-            'comment_postid' => 'required|integer|exists:domain_posts,id', // ✅ fixed here
-            'comment_parent' => 'nullable|integer|exists:domain_comments,id',
+        $validated = $request->validate([
+            'groupid' => ['required', 'string'],
+            'comment_content' => ['required', 'string', 'max:10000'],
+            'comment_postid' => ['required', 'integer', 'exists:domain_posts,id'],
+            'comment_parent' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        $pid = (int) $request->comment_postid;
-        $groupid = $request->groupid;
+        $user = Auth::user();
+        abort_unless($user !== null, 403);
 
-        // Bind the comment operation to a real post/domain association. Otherwise
-        // permissive rights in an unrelated domain could be used to comment on it.
-        abort_unless(
-            DomainPostId::query()
-                        ->where('postid', $pid)
-                        ->where('groupid', $groupid)
-                        ->where('isTrash', false)
-                        ->exists(),
-            404
+        $pid = (int) $validated['comment_postid'];
+        $groupid = $validated['groupid'];
+        $comment = app(\App\Services\PostCommentService::class)->create(
+            $user,
+            $pid,
+            $validated['comment_content'],
+            isset($validated['comment_parent']) ? (int) $validated['comment_parent'] : null,
+            $groupid,
+            $request->ip(),
         );
 
-        if ($request->filled('comment_parent')) {
-            abort_unless(
-                DomainComment::query()
-                    ->where('id', (int) $request->comment_parent)
-                    ->where('postid', $pid)
-                    ->exists(),
-                404
-            );
+        // Dispatch notifications only after the shared comment transaction commits.
+        $route = route('post.index', compact('groupid', 'pid'));
+        $user->notify(new CommentPublished($user, $comment, $route));
+
+        $postOwnerId = DomainPost::query()->whereKey($pid)->value('post_author');
+        $postOwner = $postOwnerId === null ? null : User::query()->find((int) $postOwnerId);
+        if ($postOwner !== null && (int) $postOwner->id !== (int) $user->id) {
+            $postOwner->notify(new PostCommented($user, $comment, $route));
         }
 
-        if (Auth::user() && Auth::user()->canComment($pid, $groupid, 'WRITE')) {
-
-            $user = Auth::user();
-            $ip = $request->ip();
-
-            // Serialize comment version assignment with post edits/restores. The
-            // post row is the common lock used by those revision writers, so a
-            // comment records the exact latest committed revision at insertion.
-            $comment = DB::transaction(function () use ($pid, $groupid, $request, $user, $ip): DomainComment {
-                $post = DomainPost::query()->whereKey($pid)->lockForUpdate()->firstOrFail();
-
-                abort_unless(
-                    DomainPostId::query()
-                        ->where('postid', $pid)
-                        ->where('groupid', $groupid)
-                        ->where('isTrash', false)
-                        ->exists(),
-                    404
-                );
-
-                if ($request->filled('comment_parent')) {
-                    abort_unless(
-                        DomainComment::query()
-                            ->where('id', (int) $request->comment_parent)
-                            ->where('postid', $pid)
-                            ->exists(),
-                        404
-                    );
-                }
-
-                $lastVersion = PostReversion::query()
-                    ->where('postid', $pid)
-                    ->max('version') ?? 0;
-
-                return DomainComment::create([
-                    'postid' => $pid,
-                    'comment_ip' => $ip,
-                    'comment_date' => now(),
-                    'comment_content' => $request->comment_content,
-                    'comment_parent' => $request->comment_parent ?? 0,
-                    'userid' => $user->id,
-                    'post_version' => $lastVersion,
-                    'comment_approved' => DomainComment::STATUS_PENDING,
-                ]);
-            }, 3);
-
-            // Notifications are dispatched only after the comment transaction
-            // commits, avoiding external side effects for a rolled-back write.
-            $route = route('post.index', compact('groupid', 'pid'));
-            $user->notify(new CommentPublished($user, $comment, $route));
-
-            $postOwnerId = DomainPost::query()->whereKey($pid)->value('post_author');
-            $postOwner = $postOwnerId === null ? null : User::query()->find((int) $postOwnerId);
-            if ($postOwner !== null && (int) $postOwner->id !== (int) $user->id) {
-                $postOwner->notify(new PostCommented($user, $comment, $route));
-            }
-
-            $parentComment = $comment->comment_parent
-                ? DomainComment::query()->find($comment->comment_parent)
-                : null;
-            $parentAuthor = $parentComment?->user;
-            if ($parentAuthor !== null && (int) $parentAuthor->id !== (int) $user->id) {
-                $parentAuthor->notify(new CommentReplied($user, $comment, $route));
-            }
-
-            return redirect()->route('post.index', compact('groupid', 'pid'));
+        $parentAuthor = $comment->comment_parent
+            ? DomainComment::query()->find($comment->comment_parent)?->user
+            : null;
+        if ($parentAuthor !== null && (int) $parentAuthor->id !== (int) $user->id) {
+            $parentAuthor->notify(new CommentReplied($user, $comment, $route));
         }
 
-        return redirect('/')->with('message', 'No right to create new post in this domain.');
-
-
+        return redirect()->route('post.index', compact('groupid', 'pid'));
     }
 
 
