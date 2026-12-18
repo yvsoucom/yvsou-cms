@@ -762,3 +762,10 @@ Validated on `dev-4` at commit `4baa49cdb8611a02198e51ffb08701e0a0a91532`:
 - SPDX Header Compliance Check: passed.
 
 The API grant integration test verifies outsider denial, owner grant creation, and owner deletion. The domain administration regression test verifies that administrator bypass follows `ConstantService::$adminHasAllRights`.
+
+
+### Domain access and read-side capability validation — 18 December 2026
+
+Added a regression test covering the current-user permissions endpoint for a hidden domain: an administrator cannot view it when `adminHasAllRights` is disabled, and can view it and receives the matching management capabilities when enabled. The domain detail/list and membership-list endpoints now use the shared domain access and membership services.
+
+The application workflow for this batch must complete before the changes are marked fully validated. The SPDX workflow is also required.
