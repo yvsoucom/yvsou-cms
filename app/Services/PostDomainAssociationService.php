@@ -15,14 +15,19 @@ use Illuminate\Support\Facades\DB;
 
 final class PostDomainAssociationService
 {
+    public function __construct(private readonly PostAccessService $access)
+    {
+    }
+
     /**
      * Copy a post association while serializing competing operations on its source.
      */
-    public function copy(int $postId, string $sourceGroup, string $destinationGroup, int $userId, int $language): void
+    public function copy(int $postId, string $sourceGroup, string $destinationGroup, User $actor, int $language): void
     {
-        DB::transaction(function () use ($postId, $sourceGroup, $destinationGroup, $userId, $language): void {
+        DB::transaction(function () use ($postId, $sourceGroup, $destinationGroup, $actor, $language): void {
             $this->lockDomainPaths($sourceGroup, $destinationGroup);
             $this->lockPost($postId);
+            abort_unless($this->access->canWriteToDomain($actor, $destinationGroup), 403, 'No write permission for the destination domain.');
 
             $source = app(PostMutationService::class)->lockAssociation($postId, $sourceGroup, false);
 
@@ -39,7 +44,7 @@ final class PostDomainAssociationService
             DomainPostId::query()->create([
                 'postid' => $postId,
                 'groupid' => $destinationGroup,
-                'guserid' => $userId,
+                'guserid' => (int) $actor->id,
                 'lang' => $language,
             ]);
         }, 3);
@@ -48,11 +53,12 @@ final class PostDomainAssociationService
     /**
      * Move a post association while serializing competing operations on its source.
      */
-    public function move(int $postId, string $sourceGroup, string $destinationGroup): void
+    public function move(int $postId, string $sourceGroup, string $destinationGroup, User $actor): void
     {
-        DB::transaction(function () use ($postId, $sourceGroup, $destinationGroup): void {
+        DB::transaction(function () use ($postId, $sourceGroup, $destinationGroup, $actor): void {
             $this->lockDomainPaths($sourceGroup, $destinationGroup);
             $this->lockPost($postId);
+            abort_unless($this->access->canWriteToDomain($actor, $destinationGroup), 403, 'No write permission for the destination domain.');
 
             $source = app(PostMutationService::class)->lockAssociation($postId, $sourceGroup, false);
 
