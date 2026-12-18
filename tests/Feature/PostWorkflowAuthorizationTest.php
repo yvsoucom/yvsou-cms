@@ -507,6 +507,36 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertSame(DomainComment::STATUS_PENDING, (int) $comment->fresh()->comment_approved);
     }
 
+    public function test_comment_moderation_is_blocked_when_api_trash_marks_the_post_but_keeps_its_mapping_active(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        $commenter = User::factory()->create(['role' => 'user']);
+        $comment = DomainComment::query()->create([
+            'postid' => $post->id,
+            'comment_ip' => '127.0.0.1',
+            'comment_date' => now(),
+            'comment_content' => 'Pending comment on post moved to API trash',
+            'comment_parent' => 0,
+            'userid' => $commenter->id,
+            'comment_approved' => DomainComment::STATUS_PENDING,
+        ]);
+
+        // The API trash endpoint changes post_status but deliberately leaves
+        // domain_post_ids untouched. Moderation must recheck the locked post,
+        // not infer its lifecycle from the association alone.
+        $post->update(['post_status' => 2]);
+
+        $this->expectException(\\Symfony\\Component\\HttpKernel\\Exception\\HttpException::class);
+        app(\\App\\Services\\PostCommentService::class)->moderate(
+            $owner,
+            $groupId,
+            (int) $post->id,
+            (int) $comment->id,
+            DomainComment::STATUS_APPROVED,
+        );
+    }
+
     public function test_comment_moderation_is_blocked_when_its_domain_or_post_association_is_trashed(): void
     {
         [$owner, $groupId] = $this->makeGroup();
