@@ -29,7 +29,8 @@ use App\Models\DomainPostId;
 use App\Models\DomainManager;
 use Illuminate\Support\Carbon;
 use App\Services\LocaleService;
-use App\Services\RightsService;
+use App\Models\DomainPost;
+use App\Services\PostAccessService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 class SearchService
@@ -38,7 +39,9 @@ class SearchService
     {
         $langid = (new LocaleService())->getcurlang();
         $results = $this->getpostfromkeys($keyword);
-        $postlines = [];\n        $access = app(PostAccessService::class);\n        $access = app(PostAccessService::class);
+        $postlines = [];
+        $access = app(PostAccessService::class);
+        $access = app(PostAccessService::class);
         foreach ($results as $item) {
             $postsQuery = DB::table('domain_post_ids')
                 ->select('postid', 'lang', 'groupid')
@@ -53,7 +56,8 @@ class SearchService
                 if (trim($title) === '') {
                     continue;
                 }
-                $post = DomainPost::query()->find((int) $postId);\n                if ($post !== null && $access->canReadInDomain(Auth::user(), $post, $groupId)) {
+                $post = DomainPost::query()->find((int) $postId);
+                if ($post !== null && $access->canReadInDomain(Auth::user(), $post, $groupId)) {
                     $url = route('post.index', ['groupid' => $groupId, 'pid' => $postId]);
                     $postlines[] = ['url' => $url, 'title' => $title, 'groupid' => $groupId, 'postid' => $postId];
                 }
