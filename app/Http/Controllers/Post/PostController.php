@@ -936,6 +936,7 @@ class PostController extends Controller
             (int) $validated['pid'],
             $validated['groupid'],
             $validated['desgroupid'],
+            Auth::user(),
         );
 
         $groupid = $validated['desgroupid'];
@@ -956,14 +957,15 @@ class PostController extends Controller
         $this->authorizePostManagement($post);
         $this->authorizeDomainWrite($validated['desgroupid']);
 
-        $userId = (int) Auth::id();
+        $actor = Auth::user();
+        abort_unless($actor !== null, 403);
         $language = (new LocaleService())->getcurlang();
 
         app(PostDomainAssociationService::class)->copy(
             (int) $validated['pid'],
             $validated['groupid'],
             $validated['desgroupid'],
-            $userId,
+            $actor,
             (int) $language,
         );
 
