@@ -71,7 +71,7 @@ Two concurrent edits can read the same maximum version and both insert the same 
 
 **Implemented:** Grant deletion now runs in a transaction, locks and revalidates the active parent domain, rechecks management authority, then locks and deletes the requested grant. Creation and deletion therefore share the parent-domain serialization point. A new migration preflights existing duplicates without silently deleting data and adds unique constraints for user grants `(domainid, userid)` and group grants `(domainid, grant_domain)`.
 
-The group target column can be 600 characters; indexing both 600-character strings directly is not portable to MySQL's utf8mb4 index-byte limit. The migration therefore adds a SHA-256 digest column, backfills existing rows, and enforces uniqueness on `(domainid, grant_domain_hash)`. `DomainGrantGroup` maintains the digest on model saves. The original `grant_domain` remains unchanged for reads and authorization checks.
+The group target column can be 600 characters; indexing both 600-character strings directly is not portable to MySQL's utf8mb4 index-byte limit. The migration therefore adds a SHA-256 digest column, backfills existing rows, and enforces uniqueness on a SHA-256 digest of the `(domainid, grant_domain)` pair. `DomainGrantGroup` maintains the digest on model saves. The original `grant_domain` remains unchanged for reads and authorization checks.
 
 **Regression tests:** Model tests verify duplicate user/group grants are rejected by the database and verify the group digest is maintained. The migration aborts with an actionable message if legacy duplicates exist, requiring explicit data review before deployment. Functional tests do not replace two-connection MySQL/PostgreSQL concurrency tests.
 
