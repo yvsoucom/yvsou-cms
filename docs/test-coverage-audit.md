@@ -959,3 +959,14 @@ The shared-service pass was extended to post creation:
 ### Current verification state
 
 The latest application and database-concurrency workflow attempts were cancelled during runner setup, before PHPUnit, frontend/Playwright, or independent-process database tests executed. SPDX header compliance passed. The cancelled runs are neither failures nor passing validation. A complete uninterrupted CI run on the final `dev-4` head remains required.
+
+
+### Follow-up: domain lifecycle edge cases and validation reset — 19 December 2026
+
+- Corrected domain trash so it changes only the selected domain record. It no longer requires the entire ancestor path to be active; this preserves the established independent-child rule and allows an owner to trash a child beneath an already-trashed parent.
+- The API now reports an attempt to trash an already-trashed domain as HTTP 409 Conflict, matching the lifecycle regression test and distinguishing an invalid state transition from a missing resource.
+- Added an API entitlement regression test covering trash, trash listing, restore, and permanent deletion while the Pro entitlement is disabled. The test also verifies that a denied request leaves the domain unchanged.
+- Confirmed the comment sanitization regression test now asserts the sanitized stored value (\`hello\`) and verifies that script markup is not rendered. The earlier CI log showing the obsolete escaped-script expectation belongs to an earlier test revision.
+- Confirmed the OpenAPI contract separates the 10,000-character comment-creation limit from the 60,000-character comment-update limit, matching the respective FormRequests.
+
+The previous PHPUnit failure report was produced before these follow-up corrections and test updates. It must not be treated as the result for the current branch. Conversely, later cancelled workflow attempts do not establish a pass. A fresh, uninterrupted run on the updated \`dev-4\` head is still required.
