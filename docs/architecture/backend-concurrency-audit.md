@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 # Backend Concurrency Audit
 
 **Audit branch:** `dev-4`  
-**Audited commit:** `68adf6c004e09d2996df8de3cfbe10e07ff61066`  
+**Audited commit:** `e94b25b8032e41bcb67248bc0fefd20746eb3b47`  
 **Scope:** Laravel backend transaction boundaries, row locking, database invariants, and filesystem/database coordination.
 
 This is a static code audit. The findings below are not claims that concurrent production requests have already reproduced the failures. Database-engine behavior and interleavings still need dedicated integration tests.
@@ -194,11 +194,24 @@ C-05 product policy is now confirmed and implemented: one active request per req
 ### C-08 — Post audit-status actions bypass the shared post lock
 
 **Severity:** Medium  
-**Status:** Implemented on `dev-4`; an independent-process MySQL/PostgreSQL race check has been added and is awaiting CI.
+**Status:** Implemented on `dev-4`; independent-process MySQL and PostgreSQL race checks passed on commit `4b4095e2c38e7dfa62e59e799ed28e5b7255ab9c`. The PHP namespace syntax issue found by the application workflow was corrected in the subsequent commit `0173f4e431a64da82f42aa636c6d165c7c4862f6`; the full application workflow is being rerun.
 
 **Finding:** The Web `auditcheck` and `audituncheck` actions previously authorized against a route-loaded post, checked the association, then updated `domain_posts.post_status` directly. They did not lock and reload the post row. These writes could race with ordinary edits, trash, association changes, or deletion, all of which use the post row as their serialization point. In particular, an audit action could overwrite a concurrent trash state.
 
 **Correction:** Added `PostModerationService::setAuditStatus()`. It starts a transaction, locks the post through `PostMutationService`, rechecks management authority, rejects trashed posts with HTTP 409, locks the exact active post/domain association, and then changes the audit status. Both Web actions now call this service. The lock order is post then association, matching other post lifecycle mutations.
 
 **Regression coverage:** Existing tests continue to verify successful audit/review transitions and reject unrelated domain IDs. A new feature test verifies that neither audit action can change a post already in trash. The independent-process concurrency harness now races a Web moderation-service operation against API trash and asserts that the final post state is trashed.
+
+
+
+### C-09 — Comment moderation can race with API post trash
+
+**Severity:** Medium  
+**Status:** Corrected on `dev-4`; regression test added; CI pending.
+
+**Finding:** The shared `PostCommentService::moderate()` locked and reloaded the post, then checked for an active post/domain association and management authority. The API post-trash endpoint marks `domain_posts.post_status = 2` but does not trash the association row. Consequently, an owner could still approve or reject a pending comment after the post had entered the trash state. The Web trash flow usually also trashes its association, so the gap was specific to the API lifecycle representation.
+
+**Correction:** After acquiring the shared post lock and rechecking management authority, comment moderation now rejects `post_status = 2` with HTTP 409. This preserves the post-first, comment-second lock order and avoids relying on association state as a proxy for post lifecycle state.
+
+**Regression coverage:** A feature test marks a post as trashed while deliberately leaving its association active, then verifies that the moderation service rejects the transition. The existing test continues to cover trashed domain and association paths.
 
