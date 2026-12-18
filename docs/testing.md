@@ -678,3 +678,9 @@ Verified at implementation commit `5ea0b05117d9095e39afe1ac8d2c2098ce177ea1` on 
 - SPDX header compliance passed.
 
 The installer compatibility workflow was retried, but both database jobs were blocked during container initialization by Docker Hub HTTP 429 rate limiting while pulling the `php:8.4-cli` image. The installer test commands were skipped before application setup; this is an external image-registry availability issue, not an installer test failure. The concurrency workflow remains outside this UI phase, as previously deferred.
+
+## Shared booking service refactor — 18 December 2026
+
+The Web booking controller and API V1 booking controller now delegate booking request creation, provider upload/state transition, participant download authorization, active-domain checks, safe booking-file path validation, and booking payload construction to the shared `App\\Services\\BookingService`.
+
+The existing `tests/Feature/BookingWorkflowTest.php` covers the Web booking endpoints and exercises the shared service through that interface. A dedicated API V1 booking contract test remains to be added so both transports are explicitly verified for matching authorization and lifecycle behavior. GitHub Actions validation for this refactor is pending; do not interpret previous booking test results as validation of these new commits.
