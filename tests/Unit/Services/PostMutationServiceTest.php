@@ -24,6 +24,13 @@ final class PostMutationServiceTest extends TestCase
     public function test_shared_lock_service_locks_posts_and_associations_inside_a_transaction(): void
     {
         $owner = User::factory()->create();
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'mutation-lock-domain',
+            'm_type' => 'c',
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
         $post = DomainPost::query()->create([
             'post_title' => 'Shared lock fixture',
             'post_author' => $owner->id,
