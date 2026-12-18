@@ -34,6 +34,7 @@ use App\Services\PagelineService;
 use App\Services\PostService;
 use App\Services\UserService;
 use App\Services\DomainService;
+use App\Services\DomainMembershipService;
 use App\Models\DomainPostId;
 use App\Models\DomainManager;
 use App\Models\DomainMsgCenter;
