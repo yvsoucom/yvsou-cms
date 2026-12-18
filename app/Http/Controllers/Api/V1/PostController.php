@@ -145,7 +145,7 @@ class PostController extends Controller
             $payload['updated_at'] = now();
 
             $result = DB::transaction(function () use ($id, $payload, $expectedUpdatedAt): array {
-                $post = DomainPost::query()->whereKey($id)->lockForUpdate()->first();
+                $post = app(\App\Services\PostMutationService::class)->lockPostOrNull($id);
                 if ($post === null) {
                     return ['outcome' => 'not_found'];
                 }
@@ -198,7 +198,7 @@ class PostController extends Controller
     {
         try {
             $result = DB::transaction(function () use ($id): string {
-                $post = DomainPost::query()->whereKey($id)->lockForUpdate()->first();
+                $post = app(\App\Services\PostMutationService::class)->lockPostOrNull($id);
                 if ($post === null) {
                     return 'not_found';
                 }
