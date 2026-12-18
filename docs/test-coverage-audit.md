@@ -943,3 +943,19 @@ The Web and API layers now converge on shared service decisions for the post/dom
 - A final uninterrupted PHPUnit, frontend/Playwright, installer-compatibility and MySQL/PostgreSQL concurrency run is still required for this batch. No unexecuted test is reported as passed.
 
 Continue on `dev-4`; do not merge this audit batch to `main`.
+
+
+### Follow-up: shared post creation and API entitlement parity — 19 December 2026
+
+The shared-service pass was extended to post creation:
+
+- Added `PostCreationService` as the single transactional path for Web and API post creation. It locks and validates the active domain path, checks the shared `PostAccessService` write policy, sanitizes title/content, creates the post, and creates its domain association atomically.
+- The Web controller retains editor-specific relative-URL normalization and local-file metadata; the API controller retains its validated rights/canzip options and defaults. Both now delegate persistence and authorization to the same service.
+- Web and API post title validation now matches the database's 220-character column limit.
+- Web copy/move destination checks now use `PostAccessService::canWriteToDomain()`, avoiding a second authorization implementation.
+- API domain trash, restore, permanent deletion and trash listing now enforce the same Pro entitlement gate that the Web lifecycle actions already enforce. The API lifecycle feature test verifies the disabled-Pro denial as well as the owner-authorized lifecycle transitions.
+- API comment creation's content limit now matches the Web limit (10,000 characters), and the OpenAPI contract has been updated accordingly.
+
+### Current verification state
+
+The latest application and database-concurrency workflow attempts were cancelled during runner setup, before PHPUnit, frontend/Playwright, or independent-process database tests executed. SPDX header compliance passed. The cancelled runs are neither failures nor passing validation. A complete uninterrupted CI run on the final `dev-4` head remains required.
