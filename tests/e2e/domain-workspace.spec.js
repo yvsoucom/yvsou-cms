@@ -20,7 +20,7 @@ async function signIn(page, email) {
 test.describe('domain workspace browser journey', () => {
     test('shows domain identity and responsive post actions to a directory writer', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        await signIn(page, 'e2e-member@example.test');
+        await signIn(page, 'e2e-writer@example.test');
 
         const response = await page.goto(`/domainview/${domainId}`);
         expect(response).not.toBeNull();
