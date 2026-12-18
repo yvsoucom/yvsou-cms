@@ -28,6 +28,7 @@ use Illuminate\Validation\Rule;
 use App\Services\DomainService;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
@@ -183,20 +184,41 @@ class DomainController extends Controller
     public function update(UpdateDomainRequest $request, string $id): JsonResponse
     {
         try {
-            $domain = DomainManager::query()->where('domainid', $id)
-                ->where('bTrash', false)->first();
-            if ($domain === null || !(new DomainService())->isActiveDomainPath($id)) {
-                return ApiResponse::error('Domain not found', ['id' => $id], 404);
-            }
+            $result = DB::transaction(function () use ($request, $id): array {
+                // Domain settings must serialize with ancestor trash and
+                // permanent subtree deletion. Recheck activity and authority
+                // only after the complete path is locked root-to-leaf.
+                try {
+                    app(DomainService::class)->lockActiveDomainPathForMutation($id);
+                } catch (\\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException) {
+                    return ['outcome' => 'not_found'];
+                }
 
-            if (!$this->canManage($domain)) {
-                return ApiResponse::error('Forbidden', null, 403);
-            }
+                $domain = DomainManager::query()
+                    ->where('domainid', $id)
+                    ->where('m_type', 'c')
+                    ->where('bTrash', false)
+                    ->first();
 
-            $domain->fill($request->validated());
-            $domain->save();
+                if ($domain === null) {
+                    return ['outcome' => 'not_found'];
+                }
 
-            return ApiResponse::success($domain->fresh(), 'Domain updated');
+                if (!$this->canManage($domain)) {
+                    return ['outcome' => 'forbidden'];
+                }
+
+                $domain->fill($request->validated());
+                $domain->save();
+
+                return ['outcome' => 'updated', 'domain' => $domain->fresh()];
+            }, 3);
+
+            return match ($result['outcome']) {
+                'not_found' => ApiResponse::error('Domain not found', ['id' => $id], 404),
+                'forbidden' => ApiResponse::error('Forbidden', null, 403),
+                default => ApiResponse::success($result['domain'], 'Domain updated'),
+            };
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to update domain', null, 500);
