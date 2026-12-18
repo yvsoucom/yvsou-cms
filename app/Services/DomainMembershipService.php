@@ -14,6 +14,7 @@ use App\Models\DomainName;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Shared, transport-neutral domain membership workflows.
@@ -106,14 +107,21 @@ final class DomainMembershipService
     public function join(User $actor, string $domainId): array
     {
         return DB::transaction(function () use ($actor, $domainId): array {
+            try {
+                // Membership creation must serialize with ancestor trash and
+                // subtree deletion, not just lock the leaf domain row.
+                $this->domains->lockActiveDomainPathForMutation($domainId);
+            } catch (NotFoundHttpException) {
+                return ['outcome' => 'domain_not_found'];
+            }
+
             $domain = DomainManager::query()
                 ->where('domainid', $domainId)
                 ->where('m_type', 'c')
                 ->where('bTrash', false)
-                ->lockForUpdate()
                 ->first();
 
-            if ($domain === null || !$this->domains->isActiveDomainPath($domainId)) {
+            if ($domain === null) {
                 return ['outcome' => 'domain_not_found'];
             }
 
@@ -149,14 +157,21 @@ final class DomainMembershipService
     public function leave(User $actor, string $domainId): string
     {
         return DB::transaction(function () use ($actor, $domainId): string {
+            try {
+                // Use the same root-to-leaf path lock order as join, approval,
+                // removal, trash, and permanent subtree deletion.
+                $this->domains->lockActiveDomainPathForMutation($domainId);
+            } catch (NotFoundHttpException) {
+                return 'domain_not_found';
+            }
+
             $domain = DomainManager::query()
                 ->where('domainid', $domainId)
                 ->where('m_type', 'c')
                 ->where('bTrash', false)
-                ->lockForUpdate()
                 ->first();
 
-            if ($domain === null || !$this->domains->isActiveDomainPath($domainId)) {
+            if ($domain === null) {
                 return 'domain_not_found';
             }
 
