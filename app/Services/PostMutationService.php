@@ -33,6 +33,16 @@ final class PostMutationService
             ->firstOrFail();
     }
 
+    public function lockPostOrNull(int $postId): ?DomainPost
+    {
+        $this->assertInTransaction();
+
+        return DomainPost::query()
+            ->whereKey($postId)
+            ->lockForUpdate()
+            ->first();
+    }
+
     public function lockAssociation(int $postId, string $groupId, ?bool $isTrash = null): DomainPostId
     {
         $this->assertInTransaction();
