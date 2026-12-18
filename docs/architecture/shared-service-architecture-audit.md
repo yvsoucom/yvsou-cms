@@ -158,3 +158,12 @@ The next authorization phase extends `PostAccessService` with exact post/domain 
 The Web `SearchService` and `User` model authorization helpers now call `PostAccessService` directly with an explicit actor. API Post, Comment, and Search controllers already use it, as does `BookingService`. `RightsService` remains as a compatibility facade for Web response behavior and attachment-specific operations. `ApiPostAccessService` remains only as a compatibility adapter while its remaining compatibility test is retained.
 
 The regression test now also asserts the intended distinction: a member with `WRITEDIR` can write within a domain but cannot update domain metadata through `canUpdateDomainRights`. API comment mass-assignment tests now mock the shared service used by the controllers. Full CI validation is pending.
+
+
+### Protected attachment authorization extraction — 18 December 2026
+
+Added `AttachmentAccessService` to centralize registered attachment ownership lookup and protected-file authorization. It resolves ownership by the exact stored path (not basename), rejects unknown metadata records and unsafe paths, and permits sharing only through the exact active post/domain association. The uploader shortcut is evaluated only after any supplied post/domain context has passed the active-association and active-ancestor checks.
+
+`ProtectedFileController` now calls the shared service with the actor explicitly. The Web Post controller uses it for attachment-owner lookup. The old `RightsService` methods remain as compatibility wrappers, while its duplicated attachment authorization implementation has been removed. Existing `ProtectedFileAccessSecurityTest` exercises the protected download route for unregistered files, exact-path collisions, unrelated domains, active sharing, trashed associations, and uploader access under trashed-domain conditions.
+
+The application and SPDX workflows for the current batch are still pending; no test-pass claim is made.
