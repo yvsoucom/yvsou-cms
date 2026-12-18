@@ -181,14 +181,58 @@ paths:
                 post_title: { type: string, maxLength: 220 }
                 post_content: { type: string, maxLength: 1000000 }
                 rights: { type: string, pattern: '^[0-9A-Fa-f]{5}    delete:
-      summary: Move an owned post to trash (posts.write)
+      summary: Move one post/domain association to trash (posts.write); global post_status is unchanged
       parameters:
         - in: path
           name: id
           required: true
           schema: { type: integer }
+        - in: query
+          name: groupid
+          required: true
+          schema: { type: string, maxLength: 600 }
       responses:
-        '200': { description: Post trashed }
+        '200': { description: Post association trashed }
+        '403': { description: Caller cannot manage this post }
+        '404': { description: Post or association not found }
+  /posts/{id}/restore:
+    patch:
+      summary: Restore one trashed post/domain association (posts.write)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [groupid]
+              properties:
+                groupid: { type: string, maxLength: 600 }
+      responses:
+        '200': { description: Post association restored }
+        '403': { description: Caller cannot manage this post }
+        '404': { description: Post or association not found }
+  /posts/{id}/associations/{groupid}:
+    delete:
+      summary: Permanently remove one trashed association (posts.write); deletes the post only when this is its final association
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+        - in: path
+          name: groupid
+          required: true
+          schema: { type: string, maxLength: 600 }
+      responses:
+        '200': { description: Association removed; response indicates whether the post was also deleted }
+        '403': { description: Caller cannot manage this post }
+        '404': { description: Post or association not found }
+        '409': { description: Association is active or booking history prevents final post deletion }
   /bookings:
     get:
       summary: List bookings where the caller is requester or post owner (bookings.read)
