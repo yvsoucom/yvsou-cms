@@ -41,7 +41,6 @@ class SearchService
         $results = $this->getpostfromkeys($keyword);
         $postlines = [];
         $access = app(PostAccessService::class);
-        $access = app(PostAccessService::class);
         foreach ($results as $item) {
             $postsQuery = DB::table('domain_post_ids')
                 ->select('postid', 'lang', 'groupid')
@@ -71,6 +70,7 @@ class SearchService
         $langid = (new LocaleService())->getcurlang();
         $results = $this->getmypostfromkeys($keyword);
         $postlines = [];
+        $access = app(PostAccessService::class);
         foreach ($results as $item) {
             $postsQuery = DB::table('domain_post_ids')
                 ->select('postid', 'lang', 'groupid')
@@ -85,7 +85,8 @@ class SearchService
                 if (trim($title) === '') {
                     continue;
                 }
-                $post = DomainPost::query()->find((int) $postId);\n                if ($post !== null && $access->canReadInDomain(Auth::user(), $post, $groupId)) {
+                $post = DomainPost::query()->find((int) $postId);
+                if ($post !== null && $access->canReadInDomain(Auth::user(), $post, $groupId)) {
                     $url = route('post.index', ['groupid' => $groupId, 'pid' => $postId]);
                     $postlines[] = ['url' => $url, 'title' => $title, 'groupid' => $groupId, 'postid' => $postId];
                 }
