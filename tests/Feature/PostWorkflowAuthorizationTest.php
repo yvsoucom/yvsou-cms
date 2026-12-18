@@ -797,6 +797,22 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertSame(0, (int) $post->fresh()->post_status);
     }
 
+    public function test_audit_status_changes_are_rejected_after_the_post_is_trashed(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        $post->update(['post_status' => 2]);
+
+        $this->actingAs($owner)
+            ->patch(route('post.auditcheck', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertStatus(409);
+
+        $this->patch(route('post.audituncheck', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertStatus(409);
+
+        self::assertSame(2, (int) $post->fresh()->post_status);
+    }
+
     public function test_authorized_commenter_can_reply_to_a_comment_on_the_same_post(): void
     {
         Notification::fake();
