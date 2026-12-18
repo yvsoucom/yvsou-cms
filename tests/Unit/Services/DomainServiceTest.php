@@ -67,6 +67,29 @@ final class DomainServiceTest extends TestCase
         self::assertTrue(true);
     }
 
+    public function test_shared_domain_lifecycle_service_serializes_trash_restore_and_permanent_delete(): void
+    {
+        $owner = User::factory()->create();
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'lifecycle-'.uniqid(),
+            'm_type' => 'c',
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+        $domainId = (string) DomainManager::query()->where('userid', $owner->id)->value('domainid');
+        $lifecycle = app(DomainLifecycleService::class);
+
+        self::assertSame('trashed', $lifecycle->trash($owner, $domainId));
+        self::assertSame('already_trashed', $lifecycle->trash($owner, $domainId));
+        self::assertSame('restored', $lifecycle->restore($owner, $domainId));
+        self::assertSame('not_trashed', $lifecycle->permanentlyDelete($owner, $domainId));
+        self::assertSame('trashed', $lifecycle->trash($owner, $domainId));
+        self::assertSame('deleted', $lifecycle->permanentlyDelete($owner, $domainId));
+
+        $this->assertDatabaseMissing('domain_managers', ['domainid' => $domainId]);
+    }
+
     public function test_permanent_subtree_deletion_preserves_a_post_and_comments_when_another_domain_still_references_it(): void
     {
         $owner = User::factory()->create();
