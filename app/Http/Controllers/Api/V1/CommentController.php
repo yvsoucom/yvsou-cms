@@ -72,30 +72,23 @@ class CommentController extends Controller
     public function store(StoreCommentRequest $request): JsonResponse
     {
         try {
+            $actor = auth()->user();
+            abort_unless($actor !== null, 401);
+
             $payload = $request->validated();
-            $post = DomainPost::query()->find($payload['postid']);
-            if (!$post || !app(PostAccessService::class)->canComment(auth()->user(), $post)) {
-                return ApiResponse::error('You do not have permission to comment on this post', null, 403);
-            }
-            $parentId = (int) ($payload['comment_parent'] ?? 0);
-            if ($parentId > 0 && !DomainComment::query()
-                ->where('id', $parentId)
-                ->where('postid', $post->id)
-                ->exists()) {
-                return ApiResponse::error('Parent comment must belong to the same post', null, 422);
-            }
-
-            $purifier = new \HTMLPurifier(\HTMLPurifier_Config::createDefault());
-            $payload['comment_content'] = $purifier->purify($payload['comment_content']);
-            $payload['userid'] = (int) auth()->id();
-            $payload['comment_approved'] = 0;
-            $payload['comment_date'] = now();
-            $payload['comment_ip'] = request()->ip() ?? '0.0.0.0';
-
-            $comment = DomainComment::query()->create($payload);
+            $comment = app(\App\Services\PostCommentService::class)->create(
+                $actor,
+                (int) $payload['postid'],
+                $payload['comment_content'],
+                isset($payload['comment_parent']) ? (int) $payload['comment_parent'] : null,
+                null,
+                request()->ip(),
+            );
             $comment->makeHidden(['userid', 'comment_ip', 'comment_approved']);
 
             return ApiResponse::success($comment, 'Comment created', 201);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to create comment', null, 500);
@@ -105,42 +98,14 @@ class CommentController extends Controller
     public function update(UpdateCommentRequest $request, int $id): JsonResponse
     {
         try {
-            $comment = DomainComment::query()->find($id);
-            if ($comment === null) {
-                return ApiResponse::error('Comment not found', ['id' => $id], 404);
-            }
-
-            if (!$this->canManage($comment)) {
-                return ApiResponse::error('Forbidden', null, 403);
-            }
-
-            $payload = $request->validated();
-            if ($payload === []) {
-                return ApiResponse::error('At least one field must be provided', null, 422);
-            }
-
-            $parentId = (int) ($payload['comment_parent'] ?? 0);
-            if ($parentId === (int) $comment->id) {
-                return ApiResponse::error('A comment cannot be its own parent', null, 422);
-            }
-            if ($parentId > 0 && !DomainComment::query()
-                ->where('id', $parentId)
-                ->where('postid', $comment->postid)
-                ->exists()) {
-                return ApiResponse::error('Parent comment must belong to the same post', null, 422);
-            }
-
-            if (array_key_exists('comment_content', $payload)) {
-                $purifier = new \HTMLPurifier(\HTMLPurifier_Config::createDefault());
-                $payload['comment_content'] = $purifier->purify($payload['comment_content']);
-            }
-
-            $comment->fill($payload);
-            $comment->save();
-            $updatedComment = $comment->fresh();
+            $actor = auth()->user();
+            abort_unless($actor !== null, 401);
+            $updatedComment = app(\App\Services\PostCommentService::class)->update($actor, $id, $request->validated());
             $updatedComment->makeHidden(['userid', 'comment_ip', 'comment_approved']);
 
             return ApiResponse::success($updatedComment, 'Comment updated');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to update comment', null, 500);
@@ -150,29 +115,51 @@ class CommentController extends Controller
     public function destroy(int $id): JsonResponse
     {
         try {
-            $comment = DomainComment::query()->find($id);
-            if ($comment === null) {
-                return ApiResponse::error('Comment not found', ['id' => $id], 404);
-            }
+            $actor = auth()->user();
+            abort_unless($actor !== null, 401);
+            app(\App\Services\PostCommentService::class)->delete($actor, $id);
 
-            if (!$this->canManage($comment)) {
-                return ApiResponse::error('Forbidden', null, 403);
-            }
-
-            $comment->delete();
             return ApiResponse::success(['id' => $id], 'Comment deleted');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to delete comment', null, 500);
         }
     }
 
-    private function canManage(DomainComment $comment): bool
+    public function approve(int $id): JsonResponse
     {
-        $user = auth()->user();
-
-        return $user !== null && (
-            $user->isAdmin() || (int) $comment->userid === (int) $user->id
-        );
+        return $this->moderate($id, DomainComment::STATUS_APPROVED);
     }
+
+    public function reject(int $id): JsonResponse
+    {
+        return $this->moderate($id, DomainComment::STATUS_REJECTED);
+    }
+
+    private function moderate(int $id, int $status): JsonResponse
+    {
+        try {
+            $actor = auth()->user();
+            abort_unless($actor !== null, 401);
+            $comment = DomainComment::query()->findOrFail($id);
+            $updated = app(\App\Services\PostCommentService::class)->moderate(
+                $actor,
+                null,
+                (int) $comment->postid,
+                $id,
+                $status,
+            );
+            $updated->makeHidden(['userid', 'comment_ip']);
+
+            return ApiResponse::success($updated, $status === DomainComment::STATUS_APPROVED ? 'Comment approved' : 'Comment rejected');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to moderate comment', null, 500);
+        }
+    }
+
 }
