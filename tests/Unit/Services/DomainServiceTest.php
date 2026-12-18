@@ -48,9 +48,9 @@ final class DomainServiceTest extends TestCase
             ['userid' => 1, 'domainid' => 'root.1', 'm_type' => 'c', 'bTrash' => false, 'cDate' => now()],
         ]);
 
-        $method = new \\ReflectionMethod(DomainService::class, 'lockActiveParentPathForChildCreation');
+        $method = new \ReflectionMethod(DomainService::class, 'lockActiveParentPathForChildCreation');
 
-        $this->expectException(\\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException::class);
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\\NotFoundHttpException::class);
         $method->invoke(new DomainService(), 'root.1');
     }
 
@@ -61,7 +61,7 @@ final class DomainServiceTest extends TestCase
             ['userid' => 1, 'domainid' => 'root.1', 'm_type' => 'c', 'bTrash' => false, 'cDate' => now()],
         ]);
 
-        $method = new \\ReflectionMethod(DomainService::class, 'lockActiveParentPathForChildCreation');
+        $method = new \ReflectionMethod(DomainService::class, 'lockActiveParentPathForChildCreation');
         $method->invoke(new DomainService(), 'root.1');
 
         self::assertTrue(true);
