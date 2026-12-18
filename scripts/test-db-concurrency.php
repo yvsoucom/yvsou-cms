@@ -636,7 +636,7 @@ try {
     $grantCleanup = app(DomainLifecycleService::class);
     ensure($grantCleanup->trash($owner, $grantRaceSource) === 'trashed', 'Unable to trash the group-grant race source domain.');
     ensure($grantCleanup->permanentlyDelete($owner, $grantRaceSource) === 'deleted', 'Unable to clean up the group-grant race source domain.');
-    echo "PASS: opposite-direction group grants and target-domain deletion\\n";
+    echo "PASS: opposite-direction group grants and target-domain deletion\n";
 
     // Child creation must serialize with parent trash and permanent deletion.
     // Exactly one of two outcomes is legal: creation commits first and deletion
