@@ -127,11 +127,11 @@ The service now owns:
 
 Controllers retain request validation, API error-envelope handling, JSON response formatting, and storage download response construction.
 
-The existing booking workflow feature tests already cover ordinary-user request flow, provider upload, requester/provider downloads, guest/private/unpublished/trashed denial, path traversal, invalid uploads, repeated fulfillment, unauthorized upload/download, and file cleanup after persistence failure. These existing tests now exercise the refactored Web controller. An explicit REST API booking contract test is still needed.
+The existing booking workflow feature tests cover the Web endpoints, and `tests/Feature/Api/BookingApiIntegrationTest.php` already covers the REST API booking contract. Both suites should be rerun against the shared-service commits.
 
 ### Important transitional note
 
-`BookingService` currently delegates post-read authorization to the existing `ApiPostAccessService`. That class is still API-named and relies on the authenticated request context. The next authorization phase should extract a transport-neutral shared post/domain access service and migrate Web and API callers before treating authorization consolidation as complete.
+This was the initial transitional state immediately after extracting `BookingService`. It has since been superseded: `BookingService` now depends on `PostAccessService` and passes the requester explicitly. `ApiPostAccessService` remains only as a compatibility adapter, not as a `BookingService` dependency.
 
 ### Verification status
 
