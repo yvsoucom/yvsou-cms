@@ -568,7 +568,7 @@ class PostController extends Controller
         try {
             // Serialize every edit for this post. The locked row is also the
             // authoritative snapshot used to compute the diff and next version.
-            $post = DomainPost::query()->whereKey($post->id)->lockForUpdate()->firstOrFail();
+            $post = app(\\App\\Services\\PostMutationService::class)->lockPost((int) $post->id);
             $this->authorizePostManagement($post);
 
             // Browser forms submit the timestamp they originally edited.
@@ -713,7 +713,7 @@ class PostController extends Controller
         try {
             // Match normal edits: lock the post before reading its revision
             // sequence, then reload the requested revision under that lock.
-            $post = DomainPost::query()->whereKey($post->id)->lockForUpdate()->firstOrFail();
+            $post = app(\\App\\Services\\PostMutationService::class)->lockPost((int) $post->id);
             $this->authorizePostManagement($post);
             $reversion = PostReversion::query()
                 ->whereKey($reversion->id)
@@ -787,14 +787,10 @@ class PostController extends Controller
         $this->authorizePostManagement($post);
 
         DB::transaction(function () use ($groupid, $pid): void {
-            $post = DomainPost::query()->whereKey($pid)->lockForUpdate()->firstOrFail();
+            $post = app(\\App\\Services\\PostMutationService::class)->lockPost((int) $pid);
             $this->authorizePostManagement($post);
 
-            $mapping = DomainPostId::query()
-                ->where('postid', $pid)
-                ->where('groupid', $groupid)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $mapping = app(\\App\\Services\\PostMutationService::class)->lockAssociation((int) $pid, (string) $groupid);
 
             $mapping->isTrash = true;
             $mapping->save();
@@ -820,14 +816,10 @@ class PostController extends Controller
         $this->authorizePostManagement($post);
 
         DB::transaction(function () use ($groupid, $pid): void {
-            $post = DomainPost::query()->whereKey($pid)->lockForUpdate()->firstOrFail();
+            $post = app(\\App\\Services\\PostMutationService::class)->lockPost((int) $pid);
             $this->authorizePostManagement($post);
 
-            $mapping = DomainPostId::query()
-                ->where('postid', $pid)
-                ->where('groupid', $groupid)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $mapping = app(\\App\\Services\\PostMutationService::class)->lockAssociation((int) $pid, (string) $groupid);
 
             $mapping->isTrash = false;
             $mapping->save();
@@ -855,14 +847,10 @@ class PostController extends Controller
         DB::transaction(function () use ($pid, $groupid): void {
             // This parent row is the serialization point shared with copy,
             // move, trash, and untrash. Re-read every decision after locking.
-            $post = DomainPost::query()->whereKey($pid)->lockForUpdate()->firstOrFail();
+            $post = app(\\App\\Services\\PostMutationService::class)->lockPost((int) $pid);
             $this->authorizePostManagement($post);
 
-            $mapping = DomainPostId::query()
-                ->where('postid', $pid)
-                ->where('groupid', $groupid)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $mapping = app(\\App\\Services\\PostMutationService::class)->lockAssociation((int) $pid, (string) $groupid);
 
             abort_if(!$mapping->isTrash, 409, 'A post must be trashed before permanent deletion.');
 
@@ -1003,14 +991,10 @@ class PostController extends Controller
         abort_unless(in_array($lang, $allowedLanguageIds, true), 422, 'Unsupported post language.');
 
         DB::transaction(function () use ($pid, $groupid, $lang): void {
-            $post = DomainPost::query()->whereKey($pid)->lockForUpdate()->firstOrFail();
+            $post = app(\\App\\Services\\PostMutationService::class)->lockPost((int) $pid);
             $this->authorizePostManagement($post);
 
-            $mapping = DomainPostId::query()
-                ->where('postid', $pid)
-                ->where('groupid', $groupid)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $mapping = app(\\App\\Services\\PostMutationService::class)->lockAssociation((int) $pid, (string) $groupid);
 
             $mapping->lang = $lang;
             $mapping->save();
