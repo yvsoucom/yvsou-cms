@@ -119,32 +119,66 @@ class PostController extends Controller
     public function update(UpdatePostRequest $request, int $id): JsonResponse
     {
         try {
-            $post = DomainPost::query()->find($id);
-            if ($post === null) {
-                return ApiResponse::error('Post not found', ['id' => $id], 404);
-            }
-
-            if (!$this->canManage($post)) {
-                return ApiResponse::error('Forbidden', null, 403);
-            }
-
             $payload = $request->validated();
             if ($payload === []) {
                 return ApiResponse::error('At least one field must be provided', null, 422);
             }
 
             if (array_key_exists('post_content', $payload)) {
-                $purifier = new \HTMLPurifier(\HTMLPurifier_Config::createDefault());
+                $purifier = new \\HTMLPurifier(\\HTMLPurifier_Config::createDefault());
                 $payload['post_content'] = $purifier->purify($payload['post_content']);
                 $payload['md5code'] = md5($payload['post_content']);
             }
 
+            // Optional optimistic concurrency protects clients that submit the
+            // timestamp they read; the row lock serializes API writers with the
+            // web editor's post-row lock.
+            $expectedUpdatedAt = $payload['expected_updated_at'] ?? null;
+            unset($payload['expected_updated_at']);
             $payload['revised_author'] = (int) auth()->id();
             $payload['updated_at'] = now();
-            $post->fill($payload);
-            $post->save();
 
-            $updatedPost = $post->fresh();
+            $result = DB::transaction(function () use ($id, $payload, $expectedUpdatedAt): array {
+                $post = DomainPost::query()->whereKey($id)->lockForUpdate()->first();
+                if ($post === null) {
+                    return ['outcome' => 'not_found'];
+                }
+
+                if (!$this->canManage($post)) {
+                    return ['outcome' => 'forbidden'];
+                }
+
+                if ($expectedUpdatedAt !== null) {
+                    $expected = \\Illuminate\\Support\\Carbon::parse($expectedUpdatedAt);
+                    if ($post->updated_at === null || !$expected->equalTo($post->updated_at)) {
+                        return [
+                            'outcome' => 'conflict',
+                            'current_updated_at' => $post->updated_at?->toISOString(),
+                        ];
+                    }
+                }
+
+                $post->fill($payload);
+                $post->save();
+
+                return ['outcome' => 'updated', 'post' => $post->fresh()];
+            }, 3);
+
+            if ($result['outcome'] === 'not_found') {
+                return ApiResponse::error('Post not found', ['id' => $id], 404);
+            }
+            if ($result['outcome'] === 'forbidden') {
+                return ApiResponse::error('Forbidden', null, 403);
+            }
+            if ($result['outcome'] === 'conflict') {
+                return ApiResponse::error(
+                    'Post has changed since it was loaded',
+                    ['current_updated_at' => $result['current_updated_at']],
+                    409
+                );
+            }
+
+            $updatedPost = $result['post'];
             $updatedPost->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
 
             return ApiResponse::success($updatedPost, 'Post updated');
@@ -157,24 +191,34 @@ class PostController extends Controller
     public function destroy(int $id): JsonResponse
     {
         try {
-            $post = DomainPost::query()->find($id);
-            if ($post === null) {
-                return ApiResponse::error('Post not found', ['id' => $id], 404);
-            }
+            $result = DB::transaction(function () use ($id): string {
+                $post = DomainPost::query()->whereKey($id)->lockForUpdate()->first();
+                if ($post === null) {
+                    return 'not_found';
+                }
 
-            if (!$this->canManage($post)) {
-                return ApiResponse::error('Forbidden', null, 403);
-            }
+                if (!$this->canManage($post)) {
+                    return 'forbidden';
+                }
 
-            $post->post_status = 2;
-            $post->updated_at = now();
-            $post->save();
-            return ApiResponse::success(['id' => $id], 'Post moved to trash');
+                $post->post_status = 2;
+                $post->updated_at = now();
+                $post->save();
+
+                return 'trashed';
+            }, 3);
+
+            return match ($result) {
+                'not_found' => ApiResponse::error('Post not found', ['id' => $id], 404),
+                'forbidden' => ApiResponse::error('Forbidden', null, 403),
+                default => ApiResponse::success(['id' => $id], 'Post moved to trash'),
+            };
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to delete post', null, 500);
         }
     }
+
     private function canManage(DomainPost $post): bool
     {
         $user = auth()->user();
