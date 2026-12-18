@@ -93,7 +93,7 @@ final class PostCommentService
                     abort_unless(
                         DomainComment::query()->whereKey($parentId)->where('postid', $comment->postid)->exists(),
                         422,
-                        'Parent comment must belong to the same post.'
+                        'Parent comment must belong to the same post'
                     );
                 }
             }
