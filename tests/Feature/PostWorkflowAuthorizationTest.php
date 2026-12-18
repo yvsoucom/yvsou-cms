@@ -617,6 +617,11 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertTrue(DomainPostId::isTrashedFor($post->id, $groupId));
         self::assertSame(0, (int) $post->fresh()->post_status);
 
+        $this->actingAs($owner)
+            ->get(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertOk()
+            ->assertSee('post-delete-' . $post->id);
+
         $this->patch(route('post.untrash', ['groupid' => $groupId, 'pid' => $post->id]))
             ->assertRedirect();
         self::assertFalse(DomainPostId::isTrashedFor($post->id, $groupId));
