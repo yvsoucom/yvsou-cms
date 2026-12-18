@@ -26,7 +26,7 @@ class DomainGrantGroup extends Model
     protected static function booted(): void
     {
         static::saving(function (self $grant): void {
-            $grant->grant_domain_hash = hash('sha256', (string) $grant->grant_domain);
+            $grant->grant_pair_hash = hash('sha256', strlen((string) $grant->domainid).':'.(string) $grant->domainid.(string) $grant->grant_domain);
         });
     }
 }
