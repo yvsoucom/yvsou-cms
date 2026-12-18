@@ -64,10 +64,21 @@ final class E2EBrowserSeeder extends Seeder
             ],
         );
 
+        $writer = User::query()->updateOrCreate(
+            ['email' => 'e2e-writer@example.test'],
+            [
+                'name' => 'E2E Directory Writer',
+                'alias_name' => 'E2E Writer',
+                'password' => Hash::make('SecureE2EBrowserPass!2026'),
+                'role' => 'user',
+                'email_verified_at' => now(),
+            ],
+        );
+
         $groupId = 'root.987654321';
 
         DomainName::query()->updateOrCreate(
-            ['domainid' => $groupId, 'userid' => $member->id],
+            ['domainid' => $groupId, 'userid' => $writer->id],
             [
                 'checked' => 0,
                 'rights' => false,
