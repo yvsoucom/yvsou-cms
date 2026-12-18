@@ -42,7 +42,7 @@ final class E2EBrowserSeeder extends Seeder
             ],
         );
 
-        User::query()->updateOrCreate(
+        $member = User::query()->updateOrCreate(
             ['email' => 'e2e-member@example.test'],
             [
                 'name' => 'E2E Browser Member',
@@ -66,6 +66,15 @@ final class E2EBrowserSeeder extends Seeder
 
         $groupId = 'root.987654321';
 
+        DomainName::query()->updateOrCreate(
+            ['domainid' => $groupId, 'userid' => $member->id],
+            [
+                'checked' => 0,
+                'rights' => false,
+                'name4group' => $member->alias_name,
+            ],
+        );
+
         $blockedMember = User::query()->updateOrCreate(
             ['email' => 'e2e-blocked@example.test'],
             [
@@ -82,6 +91,7 @@ final class E2EBrowserSeeder extends Seeder
             [
                 'userid' => $owner->id,
                 'any_user_rights' => 12,
+                'own_group_rights' => 12,
                 'cDate' => now(),
                 'bHide' => false,
                 'bTrash' => false,
