@@ -48,7 +48,7 @@ return new class extends Migration {
                 $table->char('md5code', 32);  // No index, plain column
 
                 $table->unsignedInteger('post_status')->default(0)
-                    ->comment('0 publish, 1 Audit, 2 trash');
+                    ->comment('0 publish, 1 Audit, 2 legacy non-public status; domain association trash is stored in domain_post_ids.isTrash');
                 $table->string('rights', 10)->default('44444');
                 $table->string('comment_rights', 20)->default('66666');
                 $table->tinyInteger('canzip')->nullable();
