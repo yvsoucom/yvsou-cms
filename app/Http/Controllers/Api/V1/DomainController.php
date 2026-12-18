@@ -40,7 +40,7 @@ class DomainController extends Controller
                 ->select(['domainid', 'userid', 'm_type', 'cDate', 'sem'])
                 ->where('bTrash', false);
 
-            if (!auth()->check() || !auth()->user()->isAdmin()) {
+            if (!(ConstantService::$adminHasAllRights && auth()->user()?->isAdmin())) {
                 $query->where(function ($visible) {
                     $visible->where('bHide', false);
                     if (auth()->check()) {
@@ -108,20 +108,9 @@ class DomainController extends Controller
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
 
-            $user = auth()->user();
-            $mayViewPrivate = $user !== null && (
-                $user->isAdmin()
-                || (int) $domain->userid === (int) $user->id
-                || DomainName::query()->where('domainid', $id)
-                    ->where('userid', (int) $user->id)->where('checked', 0)->exists()
-                || DomainGrantUser::query()->where('domainid', $id)
-                    ->where('userid', (int) $user->id)->exists()
-                || $user->isGrantUser($id)
-                || $user->withingrantgroup($id)
-            );
-
-            if (!(new DomainService())->isActiveDomainPath($id)
-                || ((bool) $domain->bHide && !$mayViewPrivate)) {
+            $access = app(DomainAccessService::class);
+            if (!$access->canView(auth()->user(), $domain)
+                || !$access->findActiveDomain($id)) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
 
@@ -239,7 +228,7 @@ class DomainController extends Controller
                 return ApiResponse::error('Unauthorized', null, 401);
             }
 
-            if (!$user->isAdmin()) {
+            if (!(ConstantService::$adminHasAllRights && $user->isAdmin())) {
                 $query->where('userid', (int) $user->id);
             }
 
