@@ -32,7 +32,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Services\PagelineService;
 use App\Services\PostService;
-use App\Services\RightsService;
 use App\Services\UserService;
 use App\Services\DomainService;
 use App\Models\DomainPostId;
