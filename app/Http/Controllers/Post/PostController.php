@@ -456,6 +456,10 @@ class PostController extends Controller
         $pid = 0;
         DB::beginTransaction();
         try {
+            // Serialize association creation against permanent subtree deletion.
+            app(\App\Services\DomainService::class)->lockActiveDomainPathForMutation($groupid);
+            $this->authorizeDomainWrite($groupid);
+
             $curtime = now();
             logger("create post store before");
             $post = DomainPost::create([
@@ -492,6 +496,9 @@ class PostController extends Controller
             //   $this->sendPublishedNotification($post);
 
             DB::commit();
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            DB::rollBack();
+            throw $e;
         } catch (\Throwable $e) {
             DB::rollBack();
             //      return back()->withErrors(['msg' => 'Insert to domain_postIds failed. Possibly duplicate or constraint violation.']);
