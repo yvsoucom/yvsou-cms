@@ -1,3 +1,13 @@
+## Booking request cancellation and rejection — 19 December 2026
+
+- Added shared transactional `BookingService::cancelRequest()` and `rejectRequest()` operations.
+- A requester may cancel only their own pending request; only the current post owner may reject a pending request.
+- Both operations lock the post row before the booking row and recheck actor ownership and current booking status under lock.
+- Web routes: `PATCH /book/bookings/{booking}/cancel` and `/reject`.
+- API routes: `PATCH /api/v1/bookings/{booking}/cancel` and `/reject`, requiring `bookings.write`.
+- Requests in `relay`, `cancelled`, or `rejected` cannot be transitioned by these endpoints. Cancellation enables immediate reapplication; rejection starts the seven-day cooldown already enforced during request creation.
+- Added Web and API feature coverage for allowed actions, forbidden actors, and invalid-state conflicts. CI is required to validate this change batch.
+
 ## Cross-interface comments, domain deletion and shared mutation services — 19 December 2026
 
 ### 1. API and Web comment lifecycle
