@@ -1,0 +1,109 @@
+# Shared Service Architecture Audit
+
+- SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+- SPDX-FileContributor: Lican Huang
+- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
+## Scope
+
+Initial source-level audit of the `dev-4` branch, focused on the Laravel Web GUI and versioned REST API. Reviewed route registration, shared domain/rights/post services, API controllers, Web post/domain/group/booking controllers, and the existing post-association service.
+
+This is a static source audit. Runtime tests, database-matrix tests, browser workflows, and a complete controller-by-controller review remain separate validation tasks.
+
+## Target architecture
+
+- Web and API controllers are transport adapters only.
+- Shared application services own business workflows and invariants.
+- Shared authorization services/policies own domain, post, membership, and file access decisions.
+- Form Requests or reusable validators own input validation.
+- Blade views and API Resources own presentation/serialization.
+- Services return domain objects/results and raise domain/application exceptions; they do not return redirects, JSON responses, or HTTP response objects.
+
+## Findings
+
+### High priority
+
+1. **API-specific domain/post authorization duplicates shared rules.**
+   - `app/Services/ApiPostAccessService.php` repeats hidden-domain membership/grant/owner checks and active-domain checks already represented in `RightsService`, `DomainService`, and user permission methods.
+   - `RightsService::checkFileAccess()` and `ApiPostAccessService::canRead()` independently compose post/domain visibility and rights.
+   - Risk: Web and API access decisions can drift as rules evolve.
+   - Action: define one shared domain/post access service and make both interfaces delegate to it. Preserve the rule that `WRITEDIR` authorizes writing files/posts inside a domain, not changing domain metadata; domain metadata management remains owner/admin-authorized.
+
+2. **Booking workflows are duplicated in transport controllers.**
+   - `app/Http/Controllers/Post/BookingController.php` and `app/Http/Controllers/Api/V1/BookingController.php` independently implement request creation, provider upload, participant download, active-domain checks, and safe storage-path validation.
+   - Risk: lifecycle, authorization, file cleanup, and status-transition behavior can diverge.
+   - Action: extract a shared `BookingService`; keep response formatting and download response construction in the respective controllers.
+
+3. **Post business workflows are split between Web and API controllers.**
+   - API `PostController` directly creates posts and domain associations in a transaction, sanitizes content, updates posts, and implements its own management authorization.
+   - Web `PostController` contains post lifecycle operations (trash/restore/permanent deletion, audit status changes, revision restore) and authorization helpers.
+   - Existing `PostDomainAssociationService` is a positive example: Web move/copy actions already reuse it.
+   - Risk: API and Web post lifecycle semantics may diverge.
+   - Action: expand shared post application services for create/update/trash/restore/delete/revision operations; keep interface-specific redirects and JSON resources in controllers.
+
+### Medium priority
+
+4. **Domain API controller contains query, visibility, translation, and mutation orchestration.**
+   - API `DomainController` directly queries domain, dictionary, translation, membership/grant data and calls `DomainService` for only part of its workflow.
+   - The current-user-permissions endpoint separately reconstructs domain visibility and effective-right output.
+   - Action: centralize domain visibility/effective capability calculation and domain use cases; preserve API response shapes.
+
+5. **Membership and permission controllers directly mutate persistence models.**
+   - API membership and permission endpoints perform membership/grant queries and mutations in controllers; Web `GroupController` also performs membership approval and messaging transactions directly.
+   - Action: introduce shared membership and domain-grant services used by both interfaces.
+
+6. **File API controller owns storage and attachment metadata workflow.**
+   - Upload, metadata creation/rollback cleanup, ownership checks, download, and deletion are implemented directly in the API controller. Existing `RightsService` also owns protected attachment access checks.
+   - Action: extract a shared file/attachment service and keep transport-specific upload validation and response formatting in controllers.
+
+7. **Search/read endpoints repeat post visibility filtering.**
+   - API Post, Comment, and Search controllers each load records and filter through `ApiPostAccessService`.
+   - Action: provide reusable authorized query/read operations to avoid per-record query patterns and keep visibility semantics consistent.
+
+### Existing good foundations
+
+- `DomainService`, `RightsService`, `PostService`, and `PostDomainAssociationService` already provide reusable service-layer code.
+- `ApiPostAccessService` shows an attempt to isolate API access rules, although its scope and implementation currently overlap with shared services.
+- API Form Requests and `ApiResponse` provide useful transport-layer boundaries.
+- Versioned routes are grouped in `routes/api_v1.php`; Web routes are split into feature-specific route files.
+
+## Refactoring rules
+
+1. Do not put business logic in Web or API controllers.
+2. Do not let application services return Laravel redirects, JSON responses, or view responses.
+3. Keep API scopes/token authentication separate from domain-level authorization. A token scope grants API capability, not domain access by itself.
+4. Use the authenticated actor explicitly where practical; do not make core use cases depend unnecessarily on global request state.
+5. Reuse the same domain/post/file/membership rules across Web and API.
+6. Preserve route names, HTTP methods, status codes, API payload contracts, and existing permission semantics unless a separately reviewed bug fix requires a documented change.
+7. Add service unit/feature tests and interface contract tests before removing old implementations.
+8. Keep database-specific behavior portable across SQLite, MySQL, and PostgreSQL; avoid relying on unsupported query-builder extensions in shared services.
+
+## Recommended implementation sequence
+
+1. Shared domain visibility and authorization service; adapt `RightsService` and `ApiPostAccessService`.
+2. Shared booking workflow service; adapt both booking controllers.
+3. Shared post workflow service; migrate API post writes and Web lifecycle operations.
+4. Shared membership and grant services; adapt API and Web group workflows.
+5. Shared attachment/file service; adapt API and protected-file workflows.
+6. Shared read/query services for domains, posts, comments, and search.
+7. Remove obsolete duplicate methods only after regression tests pass.
+
+## Validation checklist
+
+- Existing API routes and OpenAPI contract remain unchanged.
+- Web route names and redirect behavior remain unchanged.
+- API token scopes remain distinct from domain rights.
+- Owner/admin-only domain metadata changes remain protected.
+- `WRITEDIR` permits file/post writes but not domain metadata updates.
+- Hidden-domain visibility, active ancestor checks, trash state, membership, grants, authorship, and admin overrides behave consistently.
+- Booking participants, state transitions, path validation, and upload cleanup remain secure.
+- Tests run on SQLite first; MySQL and PostgreSQL CI remain required before release.
+- Browser-level Web GUI smoke tests cover the primary workflows.
+
+## Files inspected in this initial pass
+
+- `routes/web.php`, `routes/api_v1.php`, `routes/booking.php`
+- `app/Services/DomainService.php`, `RightsService.php`, `PostService.php`, `ApiPostAccessService.php`, `PostDomainAssociationService.php`
+- API V1 Domain, Post, Comment, Search, File, Booking, Membership, Permission, and Current User Permissions controllers
+- Web DomainView, Post, Group, and Booking controllers
+
