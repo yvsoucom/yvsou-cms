@@ -954,6 +954,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
             'post_author' => $owner->id,
             'post_content' => $content,
             'post_date' => now(),
+            'updated_at' => now(),
             'post_status' => 0,
             'ip' => '127.0.0.1',
             'md5code' => md5($content),
