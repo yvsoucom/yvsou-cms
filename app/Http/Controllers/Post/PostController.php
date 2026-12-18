@@ -1031,7 +1031,10 @@ class PostController extends Controller
 
     private function authorizePostManagement(DomainPost $post): void
     {
-        abort_unless(Auth::user() && Auth::user()->canManagePaper($post->id), 403);
+        abort_unless(
+            app(PostAccessService::class)->canManagePost(Auth::user(), $post),
+            403
+        );
     }
 
     private function authorizeDomainWrite(string $groupid): void
