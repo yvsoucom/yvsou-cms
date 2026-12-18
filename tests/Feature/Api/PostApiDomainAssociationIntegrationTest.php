@@ -207,6 +207,125 @@ final class PostApiDomainAssociationIntegrationTest extends TestCase
         self::assertSame('Changed by another editor', $post->fresh()->post_title);
     }
 
+    public function test_permanent_deletion_removes_only_the_selected_trashed_association_when_another_domain_remains(): void
+    {
+        $owner = $this->makeUser('association-delete-owner');
+        $first = $this->makeDomain($owner, 'association-delete-a.example', false, 8);
+        $second = $this->makeDomain($owner, 'association-delete-b.example', false, 8);
+        $token = $this->token($owner);
+
+        $created = $this->withToken($token)->postJson('/api/v1/posts', [
+            'groupid' => $first->domainid,
+            'post_title' => 'Shared post',
+            'post_content' => 'Shared content',
+        ])->assertCreated();
+        $postId = (int) $created->json('data.id');
+
+        DomainPostId::query()->create([
+            'postid' => $postId,
+            'groupid' => $second->domainid,
+            'guserid' => $owner->id,
+            'lang' => 1,
+        ]);
+
+        $this->withToken($token)
+            ->deleteJson('/api/v1/posts/'.$postId.'?groupid='.$second->domainid)
+            ->assertOk();
+
+        $this->withToken($token)
+            ->deleteJson('/api/v1/posts/'.$postId.'/associations/'.$second->domainid)
+            ->assertOk()
+            ->assertJsonPath('data.post_deleted', false);
+
+        $this->assertDatabaseHas('domain_posts', ['id' => $postId]);
+        $this->assertDatabaseHas('domain_post_ids', [
+            'postid' => $postId,
+            'groupid' => $first->domainid,
+            'isTrash' => 0,
+        ]);
+        $this->assertDatabaseMissing('domain_post_ids', [
+            'postid' => $postId,
+            'groupid' => $second->domainid,
+        ]);
+    }
+
+    public function test_post_is_deleted_only_when_its_last_association_is_permanently_removed(): void
+    {
+        $owner = $this->makeUser('last-association-owner');
+        $first = $this->makeDomain($owner, 'last-association-a.example', false, 8);
+        $second = $this->makeDomain($owner, 'last-association-b.example', false, 8);
+        $token = $this->token($owner);
+
+        $created = $this->withToken($token)->postJson('/api/v1/posts', [
+            'groupid' => $first->domainid,
+            'post_title' => 'Post with two associations',
+            'post_content' => 'Content',
+        ])->assertCreated();
+        $postId = (int) $created->json('data.id');
+
+        DomainPostId::query()->create([
+            'postid' => $postId,
+            'groupid' => $second->domainid,
+            'guserid' => $owner->id,
+            'lang' => 1,
+        ]);
+
+        foreach ([$first->domainid, $second->domainid] as $groupId) {
+            $this->withToken($token)
+                ->deleteJson('/api/v1/posts/'.$postId.'?groupid='.$groupId)
+                ->assertOk();
+        }
+
+        $this->withToken($token)
+            ->deleteJson('/api/v1/posts/'.$postId.'/associations/'.$first->domainid)
+            ->assertOk()
+            ->assertJsonPath('data.post_deleted', false);
+        $this->assertDatabaseHas('domain_posts', ['id' => $postId]);
+
+        $this->withToken($token)
+            ->deleteJson('/api/v1/posts/'.$postId.'/associations/'.$second->domainid)
+            ->assertOk()
+            ->assertJsonPath('data.post_deleted', true);
+        $this->assertDatabaseMissing('domain_posts', ['id' => $postId]);
+        $this->assertDatabaseMissing('domain_post_ids', ['postid' => $postId]);
+    }
+
+    public function test_booking_history_blocks_deletion_of_the_last_post_association(): void
+    {
+        $owner = $this->makeUser('booking-retention-owner');
+        $requester = $this->makeUser('booking-retention-requester');
+        $domain = $this->makeDomain($owner, 'booking-retention.example', false, 8);
+        $token = $this->token($owner);
+
+        $created = $this->withToken($token)->postJson('/api/v1/posts', [
+            'groupid' => $domain->domainid,
+            'post_title' => 'Post with booking history',
+            'post_content' => 'Content',
+        ])->assertCreated();
+        $postId = (int) $created->json('data.id');
+
+        Booking::query()->create([
+            'post_id' => $postId,
+            'requester_id' => $requester->id,
+            'status' => 'cancelled',
+        ]);
+
+        $this->withToken($token)
+            ->deleteJson('/api/v1/posts/'.$postId.'?groupid='.$domain->domainid)
+            ->assertOk();
+
+        $this->withToken($token)
+            ->deleteJson('/api/v1/posts/'.$postId.'/associations/'.$domain->domainid)
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('domain_posts', ['id' => $postId]);
+        $this->assertDatabaseHas('bookings', [
+            'post_id' => $postId,
+            'requester_id' => $requester->id,
+            'status' => 'cancelled',
+        ]);
+    }
+
     private function makeDomain(User $owner, string $domainId, bool $private, int $anyRights): DomainManager
     {
         return DomainManager::query()->create([
