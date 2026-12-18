@@ -47,7 +47,7 @@ if (($argv[1] ?? null) === 'worker') {
         usleep(1000);
     }
 
-    if (isset($payload['association_operation']) || isset($payload['domain_delete_operation']) || isset($payload['booking_upload_operation']) || isset($payload['domain_lifecycle_delete_operation'])) {
+    if (isset($payload['association_operation']) || isset($payload['domain_delete_operation']) || isset($payload['booking_upload_operation']) || isset($payload['domain_lifecycle_delete_operation']) || isset($payload['post_audit_operation'])) {
         require dirname(__DIR__).'/vendor/autoload.php';
         $app = require dirname(__DIR__).'/bootstrap/app.php';
         $app->make(Kernel::class)->bootstrap();
@@ -65,6 +65,18 @@ if (($argv[1] ?? null) === 'worker') {
                 }
                 $deleted = $lifecycle->permanentlyDelete($actor, $payload['domain_id']);
                 echo json_encode(['status' => $deleted === 'deleted' ? 200 : 409], JSON_THROW_ON_ERROR);
+                exit(0);
+            }
+
+            if (isset($payload['post_audit_operation'])) {
+                $actor = User::query()->findOrFail((int) $payload['user_id']);
+                app(\\App\\Services\\PostModerationService::class)->setAuditStatus(
+                    $actor,
+                    (int) $payload['post_id'],
+                    $payload['group_id'],
+                    (bool) $payload['audited'],
+                );
+                echo json_encode(['status' => 200], JSON_THROW_ON_ERROR);
                 exit(0);
             }
 
@@ -442,6 +454,35 @@ try {
     );
     ensure((int) $deleteRacePost->fresh()->post_status === 2, 'Concurrent API delete did not leave the post in trash.');
     echo "PASS: concurrent API post edit/delete (".implode(',', $deleteEditStatuses).")\n";
+
+    // Audit-status transitions and API trash must serialize on the same
+    // post row. Regardless of lock order, the final post must remain trashed.
+    $auditDeletePost = createConcurrencyTestPost($owner, $sourceGroup, 'Concurrent audit and delete');
+    $auditDeleteRace = concurrentRequests([
+        [
+            'url' => $baseUrl.'/api/v1/posts/'.$auditDeletePost->id,
+            'method' => 'DELETE',
+            'token' => $ownerToken,
+        ],
+        [
+            'post_audit_operation' => true,
+            'post_id' => $auditDeletePost->id,
+            'group_id' => $sourceGroup,
+            'user_id' => $owner->id,
+            'audited' => true,
+        ],
+    ]);
+    $auditDeleteStatuses = array_column($auditDeleteRace, 'status');
+    sort($auditDeleteStatuses);
+    ensure(
+        $auditDeleteStatuses === [200, 200] || $auditDeleteStatuses === [200, 409],
+        'Concurrent audit/delete returned unexpected statuses: '.json_encode($auditDeleteStatuses)
+    );
+    ensure(
+        (int) $auditDeletePost->fresh()->post_status === 2,
+        'Concurrent audit transition overwrote the final trashed post state.'
+    );
+    echo "PASS: concurrent post audit/delete (".implode(',', $auditDeleteStatuses).")\\n";
 
     $copyPost = createConcurrencyTestPost($owner, $sourceGroup, 'Concurrent copy');
     $copyCalls = [
