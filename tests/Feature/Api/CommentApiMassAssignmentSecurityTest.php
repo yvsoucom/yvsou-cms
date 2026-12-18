@@ -11,7 +11,7 @@ namespace Tests\Feature\Api;
 
 use App\Models\DomainComment;
 use App\Models\User;
-use App\Services\ApiPostAccessService;
+use App\Services\PostAccessService;
 use App\Services\ApiTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
