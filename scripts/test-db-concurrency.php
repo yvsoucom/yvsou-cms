@@ -47,12 +47,65 @@ if (($argv[1] ?? null) === 'worker') {
         usleep(1000);
     }
 
-    if (isset($payload['association_operation']) || isset($payload['domain_delete_operation']) || isset($payload['booking_upload_operation']) || isset($payload['domain_lifecycle_delete_operation']) || isset($payload['domain_parent_delete_operation']) || isset($payload['domain_child_create_operation']) || isset($payload['domain_grant_create_operation']) || isset($payload['post_audit_operation'])) {
+    if (isset($payload['association_operation']) || isset($payload['domain_delete_operation']) || isset($payload['booking_upload_operation']) || isset($payload['domain_lifecycle_delete_operation']) || isset($payload['domain_parent_delete_operation']) || isset($payload['domain_parent_trash_hold_operation']) || isset($payload['domain_membership_join_after_lock_operation']) || isset($payload['domain_child_create_operation']) || isset($payload['domain_grant_create_operation']) || isset($payload['post_audit_operation'])) {
         require dirname(__DIR__).'/vendor/autoload.php';
         $app = require dirname(__DIR__).'/bootstrap/app.php';
         $app->make(Kernel::class)->bootstrap();
 
         try {
+            if (isset($payload['domain_parent_trash_hold_operation'])) {
+                DB::transaction(function () use ($payload): void {
+                    $domain = DomainManager::query()
+                        ->where('domainid', $payload['domain_id'])
+                        ->where('m_type', 'c')
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    touch($payload['locked_signal']);
+                    $deadline = microtime(true) + 20;
+                    while (!is_file($payload['join_started_signal'])) {
+                        if (microtime(true) > $deadline) {
+                            throw new RuntimeException('Timed out waiting for membership join to start.');
+                        }
+                        usleep(1000);
+                    }
+
+                    // Give the competing request time to reach the lock/read
+                    // path while this transaction still owns the parent row.
+                    usleep(250000);
+                    $domain->bTrash = true;
+                    $domain->save();
+                }, 3);
+
+                echo json_encode(['status' => 200], JSON_THROW_ON_ERROR);
+                exit(0);
+            }
+
+            if (isset($payload['domain_membership_join_after_lock_operation'])) {
+                $deadline = microtime(true) + 20;
+                while (!is_file($payload['locked_signal'])) {
+                    if (microtime(true) > $deadline) {
+                        throw new RuntimeException('Timed out waiting for parent domain lock.');
+                    }
+                    usleep(1000);
+                }
+
+                touch($payload['join_started_signal']);
+                $actor = User::query()->findOrFail((int) $payload['user_id']);
+                $outcome = app(\\App\\Services\\DomainMembershipService::class)->join(
+                    $actor,
+                    $payload['domain_id'],
+                );
+                $status = match ($outcome['outcome']) {
+                    'created', 'existing' => 200,
+                    'domain_not_found' => 404,
+                    'blocked' => 409,
+                    default => 409,
+                };
+                echo json_encode(['status' => $status, 'outcome' => $outcome['outcome']], JSON_THROW_ON_ERROR);
+                exit(0);
+            }
+
             if (isset($payload['domain_grant_create_operation'])) {
                 $actor = User::query()->findOrFail((int) $payload['user_id']);
                 $outcome = app(\App\Services\DomainGrantService::class)->create(
