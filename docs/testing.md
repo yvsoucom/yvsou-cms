@@ -768,4 +768,13 @@ The API grant integration test verifies outsider denial, owner grant creation, a
 
 Added a regression test covering the current-user permissions endpoint for a hidden domain: an administrator cannot view it when `adminHasAllRights` is disabled, and can view it and receives the matching management capabilities when enabled. The domain detail/list and membership-list endpoints now use the shared domain access and membership services.
 
-The application workflow for this batch must complete before the changes are marked fully validated. The SPDX workflow is also required.
+Validation completed on code commit `6956873f24874b82ac2ff1e226b1fb3b8f5b95d8`:
+
+- Installer wizard: passed (1 test, 28 assertions).
+- PHP syntax and route-registration checks: passed.
+- Full PHPUnit suite: **690 passed, 2,556 assertions**.
+- Frontend unit tests and production build: passed.
+- Playwright browser tests: passed.
+- SPDX Header Compliance Check: passed.
+
+The initial run identified an administrator trash-list visibility regression. The listing behavior was restored without weakening owner/admin checks on mutations, and the complete workflow passed on the corrected code commit.
