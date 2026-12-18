@@ -387,7 +387,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
             ->assertRedirect(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]));
 
         $comment = DomainComment::query()->firstOrFail();
-        self::assertSame($payload, $comment->comment_content);
+        self::assertSame('hello', $comment->comment_content, 'Web and API comment creation must use the same HTML sanitization.');
         self::assertSame(DomainComment::STATUS_PENDING, $comment->comment_approved);
 
         $this->get(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]))
