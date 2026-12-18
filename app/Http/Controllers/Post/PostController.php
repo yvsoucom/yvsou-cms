@@ -945,6 +945,22 @@ class PostController extends Controller
      */
     private function postReadAccessResponse(DomainPost $post, string $groupId)
     {
+        // Owners/managers must still be able to open a trashed association
+        // to restore it or remove it permanently. Ordinary readers remain
+        // denied by the association-level trash flag.
+        $trashedAssociation = DomainPostId::query()
+            ->where('postid', $post->id)
+            ->where('groupid', $groupId)
+            ->where('isTrash', true)
+            ->exists();
+
+        if (
+            $trashedAssociation
+            && app(PostAccessService::class)->canManagePost(Auth::user(), $post)
+        ) {
+            return true;
+        }
+
         if (app(PostAccessService::class)->canReadInDomain(Auth::user(), $post, $groupId)) {
             return true;
         }
