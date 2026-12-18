@@ -36,7 +36,7 @@ final class DomainGrantUserTest extends TestCase
             'userid' => 81,
         ]);
 
-        $this->expectException(\\Illuminate\\Database\\QueryException::class);
+        $this->expectException(\Illuminate\Database\QueryException::class);
 
         DomainGrantUser::query()->create([
             'domainid' => 'root.private',
