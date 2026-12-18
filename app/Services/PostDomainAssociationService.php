@@ -11,6 +11,7 @@ namespace App\Services;
 
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 final class PostDomainAssociationService
