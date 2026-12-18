@@ -231,13 +231,7 @@ class DomainService
             // Post writers use the same domain -> post -> association order,
             // preventing an association from appearing after the orphan scan.
             if ($postIds !== []) {
-                $lockedPostIds = DB::table('domain_posts')
-                    ->whereIn('id', $postIds)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->pluck('id')
-                    ->map(static fn ($id): int => (int) $id)
-                    ->all();
+                $lockedPostIds = app(PostMutationService::class)->lockPosts($postIds);
 
                 if (count($lockedPostIds) !== count($postIds)) {
                     return false;
