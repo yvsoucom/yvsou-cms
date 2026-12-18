@@ -519,7 +519,7 @@ final class DomainEditAuthorizationTest extends TestCase
         $user = User::factory()->create(['role' => 'user']);
 
         DomainManager::query()->create([
-            'userid' => $user->id,
+            'userid' => User::factory()->create(['role' => 'user'])->id,
             'domainid' => 'read-only-domain',
             'm_type' => 'c',
             'any_user_rights' => 4,
