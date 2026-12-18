@@ -54,15 +54,13 @@ Two concurrent edits can read the same maximum version and both insert the same 
 ### C-03 — Permanent post deletion can race with association copy/move
 
 **Severity:** High  
-**Status:** Confirmed by code inspection
+**Status:** Implemented on `dev-4`; independent-connection MySQL/PostgreSQL race tests remain outstanding
 
-The Web `PostController::destroy()` checks whether an association is trashed and whether any active association remains before entering its deletion transaction. The transaction then deletes the post and all its associations/revisions without first locking the parent post row and rechecking the association set.
+**Original finding:** The Web destroy flow checked trash/active-association state before its deletion transaction, while copy/move locked only the association row. This allowed a concurrent association mutation to race with permanent deletion.
 
-`PostDomainAssociationService::copy()` and `move()` lock the source association row, not the parent post row. A copy/move can therefore add or change an association after the deletion pre-check. The deletion transaction can then remove the newly created association and post as well.
+**Implemented:** The parent `domain_posts` row is now the shared serialization point. Association copy/move lock the post before locking or changing association rows. Web trash, untrash, permanent deletion, and language reassignment also lock the post first, then lock and re-read the relevant association. Permanent deletion now checks the trashed state and active-association set after acquiring the parent lock, then deletes the post, associations, and revisions in one transaction. All these paths use the same post-before-association lock order.
 
-**Recommended correction:** Make the post row the serialization point. In one transaction, lock the post row, lock/re-read all associations, verify the requested association is trashed and no active association remains, then delete. Make every association mutation (copy, move, trash, untrash) acquire the same post-row lock before changing associations.
-
-**Regression test:** Race a final-association deletion against a copy or move from another domain. Verify the post is retained whenever a valid association commits, or that the association mutation is rejected after deletion wins.
+**Regression test:** A feature test exercises a post with multiple domain associations through trash, untrash, and final permanent deletion, verifying that the post remains while an active association exists and is removed only after all associations are trashed. This is functional coverage, not a substitute for a two-connection race test against MySQL and PostgreSQL.
 
 ### C-04 — Domain grants lack database uniqueness and delete does not share the create lock
 
@@ -133,7 +131,7 @@ The state transitions themselves are better protected: join, leave, approve, and
 
 1. C-01 domain-tree create/delete serialization — code implemented; DB-engine race tests outstanding.
 2. C-02 post revision serialization and unique version constraint — Web path implemented; API optimistic concurrency and DB-engine race tests outstanding.
-3. C-03 post deletion/association mutation serialization.
+3. C-03 post deletion/association mutation serialization — code implemented; DB-engine race tests outstanding.
 4. C-04 grant uniqueness and shared mutation lock.
 5. C-07 membership authorization recheck under lock.
 6. C-06 booking upload/lifecycle coordination.
