@@ -742,3 +742,8 @@ The same shared membership service is used by Web group actions and API V1 membe
 ### Domain administration and grant service extraction — 18 December 2026
 
 API domain grant listing, creation, and deletion now delegate to `DomainGrantService`; the owner/admin rule is centralized in `DomainAdministrationService` and shared with API membership administration. Existing API authorization-boundary coverage verifies that the owner can list grants and an outsider is forbidden. A fresh application and SPDX workflow is required for this change batch.
+
+
+### Domain administration and grant service validation — 18 December 2026
+
+Added API authorization coverage for owner-only grant creation/deletion and outsider denial, plus a regression test proving that the shared domain administration service respects the configured administrator override. The Web `group.manager` middleware now uses the same service and rejects inactive domain paths. The SPDX workflow passed for the middleware integration commit; the full application suite is running for the latest changes and must complete before this batch is considered validated.
