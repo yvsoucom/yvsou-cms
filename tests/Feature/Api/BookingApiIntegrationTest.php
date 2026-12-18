@@ -239,6 +239,47 @@ final class BookingApiIntegrationTest extends TestCase
         self::assertSame([], Storage::disk('local')->allFiles());
     }
 
+    public function test_requester_can_cancel_a_pending_booking_via_api(): void
+    {
+        [, $post] = $this->makePostFixture('booking-api-cancel.example');
+        $requester = $this->makeUser('cancel-requester');
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'pending',
+        ]);
+
+        $this->withToken($this->token($requester, ['bookings.write']))
+            ->patchJson('/api/v1/bookings/' . $booking->id . '/cancel')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
+
+        self::assertSame('cancelled', $booking->fresh()->status);
+    }
+
+    public function test_only_post_owner_can_reject_a_pending_booking_via_api(): void
+    {
+        [$provider, $post] = $this->makePostFixture('booking-api-reject.example');
+        $requester = $this->makeUser('reject-requester');
+        $outsider = $this->makeUser('reject-outsider');
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'pending',
+        ]);
+
+        $this->withToken($this->token($outsider, ['bookings.write']))
+            ->patchJson('/api/v1/bookings/' . $booking->id . '/reject')
+            ->assertForbidden();
+
+        $this->withToken($this->token($provider, ['bookings.write']))
+            ->patchJson('/api/v1/bookings/' . $booking->id . '/reject')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'rejected');
+
+        self::assertSame('rejected', $booking->fresh()->status);
+    }
+
     private function makePostFixture(string $domainId, int $status = 0): array
     {
         $provider = $this->makeUser('provider');
