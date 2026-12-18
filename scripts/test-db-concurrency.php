@@ -488,7 +488,7 @@ try {
     ensure(!DomainManager::query()->where('domainid', $deleteChild)->exists(), 'Permanent domain deletion left its child domain behind.');
     ensure(!DomainPostId::query()->where('postid', $domainDeletePost->id)->exists(), 'Permanent domain deletion left a subtree association behind.');
     ensure(!DomainPost::query()->whereKey($domainDeletePost->id)->exists(), 'Permanent domain deletion left an orphaned post behind.');
-    echo "PASS: concurrent permanent domain deletion/API post edit (".implode(',', array_column($domainDeleteRace, 'status')).")\\n";
+    echo "PASS: concurrent permanent domain deletion/API post edit (".implode(',', array_column($domainDeleteRace, 'status')).")\n";
 
     echo "All real parallel database contention checks passed on {$connection}.\n";
 } finally {
