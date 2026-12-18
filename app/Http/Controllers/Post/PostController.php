@@ -389,7 +389,11 @@ class PostController extends Controller
         // Bind the comment operation to a real post/domain association. Otherwise
         // permissive rights in an unrelated domain could be used to comment on it.
         abort_unless(
-            DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(),
+            DomainPostId::query()
+                        ->where('postid', $pid)
+                        ->where('groupid', $groupid)
+                        ->where('isTrash', false)
+                        ->exists(),
             404
         );
 
