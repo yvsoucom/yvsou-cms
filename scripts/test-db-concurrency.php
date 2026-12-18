@@ -62,7 +62,7 @@ if (($argv[1] ?? null) === 'worker') {
                     (int) $payload['post_id'],
                     $payload['source_group'],
                     $payload['destination_group'],
-                    $actor,
+                    (int) $actor->id,
                     30,
                 );
             } else {
@@ -70,7 +70,6 @@ if (($argv[1] ?? null) === 'worker') {
                     (int) $payload['post_id'],
                     $payload['source_group'],
                     $payload['destination_group'],
-                    $actor,
                 );
             }
             echo json_encode(['status' => 200], JSON_THROW_ON_ERROR);
@@ -449,8 +448,9 @@ try {
 
     // Permanent domain deletion races with an API post edit. Both paths
     // serialize on the domain-path -> post lock; deletion must leave no orphan.
-    $deleteRoot = 'parallel-domain-delete-'.bin2hex(random_bytes(5)).'.example';
-    $deleteChild = $deleteRoot.'.501';
+    $deleteRoot = (string) random_int(800000000, 850000000);
+    $deleteChildId = random_int(150000000, 200000000);
+    $deleteChild = $deleteRoot.'.'.$deleteChildId;
     foreach ([$deleteRoot, $deleteChild] as $id) {
         DomainManager::query()->create([
             'domainid' => $id,
@@ -464,7 +464,7 @@ try {
     }
     DB::table('domain_tree_child_ids')->insert([
         'domainid' => $deleteRoot,
-        'child_id' => 501,
+        'child_id' => $deleteChildId,
     ]);
     $domainDeletePost = createConcurrencyTestPost($owner, $deleteChild, 'Domain deletion race');
     $domainDeleteRace = concurrentRequests([
