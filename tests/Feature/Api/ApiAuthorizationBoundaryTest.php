@@ -361,6 +361,32 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         ]);
     }
 
+    public function test_api_comment_update_rejects_a_parent_that_is_its_descendant(): void
+    {
+        [$owner, $commenter, $post] = array_slice($this->createPublicPosts(), 0, 3);
+        $parent = $this->createComment($commenter, $post);
+        $child = $this->createComment($owner, $post);
+        $child->comment_parent = $parent->id;
+        $child->save();
+
+        $token = app(ApiTokenService::class)->issue(
+            $commenter,
+            'user',
+            ['comments.write'],
+            'comment-cycle-check'
+        );
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/comments/'.$parent->id, [
+                'comment_parent' => $child->id,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'A comment cannot be nested beneath its own descendant');
+
+        self::assertSame(0, (int) $parent->fresh()->comment_parent);
+        self::assertSame((int) $parent->id, (int) $child->fresh()->comment_parent);
+    }
+
     public function test_api_comment_moderation_uses_the_same_post_owner_authority_and_pending_transition_as_web(): void
     {
         [$owner, $commenter, $post] = array_slice($this->createPublicPosts(), 0, 3);
