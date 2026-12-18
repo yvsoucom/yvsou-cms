@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 # Backend Concurrency Audit
 
 **Audit branch:** `dev-4`  
-**Audited commit:** `ea0b641eb5dd5e467955887bcf3d97b759acc312`  
+**Audited commit:** `925890cb1bbd7dc8bee1f29382bae103aaa6f183`  
 **Scope:** Laravel backend transaction boundaries, row locking, database invariants, and filesystem/database coordination.
 
 This is a static code audit. The findings below are not claims that concurrent production requests have already reproduced the failures. Database-engine behavior and interleavings still need dedicated integration tests.
@@ -21,7 +21,7 @@ The backend already has several good concurrency controls:
 - Domain creation and title updates use transactions, and `domain_title_registry` has a unique `(lang, normalized_title)` constraint.
 - Post/domain associations have a unique `(postid, groupid)` constraint, and copy/move operations use transactions and source-row locks.
 
-The initial audit identified several read-check-write gaps. Follow-up implementation now addresses the original C-01 through C-10 findings on `dev-4`; each finding below records its implementation and the level of validation actually completed.
+The initial audit identified several read-check-write gaps. Follow-up implementation now addresses the original C-01 through C-11 findings on `dev-4`; each finding below records its implementation and the level of validation actually completed.
 
 ## Findings
 
@@ -133,7 +133,7 @@ The original C-01 through C-07 findings have implementation on `dev-4`. Validati
 6. C-06 — booking upload versus post/domain lifecycle: independent-process MySQL and PostgreSQL race tests passed.
 7. C-07 — membership authorization recheck: shared service authorization under lock and regression tests implemented.
 
-Further work should focus on expanding race coverage for grant deletion and membership authorization changes, reviewing any remaining direct database writers, and preserving the lock-order invariant.
+Further work should focus on expanding race coverage for grant deletion and membership authorization changes, reviewing any remaining direct database writers, and preserving the lock-order invariant. C-11 group-grant target locking is implemented and validated on both MySQL and PostgreSQL.
 
 
 ## Follow-up implementation and validation — 19 December 2026
@@ -207,7 +207,7 @@ C-05 product policy is now confirmed and implemented: one active request per req
 ### C-11 — Group-grant creation can race with target-domain deletion
 
 **Severity:** Medium  
-**Status:** Locking correction implemented on `dev-4`; independent-process MySQL/PostgreSQL regression tests added and awaiting CI.
+**Status:** Implemented and validated on `dev-4`; independent-process MySQL/PostgreSQL race tests, full PHPUnit, frontend/browser, and SPDX checks passed (database tests on `925890cb`; application checks on `e7baf217`).
 
 **Finding:** `DomainGrantService::create()` serialized grant creation on the source domain, but a group grant also references a separate target domain through `grant_domain`. The target was checked for activity without locking its domain path. Permanent deletion of that target could therefore clean up existing grants and delete the target while a concurrent grant insert was still in flight, leaving a dangling reference.
 
