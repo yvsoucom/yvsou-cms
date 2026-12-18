@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\DomainPost;
 use App\Models\DomainPostId;
 use Illuminate\Support\Facades\DB;
 
@@ -20,6 +21,8 @@ final class PostDomainAssociationService
     public function copy(int $postId, string $sourceGroup, string $destinationGroup, int $userId, int $language): void
     {
         DB::transaction(function () use ($postId, $sourceGroup, $destinationGroup, $userId, $language): void {
+            $this->lockPost($postId);
+
             $source = DomainPostId::query()
                 ->where('postid', $postId)
                 ->where('groupid', $sourceGroup)
@@ -51,6 +54,8 @@ final class PostDomainAssociationService
     public function move(int $postId, string $sourceGroup, string $destinationGroup): void
     {
         DB::transaction(function () use ($postId, $sourceGroup, $destinationGroup): void {
+            $this->lockPost($postId);
+
             $source = DomainPostId::query()
                 ->where('postid', $postId)
                 ->where('groupid', $sourceGroup)
@@ -70,5 +75,12 @@ final class PostDomainAssociationService
             $source->groupid = $destinationGroup;
             $source->save();
         }, 3);
+    }
+    /**
+     * Shared serialization point for all association mutations and deletion.
+     */
+    private function lockPost(int $postId): DomainPost
+    {
+        return DomainPost::query()->whereKey($postId)->lockForUpdate()->firstOrFail();
     }
 }
