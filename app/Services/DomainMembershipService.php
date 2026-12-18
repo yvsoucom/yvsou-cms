@@ -12,6 +12,7 @@ namespace App\Services;
 use App\Models\DomainManager;
 use App\Models\DomainName;
 use App\Models\User;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 /**
