@@ -50,7 +50,7 @@ return new class extends Migration {
 
         // domainid and grant_domain are each up to 600 characters. Indexing
         // both directly exceeds MySQL's portable utf8mb4 index-byte limit.
-        // Keep the exact values, but index a SHA-256 target digest instead.
+        // Keep the exact values, but index a SHA-256 digest of the domain/target pair instead.
         Schema::table('domain_grant_groups', function (Blueprint $table): void {
             $table->char('grant_pair_hash', 64)->default(str_repeat('0', 64));
         });
@@ -61,7 +61,7 @@ return new class extends Migration {
                 foreach ($grants as $grant) {
                     DB::table('domain_grant_groups')
                         ->where('id', $grant->id)
-                        ->update(['grant_pair_hash' => hash('sha256', $grant->grant_domain)]);
+                        ->update(['grant_pair_hash' => hash('sha256', strlen($grant->domainid).':'.$grant->domainid.$grant->grant_domain)]);
                 }
             });
 
