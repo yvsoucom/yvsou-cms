@@ -537,6 +537,7 @@ class PostController extends Controller
             // authoritative snapshot used to compute the diff and next version.
             $post = app(\App\Services\PostMutationService::class)->lockPost((int) $post->id);
             $this->authorizePostManagement($post);
+            abort_if((int) $post->post_status === 2, 409, 'A trashed post cannot be edited.');
 
             // Browser forms submit the timestamp they originally edited.
             // A stale form receives 409 instead of silently overwriting a newer edit.
@@ -682,6 +683,7 @@ class PostController extends Controller
             // sequence, then reload the requested revision under that lock.
             $post = app(\App\Services\PostMutationService::class)->lockPost((int) $post->id);
             $this->authorizePostManagement($post);
+            abort_if((int) $post->post_status === 2, 409, 'A trashed post cannot restore a revision.');
             $reversion = PostReversion::query()
                 ->whereKey($reversion->id)
                 ->where('postid', $post->id)
