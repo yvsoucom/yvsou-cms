@@ -87,6 +87,8 @@ class CommentController extends Controller
             $comment->makeHidden(['userid', 'comment_ip', 'comment_approved']);
 
             return ApiResponse::success($comment, 'Comment created', 201);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return ApiResponse::error('Comment not found', null, 404);
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
@@ -104,6 +106,8 @@ class CommentController extends Controller
             $updatedComment->makeHidden(['userid', 'comment_ip', 'comment_approved']);
 
             return ApiResponse::success($updatedComment, 'Comment updated');
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return ApiResponse::error('Comment not found', null, 404);
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
@@ -120,6 +124,8 @@ class CommentController extends Controller
             app(\App\Services\PostCommentService::class)->delete($actor, $id);
 
             return ApiResponse::success(['id' => $id], 'Comment deleted');
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return ApiResponse::error('Comment not found', null, 404);
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
@@ -154,6 +160,8 @@ class CommentController extends Controller
             $updated->makeHidden(['userid', 'comment_ip']);
 
             return ApiResponse::success($updated, $status === DomainComment::STATUS_APPROVED ? 'Comment approved' : 'Comment rejected');
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return ApiResponse::error('Comment not found', null, 404);
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
