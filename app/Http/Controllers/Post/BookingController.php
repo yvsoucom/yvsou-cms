@@ -45,6 +45,26 @@ final class BookingController extends Controller
         ]);
     }
 
+    public function cancel(Request $request, Booking $booking, BookingService $bookings): JsonResponse
+    {
+        $updated = $bookings->cancelRequest($request->user(), $booking);
+
+        return response()->json([
+            'message' => 'Booking request cancelled.',
+            'booking' => $updated->only(['id', 'post_id', 'requester_id', 'status', 'created_at', 'updated_at']),
+        ]);
+    }
+
+    public function reject(Request $request, Booking $booking, BookingService $bookings): JsonResponse
+    {
+        $updated = $bookings->rejectRequest($request->user(), $booking);
+
+        return response()->json([
+            'message' => 'Booking request rejected.',
+            'booking' => $updated->only(['id', 'post_id', 'requester_id', 'status', 'created_at', 'updated_at']),
+        ]);
+    }
+
     public function download(
         Request $request,
         Booking $booking,
