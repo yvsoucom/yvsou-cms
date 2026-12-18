@@ -47,12 +47,31 @@ if (($argv[1] ?? null) === 'worker') {
         usleep(1000);
     }
 
-    if (isset($payload['association_operation']) || isset($payload['domain_delete_operation']) || isset($payload['booking_upload_operation']) || isset($payload['domain_lifecycle_delete_operation']) || isset($payload['domain_parent_delete_operation']) || isset($payload['domain_child_create_operation']) || isset($payload['post_audit_operation'])) {
+    if (isset($payload['association_operation']) || isset($payload['domain_delete_operation']) || isset($payload['booking_upload_operation']) || isset($payload['domain_lifecycle_delete_operation']) || isset($payload['domain_parent_delete_operation']) || isset($payload['domain_child_create_operation']) || isset($payload['domain_grant_create_operation']) || isset($payload['post_audit_operation'])) {
         require dirname(__DIR__).'/vendor/autoload.php';
         $app = require dirname(__DIR__).'/bootstrap/app.php';
         $app->make(Kernel::class)->bootstrap();
 
         try {
+            if (isset($payload['domain_grant_create_operation'])) {
+                $actor = User::query()->findOrFail((int) $payload['user_id']);
+                $outcome = app(\App\Services\DomainGrantService::class)->create(
+                    $actor,
+                    $payload['source_domain_id'],
+                    'group',
+                    null,
+                    $payload['target_domain_id'],
+                );
+                $status = match ($outcome['outcome']) {
+                    'saved' => 200,
+                    'domain_not_found', 'grant_target_not_found' => 404,
+                    'forbidden' => 403,
+                    default => 409,
+                };
+                echo json_encode(['status' => $status, 'outcome' => $outcome['outcome']], JSON_THROW_ON_ERROR);
+                exit(0);
+            }
+
             if (isset($payload['domain_child_create_operation'])) {
                 $domainId = app(\App\Services\DomainService::class)->insertApiDomain(
                     $payload['parent_domain_id'],
