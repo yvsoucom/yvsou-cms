@@ -123,17 +123,22 @@ The group target column can be 600 characters; indexing both 600-character strin
 
 ## Remediation status
 
-The original C-01 through C-07 findings have implementation on `dev-4`. Validation is not identical for every item:
+The original C-01 through C-12 findings have implementation on `dev-4`. Validation is not identical for every item:
 
-1. C-01 — parent/child domain creation and deletion: independent-process MySQL and PostgreSQL race test passed.
-2. C-02 — revision numbering and stale API writes: unique database constraint, Web post-row lock, optional API optimistic token, and concurrent API edit test implemented.
+1. C-01 — parent/child domain creation and deletion: independent-process MySQL and PostgreSQL race tests passed.
+2. C-02 — revision numbering and stale API writes: unique database constraint, Web post-row lock, optional API optimistic token, and concurrent API edit tests implemented.
 3. C-03 — post deletion and association mutations: shared post/domain locks and independent-process association/content contention tests implemented.
 4. C-04 — grant uniqueness and mutation serialization: unique constraints, shared parent-domain lock, and concurrent grant-creation test implemented.
 5. C-05 — booking reapplication policy: confirmed and implemented with transactional eligibility checks.
 6. C-06 — booking upload versus post/domain lifecycle: independent-process MySQL and PostgreSQL race tests passed.
 7. C-07 — membership authorization recheck: shared service authorization under lock and regression tests implemented.
+8. C-08 — post audit-status transitions: shared post lock and MySQL/PostgreSQL race tests passed.
+9. C-09 — comment moderation after trash: lifecycle guard and regression test passed.
+10. C-10 — post edit/revision restore after trash: Web/API lifecycle guards and regression tests passed.
+11. C-11 — group-grant target deletion: deterministic source/target path locks and MySQL/PostgreSQL race tests passed.
+12. C-12 — API domain-settings update versus deletion: domain-path lock and MySQL/PostgreSQL race tests passed.
 
-Further work should focus on expanding race coverage for grant deletion and membership authorization changes, reviewing any remaining direct database writers, and preserving the lock-order invariant. C-11 group-grant target locking is implemented and validated on both MySQL and PostgreSQL; C-12 domain-settings locking is awaiting CI.
+The complete application suite, frontend/browser tests, and SPDX checks passed for the latest audited code. Further work should focus on expanding race coverage for grant deletion and membership authorization changes, reviewing any remaining direct database writers, and preserving the lock-order invariant.
 
 
 ## Follow-up implementation and validation — 19 December 2026
@@ -207,7 +212,7 @@ C-05 product policy is now confirmed and implemented: one active request per req
 ### C-12 — API domain-settings updates can race with domain trash/deletion
 
 **Severity:** Medium  
-**Status:** Locking correction and independent-process MySQL/PostgreSQL regression test added; CI pending.
+**Status:** Implemented and validated on `dev-4`; API domain-settings/deletion race passed on MySQL and PostgreSQL, and the full PHPUnit, frontend/browser, and SPDX workflows passed on commit `a3b25677abbb3eceb2b268c5eb8dd97229d45ba3`.
 
 **Finding:** The API `DomainController::update()` previously loaded and authorized an active domain before directly updating its rights/visibility fields. It did not hold the domain-path lock during the write. A concurrent trash or permanent subtree deletion could therefore race with a stale settings update.
 
