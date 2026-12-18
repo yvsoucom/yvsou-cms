@@ -31,6 +31,7 @@ on:
       - tests/Feature/PostWorkflowAuthorizationTest.php
       - scripts/test-db-concurrency.php
       - .github/workflows/database-concurrency.yml
+      - .github/workflows/php-tests.yml
   workflow_dispatch:
     inputs:
       run_deferred_checks:
