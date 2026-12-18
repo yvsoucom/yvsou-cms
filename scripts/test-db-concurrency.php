@@ -62,7 +62,7 @@ if (($argv[1] ?? null) === 'worker') {
                     (int) $payload['post_id'],
                     $payload['source_group'],
                     $payload['destination_group'],
-                    (int) $actor->id,
+                    $actor,
                     30,
                 );
             } else {
@@ -70,6 +70,7 @@ if (($argv[1] ?? null) === 'worker') {
                     (int) $payload['post_id'],
                     $payload['source_group'],
                     $payload['destination_group'],
+                    $actor,
                 );
             }
             echo json_encode(['status' => 200], JSON_THROW_ON_ERROR);
