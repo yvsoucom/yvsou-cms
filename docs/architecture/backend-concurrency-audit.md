@@ -28,7 +28,7 @@ The initial audit identified several read-check-write gaps. Follow-up implementa
 ### C-01 — Child-domain creation can race with parent trash or permanent deletion
 
 **Severity:** High  
-**Status:** Implementation present on `dev-4`; independent-process MySQL/PostgreSQL regression test added and awaiting CI.
+**Status:** Implemented and validated by independent-process MySQL and PostgreSQL race tests on commit `ea0b641eb5dd5e467955887bcf3d97b759acc312`.
 
 **Original finding:** Child creation could validate an active parent before its transaction, then insert the child and hierarchy link without locking/revalidating the parent. Parent trash or subtree deletion could therefore race with creation.
 
@@ -54,7 +54,7 @@ The initial audit identified several read-check-write gaps. Follow-up implementa
 
 **Implemented:** The parent `domain_posts` row is now the shared serialization point. Association copy/move lock the post before locking or changing association rows. Web trash, untrash, permanent deletion, and language reassignment also lock the post first, then lock and re-read the relevant association. Permanent deletion now checks the trashed state and active-association set after acquiring the parent lock, then deletes the post, associations, and revisions in one transaction. All these paths use the same post-before-association lock order.
 
-**Regression test:** A feature test exercises a post with multiple domain associations through trash, untrash, and final permanent deletion, verifying that the post remains while an active association exists and is removed only after all associations are trashed. This is functional coverage, not a substitute for a two-connection race test against MySQL and PostgreSQL.
+**Regression coverage:** Feature tests verify multi-association lifecycle behavior. The independent-process harness also races competing copy/move operations and permanent domain deletion against post editing on MySQL and PostgreSQL.
 
 ### C-04 — Domain grants can be duplicated and deletion does not share the create lock
 
@@ -91,26 +91,18 @@ The group target column can be 600 characters; indexing both 600-character strin
 **Severity:** Medium  
 **Status:** Implemented and verified by independent-process MySQL/PostgreSQL upload-versus-subtree-deletion races.
 
-`BookingService::uploadForProvider()` validates that the post is active and published and that the caller is its author before storing the file and opening the transaction that locks the booking. It rechecks only the booking status after acquiring the booking lock. A post/domain lifecycle change can occur between the precondition check and the booking state transition.
+**Correction:** The upload is staged outside the transaction, then the service locks active domain paths root-to-leaf, the post, the active association rows, and finally the booking. It rechecks provider identity, post publication state, active association, and pending booking state before committing. A failed transaction removes the staged file; post deletion removes safe private booking paths after commit.
 
-The booking-row lock correctly prevents two provider uploads from both fulfilling the same pending booking, and the losing upload is cleaned up. It does not serialize the upload against post/domain trash or deletion.
-
-**Recommended correction:** Define a consistent lock order for booking, post, and relevant association/domain rows. Recheck provider identity, post publication state, and active association inside the transaction before committing the booking transition. Keep filesystem storage outside the transaction with compensating cleanup, or use a staged upload state/outbox-style workflow if stronger crash recovery is required.
-
-**Regression test:** Race upload with post trash and final domain-association deletion; assert no fulfilled booking points to an inactive/deleted post and no orphaned stored file remains.
+**Regression test:** The independent-process harness races provider upload against root/child trash and permanent subtree deletion. MySQL and PostgreSQL runs verify that the deleted subtree, orphaned post, booking, and private file are all removed.
 
 ### C-07 — Membership authorization can become stale before approve/remove
 
 **Severity:** Medium  
 **Status:** Implemented and functionally verified on `dev-4`; authorization is rechecked inside the shared membership service transaction.
 
-The API membership controller checks owner/admin authority before calling `approvePending()` or `remove()`. The service then opens a transaction and locks the domain row, but it does not receive the actor and does not recheck authority after acquiring the lock. A concurrent ownership change or administrator-policy change can make the earlier authorization stale.
+**Correction:** Approval and removal receive the actor explicitly, lock the active domain path root-to-leaf, and recheck `DomainAdministrationService::canManage()` inside the transaction before locking or changing membership rows. Web and API callers share this service-level authorization contract.
 
-The state transitions themselves are better protected: join, leave, approve, and remove lock the domain row before changing membership rows, and the membership table has a unique composite constraint.
-
-**Recommended correction:** Pass the actor into approve/remove and perform active-domain lookup, row lock, and `DomainAdministrationService::canManage()` inside the same transaction. Apply the same service-level authorization contract to Web callers.
-
-**Regression test:** Race an ownership change against approve/remove and verify the mutation is authorized against the locked, current domain state.
+**Regression coverage:** Feature tests verify that a former owner cannot approve or remove members after ownership changes and that denied requests leave membership state unchanged. The database concurrency harness separately verifies parallel membership joins create only one membership row.
 
 ## Database-engine considerations
 
@@ -210,6 +202,18 @@ C-05 product policy is now confirmed and implemented: one active request per req
 **Correction:** After acquiring the shared post lock and rechecking management authority, comment moderation now rejects `post_status = 2` with HTTP 409. This preserves the post-first, comment-second lock order and avoids relying on association state as a proxy for post lifecycle state.
 
 **Regression coverage:** A feature test marks a post as trashed while deliberately leaving its association active, then verifies that the moderation service rejects the transition. The existing test continues to cover trashed domain and association paths.
+
+
+### C-11 — Group-grant creation can race with target-domain deletion
+
+**Severity:** Medium  
+**Status:** Locking correction implemented on `dev-4`; independent-process MySQL/PostgreSQL regression tests added and awaiting CI.
+
+**Finding:** `DomainGrantService::create()` serialized grant creation on the source domain, but a group grant also references a separate target domain through `grant_domain`. The target was checked for activity without locking its domain path. Permanent deletion of that target could therefore clean up existing grants and delete the target while a concurrent grant insert was still in flight, leaving a dangling reference.
+
+**Correction:** Group-grant creation now locks both the source and target domain paths root-to-leaf in one deterministic lexicographic order before rechecking source-domain management authority and inserting the grant. This prevents target deletion from passing the grant insert and avoids opposite-direction grant requests acquiring the two paths in reverse order. User grants continue to lock only their source path.
+
+**Regression coverage:** The concurrency harness runs opposite-direction group-grant creation simultaneously, then races grant creation against permanent deletion of the target. It verifies the target is deleted and no group-grant row remains with the deleted domain as either source or target. The test runs on MySQL and PostgreSQL.
 
 
 
