@@ -140,3 +140,12 @@ The existing booking workflow feature tests already cover ordinary-user request 
 - API controller refactor: `af667da06692be0c25c0992b3050933086177118`.
 - SPDX Header Compliance Check passed for the API controller commit.
 - Application test suite was still running when this audit entry was written; no test-pass claim is made here.
+
+
+### Incremental authorization extraction — 18 December 2026
+
+Added `PostAccessService` with explicit actor parameters for domain write, post read, and comment write decisions. It is transport-neutral at the application-service boundary and no longer reads the current authenticated actor for these decisions. The API Post, Comment, and Search controllers now pass their authenticated actor explicitly. `BookingService` also uses the new service directly with its requester argument.
+
+The old `ApiPostAccessService` is retained as a thin compatibility adapter for remaining callers. This phase deliberately does not delete or rewrite the legacy `RightsService`: it is still used in other authorization paths, and its broader request-context dependencies need a separately tested migration. The next step is to inventory and migrate those callers, then remove the adapter only when no production call sites remain.
+
+Regression coverage was added for explicit-actor access to a private-domain post without setting the global auth guard, guest denial, and the `WRITEDIR` decision. Existing API visibility coverage exercises membership, direct/group grants, owner/author/admin access, and trashed-path denial. The complete CI matrix for the new commits remains pending.
