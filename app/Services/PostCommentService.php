@@ -116,7 +116,7 @@ final class PostCommentService
     {
         DB::transaction(function () use ($actor, $commentId): void {
             $comment = DomainComment::query()->findOrFail($commentId);
-            DomainPost::query()->whereKey($comment->postid)->lockForUpdate()->firstOrFail();
+            app(PostMutationService::class)->lockPost((int) $comment->postid);
 
             $comment = DomainComment::query()->whereKey($commentId)->lockForUpdate()->firstOrFail();
             abort_unless($this->canManageComment($actor, $comment), 403, 'Forbidden.');
@@ -129,7 +129,7 @@ final class PostCommentService
         abort_unless(in_array($status, [DomainComment::STATUS_APPROVED, DomainComment::STATUS_REJECTED], true), 422);
 
         return DB::transaction(function () use ($actor, $groupId, $postId, $commentId, $status): DomainComment {
-            $post = DomainPost::query()->whereKey($postId)->lockForUpdate()->firstOrFail();
+            $post = app(PostMutationService::class)->lockPost($postId);
             abort_unless($this->activeAssociation($postId, $groupId), 404);
             abort_unless($actor->canManagePaper($postId), 403);
 
