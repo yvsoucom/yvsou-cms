@@ -148,6 +148,50 @@ final class DomainPermanentDeletionTest extends TestCase
         ]);
     }
 
+    public function test_permanent_delete_rejects_orphaning_a_post_with_booking_history_without_partial_deletion(): void
+    {
+        $owner = User::factory()->create();
+        $requester = User::factory()->create();
+        $this->createDomain('931', $owner, true);
+        $this->createDictionary(931, $owner->id);
+
+        DB::table('domain_posts')->insert([
+            'id' => 1031,
+            'post_title' => 'Post with booking history',
+            'post_author' => $owner->id,
+            'post_content' => 'Content',
+            'post_date' => now(),
+            'ip' => '127.0.0.1',
+            'md5code' => md5('Content'),
+        ]);
+        DB::table('domain_post_ids')->insert([
+            'postid' => 1031,
+            'groupid' => '931',
+            'lang' => 1,
+            'guserid' => $owner->id,
+            'gDate' => now(),
+            'isTrash' => true,
+        ]);
+        DB::table('bookings')->insert([
+            'post_id' => 1031,
+            'requester_id' => $requester->id,
+            'status' => 'cancelled',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        self::assertFalse(app(DomainService::class)->permanentlyDeleteDomain('931'));
+
+        $this->assertDatabaseHas('domain_managers', ['domainid' => '931', 'bTrash' => true]);
+        $this->assertDatabaseHas('domain_post_ids', ['postid' => 1031, 'groupid' => '931']);
+        $this->assertDatabaseHas('domain_posts', ['id' => 1031]);
+        $this->assertDatabaseHas('bookings', [
+            'post_id' => 1031,
+            'requester_id' => $requester->id,
+            'status' => 'cancelled',
+        ]);
+    }
+
     private function createDomain(string $domainId, User $owner, bool $trashed): void
     {
         DomainManager::query()->create([
