@@ -17,7 +17,7 @@ use App\Http\Requests\Api\V1\UpdateCommentRequest;
 use App\Http\Controllers\Controller;
 use App\Models\DomainComment;
 use App\Models\DomainPost;
-use App\Services\ApiPostAccessService;
+use App\Services\PostAccessService;
 use Illuminate\Http\JsonResponse;
 use Throwable;
 
