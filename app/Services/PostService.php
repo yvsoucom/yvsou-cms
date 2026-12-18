@@ -183,7 +183,8 @@ class PostService
                 continue;
             }
 
-            if ((new RightsService())->checkFileAccess($groupId, (string) $postId)) {
+            $post = DomainPost::query()->find((int) $postId);
+            if ($post !== null && app(PostAccessService::class)->canReadInDomain(Auth::user(), $post, $groupId)) {
                 $url = route('post.index', ['groupid' => $groupId, 'pid' => $postId]);
                 $postauthor = $this->getPostAuthor($postId);
                 $postaliasname = (new User())->getAliasNameByID($postauthor);
