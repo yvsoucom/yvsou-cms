@@ -72,7 +72,7 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
         $this->withToken($token)
             ->patchJson('/api/v1/domains/601', ['bHide' => true])->assertNotFound();
         $this->withToken($token)
-            ->deleteJson('/api/v1/domains/601')->assertNotFound();
+            ->deleteJson('/api/v1/domains/601')->assertStatus(409);
 
         $this->assertDatabaseHas('domain_names', [
             'domainid' => $domain->domainid,
