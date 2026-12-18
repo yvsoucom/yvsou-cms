@@ -45,13 +45,11 @@ final class PostCommentService
 
             abort_unless($allowed, 403, 'You do not have permission to comment on this post.');
 
-            if ($groupId !== null) {
-                $hasActiveAssociation = $groupId === null
+            $hasActiveAssociation = $groupId === null
                 ? $this->hasAnyActiveDomainAssociation($postId)
                 : ($this->activeAssociation($postId, $groupId)
                     && app(DomainService::class)->isActiveDomainPath($groupId));
-            abort_unless($hasActiveAssociation, 404);
-            }
+            abort_unless($hasActiveAssociation, 404, 'The post has no active domain association.');
 
             $parentId = (int) ($parentId ?? 0);
             if ($parentId > 0) {
@@ -130,7 +128,11 @@ final class PostCommentService
 
         return DB::transaction(function () use ($actor, $groupId, $postId, $commentId, $status): DomainComment {
             $post = app(PostMutationService::class)->lockPost($postId);
-            abort_unless($this->activeAssociation($postId, $groupId), 404);
+            $hasActiveAssociation = $groupId === null
+                ? $this->hasAnyActiveDomainAssociation($postId)
+                : ($this->activeAssociation($postId, $groupId)
+                    && app(DomainService::class)->isActiveDomainPath($groupId));
+            abort_unless($hasActiveAssociation, 404, 'The post has no active domain association.');
             abort_unless($actor->canManagePaper($postId), 403);
 
             $comment = DomainComment::query()
