@@ -827,7 +827,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
         ]);
 
         $this->actingAs($owner)
-            ->post(route('post.trash', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->patch(route('post.trash', ['groupid' => $groupId, 'pid' => $post->id]))
             ->assertRedirect();
 
         self::assertSame(0, (int) $post->fresh()->post_status);
