@@ -29,4 +29,19 @@ final class DomainGrantGroupTest extends TestCase
         self::assertSame('root.parent.child', $grant->fresh()->grant_domain);
         self::assertSame($grant->id, DomainGrantGroup::query()->findOrFail($grant->id)->id);
     }
+    public function test_database_rejects_duplicate_group_grants_for_the_same_domain_and_target(): void
+    {
+        DomainGrantGroup::query()->create([
+            'domainid' => 'root.parent',
+            'grant_domain' => 'root.parent.child',
+        ]);
+
+        $this->expectException(\\Illuminate\\Database\\QueryException::class);
+
+        DomainGrantGroup::query()->create([
+            'domainid' => 'root.parent',
+            'grant_domain' => 'root.parent.child',
+        ]);
+    }
+
 }
