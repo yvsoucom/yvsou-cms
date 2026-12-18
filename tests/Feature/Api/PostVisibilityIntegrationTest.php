@@ -58,6 +58,7 @@ class PostVisibilityIntegrationTest extends TestCase
         self::assertTrue($access->canRead($member, $post));
         self::assertFalse($access->canRead(null, $post));
         self::assertTrue($access->canWriteToDomain($member, 'explicit-actor.example'));
+        self::assertFalse($member->canUpdateDomainRights('explicit-actor.example'));
     }
 
     public function test_private_domain_post_is_visible_to_active_member(): void
