@@ -304,7 +304,7 @@ class DomainViewController extends Controller
 
         abort_unless($outcome === 'trashed', match ($outcome) {
             'forbidden' => 403,
-            'already_trashed' => 404,
+            'already_trashed' => 409,
             default => 404,
         }, 'The domain could not be moved to trash.');
 
