@@ -222,25 +222,6 @@ class RightsService
 
     }
 
-    public function fileAccess(string $groupid, string $pid)
-    {
-        if ($this->checkFileAccess($groupid, $pid)) {
-            return true;
-        }
-
-        if (!auth()->check()) {
-            return redirect()->guest(route('login', ['redirect' => request()->fullUrl()]));
-        }
-
-        $joinUrl = route('group.joingroup', [
-            'groupid' => $groupid,
-            'redirect' => request()->fullUrl(),
-        ]);
-
-        return response("Access denied. <a href=\"{$joinUrl}\">Join group</a>", 403);
-    }
-
-
     function getUploadOwnerId(string $filename): ?int
     {
         return app(AttachmentAccessService::class)->getUploadOwnerId($filename);
