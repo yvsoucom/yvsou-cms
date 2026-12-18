@@ -171,6 +171,51 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         }
     }
 
+    public function test_api_post_management_matches_web_owner_and_admin_override_policy(): void
+    {
+        [$owner, $revisedAuthor, $firstPost, $secondPost] = $this->createPublicPosts();
+        $admin = User::query()->create([
+            'name' => 'post-admin-'.uniqid(),
+            'alias_name' => 'post-admin-alias-'.uniqid(),
+            'email' => 'post-admin-'.uniqid().'@example.test',
+            'password' => Hash::make('test-password'),
+            'role' => 'admin',
+        ]);
+        $firstPost->revised_author = $revisedAuthor->id;
+        $firstPost->save();
+        $secondPost->revised_author = $revisedAuthor->id;
+        $secondPost->save();
+
+        $ownerToken = app(ApiTokenService::class)->issue($owner, 'user', ['posts.write'], 'post-owner');
+        $revisedToken = app(ApiTokenService::class)->issue($revisedAuthor, 'user', ['posts.write'], 'post-revised-author');
+        $adminToken = app(ApiTokenService::class)->issue($admin, 'user', ['posts.write'], 'post-admin');
+
+        $this->withToken($revisedToken)
+            ->deleteJson('/api/v1/posts/'.$firstPost->id)
+            ->assertForbidden();
+
+        $this->withToken($ownerToken)
+            ->deleteJson('/api/v1/posts/'.$firstPost->id)
+            ->assertOk()
+            ->assertJsonPath('message', 'Post moved to trash');
+
+        $previous = ConstantService::$adminHasAllRights;
+        try {
+            ConstantService::$adminHasAllRights = false;
+            $this->withToken($adminToken)
+                ->deleteJson('/api/v1/posts/'.$secondPost->id)
+                ->assertForbidden();
+
+            ConstantService::$adminHasAllRights = true;
+            $this->withToken($adminToken)
+                ->deleteJson('/api/v1/posts/'.$secondPost->id)
+                ->assertOk()
+                ->assertJsonPath('message', 'Post moved to trash');
+        } finally {
+            ConstantService::$adminHasAllRights = $previous;
+        }
+    }
+
     public function test_api_comment_creation_rejects_a_parent_from_another_post(): void
     {
         [$owner, $commenter, $firstPost, $secondPost] = $this->createPublicPosts();
