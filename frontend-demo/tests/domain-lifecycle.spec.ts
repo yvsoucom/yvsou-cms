@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-type MockOptions = { domainOwnerId?: number; trashed?: string[]; writeDirectory?: boolean; scopes?: string[]; expiredToken?: boolean; nestedDomains?: boolean };
+type MockOptions = { domainOwnerId?: number; trashed?: string[]; trashedOwnerId?: number; writeDirectory?: boolean; scopes?: string[]; expiredToken?: boolean; nestedDomains?: boolean; admin?: boolean };
 
 async function mockCmsApi(page: Page, options: MockOptions = {}) {
   const calls: Array<{ method: string; path: string; authorization: string | undefined; body?: unknown }> = [];
@@ -35,7 +35,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       return respond({
         token_type: 'Bearer',
         access_token: 'primary-test-token',
-        user: { id: 1, name: 'Domain Owner', email: 'owner@example.test', role: 'user' },
+        user: { id: 1, name: 'Domain Owner', email: 'owner@example.test', role: options.admin ? 'admin' : 'user' },
       });
     }
     if (path === '/posts' && method === 'GET') return respond([{ id: 11, post_title: 'Public welcome', post_content: 'Publicly readable article', post_date: '2026-12-16', updated_at: '2026-12-16', post_status: 0, domain_id: '101' }]);
@@ -54,7 +54,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       const domainId = url.searchParams.get('domain_id');
       const isOwner = options.domainOwnerId !== undefined ? options.domainOwnerId === 1 : true;
       return respond({
-        user: { id: 1, role: 'user', is_admin: false },
+        user: { id: 1, role: options.admin ? 'admin' : 'user', is_admin: !!options.admin },
         api_scopes: options.scopes ?? ['domains.read', 'domains.write', 'domains.members', 'domains.permissions', 'posts.read', 'posts.write', 'bookings.read', 'bookings.write', 'tokens.manage'],
         domain: domainId ? {
           id: domainId,
@@ -88,7 +88,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
     if (path === '/tokens/9' && method === 'DELETE') return respond(null);
     if (path === '/bookings' && method === 'GET') return respond([]);
     if (path === '/domains/trash' && method === 'GET') {
-      return respond((options.trashed ?? ['202']).map(domainid => ({ domainid, userid: 1 })));
+      return respond((options.trashed ?? ['202']).map(domainid => ({ domainid, userid: options.trashedOwnerId ?? 1 })));
     }
     if (path === '/domains/202/restore' && method === 'POST') return respond({ id: '202' });
     if (path === '/domains/202/permanent' && method === 'DELETE') return respond({ id: '202' });
@@ -223,6 +223,33 @@ test('Vue hides navigation and write controls when the token lacks API scopes', 
   await page.locator('.nav-item').filter({ hasText: 'Content' }).click();
   await expect(page.getByRole('heading', { name: 'Content' })).toBeVisible();
   await expect(page.getByRole('button', { name: '＋ Create content' })).toHaveCount(0);
+});
+
+test('administrator without the core add-child capability cannot create a child domain', async ({ page }) => {
+  await mockCmsApi(page, { admin: true, domainOwnerId: 2, trashed: [], writeDirectory: false });
+  await signIn(page);
+
+  await expect(page.getByRole('button', { name: /Add subdirectory/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Move domain to trash' })).toHaveCount(0);
+});
+
+test('administrator cannot mutate another creator’s trashed domain without a core capability', async ({ page }) => {
+  await mockCmsApi(page, { admin: true, domainOwnerId: 2, trashedOwnerId: 2 });
+  await signIn(page);
+
+  await page.getByRole('button', { name: 'Trash', exact: true }).click();
+  await page.getByRole('button', { name: 'Domain 202' }).click();
+  await expect(page.getByRole('button', { name: 'Restore domain' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Permanently delete' })).toHaveCount(0);
+});
+
+test('administrator navigation still requires the users.read API scope', async ({ page }) => {
+  await mockCmsApi(page, { admin: true, scopes: ['domains.read', 'posts.read'] });
+  await signIn(page);
+
+  await expect(page.locator('.nav-item').filter({ hasText: 'Users & rights' })).toHaveCount(0);
+  await page.getByRole('button', { name: '＋ Manage permissions' }).click().catch(() => {});
+  await expect(page.getByRole('heading', { name: 'Domain management' })).toBeVisible();
 });
 
 test('domain owner can administer membership and permission grants through core APIs', async ({ page }) => {
