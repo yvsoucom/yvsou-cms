@@ -248,7 +248,6 @@ test('administrator navigation still requires the users.read API scope', async (
   await signIn(page);
 
   await expect(page.locator('.nav-item').filter({ hasText: 'Users & rights' })).toHaveCount(0);
-  await page.getByRole('button', { name: '＋ Manage permissions' }).click().catch(() => {});
   await expect(page.getByRole('heading', { name: 'Domain management' })).toBeVisible();
 });
 
