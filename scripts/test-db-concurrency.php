@@ -458,7 +458,68 @@ try {
         DomainName::query()->where('domainid', $domainId)->where('userid', $member->id)->count() === 1,
         'Concurrent membership joins created more than one membership row.'
     );
-    echo "PASS: parallel membership join (".implode(',', array_column($membershipResponses, 'status')).")\n";
+    echo "PASS: parallel membership join (".implode(',', array_column($membershipResponses, 'status')).")\\n";
+
+    // Hold the parent row while a child membership join starts. The join must
+    // wait for the root-to-leaf lock and then reject the now-trashed path.
+    $membershipRaceRoot = (string) random_int(990000001, 995000000);
+    $membershipRaceChildId = random_int(250000001, 300000000);
+    $membershipRaceChild = $membershipRaceRoot.'.'.$membershipRaceChildId;
+    foreach ([$membershipRaceRoot, $membershipRaceChild] as $id) {
+        DomainManager::query()->create([
+            'domainid' => $id,
+            'userid' => $owner->id,
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+    }
+    DB::table('domain_tree_child_ids')->insert([
+        'domainid' => $membershipRaceRoot,
+        'child_id' => $membershipRaceChildId,
+    ]);
+
+    $lockedSignal = tempnam(sys_get_temp_dir(), 'yvsou-domain-locked-');
+    $joinStartedSignal = tempnam(sys_get_temp_dir(), 'yvsou-join-started-');
+    ensure(is_string($lockedSignal) && is_string($joinStartedSignal), 'Unable to create membership race signal files.');
+    @unlink($lockedSignal);
+    @unlink($joinStartedSignal);
+
+    try {
+        $membershipPathRace = concurrentAssociationCalls([
+            [
+                'domain_parent_trash_hold_operation' => true,
+                'domain_id' => $membershipRaceRoot,
+                'locked_signal' => $lockedSignal,
+                'join_started_signal' => $joinStartedSignal,
+            ],
+            [
+                'domain_membership_join_after_lock_operation' => true,
+                'user_id' => $member->id,
+                'domain_id' => $membershipRaceChild,
+                'locked_signal' => $lockedSignal,
+                'join_started_signal' => $joinStartedSignal,
+            ],
+        ]);
+    } finally {
+        @unlink($lockedSignal);
+        @unlink($joinStartedSignal);
+    }
+
+    ensure(
+        $membershipPathRace[0]['status'] === 200 && $membershipPathRace[1]['status'] === 404,
+        'Child membership join was not serialized against parent trash: '.json_encode($membershipPathRace)
+    );
+    ensure(
+        !DomainName::query()->where('domainid', $membershipRaceChild)->where('userid', $member->id)->exists(),
+        'Membership was created beneath a parent that had already been trashed.'
+    );
+    $membershipRaceLifecycle = app(DomainLifecycleService::class);
+    ensure($membershipRaceLifecycle->trash($owner, $membershipRaceChild) === 'trashed', 'Unable to trash the membership race child.');
+    ensure($membershipRaceLifecycle->permanentlyDelete($owner, $membershipRaceRoot) === 'deleted', 'Unable to clean up the membership path race fixture.');
+    echo "PASS: child membership join waits for parent trash (200,404)\\n";
 
     $grantBody = ['type' => 'user', 'user_id' => $grantee->id];
     $grantResponses = concurrentRequests([
