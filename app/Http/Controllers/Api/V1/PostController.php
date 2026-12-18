@@ -63,52 +63,24 @@ class PostController extends Controller
     public function store(StorePostRequest $request): JsonResponse
     {
         try {
+            $actor = auth()->user();
+            abort_unless($actor !== null, 401);
+
             $payload = $request->validated();
             $groupId = $payload['groupid'];
             unset($payload['groupid']);
+            $title = $payload['post_title'];
+            $content = $payload['post_content'];
+            unset($payload['post_title'], $payload['post_content']);
 
-            $access = app(PostAccessService::class);
-            if (!$access->canWriteToDomain(auth()->user(), $groupId)) {
-                return ApiResponse::error('You do not have permission to create posts in this domain', null, 403);
-            }
-
-            $purifier = new \HTMLPurifier(\HTMLPurifier_Config::createDefault());
-            $title = $purifier->purify($payload['post_title']);
-            $content = $purifier->purify($payload['post_content']);
-            $now = now();
-            $userId = (int) auth()->id();
-
-            $post = DB::transaction(function () use ($payload, $groupId, $title, $content, $now, $userId, $request, $access): DomainPost {
-                app(\App\Services\DomainService::class)->lockActiveDomainPathForMutation($groupId);
-                abort_unless(app(PostAccessService::class)->canWriteToDomain(auth()->user(), $groupId), 403,
-                    'You do not have permission to create posts in this domain.');
-
-                $post = DomainPost::query()->create([
-                    'post_title' => $title,
-                    'post_content' => $content,
-                    'post_author' => $userId,
-                    'revised_author' => $userId,
-                    'post_date' => $now,
-                    'updated_at' => $now,
-                    'post_status' => 0,
-                    'ip' => (string) ($request->ip() ?? '0.0.0.0'),
-                    'md5code' => md5($content),
-                    'rights' => $payload['rights'] ?? '44444',
-                    'comment_rights' => $payload['comment_rights'] ?? '66666',
-                    'canzip' => $payload['canzip'] ?? false,
-                ]);
-
-                DomainPostId::query()->create([
-                    'postid' => $post->id,
-                    'groupid' => $groupId,
-                    'lang' => (int) app(\App\Services\LocaleService::class)->getcurlang(),
-                    'guserid' => $userId,
-                    'gDate' => $now,
-                    'isTrash' => false,
-                ]);
-
-                return $post;
-            });
+            $post = app(\App\Services\PostCreationService::class)->create(
+                $actor,
+                $groupId,
+                $title,
+                $content,
+                $payload,
+                $request->ip(),
+            );
 
             $post->setAttribute('domain_id', $groupId);
             $post->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
