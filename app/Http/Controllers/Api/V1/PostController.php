@@ -131,7 +131,12 @@ class PostController extends Controller
                     return ['outcome' => 'forbidden'];
                 }
 
-                if ((int) $post->post_status === 2) {
+                $hasActiveAssociation = DomainPostId::query()
+                    ->where('postid', $id)
+                    ->where('isTrash', 0)
+                    ->exists();
+
+                if (!$hasActiveAssociation) {
                     return ['outcome' => 'trashed'];
                 }
 
