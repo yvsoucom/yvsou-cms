@@ -526,4 +526,25 @@ final class BookingWorkflowTest extends TestCase
         self::assertDatabaseCount('bookings', 0);
     }
 
+
+    #[Test]
+    public function the_same_requester_may_create_multiple_booking_requests_for_the_same_post(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider);
+
+        $first = app(BookingService::class)->createRequest($requester, $post);
+        $second = app(BookingService::class)->createRequest($requester, $post);
+
+        self::assertNotSame((int) $first->id, (int) $second->id);
+        self::assertSame((int) $post->id, (int) $first->post_id);
+        self::assertSame((int) $post->id, (int) $second->post_id);
+        self::assertSame((int) $requester->id, (int) $first->requester_id);
+        self::assertSame((int) $requester->id, (int) $second->requester_id);
+        self::assertSame('pending', $first->status);
+        self::assertSame('pending', $second->status);
+        self::assertDatabaseCount('bookings', 2);
+    }
+
 }
