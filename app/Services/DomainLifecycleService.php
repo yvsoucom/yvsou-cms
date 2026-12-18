@@ -38,7 +38,7 @@ final class DomainLifecycleService
                 ->lockForUpdate()
                 ->first();
 
-            if ($domain === null || !(bool) $this->domains->isActiveDomainPath($domainId)) {
+            if ($domain === null) {
                 return 'not_found';
             }
             if (!$this->administration->canManage($actor, $domain)) {
@@ -46,6 +46,9 @@ final class DomainLifecycleService
             }
             if ((bool) $domain->bTrash) {
                 return 'already_trashed';
+            }
+            if (!$this->domains->isActiveDomainPath($domainId)) {
+                return 'not_found';
             }
 
             $domain->bTrash = true;
