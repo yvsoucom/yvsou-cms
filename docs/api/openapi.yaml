@@ -294,7 +294,7 @@ paths:
         '200': { description: Comment }
         '404': { description: Not found or not visible }
     put:
-      summary: Replace editable fields of an owned comment (comments.write); content is sanitized, and post_version/author/moderation fields are not writable
+      summary: Replace editable fields of a comment author or post owner (comments.write); content is sanitized, and post_version/author/moderation fields are not writable
       parameters:
         - in: path
           name: id
@@ -309,7 +309,7 @@ paths:
         '404': { description: Comment not found }
         '422': { description: Invalid fields or parent comment }
     patch:
-      summary: Partially update an owned comment (comments.write); content is sanitized, and post_version/author/moderation fields are not writable
+      summary: Partially update editable fields of a comment author or post owner (comments.write); content is sanitized, and post_version/author/moderation fields are not writable
       parameters:
         - in: path
           name: id
@@ -318,7 +318,7 @@ paths:
       responses:
         '200': { description: Comment updated }
     delete:
-      summary: Delete an owned comment (comments.write)
+      summary: Delete a comment as its author or post owner (comments.write)
       parameters:
         - in: path
           name: id
@@ -326,6 +326,36 @@ paths:
           schema: { type: integer }
       responses:
         '200': { description: Comment deleted }
+  /comments/{id}/approve:
+    patch:
+      summary: Approve a pending comment (comments.write; post owner or configured administrator)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Comment approved }
+        '403': { description: Caller cannot moderate this post }
+        '404': { description: Comment or active post association not found }
+        '409': { description: Comment is no longer pending }
+  /comments/{id}/reject:
+    patch:
+      summary: Reject a pending comment (comments.write; post owner or configured administrator)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Comment rejected }
+        '403': { description: Caller cannot moderate this post }
+        '404': { description: Comment or active post association not found }
+        '409': { description: Comment is no longer pending }
   /domains:
     get:
       security:
