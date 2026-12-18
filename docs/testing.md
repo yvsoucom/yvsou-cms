@@ -809,3 +809,12 @@ Serialized post association changes and permanent deletion on the parent `domain
 - The implementation is covered by the application workflow, which is running for the current `dev-4` head. Independent-connection race tests on MySQL and PostgreSQL remain required; SQLite functional tests do not prove row-lock behavior.
 
 The lifecycle regression uses the registered PATCH routes for trash/untrash and DELETE for permanent removal; the test was corrected before final CI validation.
+
+
+### Backend concurrency remediation — C-04 — 18 December 2026
+
+- Domain grant creation and deletion now serialize on the active parent domain row. Deletion rechecks the active path and owner/admin authority after acquiring the lock, then locks the target grant row.
+- Added unique database constraints for user grants `(domainid, userid)` and group grants using `(domainid, grant_domain_hash)`. The hash is SHA-256 of the unchanged `grant_domain` value, avoiding MySQL utf8mb4 composite-index length limits for two 600-character columns.
+- The migration checks for legacy duplicates first and aborts with the conflicting key; it does not discard or merge grants automatically.
+- Model regression tests cover duplicate rejection and digest maintenance.
+- SPDX and application workflows are being checked for the current branch head. Independent-connection MySQL/PostgreSQL race tests remain outstanding.
