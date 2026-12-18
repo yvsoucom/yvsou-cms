@@ -178,34 +178,31 @@ class PostController extends Controller
         }
     }
 
-    public function destroy(int $id): JsonResponse
+    public function destroy(\Illuminate\Http\Request $request, int $id): JsonResponse
     {
         try {
-            $result = DB::transaction(function () use ($id): string {
-                $post = app(\App\Services\PostMutationService::class)->lockPostOrNull($id);
-                if ($post === null) {
-                    return 'not_found';
-                }
+            $validated = $request->validate([
+                'groupid' => ['required', 'string', 'exists:domain_managers,domainid'],
+            ]);
+            $actor = auth()->user();
+            abort_unless($actor !== null, 401);
 
-                if (!$this->canManage($post)) {
-                    return 'forbidden';
-                }
+            app(\App\Services\PostLifecycleService::class)->trash(
+                $actor,
+                $id,
+                (string) $validated['groupid'],
+            );
 
-                $post->post_status = 2;
-                $post->updated_at = now();
-                $post->save();
-
-                return 'trashed';
-            }, 3);
-
-            return match ($result) {
-                'not_found' => ApiResponse::error('Post not found', ['id' => $id], 404),
-                'forbidden' => ApiResponse::error('Forbidden', null, 403),
-                default => ApiResponse::success(['id' => $id], 'Post moved to trash'),
-            };
+            return ApiResponse::success([
+                'id' => $id,
+                'groupid' => (string) $validated['groupid'],
+                'isTrash' => true,
+            ], 'Post association moved to trash');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
-            return ApiResponse::error('Failed to delete post', null, 500);
+            return ApiResponse::error('Failed to move post association to trash', null, 500);
         }
     }
 
