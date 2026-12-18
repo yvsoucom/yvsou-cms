@@ -29,6 +29,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\PostAccessService;
+use App\Services\DomainMembershipService;
 use Illuminate\Http\Request;
 use App\Services\DomainService;
 use App\Models\DomainManager;
@@ -105,6 +106,9 @@ class DomainViewController extends Controller
 
         ];
         $user = Auth::user();
+        $membershipStatus = $user instanceof User
+            ? app(DomainMembershipService::class)->status($user, (string) $groupid)
+            : -1;
         $canManageDomain = $user !== null && $user->canUpdateDomainRights((string) $groupid);
         $canCreateChild = $user !== null && $user->canDomainRights((string) $groupid, 'ADDSUB');
         $canWritePosts = $user !== null && $user->canDomainRights((string) $groupid, 'WRITEDIR');
@@ -126,7 +130,7 @@ class DomainViewController extends Controller
         $id = (new DomainService())->get_id_from_groupid($groupid);
         $domaintitle = (new DomainService())->get_jointitle_by_id($id);
         $domaindescription = (new DomainService())->get_jointitledescription_by_id($id);
-        return view('domainview.index', compact('groupid', 'domaintitle', 'domaindescription', 'domainlinks', 'subdomain', 'joincounts', 'createpost', 'createlocalpost', 'viewdomainposts', 'canManageDomain', 'canCreateChild'));
+        return view('domainview.index', compact('groupid', 'domaintitle', 'domaindescription', 'domainlinks', 'subdomain', 'joincounts', 'createpost', 'createlocalpost', 'viewdomainposts', 'canManageDomain', 'canCreateChild', 'membershipStatus'));
     }
 
     public function createsub($groupid)
