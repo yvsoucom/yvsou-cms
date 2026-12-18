@@ -30,7 +30,6 @@ use App\Models\DomainTree;
 use App\Models\DomainTreeChildId;
 use App\Models\DomainDict;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class DomainService
 {
@@ -282,38 +281,8 @@ class DomainService
                     ->all();
 
                 if ($orphanPostIds !== []) {
-                    // Bookings cascade with orphaned posts. Capture only
-                    // paths confined to each booking's private directory and
-                    // remove them after the outermost transaction commits.
-                    $bookingFilePaths = DB::table('bookings')
-                        ->whereIn('post_id', $orphanPostIds)
-                        ->whereNotNull('tmp_file')
-                        ->orderBy('id')
-                        ->get(['id', 'tmp_file'])
-                        ->filter(static function ($booking): bool {
-                            if (!is_string($booking->tmp_file) || str_contains($booking->tmp_file, chr(0))) {
-                                return false;
-                            }
-
-                            $segments = explode('/', $booking->tmp_file);
-                            return count($segments) === 3
-                                && $segments[0] === 'bookings'
-                                && $segments[1] === (string) $booking->id
-                                && $segments[2] !== ''
-                                && $segments[2] !== '.'
-                                && $segments[2] !== '..'
-                                && !str_contains($segments[2], '\\');
-                        })
-                        ->pluck('tmp_file')
-                        ->values()
-                        ->all();
-
-                    if ($bookingFilePaths !== []) {
-                        DB::afterCommit(static function () use ($bookingFilePaths): void {
-                            Storage::disk('local')->delete($bookingFilePaths);
-                        });
-                    }
-
+                    // Booking history was checked before association removal; an orphaned
+                    // post therefore has no booking rows and can be safely removed.
                     DB::table('domain_comments')->whereIn('postid', $orphanPostIds)->delete();
                     DB::table('post_reversions')->whereIn('postid', $orphanPostIds)->delete();
                     DB::table('domain_posts')->whereIn('id', $orphanPostIds)->delete();
