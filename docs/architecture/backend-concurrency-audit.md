@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 # Backend Concurrency Audit
 
 **Audit branch:** `dev-4`  
-**Audited commit:** `5a57cfd77aa38d6dc7512b2e3fc53517a4c9c351`  
+**Audited commit:** `f659597d537a4fd1da129f5bd5e32007da9346b0`  
 **Scope:** Laravel backend transaction boundaries, row locking, database invariants, and filesystem/database coordination.
 
 This is a static code audit. The findings below are not claims that concurrent production requests have already reproduced the failures. Database-engine behavior and interleavings still need dedicated integration tests.
@@ -21,7 +21,7 @@ The backend already has several good concurrency controls:
 - Domain creation and title updates use transactions, and `domain_title_registry` has a unique `(lang, normalized_title)` constraint.
 - Post/domain associations have a unique `(postid, groupid)` constraint, and copy/move operations use transactions and source-row locks.
 
-The initial audit identified several read-check-write gaps. Follow-up implementation now addresses the original C-01 through C-12 findings on `dev-4`; each finding below records its implementation and the level of validation actually completed.
+The initial audit identified several read-check-write gaps. Follow-up implementation now addresses the original C-01 through C-13 findings on `dev-4`; each finding below records its implementation and the level of validation actually completed.
 
 ## Findings
 
@@ -131,14 +131,15 @@ The original C-01 through C-12 findings have implementation on `dev-4`. Validati
 4. C-04 — grant uniqueness and mutation serialization: unique constraints, shared parent-domain lock, and concurrent grant-creation test implemented.
 5. C-05 — booking reapplication policy: confirmed and implemented with transactional eligibility checks.
 6. C-06 — booking upload versus post/domain lifecycle: independent-process MySQL and PostgreSQL race tests passed.
-7. C-07 — membership authorization recheck: shared service authorization under lock and regression tests implemented.
+7. C-07 — membership authorization recheck: shared service authorization under the root-to-leaf domain-path lock and regression tests implemented.
 8. C-08 — post audit-status transitions: shared post lock and MySQL/PostgreSQL race tests passed.
 9. C-09 — comment moderation after trash: lifecycle guard and regression test passed.
 10. C-10 — post edit/revision restore after trash: Web/API lifecycle guards and regression tests passed.
 11. C-11 — group-grant target deletion: deterministic source/target path locks and MySQL/PostgreSQL race tests passed.
 12. C-12 — API domain-settings update versus deletion: domain-path lock and MySQL/PostgreSQL race tests passed.
+13. C-13 — membership join versus ancestor trash: root-to-leaf lock for join/leave and a coordinated parent-lock race test added; CI pending.
 
-The complete application suite, frontend/browser tests, and SPDX checks passed for the latest audited code. Further work should focus on expanding race coverage for grant deletion and membership authorization changes, reviewing any remaining direct database writers, and preserving the lock-order invariant.
+The complete application suite, frontend/browser tests, and SPDX checks passed for C-12. C-13's coordinated membership race is awaiting CI. Further work should focus on expanding race coverage for grant deletion and membership authorization changes, reviewing any remaining direct database writers, and preserving the lock-order invariant.
 
 
 ## Follow-up implementation and validation — 19 December 2026
@@ -207,6 +208,18 @@ C-05 product policy is now confirmed and implemented: one active request per req
 **Correction:** After acquiring the shared post lock and rechecking management authority, comment moderation now rejects `post_status = 2` with HTTP 409. This preserves the post-first, comment-second lock order and avoids relying on association state as a proxy for post lifecycle state.
 
 **Regression coverage:** A feature test marks a post as trashed while deliberately leaving its association active, then verifies that the moderation service rejects the transition. The existing test continues to cover trashed domain and association paths.
+
+
+### C-13 — Child membership join can race with ancestor trash
+
+**Severity:** Medium  
+**Status:** Locking correction and a coordinated independent-process MySQL/PostgreSQL regression test added; CI pending.
+
+**Finding:** `DomainMembershipService::join()` and `leave()` locked only the leaf `domain_managers` row, then checked the full path without locking ancestors. A concurrent trash of an ancestor could therefore commit after the path check but before a child membership insert, allowing a new membership under an inactive path.
+
+**Correction:** Join and leave now acquire the complete active domain path root-to-leaf through `DomainService::lockActiveDomainPathForMutation()` before reloading the leaf and changing membership state. This matches approval/removal, child creation, group-grant mutation, domain trash, and permanent deletion lock ordering.
+
+**Regression coverage:** The database concurrency harness holds the parent row lock in one process, starts a child membership join in another process, then commits parent trash. The join must wait for the parent lock and return 404; no membership may be inserted beneath the trashed parent. The coordinated race runs on MySQL and PostgreSQL.
 
 
 ### C-12 — API domain-settings updates can race with domain trash/deletion
