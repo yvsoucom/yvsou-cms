@@ -597,13 +597,17 @@ final class BookingWorkflowTest extends TestCase
         $provider = User::factory()->create(['role' => 'user']);
         $requester = User::factory()->create(['role' => 'user']);
         $post = $this->makeReadablePost($provider);
-        $rejectedAt = now()->subDays(7);
         $first = Booking::query()->create([
             'post_id' => $post->id,
             'requester_id' => $requester->id,
             'status' => 'rejected',
-            'created_at' => $rejectedAt,
-            'updated_at' => $rejectedAt,
+        ]);
+
+        // Update the persisted timestamp directly: Eloquent's automatic
+        // timestamp handling can replace an explicitly supplied updated_at
+        // during model creation, making the seven-day boundary test invalid.
+        Booking::query()->whereKey($first->id)->update([
+            'updated_at' => now()->subDays(7),
         ]);
 
         $second = app(BookingService::class)->createRequest($requester, $post);
