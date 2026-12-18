@@ -552,6 +552,64 @@ try {
     ensure(in_array($finalAssociations->first()->groupid, [$moveGroupA, $moveGroupB], true), 'Conflicting concurrent move ended at an unexpected destination.');
     echo "PASS: conflicting concurrent post moves (".implode(',', $conflictingMoveStatuses).")\n";
 
+    // Child creation must serialize with parent trash and permanent deletion.
+    // Exactly one of two outcomes is legal: creation commits first and deletion
+    // refuses the active child, or deletion commits first and creation sees 404.
+    $childRaceRoot = (string) random_int(890000000, 920000000);
+    DomainManager::query()->create([
+        'domainid' => $childRaceRoot,
+        'userid' => $owner->id,
+        'm_type' => 'c',
+        'bHide' => false,
+        'bTrash' => false,
+        'IP' => '127.0.0.1',
+        'cDate' => now(),
+    ]);
+
+    $childRace = concurrentAssociationCalls([
+        [
+            'domain_child_create_operation' => true,
+            'user_id' => $owner->id,
+            'parent_domain_id' => $childRaceRoot,
+            'title' => 'Concurrent child '.random_int(100000, 999999),
+        ],
+        [
+            'domain_parent_delete_operation' => true,
+            'user_id' => $owner->id,
+            'domain_id' => $childRaceRoot,
+        ],
+    ]);
+
+    $childCreateResult = $childRace[0];
+    $parentDeleteResult = $childRace[1];
+    ensure(
+        ($childCreateResult['status'] === 200 && $parentDeleteResult['status'] === 409)
+            || ($childCreateResult['status'] === 404 && $parentDeleteResult['status'] === 200),
+        'Concurrent child creation/parent deletion produced an illegal outcome: '.json_encode($childRace)
+    );
+
+    if ($childCreateResult['status'] === 200) {
+        $createdChildId = $childCreateResult['domain_id'];
+        ensure(
+            DomainManager::query()->where('domainid', $createdChildId)->where('bTrash', false)->exists(),
+            'Child creation reported success without an active child record.'
+        );
+        ensure(
+            DomainManager::query()->where('domainid', $childRaceRoot)->where('bTrash', true)->exists(),
+            'Parent deletion race did not leave the parent trashed.'
+        );
+
+        $lifecycle = app(DomainLifecycleService::class);
+        ensure($lifecycle->trash($owner, $createdChildId) === 'trashed', 'Unable to clean up the child created by the concurrency test.');
+        ensure($lifecycle->permanentlyDelete($owner, $childRaceRoot) === 'deleted', 'Unable to clean up the parent/child concurrency fixture.');
+    } else {
+        ensure(
+            !DomainManager::query()->where('domainid', $childRaceRoot)->exists(),
+            'Parent deletion reported success but left the parent domain behind.'
+        );
+    }
+    echo "PASS: concurrent child creation/parent deletion (".$childCreateResult['status'].",".$parentDeleteResult['status'].")\\n";
+
     // Permanent domain deletion races with an API post edit. Both paths
     // serialize on the domain-path -> post lock; deletion must leave no orphan.
     $deleteRoot = (string) random_int(800000000, 850000000);
