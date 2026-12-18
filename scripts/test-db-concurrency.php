@@ -70,7 +70,7 @@ if (($argv[1] ?? null) === 'worker') {
 
             if (isset($payload['post_audit_operation'])) {
                 $actor = User::query()->findOrFail((int) $payload['user_id']);
-                app(\\App\\Services\\PostModerationService::class)->setAuditStatus(
+                app(\App\Services\PostModerationService::class)->setAuditStatus(
                     $actor,
                     (int) $payload['post_id'],
                     $payload['group_id'],
