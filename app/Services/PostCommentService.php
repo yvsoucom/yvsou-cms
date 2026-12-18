@@ -133,6 +133,7 @@ final class PostCommentService
                     && app(DomainService::class)->isActiveDomainPath($groupId));
             abort_unless($hasActiveAssociation, 404, 'The post has no active domain association.');
             abort_unless($this->access->canManagePost($actor, $post), 403);
+            abort_if((int) $post->post_status === 2, 409, 'Comments on a trashed post cannot be moderated.');
 
             $comment = DomainComment::query()
                 ->whereKey($commentId)
