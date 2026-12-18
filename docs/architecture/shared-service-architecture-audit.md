@@ -199,3 +199,10 @@ Added `DomainMembershipService` for membership status, join, leave, pending appr
 ### Shared domain administration and grant workflows — 18 December 2026
 
 Added `DomainAdministrationService` as the single owner/admin authority check used by API membership administration and grant administration. Added `DomainGrantService` for grant listing, creation, and deletion. It accepts the actor explicitly, validates active domain paths, serializes grant creation with a parent-domain row lock, checks group-grant targets, and scopes deletion to the requested domain and grant type. API controllers now map service outcomes to the established JSON response contract rather than querying or mutating grant models directly.
+
+
+### Domain administration and grant service extraction — 18 December 2026
+
+Added `DomainAdministrationService` as the shared owner/admin authority check. It is now used by API membership administration, API domain-grant administration, and the Web `EnsureGroupManager` middleware. The check preserves the configured `ConstantService::$adminHasAllRights` behavior: admins bypass ownership only when that setting is enabled; otherwise the domain owner remains the authorized manager.
+
+Added `DomainGrantService` for listing, creating, and deleting user/group grants. It accepts the actor explicitly, verifies active domain paths, serializes grant creation with a parent-domain row lock, validates active group-grant targets, and scopes deletion by both domain and grant type. The API controller now maps service outcomes to its existing JSON response contract.
