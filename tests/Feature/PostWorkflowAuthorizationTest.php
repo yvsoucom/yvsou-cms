@@ -708,6 +708,40 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertSame(30, (int) DomainPostId::query()->where('postid', $post->id)->value('lang'));
     }
 
+    public function test_post_language_change_uses_the_shared_association_service_and_requires_post_management(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        $languageIds = array_map(
+            'intval',
+            array_column((new LocaleService())->getlangIdSet(), 'langid')
+        );
+        self::assertNotEmpty($languageIds);
+        $targetLanguage = $languageIds[0];
+
+        $this->actingAs($owner)
+            ->patch(route('post.movelangupdate', ['groupid' => $groupId, 'pid' => $post->id]), [
+                'groupid' => $groupId,
+                'pid' => $post->id,
+                'language' => $targetLanguage,
+            ])
+            ->assertRedirect(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]));
+
+        self::assertSame(
+            $targetLanguage,
+            (int) DomainPostId::query()->where('postid', $post->id)->where('groupid', $groupId)->value('lang')
+        );
+
+        $other = User::factory()->create(['role' => 'user']);
+        $this->actingAs($other)
+            ->patch(route('post.movelangupdate', ['groupid' => $groupId, 'pid' => $post->id]), [
+                'groupid' => $groupId,
+                'pid' => $post->id,
+                'language' => $targetLanguage,
+            ])
+            ->assertForbidden();
+    }
+
     public function test_guest_cannot_open_post_creation_or_submit_comments(): void
     {
         $this->get(route('post.create', ['groupid' => 'root.123']))
