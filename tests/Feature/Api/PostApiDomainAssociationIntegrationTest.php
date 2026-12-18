@@ -133,6 +133,40 @@ final class PostApiDomainAssociationIntegrationTest extends TestCase
         $this->assertSame(md5($post->post_content), $post->md5code);
     }
 
+    public function test_api_post_update_rejects_a_stale_editor_timestamp_after_a_concurrent_change(): void
+    {
+        $owner = $this->makeUser('stale-api-owner');
+        $domain = $this->makeDomain($owner, 'stale-api-post.example', false, 8);
+        $token = $this->token($owner);
+
+        $created = $this->withToken($token)
+            ->postJson('/api/v1/posts', [
+                'groupid' => $domain->domainid,
+                'post_title' => 'Initial API post',
+                'post_content' => '<p>Initial content</p>',
+            ])
+            ->assertCreated();
+
+        $postId = (int) $created->json('data.id');
+        $openedAt = $created->json('data.updated_at');
+        self::assertIsString($openedAt);
+
+        $post = DomainPost::query()->findOrFail($postId);
+        $post->update([
+            'post_title' => 'Changed by another editor',
+            'updated_at' => now()->addMinute(),
+        ]);
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/posts/'.$postId, [
+                'expected_updated_at' => $openedAt,
+                'post_title' => 'Stale API title',
+            ])
+            ->assertStatus(409);
+
+        self::assertSame('Changed by another editor', $post->fresh()->post_title);
+    }
+
     private function makeDomain(User $owner, string $domainId, bool $private, int $anyRights): DomainManager
     {
         return DomainManager::query()->create([
