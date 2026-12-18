@@ -28,6 +28,16 @@ final class PostAccessService
     {
     }
 
+    /**
+     * Shared post-management authority used by Web and API controllers.
+     * Keep the legacy owner/admin policy in User::canManagePaper so both
+     * transports honor the same configured administrator override.
+     */
+    public function canManagePost(?User $actor, DomainPost $post): bool
+    {
+        return $actor !== null && $actor->canManagePaper((int) $post->id);
+    }
+
     public function canWriteToDomain(?User $actor, string $groupId): bool
     {
         if ($actor === null || !$this->domains->isActiveDomainPath($groupId)) {
