@@ -128,7 +128,7 @@ function toggleLanguage(){
  if(language.value==='EN'){language.value='简体中文';void loadPublicData(1);return}
  language.value='AUTO';void loadPublicData();
 }
-async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'?await listUsers():[];apiConnected.value=true}
+async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'&&permissions.api_scopes.includes('users.read')?await listUsers():[];apiConnected.value=true}
 async function runContentSearch(){
  const term=search.value.trim();
  if(term.length<2){notify('Enter at least two characters to search public content.');return}
