@@ -189,3 +189,8 @@ Reduced `RightsService` to a narrow compatibility adapter: legacy permission-bit
 ### Shared domain membership workflows — 18 December 2026
 
 Added `DomainMembershipService` as the shared owner of membership status lookup, join requests, leaving, pending-request approval, and manager removal. The service accepts explicit user/domain identifiers, validates active domain records and paths, serializes state transitions in transactions, and protects blocked memberships from self-removal. Web and API controllers now map the service outcomes to their respective redirect/JSON contracts. Legacy `DomainName::joinGroup()`, `quitGroup()`, and `approveGroup()` entry points delegate to the service rather than implementing separate transitions.
+
+
+### Shared domain membership service — 18 December 2026
+
+Added `DomainMembershipService` for membership status, join, leave, pending approval, and manager removal. Web and API controllers now share the same state-transition rules while retaining transport-specific responses. The service takes explicit actors, verifies active domain paths, uses transactional row locks for membership transitions, preserves pending/active/blocked states, and prevents self-removal of blocked memberships. Legacy `DomainName` mutation methods delegate to the service. The domain workspace is also being moved to the shared membership-status result rather than querying membership status in Blade.
