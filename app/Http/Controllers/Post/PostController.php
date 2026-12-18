@@ -1015,7 +1015,7 @@ class PostController extends Controller
             'redirect' => request()->fullUrl(),
         ]);
 
-        return response("Access denied. <a href=\\\"{$joinUrl}\\\">Join group</a>", 403);
+        return response("Access denied. <a href=\"{$joinUrl}\">Join group</a>", 403);
     }
 
     private function authorizePostManagement(DomainPost $post): void
