@@ -184,3 +184,8 @@ The failed application workflow for commit `829f7630` was traced to a duplicate 
 Migrated the remaining application call sites in `PostService`, `PagelineService`, and `DomainViewController` to call `PostAccessService` directly with an explicit actor. The domain-view controller now resolves the owner from `DomainManager` rather than asking the legacy rights service. Removed unused `RightsService` imports from Web controllers.
 
 Reduced `RightsService` to a narrow compatibility adapter: legacy permission-bit parsing plus wrappers for domain-right, exact post/comment access, and protected-attachment access. Removed its duplicated owner/group/grant/file permission evaluators and unused unread-subscription logic. New application code should use `PostAccessService` and `AttachmentAccessService` directly.
+
+
+### Shared domain membership workflows — 18 December 2026
+
+Added `DomainMembershipService` as the shared owner of membership status lookup, join requests, leaving, pending-request approval, and manager removal. The service accepts explicit user/domain identifiers, validates active domain records and paths, serializes state transitions in transactions, and protects blocked memberships from self-removal. Web and API controllers now map the service outcomes to their respective redirect/JSON contracts. Legacy `DomainName::joinGroup()`, `quitGroup()`, and `approveGroup()` entry points delegate to the service rather than implementing separate transitions.
