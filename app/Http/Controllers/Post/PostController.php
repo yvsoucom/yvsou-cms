@@ -698,7 +698,12 @@ class PostController extends Controller
             // sequence, then reload the requested revision under that lock.
             $post = app(\App\Services\PostMutationService::class)->lockPost((int) $post->id);
             $this->authorizePostManagement($post);
-            abort_if((int) $post->post_status === 2, 409, 'A trashed post cannot restore a revision.');
+            $hasActiveAssociation = DomainPostId::query()
+                ->where('postid', $post->id)
+                ->where('isTrash', false)
+                ->exists();
+            abort_if(!$hasActiveAssociation, 409, 'A post without an active domain association cannot restore a revision.');
+            abort_if((int) $post->post_status === 2, 409, 'A post in the legacy non-public workflow state cannot restore a revision.');
             $reversion = PostReversion::query()
                 ->whereKey($reversion->id)
                 ->where('postid', $post->id)
