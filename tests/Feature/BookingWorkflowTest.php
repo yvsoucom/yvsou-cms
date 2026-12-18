@@ -12,12 +12,13 @@ use App\Models\DomainManager;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
 use App\Models\User;
+use App\Services\BookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
-use Symfony\\Component\\HttpKernel\\Exception\\HttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 final class BookingWorkflowTest extends TestCase
