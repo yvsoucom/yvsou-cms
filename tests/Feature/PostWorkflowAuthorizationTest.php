@@ -365,7 +365,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
             'comment_postid' => $post->id,
             'comment_parent' => $parent->id,
             'comment_content' => 'Cross-post reply',
-        ])->assertNotFound();
+        ])->assertUnprocessable();
 
         $this->assertDatabaseCount('domain_comments', 1);
     }
