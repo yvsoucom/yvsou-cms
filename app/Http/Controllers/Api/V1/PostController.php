@@ -227,12 +227,6 @@ class PostController extends Controller
 
     private function canManage(DomainPost $post): bool
     {
-        $user = auth()->user();
-
-        return $user !== null && (
-            $user->isAdmin()
-            || (int) $post->post_author === (int) $user->id
-            || (int) $post->revised_author === (int) $user->id
-        );
+        return app(PostAccessService::class)->canManagePost(auth()->user(), $post);
     }
 }
