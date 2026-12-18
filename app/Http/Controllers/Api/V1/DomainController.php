@@ -240,7 +240,9 @@ class DomainController extends Controller
                 return ApiResponse::error('Unauthorized', null, 401);
             }
 
-            if (!(ConstantService::$adminHasAllRights && $user->isAdmin())) {
+            // Admins may inspect the trash listing even when the configured
+            // override does not allow them to mutate another owner's domain.
+            if (!$user->isAdmin()) {
                 $query->where('userid', (int) $user->id);
             }
 
