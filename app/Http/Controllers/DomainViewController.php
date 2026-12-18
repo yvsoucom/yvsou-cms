@@ -298,15 +298,15 @@ class DomainViewController extends Controller
             return redirect('/upgrade')->with('error', 'Your company does not have Pro access.');
         }
 
-        $domain = DomainManager::query()
-            ->where('domainid', $groupid)
-            ->where('m_type', 'c')
-            ->first();
-        abort_if($domain === null, 404, 'The requested domain does not exist.');
-        abort_unless(Auth::user()?->canUpdateDomainRights($groupid), 403, 'Unauthorized');
-        abort_if((bool) $domain->bTrash, 409, 'The domain is already in the trash.');
+        $actor = Auth::user();
+        abort_unless($actor !== null, 403);
+        $outcome = app(\App\Services\DomainLifecycleService::class)->trash($actor, $groupid);
 
-        abort_unless((new DomainService())->trashDomain($groupid), 409, 'The domain could not be moved to trash.');
+        abort_unless($outcome === 'trashed', match ($outcome) {
+            'forbidden' => 403,
+            'already_trashed' => 409,
+            default => 404,
+        }, 'The domain could not be moved to trash.');
 
         return redirect()->route('domainview.index', ['groupid' => $groupid])
             ->with('success', 'Domain moved to trash. Child domains were not changed.');
@@ -319,15 +319,15 @@ class DomainViewController extends Controller
             return redirect('/upgrade')->with('error', 'Your company does not have Pro access.');
         }
 
-        $domain = DomainManager::query()
-            ->where('domainid', $groupid)
-            ->where('m_type', 'c')
-            ->first();
-        abort_if($domain === null, 404, 'The requested domain does not exist.');
-        abort_unless(Auth::user()?->canUpdateDomainRights($groupid), 403, 'Unauthorized');
-        abort_unless((bool) $domain->bTrash, 409, 'The domain is not in the trash.');
+        $actor = Auth::user();
+        abort_unless($actor !== null, 403);
+        $outcome = app(\App\Services\DomainLifecycleService::class)->restore($actor, $groupid);
 
-        abort_unless((new DomainService())->restoreDomain($groupid), 409, 'The domain could not be restored.');
+        abort_unless($outcome === 'restored', match ($outcome) {
+            'forbidden' => 403,
+            'not_trashed' => 409,
+            default => 404,
+        }, 'The domain could not be restored.');
 
         return redirect()->route('domainview.index', ['groupid' => $groupid])
             ->with('success', 'Domain restored. Child domains were not changed.');
@@ -336,36 +336,21 @@ class DomainViewController extends Controller
 
     public function destroy(string $groupid)
     {
-        $domain = DomainManager::query()
-            ->whereRaw('TRIM(domainid) = ?', [$groupid])
-            ->where('m_type', 'c')
-            ->first();
+        abort_unless(config('app.pro'), 403, 'Permanent domain deletion requires Pro access.');
 
-        abort_if($domain === null, 404, 'The requested domain does not exist.');
-        abort_unless(Auth::user()?->canUpdateDomainRights($groupid), 403, 'Unauthorized');
-        abort_unless((bool) $domain->bTrash, 409, 'Only a trashed domain can be permanently deleted.');
+        $actor = Auth::user();
+        abort_unless($actor !== null, 403);
+        $outcome = app(\App\Services\DomainLifecycleService::class)->permanentlyDelete($actor, $groupid);
 
-        if (!config('app.pro')) {
-            return redirect('/upgrade')->with('error', 'Your company does not have Pro access.');
-        }
-
-        $domainService = new DomainService();
-        abort_unless(
-            $domainService->allDescendantsAreTrashed($groupid),
-            409,
-            'All descendant domains must be moved to trash before deleting this domain.'
-        );
-
-        abort_unless(
-            $domainService->permanentlyDeleteDomain($groupid),
-            409,
-            'The domain or one of its descendants is no longer eligible for permanent deletion.'
-        );
+        abort_unless($outcome === 'deleted', match ($outcome) {
+            'forbidden' => 403,
+            'not_trashed', 'active_descendant', 'conflict' => 409,
+            default => 404,
+        }, 'The domain or one of its descendants is no longer eligible for permanent deletion.');
 
         return redirect()->route('home')
             ->with('success', 'The domain and all trashed descendants were permanently deleted.');
     }
-
 
 
     public function auditcheck($groupid)
