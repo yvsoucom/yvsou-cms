@@ -18,16 +18,21 @@ declare(strict_types=1);
  */
 
 use App\Models\ApiToken;
+use App\Models\Booking;
 use App\Models\DomainManager;
 use App\Models\DomainName;
 use App\Models\DomainGrantUser;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
 use App\Services\PostDomainAssociationService;
+use App\Services\BookingService;
+use App\Services\DomainLifecycleService;
 use App\Models\User;
 use App\Services\ApiTokenService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
 use Symfony\Component\Process\Process;
 
 if (($argv[1] ?? null) === 'worker') {
@@ -42,12 +47,42 @@ if (($argv[1] ?? null) === 'worker') {
         usleep(1000);
     }
 
-    if (isset($payload['association_operation']) || isset($payload['domain_delete_operation'])) {
+    if (isset($payload['association_operation']) || isset($payload['domain_delete_operation']) || isset($payload['booking_upload_operation']) || isset($payload['domain_lifecycle_delete_operation'])) {
         require dirname(__DIR__).'/vendor/autoload.php';
         $app = require dirname(__DIR__).'/bootstrap/app.php';
         $app->make(Kernel::class)->bootstrap();
 
         try {
+            if (isset($payload['domain_lifecycle_delete_operation'])) {
+                $actor = User::query()->findOrFail((int) $payload['user_id']);
+                $lifecycle = app(DomainLifecycleService::class);
+                $root = $lifecycle->trash($actor, $payload['domain_id']);
+                $child = $lifecycle->trash($actor, $payload['child_domain_id']);
+                if (!in_array($root, ['trashed', 'already_trashed'], true)
+                    || !in_array($child, ['trashed', 'already_trashed'], true)) {
+                    echo json_encode(['status' => 409], JSON_THROW_ON_ERROR);
+                    exit(0);
+                }
+                $deleted = $lifecycle->permanentlyDelete($actor, $payload['domain_id']);
+                echo json_encode(['status' => $deleted === 'deleted' ? 200 : 409], JSON_THROW_ON_ERROR);
+                exit(0);
+            }
+
+            if (isset($payload['booking_upload_operation'])) {
+                $actor = User::query()->findOrFail((int) $payload['user_id']);
+                $booking = Booking::query()->findOrFail((int) $payload['booking_id']);
+                $file = new UploadedFile(
+                    $payload['file_path'],
+                    'concurrent-booking-upload.pdf',
+                    'application/pdf',
+                    null,
+                    true
+                );
+                app(BookingService::class)->uploadForProvider($actor, $booking, $file);
+                echo json_encode(['status' => 200], JSON_THROW_ON_ERROR);
+                exit(0);
+            }
+
             if (isset($payload['domain_delete_operation'])) {
                 $deleted = app(\App\Services\DomainService::class)
                     ->permanentlyDeleteDomain($payload['domain_id']);
@@ -489,6 +524,73 @@ try {
     ensure(!DomainPostId::query()->where('postid', $domainDeletePost->id)->exists(), 'Permanent domain deletion left a subtree association behind.');
     ensure(!DomainPost::query()->whereKey($domainDeletePost->id)->exists(), 'Permanent domain deletion left an orphaned post behind.');
     echo "PASS: concurrent permanent domain deletion/API post edit (".implode(',', array_column($domainDeleteRace, 'status')).")\n";
+
+    // Race a provider upload against trashing and permanently deleting its
+    // domain subtree. Upload and deletion share domain -> post -> association
+    // -> booking lock order. The winner determines whether the upload commits
+    // first or is rejected after deletion; neither outcome may orphan a file.
+    $bookingRaceRoot = (string) random_int(850000000, 890000000);
+    $bookingRaceChildId = random_int(200000000, 250000000);
+    $bookingRaceChild = $bookingRaceRoot.'.'.$bookingRaceChildId;
+    foreach ([$bookingRaceRoot, $bookingRaceChild] as $id) {
+        DomainManager::query()->create([
+            'domainid' => $id,
+            'userid' => $owner->id,
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+    }
+    DB::table('domain_tree_child_ids')->insert([
+        'domainid' => $bookingRaceRoot,
+        'child_id' => $bookingRaceChildId,
+    ]);
+    $bookingRacePost = createConcurrencyTestPost($owner, $bookingRaceChild, 'Booking upload/domain deletion race');
+    $bookingRace = Booking::query()->create([
+        'post_id' => $bookingRacePost->id,
+        'requester_id' => $member->id,
+        'status' => 'pending',
+    ]);
+    $stagedSource = tempnam(sys_get_temp_dir(), 'yvsou-booking-upload-');
+    ensure(is_string($stagedSource), 'Unable to create booking upload race source file.');
+    file_put_contents($stagedSource, 'private concurrent booking file');
+
+    try {
+        $bookingRaceResults = concurrentAssociationCalls([
+            [
+                'booking_upload_operation' => true,
+                'user_id' => $owner->id,
+                'booking_id' => $bookingRace->id,
+                'file_path' => $stagedSource,
+            ],
+            [
+                'domain_lifecycle_delete_operation' => true,
+                'user_id' => $owner->id,
+                'domain_id' => $bookingRaceRoot,
+                'child_domain_id' => $bookingRaceChild,
+            ],
+        ]);
+    } finally {
+        @unlink($stagedSource);
+    }
+
+    ensure($bookingRaceResults[1]['status'] === 200, 'Domain lifecycle deletion failed during booking upload contention: '.json_encode($bookingRaceResults));
+    ensure(
+        in_array($bookingRaceResults[0]['status'], [200, 404], true),
+        'Concurrent booking upload returned an unexpected status: '.json_encode($bookingRaceResults)
+    );
+    ensure(!DomainManager::query()->where('domainid', $bookingRaceRoot)->exists(), 'Booking race left its root domain behind.');
+    ensure(!DomainManager::query()->where('domainid', $bookingRaceChild)->exists(), 'Booking race left its child domain behind.');
+    ensure(!DomainPost::query()->whereKey($bookingRacePost->id)->exists(), 'Booking race left its orphaned post behind.');
+    ensure(!Booking::query()->whereKey($bookingRace->id)->exists(), 'Booking race left its booking record behind.');
+    ensure(
+        Storage::disk('local')->allFiles('bookings/'.$bookingRace->id) === [],
+        'Booking race left a private upload file after permanent domain deletion.'
+    );
+    Storage::disk('local')->deleteDirectory('bookings/'.$bookingRace->id);
+    echo "PASS: concurrent booking upload/domain subtree deletion (".implode(',', array_column($bookingRaceResults, 'status')).")\n";
 
     echo "All real parallel database contention checks passed on {$connection}.\n";
 } finally {

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
+use App\Models\Booking;
 use App\Models\DomainComment;
 use App\Models\DomainManager;
 use App\Models\DomainPost;
@@ -18,6 +19,7 @@ use App\Services\DomainLifecycleService;
 use App\Services\DomainService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 final class DomainServiceTest extends TestCase
@@ -164,6 +166,28 @@ final class DomainServiceTest extends TestCase
         $this->assertDatabaseMissing('domain_post_ids', ['postid' => $post->id]);
         $this->assertDatabaseMissing('domain_posts', ['id' => $post->id]);
         $this->assertDatabaseMissing('domain_comments', ['id' => $comment->id]);
+    }
+
+    public function test_permanent_subtree_deletion_cleans_private_booking_files_for_orphaned_posts(): void
+    {
+        Storage::fake('local');
+        $owner = User::factory()->create();
+        $this->createTrashedDomainSubtree();
+        $post = $this->createMappedPost($owner, '500.501');
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $owner->id,
+            'status' => 'relay',
+            'tmp_file' => 'bookings/1/private-document.pdf',
+        ]);
+        $path = 'bookings/'.$booking->id.'/private-document.pdf';
+        $booking->update(['tmp_file' => $path]);
+        Storage::disk('local')->put($path, 'private booking document');
+
+        self::assertTrue((new DomainService())->permanentlyDeleteDomain('500'));
+
+        $this->assertDatabaseMissing('bookings', ['id' => $booking->id]);
+        Storage::disk('local')->assertMissing($path);
     }
 
     public function test_permanent_subtree_deletion_refuses_a_live_descendant(): void

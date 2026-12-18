@@ -34,7 +34,8 @@
                 </x-form-field>
             @else
                 <div id="fileLibraryModal"
-                    class="hidden fixed inset-x-[5%] top-[8%] z-[10000] max-h-[84vh] overflow-auto rounded-xl border border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-slate-900 sm:inset-x-[10%]">
+                    class="hidden fixed inset-x-[5%] top-[8%] z-[10000] max-h-[84vh] overflow-auto rounded-xl border border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-slate-900 sm:inset-x-[10%]"
+                    style="z-index: 2147483647;">
                     <button type="button" onclick="closeLibraryModal()" class="ui-button ui-button-secondary float-right">
                         {{ __('post.close') }}
                     </button>

@@ -159,6 +159,56 @@ final class BookingApiIntegrationTest extends TestCase
             ->assertDownload('private.pdf');
     }
 
+    public function test_provider_upload_rechecks_the_active_domain_path_before_fulfilling_a_booking(): void
+    {
+        Storage::fake('local');
+        [$provider, $post] = $this->makePostFixture('booking-api-upload-trashed-domain.example');
+        $requester = $this->makeUser('trashed-domain-requester');
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'pending',
+        ]);
+
+        DomainManager::query()
+            ->where('domainid', 'booking-api-upload-trashed-domain.example')
+            ->update(['bTrash' => true]);
+
+        $this->withToken($this->token($provider, ['bookings.write']))
+            ->postJson('/api/v1/bookings/'.$booking->id.'/upload', [
+                'file' => UploadedFile::fake()->create('document.pdf', 16, 'application/pdf'),
+            ])
+            ->assertNotFound();
+
+        self::assertSame('pending', $booking->fresh()->status);
+        self::assertNull($booking->fresh()->tmp_file);
+        self::assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_provider_upload_rechecks_post_publication_state_before_fulfilling_a_booking(): void
+    {
+        Storage::fake('local');
+        [$provider, $post] = $this->makePostFixture('booking-api-upload-trashed-post.example');
+        $requester = $this->makeUser('trashed-post-requester');
+        $booking = Booking::query()->create([
+            'post_id' => $post->id,
+            'requester_id' => $requester->id,
+            'status' => 'pending',
+        ]);
+
+        $post->update(['post_status' => 2]);
+
+        $this->withToken($this->token($provider, ['bookings.write']))
+            ->postJson('/api/v1/bookings/'.$booking->id.'/upload', [
+                'file' => UploadedFile::fake()->create('document.pdf', 16, 'application/pdf'),
+            ])
+            ->assertNotFound();
+
+        self::assertSame('pending', $booking->fresh()->status);
+        self::assertNull($booking->fresh()->tmp_file);
+        self::assertSame([], Storage::disk('local')->allFiles());
+    }
+
     public function test_api_upload_rejects_unsupported_file_types(): void
     {
         Storage::fake('local');

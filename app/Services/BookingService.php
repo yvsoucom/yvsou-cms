@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
 use App\Models\Booking;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
@@ -44,29 +46,74 @@ final class BookingService
 
     public function uploadForProvider(User $provider, Booking $booking, UploadedFile $file): Booking
     {
-        $booking->loadMissing('post');
-        $this->assertActiveBookingPost($booking);
-        abort_unless((int) $provider->id === (int) $booking->post->post_author, 403);
-        abort_unless($booking->status === 'pending', 409, 'This booking is not awaiting a file.');
+        $bookingId = (int) $booking->id;
+        $postId = (int) $booking->post_id;
 
-        $path = $file->store('bookings/' . $booking->id, 'local');
+        // Stage the file outside the database transaction. The transaction
+        // below rechecks every mutable precondition under the same locks used
+        // by post/domain deletion; failures compensate by removing this file.
+        $path = $file->store('bookings/' . $bookingId, 'local');
         abort_unless(is_string($path) && $path !== '', 500, 'The uploaded file could not be stored.');
 
         try {
-            DB::transaction(function () use ($booking, $path): void {
-                $locked = Booking::query()->lockForUpdate()->findOrFail($booking->id);
-                if ($locked->status !== 'pending') {
-                    throw new RuntimeException('This booking has already been fulfilled.');
+            return DB::transaction(function () use ($provider, $bookingId, $postId, $path): Booking {
+                $groupIds = DomainPostId::query()
+                    ->where('postid', $postId)
+                    ->where('isTrash', false)
+                    ->orderBy('groupid')
+                    ->pluck('groupid')
+                    ->map(static fn ($groupId): string => (string) $groupId)
+                    ->all();
+
+                $lockedGroupIds = [];
+                foreach ($groupIds as $groupId) {
+                    try {
+                        // Domain deletion and post writers acquire paths
+                        // root-to-leaf before post and association rows.
+                        $this->domains->lockActiveDomainPathForMutation($groupId);
+                        $lockedGroupIds[] = $groupId;
+                    } catch (NotFoundHttpException) {
+                        // This association became inactive while the upload
+                        // was waiting. Other active associations may remain.
+                    }
                 }
 
-                $locked->update(['status' => 'relay', 'tmp_file' => $path]);
+                abort_unless($lockedGroupIds !== [], 404, 'The post has no active domain association.');
+
+                $post = app(PostMutationService::class)->lockPost($postId);
+                abort_unless((int) $post->post_status === 0, 404, 'The post is no longer published.');
+                abort_unless((int) $provider->id === (int) $post->post_author, 403);
+
+                $associations = DomainPostId::query()
+                    ->where('postid', $postId)
+                    ->where('isTrash', false)
+                    ->whereIn('groupid', $lockedGroupIds)
+                    ->orderBy('groupid')
+                    ->lockForUpdate()
+                    ->get(['groupid']);
+
+                $hasActiveAssociation = $associations->contains(
+                    fn (DomainPostId $association): bool => $this->domains->isActiveDomainPath((string) $association->groupid)
+                );
+                abort_unless($hasActiveAssociation, 404, 'The post has no active domain association.');
+
+                $lockedBooking = Booking::query()
+                    ->whereKey($bookingId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                abort_unless((int) $lockedBooking->post_id === $postId, 404);
+                abort_unless($lockedBooking->status === 'pending', 409, 'This booking is not awaiting a file.');
+
+                $lockedBooking->update(['status' => 'relay', 'tmp_file' => $path]);
+                $lockedBooking->setRelation('post', $post);
+
+                return $lockedBooking;
             }, 3);
         } catch (\Throwable $exception) {
             Storage::disk('local')->delete($path);
             throw $exception;
         }
-
-        return $booking->fresh()->load('post');
     }
 
     public function downloadPathForParticipant(User $actor, Booking $booking): string

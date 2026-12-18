@@ -139,7 +139,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
             Route::get('/bookings/{booking}/download', [BookingController::class, 'download'])->whereNumber('booking');
         });
         Route::middleware(['scope:bookings.write'])->group(function (): void {
-            Route::post('/posts/{post}/bookings', [BookingController::class, 'store'])->whereNumber('post');
+            Route::post('/posts/{post}/bookings', [BookingController::class, 'store'])->whereNumber('post')->middleware('throttle:30,1');
             Route::post('/bookings/{booking}/upload', [BookingController::class, 'upload'])->whereNumber('booking')->middleware('throttle:30,1');
         });
 
