@@ -148,7 +148,7 @@ final class PostAuthorizationIntegrationTest extends TestCase
         ]);
     }
 
-    public function test_permanent_delete_preserves_post_while_another_group_has_an_active_mapping(): void
+    public function test_permanent_delete_removes_only_trashed_mapping_while_another_group_has_an_active_mapping(): void
     {
         $author = User::factory()->create();
         $post = $this->createPost($author, 'archived-group', true);
@@ -167,6 +167,10 @@ final class PostAuthorizationIntegrationTest extends TestCase
             ->assertRedirect(route('home'));
 
         self::assertDatabaseHas('domain_posts', ['id' => $post->id]);
+        self::assertDatabaseMissing('domain_post_ids', [
+            'postid' => $post->id,
+            'groupid' => 'archived-group',
+        ]);
         self::assertDatabaseHas('domain_post_ids', [
             'postid' => $post->id,
             'groupid' => 'active-group',
