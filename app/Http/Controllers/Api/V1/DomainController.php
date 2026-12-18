@@ -205,6 +205,10 @@ class DomainController extends Controller
 
     public function destroy(string $id): JsonResponse
     {
+        if (!config('app.pro')) {
+            return ApiResponse::error('Pro access is required for domain trash operations', null, 403);
+        }
+
         try {
             $actor = auth()->user();
             if ($actor === null) {
@@ -227,6 +231,10 @@ class DomainController extends Controller
 
     public function trashIndex(): JsonResponse
     {
+        if (!config('app.pro')) {
+            return ApiResponse::error('Pro access is required for domain trash operations', null, 403);
+        }
+
         try {
             $query = DomainManager::query()
                 ->select(['domainid', 'userid', 'm_type', 'cDate', 'sem'])
@@ -256,6 +264,10 @@ class DomainController extends Controller
 
     public function restore(string $id): JsonResponse
     {
+        if (!config('app.pro')) {
+            return ApiResponse::error('Pro access is required for domain trash operations', null, 403);
+        }
+
         try {
             $actor = auth()->user();
             if ($actor === null) {
@@ -278,6 +290,10 @@ class DomainController extends Controller
 
     public function permanentlyDestroy(string $id): JsonResponse
     {
+        if (!config('app.pro')) {
+            return ApiResponse::error('Pro access is required for domain trash operations', null, 403);
+        }
+
         try {
             $actor = auth()->user();
             if ($actor === null) {
