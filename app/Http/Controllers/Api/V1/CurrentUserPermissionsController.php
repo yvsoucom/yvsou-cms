@@ -10,10 +10,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\DomainManager;
-use App\Models\DomainName;
 use App\Services\ApiTokenService;
-use App\Services\DomainService;
+use App\Services\DomainAccessService;
 use App\Support\Api\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
