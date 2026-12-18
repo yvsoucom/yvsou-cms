@@ -27,6 +27,7 @@ use App\Models\DomainPostId;
 use App\Services\PostDomainAssociationService;
 use App\Services\BookingService;
 use App\Services\DomainLifecycleService;
+use App\Services\DomainMembershipService;
 use App\Models\User;
 use App\Services\ApiTokenService;
 use Illuminate\Contracts\Console\Kernel;
@@ -92,7 +93,7 @@ if (($argv[1] ?? null) === 'worker') {
 
                 touch($payload['join_started_signal']);
                 $actor = User::query()->findOrFail((int) $payload['user_id']);
-                $outcome = app(\\App\\Services\\DomainMembershipService::class)->join(
+                $outcome = app(DomainMembershipService::class)->join(
                     $actor,
                     $payload['domain_id'],
                 );
