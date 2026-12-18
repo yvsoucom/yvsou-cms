@@ -192,7 +192,7 @@ final class PostAccessService
 
             if (
                 $domain !== null
-                && $this->canSeeDomain($actor, $domain, $groupId, $post)
+                && $this->canReadInDomain($actor, $post, $groupId)
                 && $this->commentRight($actor, $post, $groupId)
             ) {
                 return true;
