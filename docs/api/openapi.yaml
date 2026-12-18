@@ -463,7 +463,8 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Domain moved to trash; descendants are unchanged }
-        '404': { description: Domain not found or already trashed }
+        '404': { description: Domain not found }
+        '409': { description: Domain is already trashed }
   /domains/{domainId}/grants:
     get:
       summary: List user and group grants (domains.permissions)
