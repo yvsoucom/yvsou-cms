@@ -131,6 +131,10 @@ class PostController extends Controller
                     return ['outcome' => 'forbidden'];
                 }
 
+                if ((int) $post->post_status === 2) {
+                    return ['outcome' => 'trashed'];
+                }
+
                 if ($expectedUpdatedAt !== null) {
                     $expected = \Illuminate\Support\Carbon::parse($expectedUpdatedAt);
                     if ($post->updated_at === null || !$expected->equalTo($post->updated_at)) {
@@ -152,6 +156,9 @@ class PostController extends Controller
             }
             if ($result['outcome'] === 'forbidden') {
                 return ApiResponse::error('Forbidden', null, 403);
+            }
+            if ($result['outcome'] === 'trashed') {
+                return ApiResponse::error('A trashed post cannot be edited', ['id' => $id], 409);
             }
             if ($result['outcome'] === 'conflict') {
                 return ApiResponse::error(
