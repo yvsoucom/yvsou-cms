@@ -19,11 +19,31 @@
 
 ### 3. Shared mutation services
 
+- Added `PostCreationService` as the shared Web/API post creation transaction, including active-domain-path locking and destination write-policy revalidation.
+- Booking uploads now use domain-path → post → association → booking locking. Permanent deletion removes booking records for orphaned posts and deletes their private upload files after commit; the contention harness races a provider upload against subtree deletion.
 - Added `PostMutationService` for transaction-guarded post, association and ordered batch-post row locks.
 - Web post edits, revision restores, trash/untrash, permanent deletion and language changes now use the shared post/association lock primitives.
 - API post updates/deletes, comment operations, post association copy/move and domain subtree cleanup use the same post-row locking service.
 - `PostAccessService::canManagePost` is the common post-owner/configured-administrator policy used by Web and API controllers.
 - The concurrency workflow now watches the shared access/mutation services, comment/domain lifecycle controllers, route definitions, tests and independent-process harness. MySQL 8.4 and PostgreSQL 17 remain the authoritative row-lock integration targets; SQLite is used for functional tests, not as a substitute for row-lock verification.
+
+## Final CI verification — 19 December 2026
+
+Verified the final implementation at `dev-4`, commit `8abf5a8216115038ef6d323d71edeaba2fd90758`:
+
+- Full PHPUnit suite: **718 passed, 2,692 assertions**.
+- Targeted cross-interface lifecycle regression tests: passed.
+- Frontend Vitest: **3 passed**.
+- Playwright browser suite: **33 passed**.
+- Vite production build: passed.
+- Installer wizard compatibility check: passed.
+- Independent-process database contention: **MySQL 8.4 passed** and **PostgreSQL 17 passed**, including API post edit/domain deletion and booking upload/domain subtree deletion races.
+- SPDX header compliance: passed.
+
+Workflow runs:
+- [Application test suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849668)
+- [Database concurrency integration](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849602)
+- [SPDX Header Compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849679)
 
 ## Backend concurrency audit continuation — 18 December 2026
 
