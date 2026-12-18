@@ -370,7 +370,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
         $this->assertDatabaseCount('domain_comments', 1);
     }
 
-    public function test_authorized_user_can_comment_but_comment_html_is_escaped_when_rendered(): void
+    public function test_authorized_user_comment_is_sanitized_before_storage_and_rendering(): void
     {
         Notification::fake();
         [$owner, $groupId] = $this->makeGroup(['any_user_rights' => 4]);
