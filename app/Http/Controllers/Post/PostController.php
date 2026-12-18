@@ -1028,15 +1028,22 @@ class PostController extends Controller
         $lang = (int) $validated['language'];
         $post = DomainPost::findOrFail($pid);
         $this->authorizePostManagement($post);
-        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
         $allowedLanguageIds = array_column((new LocaleService())->getlangIdSet(), 'langid');
         abort_unless(in_array($lang, $allowedLanguageIds, true), 422, 'Unsupported post language.');
-        logger("pid", [$pid]);
-        logger("lang", [$lang]);
-        // move  to target language in the groupid
-        DomainPostId::where('postid', $pid)
-            ->where('groupid', $groupid)
-            ->update(['lang' => $lang]);
+
+        DB::transaction(function () use ($pid, $groupid, $lang): void {
+            $post = DomainPost::query()->whereKey($pid)->lockForUpdate()->firstOrFail();
+            $this->authorizePostManagement($post);
+
+            $mapping = DomainPostId::query()
+                ->where('postid', $pid)
+                ->where('groupid', $groupid)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $mapping->lang = $lang;
+            $mapping->save();
+        }, 3);
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
 
