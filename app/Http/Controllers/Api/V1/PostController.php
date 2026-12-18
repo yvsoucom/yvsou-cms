@@ -16,7 +16,7 @@ use App\Http\Requests\Api\V1\UpdatePostRequest;
 use App\Http\Controllers\Controller;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
-use App\Services\ApiPostAccessService;
+use App\Services\PostAccessService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Throwable;
