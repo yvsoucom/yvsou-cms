@@ -32,6 +32,7 @@ use App\Services\PagelineService;
 use App\Services\PostService;
 use App\Services\PostDomainAssociationService;
 use App\Services\RightsService;
+use App\Services\AttachmentAccessService;
 use App\Services\UserService;
 use App\Services\DomainService;
 use App\Models\DomainPostId;
@@ -235,7 +236,7 @@ class PostController extends Controller
     {
         $post = DomainPost::find($pid);
         $postuserid = $post ? $post->post_author : null;
-        $attachedfileownerid = (new RightsService())->getUploadOwnerId($filename);
+        $attachedfileownerid = app(AttachmentAccessService::class)->getUploadOwnerId($filename);
         if ($postuserid === null)
             return false;
         if ($attachedfileownerid === null)
@@ -402,7 +403,7 @@ class PostController extends Controller
             );
         }
 
-        if ((new RightsService())->checkCommentRightPermission($pid, $groupid, 'WRITE')) {
+        if (Auth::user() && Auth::user()->canComment($pid, $groupid, 'WRITE')) {
 
             $user = Auth::user();
             $ip = $request->ip();
