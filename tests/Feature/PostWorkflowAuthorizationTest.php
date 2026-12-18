@@ -408,7 +408,8 @@ final class PostWorkflowAuthorizationTest extends TestCase
 
         $this->get(route('post.index', ['groupid' => $groupId, 'pid' => $post->id]))
             ->assertOk()
-            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;hello', false)
+            ->assertSee('hello')
+            ->assertDontSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false);
     }
 
