@@ -979,7 +979,7 @@ final class PostWorkflowAuthorizationTest extends TestCase
         $this->patch(route('post.trash', ['groupid' => $secondGroup, 'pid' => $post->id]))
             ->assertRedirect();
 
-        self::assertSame(2, (int) $post->fresh()->post_status);
+        self::assertSame(0, (int) $post->fresh()->post_status);
 
         $this->patch(route('post.untrash', ['groupid' => $secondGroup, 'pid' => $post->id]))
             ->assertRedirect();
@@ -990,6 +990,16 @@ final class PostWorkflowAuthorizationTest extends TestCase
             ->assertRedirect();
 
         $this->delete(route('post.destroy', ['groupid' => $groupId, 'pid' => $post->id]))
+            ->assertRedirect(route('home'));
+
+        $this->assertDatabaseHas('domain_posts', ['id' => $post->id]);
+        $this->assertDatabaseHas('domain_post_ids', [
+            'postid' => $post->id,
+            'groupid' => $secondGroup,
+            'isTrash' => 1,
+        ]);
+
+        $this->delete(route('post.destroy', ['groupid' => $secondGroup, 'pid' => $post->id]))
             ->assertRedirect(route('home'));
 
         $this->assertDatabaseMissing('domain_posts', ['id' => $post->id]);
