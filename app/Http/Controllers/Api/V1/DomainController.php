@@ -206,21 +206,19 @@ class DomainController extends Controller
     public function destroy(string $id): JsonResponse
     {
         try {
-            $domain = DomainManager::query()->where('domainid', $id)
-                ->where('bTrash', false)->first();
-            if ($domain === null || !(new DomainService())->isActiveDomainPath($id)) {
-                return ApiResponse::error('Domain not found', ['id' => $id], 404);
+            $actor = auth()->user();
+            if ($actor === null) {
+                return ApiResponse::error('Unauthorized', null, 401);
             }
 
-            if (!$this->canManage($domain)) {
-                return ApiResponse::error('Forbidden', null, 403);
-            }
+            $outcome = app(\App\Services\DomainLifecycleService::class)->trash($actor, $id);
 
-            if (!(new DomainService())->trashDomain($id)) {
-                return ApiResponse::error('Domain could not be moved to trash', ['id' => $id], 409);
-            }
-
-            return ApiResponse::success(['id' => $id], 'Domain moved to trash');
+            return match ($outcome) {
+                'trashed' => ApiResponse::success(['id' => $id], 'Domain moved to trash'),
+                'forbidden' => ApiResponse::error('Forbidden', null, 403),
+                'already_trashed' => ApiResponse::error('Domain is already in the trash', ['id' => $id], 409),
+                default => ApiResponse::error('Domain not found', ['id' => $id], 404),
+            };
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to delete domain', null, 500);
@@ -259,25 +257,19 @@ class DomainController extends Controller
     public function restore(string $id): JsonResponse
     {
         try {
-            $domain = DomainManager::query()
-                ->where('domainid', $id)
-                ->where('m_type', 'c')
-                ->where('bTrash', true)
-                ->first();
-
-            if ($domain === null) {
-                return ApiResponse::error('Trashed domain not found', ['id' => $id], 404);
+            $actor = auth()->user();
+            if ($actor === null) {
+                return ApiResponse::error('Unauthorized', null, 401);
             }
 
-            if (!$this->canManage($domain)) {
-                return ApiResponse::error('Forbidden', null, 403);
-            }
+            $outcome = app(\App\Services\DomainLifecycleService::class)->restore($actor, $id);
 
-            if (!(new DomainService())->restoreDomain($id)) {
-                return ApiResponse::error('Domain could not be restored', ['id' => $id], 409);
-            }
-
-            return ApiResponse::success(['id' => $id], 'Domain restored');
+            return match ($outcome) {
+                'restored' => ApiResponse::success(['id' => $id], 'Domain restored'),
+                'forbidden' => ApiResponse::error('Forbidden', null, 403),
+                'not_trashed' => ApiResponse::error('Domain is not in the trash', ['id' => $id], 409),
+                default => ApiResponse::error('Trashed domain not found', ['id' => $id], 404),
+            };
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to restore domain', null, 500);
@@ -287,38 +279,29 @@ class DomainController extends Controller
     public function permanentlyDestroy(string $id): JsonResponse
     {
         try {
-            $domain = DomainManager::query()
-                ->where('domainid', $id)
-                ->where('m_type', 'c')
-                ->where('bTrash', true)
-                ->first();
-
-            if ($domain === null) {
-                return ApiResponse::error('Trashed domain not found', ['id' => $id], 404);
+            $actor = auth()->user();
+            if ($actor === null) {
+                return ApiResponse::error('Unauthorized', null, 401);
             }
 
-            if (!$this->canManage($domain)) {
-                return ApiResponse::error('Forbidden', null, 403);
-            }
+            $outcome = app(\App\Services\DomainLifecycleService::class)->permanentlyDelete($actor, $id);
 
-            $service = new DomainService();
-            if (!$service->allDescendantsAreTrashed($id)) {
-                return ApiResponse::error(
+            return match ($outcome) {
+                'deleted' => ApiResponse::success(['id' => $id], 'Domain permanently deleted'),
+                'forbidden' => ApiResponse::error('Forbidden', null, 403),
+                'not_trashed' => ApiResponse::error('Domain must be in the trash before permanent deletion', ['id' => $id], 409),
+                'active_descendant' => ApiResponse::error(
                     'All descendant domains must be moved to trash before permanent deletion',
                     ['id' => $id],
                     409
-                );
-            }
-
-            if (!$service->permanentlyDeleteDomain($id)) {
-                return ApiResponse::error(
+                ),
+                'conflict' => ApiResponse::error(
                     'The domain or one of its descendants is no longer eligible for permanent deletion',
                     ['id' => $id],
                     409
-                );
-            }
-
-            return ApiResponse::success(['id' => $id], 'Domain permanently deleted');
+                ),
+                default => ApiResponse::error('Trashed domain not found', ['id' => $id], 404),
+            };
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to permanently delete domain', null, 500);
