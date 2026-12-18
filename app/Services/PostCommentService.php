@@ -47,8 +47,9 @@ final class PostCommentService
 
             if ($groupId !== null) {
                 $hasActiveAssociation = $groupId === null
-                ? DomainPostId::query()->where('postid', $postId)->where('isTrash', false)->exists()
-                : $this->activeAssociation($postId, $groupId);
+                ? $this->hasAnyActiveDomainAssociation($postId)
+                : ($this->activeAssociation($postId, $groupId)
+                    && app(DomainService::class)->isActiveDomainPath($groupId));
             abort_unless($hasActiveAssociation, 404);
             }
 
@@ -155,6 +156,23 @@ final class PostCommentService
     {
         return (int) $comment->userid === (int) $actor->id
             || $actor->canManagePaper((int) $comment->postid);
+    }
+
+    private function hasAnyActiveDomainAssociation(int $postId): bool
+    {
+        $domains = app(DomainService::class);
+        $groupIds = DomainPostId::query()
+            ->where('postid', $postId)
+            ->where('isTrash', false)
+            ->pluck('groupid');
+
+        foreach ($groupIds as $groupId) {
+            if ($domains->isActiveDomainPath((string) $groupId)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function activeAssociation(int $postId, string $groupId): bool
