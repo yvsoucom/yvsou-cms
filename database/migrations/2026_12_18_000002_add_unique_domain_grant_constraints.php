@@ -56,7 +56,7 @@ return new class extends Migration {
     public function down(): void
     {
         Schema::table('domain_grant_groups', function (Blueprint $table): void {
-            $table->dropUnique('domain_grant_groups_domainid_grant_domain_unique');
+            $table->dropUnique('domain_grant_groups_domainid_target_hash_unique');\n            $table->dropColumn('grant_domain_hash');
         });
 
         Schema::table('domain_grant_users', function (Blueprint $table): void {
