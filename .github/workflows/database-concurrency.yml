@@ -5,7 +5,19 @@
 name: Database concurrency integration
 
 on:
-  # Concurrency integration is intentionally deferred at the current stage.
+  # Run real MySQL/PostgreSQL contention checks whenever concurrency-sensitive
+  # backend code changes on the active development branch.
+  push:
+    branches: [dev-4]
+    paths:
+      - app/Http/Controllers/Api/V1/PostController.php
+      - app/Http/Controllers/Post/PostController.php
+      - app/Services/DomainMembershipService.php
+      - app/Services/DomainGrantService.php
+      - app/Services/PostDomainAssociationService.php
+      - app/Services/BookingService.php
+      - scripts/test-db-concurrency.php
+      - .github/workflows/database-concurrency.yml
   workflow_dispatch:
     inputs:
       run_deferred_checks:
@@ -23,7 +35,7 @@ permissions:
 
 jobs:
   database-concurrency:
-    if: ${{ inputs.run_deferred_checks }}
+    if: ${{ github.event_name == 'push' || inputs.run_deferred_checks }}
     name: Parallel API contention on ${{ matrix.database }}
     runs-on: ubuntu-latest
     container:
