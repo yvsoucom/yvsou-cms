@@ -23,15 +23,10 @@ class DomainMembershipController extends Controller
 {
     public function status(Request $request, string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
-        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
+        $status = app(DomainMembershipService::class)->status($request->user(), $domainId);
+        if ($status === null) {
             return ApiResponse::error('Domain not found', null, 404);
         }
-
-        $membership = DomainName::query()->where('domainid', $domainId)
-            ->where('userid', (int) $request->user()->id)->first();
-
-        $status = $membership ? (int) $membership->checked : -1;
 
         return ApiResponse::success([
             'domain_id' => $domainId,
@@ -47,73 +42,44 @@ class DomainMembershipController extends Controller
 
     public function join(Request $request, string $domainId): JsonResponse
     {
-        return DB::transaction(function () use ($request, $domainId): JsonResponse {
-            // Serialize membership creation for this domain. The unique
-            // (domainid, userid) index remains the final duplicate safeguard.
-            $domain = DomainManager::query()
-                ->where('domainid', $domainId)
-                ->where('bTrash', false)
-                ->lockForUpdate()
-                ->first();
+        $result = app(DomainMembershipService::class)->join($request->user(), $domainId);
 
-            if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
-                return ApiResponse::error('Domain not found', null, 404);
-            }
+        if ($result['outcome'] === 'domain_not_found') {
+            return ApiResponse::error('Domain not found', null, 404);
+        }
 
-            $userId = (int) $request->user()->id;
-            $existing = DomainName::query()->where('domainid', $domainId)
-                ->where('userid', $userId)->first();
+        if ($result['outcome'] === 'blocked') {
+            return ApiResponse::error('Membership is blocked', null, 403);
+        }
 
-            if ($existing) {
-                if ((int) $existing->checked === 1) {
-                    return ApiResponse::error('Membership is blocked', null, 403);
-                }
+        $status = (int) $result['status'];
+        $state = $status === 2 ? 'pending' : 'member';
 
-                return ApiResponse::success([
-                    'domain_id' => $domainId,
-                    'status' => (int) $existing->checked,
-                    'state' => (int) $existing->checked === 2 ? 'pending' : 'member',
-                ], 'Membership already exists');
-            }
-
-            $status = (bool) $domain->bHide ? 2 : 0;
-            DomainName::query()->create([
-                'domainid' => $domainId,
-                'userid' => $userId,
-                'checked' => $status,
-                'name4group' => (string) ($request->user()->alias_name ?? $request->user()->name),
-            ]);
-
+        if ($result['outcome'] === 'existing') {
             return ApiResponse::success([
                 'domain_id' => $domainId,
                 'status' => $status,
-                'state' => $status === 2 ? 'pending' : 'member',
-            ], $status === 2 ? 'Membership request submitted' : 'Joined domain', $status === 2 ? 202 : 201);
-        });
+                'state' => $state,
+            ], 'Membership already exists');
+        }
+
+        return ApiResponse::success([
+            'domain_id' => $domainId,
+            'status' => $status,
+            'state' => $state,
+        ], $status === 2 ? 'Membership request submitted' : 'Joined domain', $status === 2 ? 202 : 201);
     }
 
     public function leave(Request $request, string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)
-            ->where('m_type', 'c')->where('bTrash', false)->first();
-        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
-            return ApiResponse::error('Domain not found', null, 404);
-        }
+        $outcome = app(DomainMembershipService::class)->leave($request->user(), $domainId);
 
-        $membership = DomainName::query()->where('domainid', $domainId)
-            ->where('userid', (int) $request->user()->id)->first();
-
-        if (!$membership) {
-            return ApiResponse::error('Membership not found', null, 404);
-        }
-
-        if ((int) $membership->checked === 1) {
-            return ApiResponse::error('Blocked membership can only be cleared by the domain owner or an administrator', null, 403);
-        }
-
-        $membership->delete();
-
-        return ApiResponse::success(['domain_id' => $domainId], 'Left domain');
+        return match ($outcome) {
+            'domain_not_found' => ApiResponse::error('Domain not found', null, 404),
+            'membership_not_found' => ApiResponse::error('Membership not found', null, 404),
+            'blocked' => ApiResponse::error('Blocked membership can only be cleared by the domain owner or an administrator', null, 403),
+            default => ApiResponse::success(['domain_id' => $domainId], 'Left domain'),
+        };
     }
 
     public function members(string $domainId): JsonResponse
@@ -174,9 +140,7 @@ class DomainMembershipController extends Controller
             return ApiResponse::error('Forbidden', null, 403);
         }
 
-        $updated = DomainName::query()->where('domainid', $domainId)
-            ->where('userid', $userId)->where('checked', 2)
-            ->update(['checked' => 0]);
+        $updated = app(DomainMembershipService::class)->approvePending($domainId, [$userId]);
 
         return $updated
             ? ApiResponse::success(['domain_id' => $domainId, 'user_id' => $userId], 'Membership approved')
@@ -192,16 +156,14 @@ class DomainMembershipController extends Controller
         if (!$this->canManage($domain)) {
             return ApiResponse::error('Forbidden', null, 403);
         }
-        if ((int) $domain->userid === $userId) {
-            return ApiResponse::error('The domain owner cannot be removed from the domain', null, 409);
-        }
+        $outcome = app(DomainMembershipService::class)->remove($domainId, $userId);
 
-        $deleted = DomainName::query()->where('domainid', $domainId)
-            ->where('userid', $userId)->delete();
-
-        return $deleted
-            ? ApiResponse::success(['domain_id' => $domainId, 'user_id' => $userId], 'Member removed')
-            : ApiResponse::error('Membership not found', null, 404);
+        return match ($outcome) {
+            'domain_not_found' => ApiResponse::error('Domain not found', null, 404),
+            'owner' => ApiResponse::error('The domain owner cannot be removed from the domain', null, 409),
+            'membership_not_found' => ApiResponse::error('Membership not found', null, 404),
+            default => ApiResponse::success(['domain_id' => $domainId, 'user_id' => $userId], 'Member removed'),
+        };
     }
 
     private function canManage(DomainManager $domain): bool
