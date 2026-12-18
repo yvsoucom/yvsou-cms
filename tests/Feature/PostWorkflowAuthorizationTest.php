@@ -156,6 +156,33 @@ final class PostWorkflowAuthorizationTest extends TestCase
         $this->assertDatabaseCount('post_reversions', 0);
     }
 
+    public function test_stale_post_editor_submission_is_rejected_instead_of_overwriting_newer_content(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId, '<p>Original body</p>');
+        $openedAt = $post->updated_at->format('Y-m-d H:i:s.u');
+
+        $post->update([
+            'post_title' => 'Changed elsewhere',
+            'post_content' => '<p>Newer content</p>',
+            'updated_at' => now()->addSecond(),
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('post.update'), [
+                'groupid' => $groupId,
+                'postid' => $post->id,
+                'expected_updated_at' => $openedAt,
+                'title' => 'Stale title',
+                'content' => '<p>Stale content</p>',
+            ])
+            ->assertStatus(409);
+
+        self::assertSame('Changed elsewhere', $post->fresh()->post_title);
+        self::assertSame('<p>Newer content</p>', $post->fresh()->post_content);
+        $this->assertDatabaseCount('post_reversions', 0);
+    }
+
     public function test_title_only_edit_is_saved_and_can_be_reconstructed_from_revision_history(): void
     {
         [$owner, $groupId] = $this->makeGroup();
