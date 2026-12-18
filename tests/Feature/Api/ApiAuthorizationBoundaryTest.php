@@ -16,6 +16,7 @@ use App\Models\DomainPostId;
 use App\Models\User;
 use App\Services\ApiTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -75,7 +76,7 @@ final class ApiAuthorizationBoundaryTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('message', 'Domain grant saved');
 
-        $grantId = (int) \Illuminate\\Support\\Facades\\DB::table('domain_grant_users')
+        $grantId = (int) DB::table('domain_grant_users')
             ->where('domainid', '400')
             ->where('userid', $grantee->id)
             ->value('id');
