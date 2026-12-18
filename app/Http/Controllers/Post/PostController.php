@@ -590,20 +590,27 @@ class PostController extends Controller
 
         $curtime = now();
 
-        $oldContent = $post->post_content;
-        $oldTitle = $post->post_title;
-        $localFile = array_key_exists('local_file', $validated)
-            ? $validated['local_file']
-            : $post->local_file;
-
-        if ($oldContent === $content && $oldTitle === $title && $post->local_file === $localFile) {
-            return back()->with('info', 'No changes detected.');
-        }
-
         // Save version 0 as the immutable base snapshot, then record either a
         // content diff or a content snapshot for title-only revisions.
         DB::beginTransaction();
         try {
+            // Serialize every edit for this post. The locked row is also the
+            // authoritative snapshot used to compute the diff and next version.
+            $post = DomainPost::query()->whereKey($post->id)->lockForUpdate()->firstOrFail();
+            $this->authorizePostManagement($post);
+
+            $oldContent = $post->post_content;
+            $oldTitle = $post->post_title;
+            $localFile = array_key_exists('local_file', $validated)
+                ? $validated['local_file']
+                : $post->local_file;
+
+            if ($oldContent === $content && $oldTitle === $title && $post->local_file === $localFile) {
+                DB::rollBack();
+
+                return back()->with('info', 'No changes detected.');
+            }
+
             $diff = null;
             $lastVersion = PostReversion::where('postid', $post->id)->max('version') ?? 0;
             if ($lastVersion === 0) {
@@ -718,6 +725,14 @@ class PostController extends Controller
 
         DB::beginTransaction();
         try {
+            // Match normal edits: lock the post before reading its revision
+            // sequence, then reload the requested revision under that lock.
+            $post = DomainPost::query()->whereKey($post->id)->lockForUpdate()->firstOrFail();
+            $this->authorizePostManagement($post);
+            $reversion = PostReversion::query()
+                ->whereKey($reversion->id)
+                ->where('postid', $post->id)
+                ->firstOrFail();
 
             $oldContent = $post->post_content;
             $oldTitle = $post->post_title;
