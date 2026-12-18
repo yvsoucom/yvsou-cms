@@ -38,7 +38,7 @@ class SearchService
     {
         $langid = (new LocaleService())->getcurlang();
         $results = $this->getpostfromkeys($keyword);
-        $postlines = [];
+        $postlines = [];\n        $access = app(PostAccessService::class);\n        $access = app(PostAccessService::class);
         foreach ($results as $item) {
             $postsQuery = DB::table('domain_post_ids')
                 ->select('postid', 'lang', 'groupid')
@@ -53,7 +53,7 @@ class SearchService
                 if (trim($title) === '') {
                     continue;
                 }
-                if ((new RightsService())->checkFileAccess($groupId, $postId)) {
+                $post = DomainPost::query()->find((int) $postId);\n                if ($post !== null && $access->canReadInDomain(Auth::user(), $post, $groupId)) {
                     $url = route('post.index', ['groupid' => $groupId, 'pid' => $postId]);
                     $postlines[] = ['url' => $url, 'title' => $title, 'groupid' => $groupId, 'postid' => $postId];
                 }
@@ -81,7 +81,7 @@ class SearchService
                 if (trim($title) === '') {
                     continue;
                 }
-                if ((new RightsService())->checkFileAccess($groupId, $postId)) {
+                $post = DomainPost::query()->find((int) $postId);\n                if ($post !== null && $access->canReadInDomain(Auth::user(), $post, $groupId)) {
                     $url = route('post.index', ['groupid' => $groupId, 'pid' => $postId]);
                     $postlines[] = ['url' => $url, 'title' => $title, 'groupid' => $groupId, 'postid' => $postId];
                 }
@@ -150,7 +150,7 @@ class SearchService
         $results = $this->getDomainIdsFromDirkey($keyword, $langid);
         logger("getKeywordDirs", $results);
         $dirlines = [];
-        $rightsService = new RightsService();
+        $access = app(PostAccessService::class);
         $domainService = new DomainService();
         foreach ($results as $dictid) {
             $likestringtmp = '%.' . $dictid . '.%';
@@ -167,7 +167,7 @@ class SearchService
                 if ($domainId === '' || !$domainService->isActiveDomainPath($domainId)) {
                     continue;
                 }
-                if ($rightsService->checkRightPermission($domainId, 'SHOWDIR')) {
+                if ($access->canAccessDomainRight(Auth::user(), $domainId, 'SHOWDIR')) {
                     $url = route('post.postview', ['groupid' => urlencode($domainId)]);
                     $title = $domainService->get_jointitle_by_uniqid($domainId);
                     $dirlines[] = [
