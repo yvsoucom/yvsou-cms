@@ -30,7 +30,6 @@ use App\Services\LocaleService;
 use Illuminate\Http\Request;
 use App\Services\PagelineService;
 use App\Services\PostService;
-use App\Services\RightsService;
 use App\Services\UserService;
 use App\Services\DomainService;
 use App\Models\DomainPostId;
