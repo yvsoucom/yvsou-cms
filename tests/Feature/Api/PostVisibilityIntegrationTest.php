@@ -137,12 +137,19 @@ class PostVisibilityIntegrationTest extends TestCase
         $this->actingAs($owner)->getJson('/api/v1/posts/'.$post->id)->assertOk();
     }
 
-    public function test_private_domain_post_is_visible_to_administrator(): void
+    public function test_private_domain_post_is_visible_to_administrator_when_admin_bypass_is_enabled(): void
     {
-        [, $post] = $this->makePostFixture('admin.example', true);
-        $admin = $this->makeUser('administrator', 'admin');
+        $previousSetting = \\App\\Services\\ConstantService::$adminHasAllRights;
+        \\App\\Services\\ConstantService::$adminHasAllRights = true;
 
-        $this->actingAs($admin)->getJson('/api/v1/posts/'.$post->id)->assertOk();
+        try {
+            [, $post] = $this->makePostFixture('admin.example', true);
+            $admin = $this->makeUser('administrator', 'admin');
+
+            $this->actingAs($admin)->getJson('/api/v1/posts/'.$post->id)->assertOk();
+        } finally {
+            \\App\\Services\\ConstantService::$adminHasAllRights = $previousSetting;
+        }
     }
 
     public function test_post_in_trashed_domain_is_not_visible_to_non_privileged_member(): void
