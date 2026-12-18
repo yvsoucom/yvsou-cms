@@ -715,3 +715,10 @@ Added `AttachmentAccessService` to centralize registered attachment ownership lo
 `ProtectedFileController` now calls the shared service with the actor explicitly. The Web Post controller uses it for attachment-owner lookup. The old `RightsService` methods remain as compatibility wrappers, while its duplicated attachment authorization implementation has been removed. Existing `ProtectedFileAccessSecurityTest` exercises the protected download route for unregistered files, exact-path collisions, unrelated domains, active sharing, trashed associations, and uploader access under trashed-domain conditions.
 
 The application and SPDX workflows for the current batch are still pending; no test-pass claim is made.
+
+
+## Shared domain membership service — 18 December 2026
+
+Added `app/Services/DomainMembershipService.php` for the shared membership status, join, leave, pending-request approval, and manager-removal workflows. Web group routes and API V1 membership endpoints now delegate membership state changes to this service; controllers retain their existing redirect and JSON response contracts. The service receives explicit actors for user-driven operations, validates active domain paths, serializes mutations in database transactions, and never allows a blocked user to remove their own block.
+
+The domain workspace now receives membership status from the same service rather than querying membership state independently in the Blade template. Existing Web group authorization tests and API membership security tests exercise these paths. On the first CI run after extraction, 687 PHPUnit tests passed and one controller unit test failed because its leave fixture omitted the active domain record now required by the shared service; the fixture has been corrected. The browser job passed. A fresh full workflow is required to validate the corrected fixture and membership refactor together.
