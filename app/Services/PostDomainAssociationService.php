@@ -60,7 +60,7 @@ final class PostDomainAssociationService
         DB::transaction(function () use ($postId, $sourceGroup, $destinationGroup, $actor): void {
             $this->lockDomainPaths($sourceGroup, $destinationGroup);
             $post = $this->lockPost($postId);
-            abort_unless($actor->canManagePaper((int) $post->id), 403, 'No permission to manage this post.');
+            abort_unless($this->access->canManagePost($actor, $post), 403, 'No permission to manage this post.');
             abort_unless($this->access->canWriteToDomain($actor, $destinationGroup), 403, 'No write permission for the destination domain.');
 
             $source = app(PostMutationService::class)->lockAssociation($postId, $sourceGroup, false);
