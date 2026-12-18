@@ -52,7 +52,13 @@ class DomainController extends Controller
                                 ->where('checked', 0))
                             ->orWhereIn('domainid', DomainGrantUser::query()
                                 ->select('domainid')
-                                ->where('userid', $userId));
+                                ->where('userid', $userId))
+                            ->orWhereIn('domainid', DomainGrantGroup::query()
+                                ->select('domainid')
+                                ->whereIn('grant_domain', DomainName::query()
+                                    ->select('domainid')
+                                    ->where('userid', $userId)
+                                    ->where('checked', 0)));
                     }
                 });
             }
@@ -60,10 +66,13 @@ class DomainController extends Controller
             // Filter explicit child paths before pagination to avoid exposing children
             // whose parent has been moved to trash.
             $domainService = new DomainService();
+            $domainAccess = app(DomainAccessService::class);
+            $actor = $request->user();
             $visibleDomains = $query->get()
                 ->filter(fn (DomainManager $domain): bool =>
                     preg_match('/^(?:[0-9]+(?:\\.[0-9]+)*)$/D', (string) $domain->domainid) === 1
                     && $domainService->isActiveDomainPath((string) $domain->domainid)
+                    && $domainAccess->canView($actor, $domain)
                 )
                 ->values();
 
