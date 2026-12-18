@@ -32,6 +32,7 @@ use App\Services\PagelineService;
 use App\Services\PostService;
 use App\Services\PostDomainAssociationService;
 use App\Services\RightsService;
+use App\Services\PostAccessService;
 use App\Services\AttachmentAccessService;
 use App\Services\UserService;
 use App\Services\DomainService;
@@ -254,7 +255,7 @@ class PostController extends Controller
             return response()->json(['error' => 'Post not found'], 404);
         }
         if ($post->post_status === 0) {
-            $accessResponse = (new RightsService())->fileAccess($groupid, $pid);
+            $accessResponse = $this->postReadAccessResponse($post, (string) $groupid);
             if ($accessResponse !== true) {
                 return $accessResponse;
             }
@@ -297,7 +298,7 @@ class PostController extends Controller
             $comments = $this->showComments($pid);
 
         } elseif ($post->post_status === 1) {
-            $accessResponse = (new RightsService())->fileAccess($groupid, $pid);
+            $accessResponse = $this->postReadAccessResponse($post, (string) $groupid);
             if ($accessResponse !== true) {
                 return $accessResponse;
             }
@@ -312,7 +313,7 @@ class PostController extends Controller
             $domain_links = (new DomainService())->get_joinGroupLink_by_uniqid($groupid);
             $comments = $this->showComments($pid);
         } elseif ($post->post_status === 2) {
-            $accessResponse = (new RightsService())->fileAccess($groupid, $pid);
+            $accessResponse = $this->postReadAccessResponse($post, (string) $groupid);
             if ($accessResponse !== true) {
                 return $accessResponse;
             }
@@ -993,6 +994,28 @@ class PostController extends Controller
         return redirect()->route('post.index', compact('groupid', 'pid'));
 
 
+    }
+
+    /**
+     * Preserve the Web post-view response contract while keeping the access
+     * decision in the transport-neutral authorization service.
+     */
+    private function postReadAccessResponse(DomainPost $post, string $groupId)
+    {
+        if (app(PostAccessService::class)->canReadInDomain(Auth::user(), $post, $groupId)) {
+            return true;
+        }
+
+        if (!Auth::check()) {
+            return redirect()->guest(route('login', ['redirect' => request()->fullUrl()]));
+        }
+
+        $joinUrl = route('group.joingroup', [
+            'groupid' => $groupId,
+            'redirect' => request()->fullUrl(),
+        ]);
+
+        return response("Access denied. <a href=\\\"{$joinUrl}\\\">Join group</a>", 403);
     }
 
     private function authorizePostManagement(DomainPost $post): void
