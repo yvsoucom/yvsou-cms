@@ -722,3 +722,18 @@ The application and SPDX workflows for the current batch are still pending; no t
 Added `app/Services/DomainMembershipService.php` for the shared membership status, join, leave, pending-request approval, and manager-removal workflows. Web group routes and API V1 membership endpoints now delegate membership state changes to this service; controllers retain their existing redirect and JSON response contracts. The service receives explicit actors for user-driven operations, validates active domain paths, serializes mutations in database transactions, and never allows a blocked user to remove their own block.
 
 The domain workspace now receives membership status from the same service rather than querying membership state independently in the Blade template. Existing Web group authorization tests and API membership security tests exercise these paths. On the first CI run after extraction, 687 PHPUnit tests passed and one controller unit test failed because its leave fixture omitted the active domain record now required by the shared service; the fixture has been corrected. The browser job passed. A fresh full workflow is required to validate the corrected fixture and membership refactor together.
+
+
+### Domain membership service validation — 18 December 2026
+
+The first membership-service run exposed one outdated controller unit-test fixture that attempted to leave a group without creating an active domain. The fixture was corrected to include the active `DomainManager` record; this preserves the service invariant that membership transitions apply only to active domains.
+
+Validated on `dev-4` at commit `a57867e5c87cee2a67cbcd54437df3bc14f8801a`:
+
+- PHP syntax and complete PHPUnit suite: **688 passed, 2,540 assertions**.
+- Installer wizard: passed.
+- Frontend unit tests and production build: passed.
+- Playwright browser tests: passed.
+- SPDX header compliance: passed.
+
+The same shared membership service is used by Web group actions and API V1 membership endpoints. The Blade domain workspace now receives membership status from the controller, which queries the service with the explicit current user.
