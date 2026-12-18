@@ -242,7 +242,7 @@ final class PostAuthorizationIntegrationTest extends TestCase
                 'comment_parent' => $parent->id,
                 'comment_content' => 'Cross-post reply attempt',
             ])
-            ->assertNotFound();
+            ->assertUnprocessable();
 
         self::assertDatabaseCount('domain_comments', 1);
     }
