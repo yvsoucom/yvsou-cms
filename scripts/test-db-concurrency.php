@@ -54,7 +54,7 @@ if (($argv[1] ?? null) === 'worker') {
 
         try {
             if (isset($payload['domain_child_create_operation'])) {
-                $domainId = app(\\App\\Services\\DomainService::class)->insertApiDomain(
+                $domainId = app(\App\Services\DomainService::class)->insertApiDomain(
                     $payload['parent_domain_id'],
                     $payload['title'],
                     30,
