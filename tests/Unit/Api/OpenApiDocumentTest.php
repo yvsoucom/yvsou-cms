@@ -20,7 +20,7 @@ class OpenApiDocumentTest extends TestCase
 
         $contracts = [
             '/auth/register' => ['requestBody:', 'format: email', 'minLength: 8', 'server-controlled'],
-            '/comments' => ['requestBody:', 'comment_content:', 'maxLength: 60000'],
+            '/comments' => ['requestBody:', 'comment_content:', 'maxLength: 10000'],
             '/domains' => ['requestBody:', 'parent_domainid:', 'title:', 'lang:', 'maxLength: 200'],
             '/domains/trash' => ['trashed domains owned by the caller', 'admins can list all'],
             '/domains/{id}/restore' => ['Restore only the selected trashed domain', 'descendants remain unchanged'],
