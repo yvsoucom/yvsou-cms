@@ -50,7 +50,7 @@ final class DomainServiceTest extends TestCase
 
         $method = new \ReflectionMethod(DomainService::class, 'lockActiveParentPathForChildCreation');
 
-        $this->expectException(\Symfony\Component\HttpKernel\Exception\\NotFoundHttpException::class);
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
         $method->invoke(new DomainService(), 'root.1');
     }
 
