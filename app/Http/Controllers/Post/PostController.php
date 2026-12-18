@@ -384,14 +384,22 @@ class PostController extends Controller
 
         $pid = (int) $validated['comment_postid'];
         $groupid = $validated['groupid'];
-        $comment = app(\App\Services\PostCommentService::class)->create(
-            $user,
-            $pid,
-            $validated['comment_content'],
-            isset($validated['comment_parent']) ? (int) $validated['comment_parent'] : null,
-            $groupid,
-            $request->ip(),
-        );
+        try {
+            $comment = app(\App\Services\PostCommentService::class)->create(
+                $user,
+                $pid,
+                $validated['comment_content'],
+                isset($validated['comment_parent']) ? (int) $validated['comment_parent'] : null,
+                $groupid,
+                $request->ip(),
+            );
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            if ($e->getStatusCode() === 403) {
+                return redirect('/')->with('message', 'No right to create new post in this domain.');
+            }
+
+            throw $e;
+        }
 
         // Dispatch notifications only after the shared comment transaction commits.
         $route = route('post.index', compact('groupid', 'pid'));
