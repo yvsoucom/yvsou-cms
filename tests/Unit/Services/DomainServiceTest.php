@@ -41,6 +41,38 @@ final class DomainServiceTest extends TestCase
         self::assertNull($service->get_titledescription_by_id(999999, 30));
     }
 
+    public function test_child_creation_requires_every_ancestor_to_remain_active_under_lock(): void
+    {
+        DB::table('domain_managers')->insert([
+            ['userid' => 1, 'domainid' => 'root', 'm_type' => 'c', 'bTrash' => true, 'cDate' => now()],
+            ['userid' => 1, 'domainid' => 'root.1', 'm_type' => 'c', 'bTrash' => false, 'cDate' => now()],
+        ]);
+
+        $method = new \\ReflectionMethod(DomainService::class, 'lockActiveParentPathForChildCreation');
+
+        try {
+            $method->invoke(new DomainService(), 'root.1');
+            self::fail('A child must not be created beneath a trashed ancestor.');
+        } catch (\\ReflectionException $exception) {
+            throw $exception;
+        } catch (\\Throwable $exception) {
+            self::assertSame(404, (int) $exception->getCode());
+        }
+    }
+
+    public function test_child_creation_accepts_an_active_locked_parent_path(): void
+    {
+        DB::table('domain_managers')->insert([
+            ['userid' => 1, 'domainid' => 'root', 'm_type' => 'c', 'bTrash' => false, 'cDate' => now()],
+            ['userid' => 1, 'domainid' => 'root.1', 'm_type' => 'c', 'bTrash' => false, 'cDate' => now()],
+        ]);
+
+        $method = new \\ReflectionMethod(DomainService::class, 'lockActiveParentPathForChildCreation');
+        $method->invoke(new DomainService(), 'root.1');
+
+        self::assertTrue(true);
+    }
+
     public function test_it_returns_child_ids_for_the_normalized_domain_id(): void
     {
         DB::table('domain_managers')->insert([
