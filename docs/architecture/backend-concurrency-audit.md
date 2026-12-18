@@ -1,0 +1,142 @@
+<!--
+SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+SPDX-FileContributor: Lican Huang
+SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+-->
+
+# Backend Concurrency Audit
+
+**Audit branch:** `dev-4`  
+**Audited commit:** `3099245009398a57ecd623d737d407d9bcedd735`  
+**Scope:** Laravel backend transaction boundaries, row locking, database invariants, and filesystem/database coordination.
+
+This is a static code audit. The findings below are not claims that concurrent production requests have already reproduced the failures. Database-engine behavior and interleavings still need dedicated integration tests.
+
+## Executive summary
+
+The backend already has several good concurrency controls:
+
+- Domain membership transitions lock the active domain row and then the membership row inside a transaction. The `domain_names(domainid, userid)` unique constraint is an additional invariant.
+- Booking provider uploads store the file first, then lock the booking row before changing `pending` to `relay`; a losing concurrent upload removes its newly stored file.
+- Domain creation and title updates use transactions, and `domain_title_registry` has a unique `(lang, normalized_title)` constraint.
+- Post/domain associations have a unique `(postid, groupid)` constraint, and copy/move operations use transactions and source-row locks.
+
+These controls do not yet cover all writers or all read-check-write sequences.
+
+## Findings
+
+### C-01 — Child-domain creation can race with parent trash or permanent deletion
+
+**Severity:** High  
+**Status:** Confirmed by code inspection
+
+Both `DomainService::insertDomainTree()` and `insertApiDomain()` validate the parent path before entering their creation transaction. The transaction then inserts the dictionary, manager row, and parent-child link without locking and revalidating the parent manager row.
+
+Permanent subtree deletion, by contrast, locks the domain rows it collects and removes the parent-child links. A child-creation request can therefore validate an active parent, pause, and then insert a child while another transaction trashes or permanently deletes that parent. Depending on timing, the result can be a child below a trashed parent or an orphaned child whose parent subtree has already been deleted.
+
+**Recommended correction:** Inside the creation transaction, lock the parent `domain_managers` row with `lockForUpdate()`, verify it is still active, and only then create the child and link. Keep root creation (`parentDomainId === '0'`) as a separate path. Permanent deletion should use the same parent/child locking order where practical.
+
+**Regression test:** Coordinate two independent database connections: pause child creation after beginning its transaction, permanently delete or trash the parent on another connection, then verify exactly one legal outcome (creation commits before deletion and is included in the deleted subtree, or deletion wins and creation is rejected). Run against MySQL and PostgreSQL, not SQLite alone.
+
+### C-02 — Post revision numbers can collide and concurrent edits can overwrite one another
+
+**Severity:** High  
+**Status:** Confirmed by code inspection
+
+The Web post update and restore workflows read `MAX(post_reversions.version)`, calculate the next integer, insert a revision, and update the post in a transaction, but do not lock the parent `domain_posts` row. The migration defines an index on `postid`, but no unique constraint on `(postid, version)`.
+
+Two concurrent edits can read the same maximum version and both insert the same next version. They can also both start from the same old post content; the later post update overwrites the earlier edit even though both revision records may commit.
+
+**Recommended correction:** Lock the parent post row at the start of every revision-producing transaction, reload current content after acquiring the lock, and calculate the next version only then. Add a unique `(postid, version)` database constraint after checking existing data for duplicates. Consider an explicit optimistic concurrency token for API updates so stale clients receive HTTP 409 rather than silently overwriting newer content.
+
+**Regression test:** Use two independent connections to update the same post concurrently. Assert unique, monotonic versions and deterministic stale-write behavior.
+
+### C-03 — Permanent post deletion can race with association copy/move
+
+**Severity:** High  
+**Status:** Confirmed by code inspection
+
+The Web `PostController::destroy()` checks whether an association is trashed and whether any active association remains before entering its deletion transaction. The transaction then deletes the post and all its associations/revisions without first locking the parent post row and rechecking the association set.
+
+`PostDomainAssociationService::copy()` and `move()` lock the source association row, not the parent post row. A copy/move can therefore add or change an association after the deletion pre-check. The deletion transaction can then remove the newly created association and post as well.
+
+**Recommended correction:** Make the post row the serialization point. In one transaction, lock the post row, lock/re-read all associations, verify the requested association is trashed and no active association remains, then delete. Make every association mutation (copy, move, trash, untrash) acquire the same post-row lock before changing associations.
+
+**Regression test:** Race a final-association deletion against a copy or move from another domain. Verify the post is retained whenever a valid association commits, or that the association mutation is rejected after deletion wins.
+
+### C-04 — Domain grants lack database uniqueness and delete does not share the create lock
+
+**Severity:** Medium  
+**Status:** Confirmed schema/service gap
+
+The `domain_grant_users` and `domain_grant_groups` migrations define no unique constraints for `(domainid, userid)` or `(domainid, grant_domain)`. `DomainGrantService::create()` locks the parent domain row and uses `firstOrCreate()`, which serializes calls through that service for one domain. However, `delete()` does not use a transaction or acquire the same parent lock. The database therefore does not independently guarantee the no-duplicate invariant across all mutation paths.
+
+**Recommended correction:** Preflight and resolve existing duplicate rows, then add unique constraints for both logical keys. Make delete use the same transaction and parent-domain lock as create. Keep `firstOrCreate()` as a convenience, not as the integrity guarantee.
+
+**Regression test:** Concurrently create the same user/group grant and race grant deletion against creation. Assert no duplicate logical grants and a well-defined final state.
+
+### C-05 — Booking requests can be duplicated; policy needs confirmation
+
+**Severity:** Medium / policy-dependent  
+**Status:** Confirmed absence of invariant; impact depends on intended product semantics
+
+`BookingService::createRequest()` checks visibility, publication status, and requester ownership, then inserts a booking without a transaction, post-row lock, idempotency key, or uniqueness constraint. Repeated or concurrent submissions by the same requester can create multiple pending bookings for one post.
+
+**Recommended correction:** Decide whether one requester may have only one active booking per post. If yes, enforce that invariant in the database (using a portable strategy compatible with SQLite, MySQL, and PostgreSQL) and perform the state check/insert transactionally while locking the post row. If multiple historical bookings are allowed, define which statuses count as active and model idempotency explicitly rather than adding an unconditional unique key.
+
+**Regression test:** Submit the same request concurrently and assert the intended duplicate policy.
+
+### C-06 — Booking upload preconditions are checked before the booking lock
+
+**Severity:** Medium  
+**Status:** Confirmed TOCTOU window; practical impact depends on concurrent post/domain lifecycle operations
+
+`BookingService::uploadForProvider()` validates that the post is active and published and that the caller is its author before storing the file and opening the transaction that locks the booking. It rechecks only the booking status after acquiring the booking lock. A post/domain lifecycle change can occur between the precondition check and the booking state transition.
+
+The booking-row lock correctly prevents two provider uploads from both fulfilling the same pending booking, and the losing upload is cleaned up. It does not serialize the upload against post/domain trash or deletion.
+
+**Recommended correction:** Define a consistent lock order for booking, post, and relevant association/domain rows. Recheck provider identity, post publication state, and active association inside the transaction before committing the booking transition. Keep filesystem storage outside the transaction with compensating cleanup, or use a staged upload state/outbox-style workflow if stronger crash recovery is required.
+
+**Regression test:** Race upload with post trash and final domain-association deletion; assert no fulfilled booking points to an inactive/deleted post and no orphaned stored file remains.
+
+### C-07 — Membership authorization can become stale before approve/remove
+
+**Severity:** Medium  
+**Status:** Confirmed TOCTOU window in API flow
+
+The API membership controller checks owner/admin authority before calling `approvePending()` or `remove()`. The service then opens a transaction and locks the domain row, but it does not receive the actor and does not recheck authority after acquiring the lock. A concurrent ownership change or administrator-policy change can make the earlier authorization stale.
+
+The state transitions themselves are better protected: join, leave, approve, and remove lock the domain row before changing membership rows, and the membership table has a unique composite constraint.
+
+**Recommended correction:** Pass the actor into approve/remove and perform active-domain lookup, row lock, and `DomainAdministrationService::canManage()` inside the same transaction. Apply the same service-level authorization contract to Web callers.
+
+**Regression test:** Race an ownership change against approve/remove and verify the mutation is authorized against the locked, current domain state.
+
+## Database-engine considerations
+
+- `lockForUpdate()` is meaningful on MySQL and PostgreSQL transactional tables. SQLite does not provide equivalent row-level locking semantics; SQLite tests are useful for functional behavior but cannot establish production row-lock correctness.
+- Run concurrency integration tests against both supported production engines (MySQL and PostgreSQL). Use independent database connections/processes; a single test connection or nested transaction does not reproduce competing transactions.
+- Keep unique constraints as the final integrity boundary even when application code uses locks.
+- Use a consistent lock order (domain before membership/grant; post before association/revision; booking before any subordinate state where applicable) to reduce deadlocks.
+- Retry only known transient deadlocks/serialization failures, with bounded retries and idempotent transaction bodies. Do not blindly retry filesystem side effects.
+
+## Existing protections worth preserving
+
+- `domain_names(domainid, userid)` unique constraint.
+- `domain_post_ids(postid, groupid)` unique constraint.
+- `domain_title_registry(lang, normalized_title)` unique constraint.
+- Domain membership operations lock the domain row and membership rows in transactions.
+- Booking upload locks the booking row for the pending-to-relay transition and removes the staged file if the transaction fails.
+- Domain permanent deletion locks collected domain rows and performs database cleanup transactionally.
+
+## Recommended remediation order
+
+1. C-01 domain-tree create/delete serialization.
+2. C-02 post revision serialization and unique version constraint.
+3. C-03 post deletion/association mutation serialization.
+4. C-04 grant uniqueness and shared mutation lock.
+5. C-07 membership authorization recheck under lock.
+6. C-06 booking upload/lifecycle coordination.
+7. C-05 booking duplicate policy decision and implementation.
+
+No application behavior was changed as part of this static audit. The next implementation pass should fix each finding with database-engine-specific concurrency regression tests.
