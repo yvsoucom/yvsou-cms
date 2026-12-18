@@ -603,7 +603,7 @@ class PostController extends Controller
             // Browser forms submit the timestamp they originally edited.
             // A stale form receives 409 instead of silently overwriting a newer edit.
             if (isset($validated['expected_updated_at'])) {
-                $expectedUpdatedAt = \\Illuminate\\Support\\Carbon::parse($validated['expected_updated_at']);
+                $expectedUpdatedAt = \Illuminate\Support\Carbon::parse($validated['expected_updated_at']);
                 abort_unless(
                     $post->updated_at !== null && $expectedUpdatedAt->equalTo($post->updated_at),
                     409,
