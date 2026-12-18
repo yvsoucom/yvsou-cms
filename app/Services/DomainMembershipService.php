@@ -22,8 +22,67 @@ use Illuminate\Support\Facades\DB;
  */
 final class DomainMembershipService
 {
-    public function __construct(private readonly DomainService $domains)
+    public function __construct(
+        private readonly DomainService $domains,
+        private readonly DomainAdministrationService $administration,
+    )
     {
+    }
+
+    /**
+     * @return array{outcome: string, members?: LengthAwarePaginator}
+     */
+    public function members(User $actor, string $domainId): array
+    {
+        $domain = $this->activeDomain($domainId);
+        if (!$domain) {
+            return ['outcome' => 'domain_not_found'];
+        }
+        if (!$this->administration->canManage($actor, $domain)) {
+            return ['outcome' => 'forbidden'];
+        }
+
+        return [
+            'outcome' => 'ok',
+            'members' => DB::table('domain_names')
+                ->join('users', 'domain_names.userid', '=', 'users.id')
+                ->where('domain_names.domainid', $domainId)
+                ->where('domain_names.checked', 0)
+                ->select([
+                    'users.id',
+                    'users.name',
+                    'users.alias_name',
+                    'domain_names.name4group',
+                ])->orderBy('users.id')->paginate(50),
+        ];
+    }
+
+    /**
+     * @return array{outcome: string, requests?: LengthAwarePaginator}
+     */
+    public function requests(User $actor, string $domainId): array
+    {
+        $domain = $this->activeDomain($domainId);
+        if (!$domain) {
+            return ['outcome' => 'domain_not_found'];
+        }
+        if (!$this->administration->canManage($actor, $domain)) {
+            return ['outcome' => 'forbidden'];
+        }
+
+        return [
+            'outcome' => 'ok',
+            'requests' => DB::table('domain_names')
+                ->join('users', 'domain_names.userid', '=', 'users.id')
+                ->where('domain_names.domainid', $domainId)
+                ->where('domain_names.checked', 2)
+                ->select([
+                    'users.id',
+                    'users.name',
+                    'users.alias_name',
+                    'domain_names.name4group',
+                ])->orderBy('users.id')->paginate(50),
+        ];
     }
 
     public function status(User $actor, string $domainId): ?int
