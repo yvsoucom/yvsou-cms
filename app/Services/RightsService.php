@@ -243,66 +243,17 @@ class RightsService
 
     function getUploadOwnerId(string $filename): ?int
     {
-        $path = parse_url($filename, PHP_URL_PATH);
-        if (!is_string($path) || $path === '') {
-            return null;
-        }
-
-        $relativePath = ltrim(str_replace('\\', '/', $path), '/');
-        if (str_starts_with($relativePath, 'protected/')) {
-            $relativePath = substr($relativePath, strlen('protected/'));
-        }
-
-        if (
-            $relativePath === ''
-            || str_contains($relativePath, chr(0))
-            || in_array('..', explode('/', $relativePath), true)
-            || in_array('.', explode('/', $relativePath), true)
-        ) {
-            return null;
-        }
-
-        // Authorize the exact stored attachment path, not just its basename/hash.
-        // This prevents another private file with the same filename from borrowing
-        // the registered attachment's ownership and access rights.
-        $record = DomainUploadAttach::query()
-            ->where('realfilename', $relativePath)
-            ->first();
-
-        return $record?->userid;
+        return app(AttachmentAccessService::class)->getUploadOwnerId($filename);
     }
 
     public function attachfileAccess(string $filename, string $groupid, string $pid): bool
     {
-        // Even the uploader's personal ownership shortcut requires a live
-        // post/domain association. Otherwise a trashed association (or an
-        // unrelated domain supplied in the URL) could keep the file reachable.
-        $hasPostContext = $groupid !== '0' || $pid !== '0';
-        if ($hasPostContext && (
-            !ctype_digit($pid)
-            || !DomainPostId::query()
-                ->where('postid', (int) $pid)
-                ->where('groupid', $groupid)
-                ->where('isTrash', false)
-                ->exists()
-            || !(new DomainService())->isActiveDomainPath($groupid)
-        )) {
-            return false;
-        }
-
-        $attachedFileOwnerId = $this->getUploadOwnerId($filename);
-
-        // Unknown files must never inherit access merely because no metadata row exists.
-        if ($attachedFileOwnerId === null) {
-            return false;
-        }
-
-        $user = auth()->user();
-        if ($user !== null && (int) $attachedFileOwnerId === (int) $user->id) {
-            return true;
-        }
-
-        return $this->checkFileAccess($groupid, $pid);
+        return app(AttachmentAccessService::class)->canAccess(
+            auth()->user(),
+            $filename,
+            $groupid,
+            $pid
+        );
     }
 
     public function checkFileAccess(string $groupid, string $pid): bool
