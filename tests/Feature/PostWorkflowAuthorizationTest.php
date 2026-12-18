@@ -314,6 +314,28 @@ final class PostWorkflowAuthorizationTest extends TestCase
         ]);
     }
 
+    public function test_comment_submission_is_rejected_when_its_post_association_is_trashed(): void
+    {
+        Notification::fake();
+        [, $groupId] = $this->makeGroup(['any_user_rights' => 4]);
+        $post = $this->makePost(User::factory()->create(['role' => 'user']), $groupId);
+        DomainPostId::query()
+            ->where('postid', $post->id)
+            ->where('groupid', $groupId)
+            ->update(['isTrash' => true]);
+        $commenter = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($commenter)
+            ->post(route('post.commentstore'), [
+                'groupid' => $groupId,
+                'comment_postid' => $post->id,
+                'comment_content' => 'Must not be attached to a trashed association',
+            ])
+            ->assertNotFound();
+
+        $this->assertDatabaseCount('domain_comments', 0);
+    }
+
     public function test_comment_submission_requires_a_real_post_group_mapping_and_same_post_parent(): void
     {
         Notification::fake();
