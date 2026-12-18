@@ -206,6 +206,59 @@ class PostController extends Controller
         }
     }
 
+    public function restore(\Illuminate\Http\Request $request, int $id): JsonResponse
+    {
+        try {
+            $validated = $request->validate([
+                'groupid' => ['required', 'string', 'exists:domain_managers,domainid'],
+            ]);
+            $actor = auth()->user();
+            abort_unless($actor !== null, 401);
+
+            app(\App\Services\PostLifecycleService::class)->restore(
+                $actor,
+                $id,
+                (string) $validated['groupid'],
+            );
+
+            return ApiResponse::success([
+                'id' => $id,
+                'groupid' => (string) $validated['groupid'],
+                'isTrash' => false,
+            ], 'Post association restored');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to restore post association', null, 500);
+        }
+    }
+
+    public function permanentlyDestroyAssociation(\Illuminate\Http\Request $request, int $id, string $groupid): JsonResponse
+    {
+        try {
+            $actor = auth()->user();
+            abort_unless($actor !== null, 401);
+
+            $postDeleted = app(\App\Services\PostLifecycleService::class)->removeTrashedAssociation(
+                $actor,
+                $id,
+                $groupid,
+            );
+
+            return ApiResponse::success([
+                'id' => $id,
+                'groupid' => $groupid,
+                'post_deleted' => $postDeleted,
+            ], $postDeleted ? 'Post permanently deleted' : 'Post association permanently deleted');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to permanently delete post association', null, 500);
+        }
+    }
+
     private function canManage(DomainPost $post): bool
     {
         return app(PostAccessService::class)->canManagePost(auth()->user(), $post);
