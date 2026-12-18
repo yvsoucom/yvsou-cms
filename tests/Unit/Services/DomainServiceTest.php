@@ -96,6 +96,37 @@ final class DomainServiceTest extends TestCase
         $this->assertDatabaseMissing('domain_managers', ['domainid' => $domainId]);
     }
 
+    public function test_descendant_trash_and_restore_remain_independent_when_parent_is_trashed(): void
+    {
+        $owner = User::factory()->create();
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => '600',
+            'm_type' => 'c',
+            'bTrash' => true,
+            'cDate' => now(),
+        ]);
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => '600.601',
+            'm_type' => 'c',
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+        DB::table('domain_tree_child_ids')->insert([
+            'domainid' => '600',
+            'child_id' => 601,
+        ]);
+
+        $lifecycle = app(DomainLifecycleService::class);
+        self::assertSame('trashed', $lifecycle->trash($owner, '600.601'));
+        self::assertSame('restored', $lifecycle->restore($owner, '600.601'));
+
+        $this->assertDatabaseHas('domain_managers', ['domainid' => '600', 'bTrash' => true]);
+        $this->assertDatabaseHas('domain_managers', ['domainid' => '600.601', 'bTrash' => false]);
+        self::assertFalse(app(DomainService::class)->isActiveDomainPath('600.601'));
+    }
+
     public function test_permanent_subtree_deletion_preserves_a_post_and_comments_when_another_domain_still_references_it(): void
     {
         $owner = User::factory()->create();
