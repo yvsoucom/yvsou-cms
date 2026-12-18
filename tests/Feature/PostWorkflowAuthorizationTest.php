@@ -221,6 +221,34 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertSame('<p>Version zero</p>', $post->fresh()->post_content);
     }
 
+    public function test_database_rejects_duplicate_revision_numbers_for_the_same_post(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+
+        PostReversion::query()->create([
+            'postid' => $post->id,
+            'userid' => $owner->id,
+            'post_title' => 'Base revision',
+            'version' => 0,
+            'base_content' => $post->post_content,
+            'diff' => null,
+            'ip' => '127.0.0.1',
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        PostReversion::query()->create([
+            'postid' => $post->id,
+            'userid' => $owner->id,
+            'post_title' => 'Duplicate base revision',
+            'version' => 0,
+            'base_content' => $post->post_content,
+            'diff' => null,
+            'ip' => '127.0.0.1',
+        ]);
+    }
+
     public function test_comment_submission_requires_a_real_post_group_mapping_and_same_post_parent(): void
     {
         Notification::fake();
