@@ -21,11 +21,13 @@ final class PostDomainAssociationService
     public function copy(int $postId, string $sourceGroup, string $destinationGroup, int $userId, int $language): void
     {
         DB::transaction(function () use ($postId, $sourceGroup, $destinationGroup, $userId, $language): void {
+            $this->lockDomainPaths($sourceGroup, $destinationGroup);
             $this->lockPost($postId);
 
             $source = DomainPostId::query()
                 ->where('postid', $postId)
                 ->where('groupid', $sourceGroup)
+                ->where('isTrash', false)
                 ->lockForUpdate()
                 ->first();
 
@@ -54,11 +56,13 @@ final class PostDomainAssociationService
     public function move(int $postId, string $sourceGroup, string $destinationGroup): void
     {
         DB::transaction(function () use ($postId, $sourceGroup, $destinationGroup): void {
+            $this->lockDomainPaths($sourceGroup, $destinationGroup);
             $this->lockPost($postId);
 
             $source = DomainPostId::query()
                 ->where('postid', $postId)
                 ->where('groupid', $sourceGroup)
+                ->where('isTrash', false)
                 ->lockForUpdate()
                 ->first();
 
@@ -76,6 +80,21 @@ final class PostDomainAssociationService
             $source->save();
         }, 3);
     }
+    /**
+     * Acquire domain-path locks before the post lock. Permanent subtree
+     * deletion uses the same domain -> post -> association lock order.
+     */
+    private function lockDomainPaths(string ...$groupIds): void
+    {
+        $groupIds = array_values(array_unique($groupIds));
+        sort($groupIds, SORT_STRING);
+        $domains = app(DomainService::class);
+
+        foreach ($groupIds as $groupId) {
+            $domains->lockActiveDomainPathForMutation($groupId);
+        }
+    }
+
     /**
      * Shared serialization point for all association mutations and deletion.
      */
