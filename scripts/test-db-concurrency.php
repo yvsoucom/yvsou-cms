@@ -482,7 +482,7 @@ try {
         (int) $auditDeletePost->fresh()->post_status === 2,
         'Concurrent audit transition overwrote the final trashed post state.'
     );
-    echo "PASS: concurrent post audit/delete (".implode(',', $auditDeleteStatuses).")\\n";
+    echo "PASS: concurrent post audit/delete (".implode(',', $auditDeleteStatuses).")\n";
 
     $copyPost = createConcurrencyTestPost($owner, $sourceGroup, 'Concurrent copy');
     $copyCalls = [
