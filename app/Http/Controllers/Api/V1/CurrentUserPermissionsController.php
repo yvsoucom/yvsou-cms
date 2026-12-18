@@ -60,44 +60,17 @@ class CurrentUserPermissionsController extends Controller
             return ApiResponse::error('Insufficient API scope', null, 403);
         }
 
-        $domain = DomainManager::query()->where('domainid', $domainId)
-            ->where('m_type', 'c')->where('bTrash', false)->first();
+        $access = app(DomainAccessService::class);
+        $domain = $access->findActiveDomain((string) $domainId);
 
-        if ($domain === null || !(new DomainService())->isActiveDomainPath((string) $domainId)) {
-            return ApiResponse::error('Domain not found', null, 404);
-        }
-
-        $isOwner = (int) $domain->userid === (int) $user->id;
-        $isAdmin = $user->isAdmin();
-        $isMember = DomainName::query()->where('domainid', $domainId)
-            ->where('userid', (int) $user->id)->where('checked', 0)->exists();
-        $isGrantedUser = $user->isGrantUser((string) $domainId);
-        $isGrantedGroup = $user->withingrantgroup((string) $domainId);
-        $canView = !(bool) $domain->bHide
-            || $isAdmin || $isOwner || $isMember || $isGrantedUser || $isGrantedGroup;
-
-        // Hidden domains remain indistinguishable from missing domains unless
-        // the caller has visibility under the same rules as the domain API.
-        if (!$canView) {
+        if ($domain === null || !$access->canView($user, $domain)) {
+            // Hidden domains remain indistinguishable from missing domains.
             return ApiResponse::error('Domain not found', null, 404);
         }
 
         $payload['domain'] = [
             'id' => (string) $domainId,
-            'is_owner' => $isOwner,
-            'is_member' => $isMember,
-            'is_granted_user' => $isGrantedUser,
-            'is_granted_group' => $isGrantedGroup,
-            'can_view' => $canView,
-            'show_directory' => $user->canDomainRights((string) $domainId, 'SHOWDIR'),
-            'read_directory' => $user->canDomainRights((string) $domainId, 'READDIR'),
-            'write_directory' => $user->canDomainRights((string) $domainId, 'WRITEDIR'),
-            'add_child' => $user->canDomainRights((string) $domainId, 'ADDSUB'),
-            // Domain metadata and membership/grant management are owner/admin
-            // operations; WRITEDIR must never imply these capabilities.
-            'manage_domain' => $user->canUpdateDomainRights((string) $domainId),
-            'manage_members' => $isAdmin || $isOwner,
-            'manage_permissions' => $isAdmin || $isOwner,
+            ...$access->capabilities($user, $domain),
         ];
 
         return ApiResponse::success($payload, 'Current user permissions fetched');
