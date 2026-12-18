@@ -254,13 +254,16 @@ final class DomainMembershipService
         });
     }
 
-    private function activeDomain(string $domainId): bool
+    private function activeDomain(string $domainId): ?DomainManager
     {
+        if (!$this->domains->isActiveDomainPath($domainId)) {
+            return null;
+        }
+
         return DomainManager::query()
             ->where('domainid', $domainId)
             ->where('m_type', 'c')
             ->where('bTrash', false)
-            ->exists()
-            && $this->domains->isActiveDomainPath($domainId);
+            ->first();
     }
 }
