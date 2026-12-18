@@ -185,35 +185,47 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         ]);
         $ownerToken = app(ApiTokenService::class)->issue($owner, 'user', ['domains.write'], 'lifecycle-owner');
         $outsiderToken = app(ApiTokenService::class)->issue($outsider, 'user', ['domains.write'], 'lifecycle-outsider');
+        $previousPro = config('app.pro');
 
-        $this->withToken($outsiderToken)
-            ->deleteJson('/api/v1/domains/603')
-            ->assertForbidden();
+        try {
+            config(['app.pro' => false]);
+            $this->withToken($ownerToken)
+                ->deleteJson('/api/v1/domains/603')
+                ->assertForbidden()
+                ->assertJsonPath('message', 'Pro access is required for domain trash operations');
 
-        $this->withToken($ownerToken)
-            ->deleteJson('/api/v1/domains/603')
-            ->assertOk()
-            ->assertJsonPath('message', 'Domain moved to trash');
+            config(['app.pro' => true]);
+            $this->withToken($outsiderToken)
+                ->deleteJson('/api/v1/domains/603')
+                ->assertForbidden();
 
-        $this->assertDatabaseHas('domain_managers', ['domainid' => '603', 'bTrash' => true]);
+            $this->withToken($ownerToken)
+                ->deleteJson('/api/v1/domains/603')
+                ->assertOk()
+                ->assertJsonPath('message', 'Domain moved to trash');
 
-        $this->withToken($ownerToken)
-            ->postJson('/api/v1/domains/603/restore')
-            ->assertOk()
-            ->assertJsonPath('message', 'Domain restored');
+            $this->assertDatabaseHas('domain_managers', ['domainid' => '603', 'bTrash' => true]);
 
-        $this->assertDatabaseHas('domain_managers', ['domainid' => '603', 'bTrash' => false]);
+            $this->withToken($ownerToken)
+                ->postJson('/api/v1/domains/603/restore')
+                ->assertOk()
+                ->assertJsonPath('message', 'Domain restored');
 
-        $this->withToken($ownerToken)
-            ->deleteJson('/api/v1/domains/603')
-            ->assertOk();
+            $this->assertDatabaseHas('domain_managers', ['domainid' => '603', 'bTrash' => false]);
 
-        $this->withToken($ownerToken)
-            ->deleteJson('/api/v1/domains/603/permanent')
-            ->assertOk()
-            ->assertJsonPath('message', 'Domain permanently deleted');
+            $this->withToken($ownerToken)
+                ->deleteJson('/api/v1/domains/603')
+                ->assertOk();
 
-        $this->assertDatabaseMissing('domain_managers', ['domainid' => '603']);
+            $this->withToken($ownerToken)
+                ->deleteJson('/api/v1/domains/603/permanent')
+                ->assertOk()
+                ->assertJsonPath('message', 'Domain permanently deleted');
+
+            $this->assertDatabaseMissing('domain_managers', ['domainid' => '603']);
+        } finally {
+            config(['app.pro' => $previousPro]);
+        }
     }
 
     public function test_api_post_creation_uses_the_shared_domain_write_policy_inside_its_transaction(): void
