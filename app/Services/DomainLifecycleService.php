@@ -47,9 +47,12 @@ final class DomainLifecycleService
             if ((bool) $domain->bTrash) {
                 return 'already_trashed';
             }
-            // Lifecycle state belongs to each domain record independently.
-            // A trashed ancestor must not prevent its owner from trashing or
-            // restoring this descendant's own record.
+            // The child record remains independent, but a child under a
+            // trashed ancestor is not an active, addressable domain.
+            if (!$this->domains->isActiveDomainPath($domainId)) {
+                return 'not_found';
+            }
+
             $domain->bTrash = true;
             $domain->save();
 
