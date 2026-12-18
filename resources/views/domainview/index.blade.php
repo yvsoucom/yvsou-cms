@@ -150,7 +150,7 @@
 
                 @if (auth()->check())
                     @php
-                        $joinStatus = \App\Models\DomainName::getJoinStatus($groupid);
+                        $joinStatus = $membershipStatus ?? -1;
                     @endphp
 
                     <div class="domain-membership-actions">
