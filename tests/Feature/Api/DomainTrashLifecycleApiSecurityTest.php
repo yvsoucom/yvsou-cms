@@ -24,6 +24,12 @@ final class DomainTrashLifecycleApiSecurityTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['app.pro' => true]);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
 
         config(['app.pro' => true]);
     }
