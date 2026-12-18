@@ -389,14 +389,14 @@ paths:
         '201': { description: Domain created }
   /domains/trash:
     get:
-      summary: List trashed domains owned by the caller (admins can list all; domains.write)
+      summary: List trashed domains owned by the caller (admins can list all; domains.write; Pro)
       responses:
         '200': { description: Trashed domains; non-admin callers see only domains they own }
         '401': { description: Unauthorized }
-        '403': { description: domains.write scope required }
+        '403': { description: domains.write scope required or Pro entitlement is disabled }
   /domains/{id}/restore:
     post:
-      summary: Restore only the selected trashed domain (domains.write; owner or administrator)
+      summary: Restore only the selected trashed domain (domains.write; owner or administrator; Pro)
       parameters:
         - in: path
           name: id
@@ -404,11 +404,11 @@ paths:
           schema: { type: string, pattern: '^[0-9]+([.][0-9]+)*$' }
       responses:
         '200': { description: Selected domain restored; descendants remain unchanged }
-        '403': { description: Caller is not the owner or an administrator }
+        '403': { description: Pro entitlement is disabled or caller is not the owner or an administrator }
         '404': { description: Trashed domain not found }
   /domains/{id}/permanent:
     delete:
-      summary: Permanently delete a trashed domain and its descendants (domains.write; owner or administrator)
+      summary: Permanently delete a trashed domain and its descendants (domains.write; owner or administrator; Pro)
       description: Every descendant must already be trashed. Missing or active descendants block deletion. The operation deletes the complete subtree atomically.
       parameters:
         - in: path
@@ -455,7 +455,7 @@ paths:
         '200': { description: Domain updated }
         '404': { description: Domain not found or already trashed }
     delete:
-      summary: Move an owned domain to trash (domains.write)
+      summary: Move an owned domain to trash (domains.write; Pro)
       parameters:
         - in: path
           name: id
