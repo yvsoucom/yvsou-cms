@@ -26,10 +26,11 @@
 namespace App\Services;
 use App\Models\DomainPostId;
 use App\Models\DomainManager;
+use App\Models\DomainPost;
 use Illuminate\Support\Carbon;
 use App\Services\LocaleService;
-use App\Services\RightsService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 class PagelineService
 {
 
@@ -44,7 +45,8 @@ class PagelineService
             if (trim($title) === '') {
                 continue;
             }
-            if ((new RightsService())->checkFileAccess($groupId, $postId)) {
+            $post = DomainPost::query()->find((int) $postId);
+            if ($post !== null && app(PostAccessService::class)->canReadInDomain(Auth::user(), $post, $groupId)) {
                 //   if ((new RightsService())->checkRightPermission($groupId, 'SHOWDIR')) {
                 $url = route('post.index', ['groupid' => $groupId, 'pid' => $postId]);
                 $headlines[] = ['url' => $url, 'title' => $title];
@@ -88,7 +90,7 @@ class PagelineService
             ->reverse();
 
         $dirlines = [];
-        $rightsService = new RightsService();
+        $access = app(PostAccessService::class);
         $domainService = new DomainService();
 
         foreach ($items as $item) {
@@ -96,7 +98,7 @@ class PagelineService
             if (trim($domainId) == "")
                 continue;
 
-            if ($rightsService->checkRightPermission($domainId, 'SHOWDIR')) {
+            if ($access->canAccessDomainRight(Auth::user(), (string) $domainId, 'SHOWDIR')) {
 
                 $url = route('post.postview', ['groupid' => urlencode($domainId)]);
                 // dd($url);
