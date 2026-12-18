@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\DomainManager;
-use App\\Models\\DomainName;
-use App\\Models\\DomainGrantUser;
-use App\\Models\\DomainGrantGroup;
-use App\\Models\\DomainPost;
-use App\\Models\\DomainPostId;
-use App\\Models\\User;
+use App\Models\DomainManager;
+use App\Models\DomainName;
+use App\Models\DomainGrantUser;
+use App\Models\DomainGrantGroup;
+use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Models\User;
 
 /**
  * Transport-neutral authorization for post/domain operations.
