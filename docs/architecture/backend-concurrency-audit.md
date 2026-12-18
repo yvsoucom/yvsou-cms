@@ -62,16 +62,18 @@ Two concurrent edits can read the same maximum version and both insert the same 
 
 **Regression test:** A feature test exercises a post with multiple domain associations through trash, untrash, and final permanent deletion, verifying that the post remains while an active association exists and is removed only after all associations are trashed. This is functional coverage, not a substitute for a two-connection race test against MySQL and PostgreSQL.
 
-### C-04 — Domain grants lack database uniqueness and delete does not share the create lock
+### C-04 — Domain grants can be duplicated and deletion does not share the create lock
 
 **Severity:** Medium  
-**Status:** Confirmed schema/service gap
+**Status:** Implemented on `dev-4`; independent-connection MySQL/PostgreSQL race tests remain outstanding
 
-The `domain_grant_users` and `domain_grant_groups` migrations define no unique constraints for `(domainid, userid)` or `(domainid, grant_domain)`. `DomainGrantService::create()` locks the parent domain row and uses `firstOrCreate()`, which serializes calls through that service for one domain. However, `delete()` does not use a transaction or acquire the same parent lock. The database therefore does not independently guarantee the no-duplicate invariant across all mutation paths.
+**Original finding:** Grant creation serialized on the parent domain row, but deletion did not use that lock. Neither grant table enforced uniqueness for its logical key.
 
-**Recommended correction:** Preflight and resolve existing duplicate rows, then add unique constraints for both logical keys. Make delete use the same transaction and parent-domain lock as create. Keep `firstOrCreate()` as a convenience, not as the integrity guarantee.
+**Implemented:** Grant deletion now runs in a transaction, locks and revalidates the active parent domain, rechecks management authority, then locks and deletes the requested grant. Creation and deletion therefore share the parent-domain serialization point. A new migration preflights existing duplicates without silently deleting data and adds unique constraints for user grants `(domainid, userid)` and group grants `(domainid, grant_domain)`.
 
-**Regression test:** Concurrently create the same user/group grant and race grant deletion against creation. Assert no duplicate logical grants and a well-defined final state.
+The group target column can be 600 characters; indexing both 600-character strings directly is not portable to MySQL's utf8mb4 index-byte limit. The migration therefore adds a SHA-256 digest column, backfills existing rows, and enforces uniqueness on `(domainid, grant_domain_hash)`. `DomainGrantGroup` maintains the digest on model saves. The original `grant_domain` remains unchanged for reads and authorization checks.
+
+**Regression tests:** Model tests verify duplicate user/group grants are rejected by the database and verify the group digest is maintained. The migration aborts with an actionable message if legacy duplicates exist, requiring explicit data review before deployment. Functional tests do not replace two-connection MySQL/PostgreSQL concurrency tests.
 
 ### C-05 — Booking requests can be duplicated; policy needs confirmation
 
