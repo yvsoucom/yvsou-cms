@@ -797,3 +797,13 @@ Implemented the first two high-priority concurrency fixes on `dev-4`:
 - Added tests for stale edit rejection and database rejection of duplicate revision numbers.
 
 These changes are not yet considered fully validated. The application and SPDX workflows for the latest code are still running. SQLite functional tests do not prove row-lock serialization; independent-connection concurrency tests on MySQL and PostgreSQL remain outstanding. API optimistic concurrency also remains to be assessed.
+
+
+### Backend concurrency remediation — C-03 — 18 December 2026
+
+Serialized post association changes and permanent deletion on the parent `domain_posts` row:
+
+- Copy/move, trash/untrash, permanent deletion, and language reassignment now lock the post first, then the association row.
+- Permanent deletion rechecks the requested association's trashed state and the complete active-association set inside the transaction before deleting the post, associations, and revisions.
+- Added a feature regression test covering a post shared across two domain associations, including trash/untrash and final deletion.
+- The implementation is covered by the application workflow, which is running for the current `dev-4` head. Independent-connection race tests on MySQL and PostgreSQL remain required; SQLite functional tests do not prove row-lock behavior.
