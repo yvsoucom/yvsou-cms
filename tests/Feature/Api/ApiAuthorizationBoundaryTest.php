@@ -90,6 +90,38 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         self::assertDatabaseMissing('domain_grant_users', ['id' => $grantId]);
     }
 
+    public function test_domain_administration_respects_the_configured_admin_override(): void
+    {
+        $owner = $this->makeUser();
+        $admin = User::query()->create([
+            'name' => 'api-admin-'.uniqid(),
+            'alias_name' => 'api-admin-alias-'.uniqid(),
+            'email' => 'api-admin-'.uniqid().'@example.test',
+            'password' => Hash::make('test-password'),
+            'role' => 'admin',
+        ]);
+        $domain = DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => '401',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+
+        $previous = ConstantService::$adminHasAllRights;
+        try {
+            ConstantService::$adminHasAllRights = false;
+            self::assertFalse(app(DomainAdministrationService::class)->canManage($admin, $domain));
+            self::assertTrue(app(DomainAdministrationService::class)->canManage($owner, $domain));
+
+            ConstantService::$adminHasAllRights = true;
+            self::assertTrue(app(DomainAdministrationService::class)->canManage($admin, $domain));
+        } finally {
+            ConstantService::$adminHasAllRights = $previous;
+        }
+    }
+
     public function test_api_comment_creation_rejects_a_parent_from_another_post(): void
     {
         [$owner, $commenter, $firstPost, $secondPost] = $this->createPublicPosts();
