@@ -683,7 +683,16 @@ class DomainService
                 ->lockForUpdate()
                 ->first(['bTrash']);
 
-            abort_unless($parent !== null && !(bool) $parent->bTrash, 404,
+            if ($parent === null) {
+                // Legacy identifiers may contain dotted segments that are not
+                // separately registered domains. The requested parent itself
+                // must exist; isActiveDomainPath() validates explicit links.
+                abort_unless($path !== $parentDomainId, 404,
+                    'The parent domain is not active.');
+                continue;
+            }
+
+            abort_unless(!(bool) $parent->bTrash, 404,
                 'The parent domain is not active.');
         }
 
