@@ -10,14 +10,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\DomainManager;
 use App\Support\Api\ApiResponse;
-use App\Services\DomainService;
-use App\Services\DomainAdministrationService;
 use App\Services\DomainMembershipService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class DomainMembershipController extends Controller
 {
@@ -84,50 +80,24 @@ class DomainMembershipController extends Controller
 
     public function members(Request $request, string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
-        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
-            return ApiResponse::error('Domain not found', null, 404);
-        }
-        if (!app(DomainAdministrationService::class)->canManage($request->user(), $domain)) {
-            return ApiResponse::error('Forbidden', null, 403);
-        }
+        $result = app(DomainMembershipService::class)->members($request->user(), $domainId);
 
-        $members = DB::table('domain_names')
-            ->join('users', 'domain_names.userid', '=', 'users.id')
-            ->where('domain_names.domainid', $domainId)
-            ->where('domain_names.checked', 0)
-            ->select([
-                'users.id',
-                'users.name',
-                'users.alias_name',
-                'domain_names.name4group',
-            ])->orderBy('users.id')->paginate(50);
-
-        return ApiResponse::success($members, 'Domain members fetched');
+        return match ($result['outcome']) {
+            'domain_not_found' => ApiResponse::error('Domain not found', null, 404),
+            'forbidden' => ApiResponse::error('Forbidden', null, 403),
+            default => ApiResponse::success($result['members'], 'Domain members fetched'),
+        };
     }
 
     public function requests(Request $request, string $domainId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
-        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
-            return ApiResponse::error('Domain not found', null, 404);
-        }
-        if (!app(DomainAdministrationService::class)->canManage($request->user(), $domain)) {
-            return ApiResponse::error('Forbidden', null, 403);
-        }
+        $result = app(DomainMembershipService::class)->requests($request->user(), $domainId);
 
-        $requests = DB::table('domain_names')
-            ->join('users', 'domain_names.userid', '=', 'users.id')
-            ->where('domain_names.domainid', $domainId)
-            ->where('domain_names.checked', 2)
-            ->select([
-                'users.id',
-                'users.name',
-                'users.alias_name',
-                'domain_names.name4group',
-            ])->orderBy('users.id')->paginate(50);
-
-        return ApiResponse::success($requests, 'Membership requests fetched');
+        return match ($result['outcome']) {
+            'domain_not_found' => ApiResponse::error('Domain not found', null, 404),
+            'forbidden' => ApiResponse::error('Forbidden', null, 403),
+            default => ApiResponse::success($result['requests'], 'Membership requests fetched'),
+        };
     }
 
     public function approve(Request $request, string $domainId, int $userId): JsonResponse
