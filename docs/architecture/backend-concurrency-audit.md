@@ -75,16 +75,20 @@ The group target column can be 600 characters; indexing both 600-character strin
 
 **Regression tests:** Model tests verify duplicate user/group grants are rejected by the database and verify the group digest is maintained. The migration aborts with an actionable message if legacy duplicates exist, requiring explicit data review before deployment. Functional tests do not replace two-connection MySQL/PostgreSQL concurrency tests.
 
-### C-05 — Booking request multiplicity and stale-post checks
+### C-05 — Booking request reapplication policy and stale-post checks
 
 **Severity:** Medium  
-**Status:** Policy confirmed; transactional guard implemented on `dev-4`
+**Status:** Product policy confirmed; transactional eligibility guard implemented on `dev-4`
 
-**Product policy:** Multiple booking requests for the same post are allowed, including multiple requests by the same requester. Each accepted submission creates a distinct booking record. Do not add a unique constraint on `(post_id, requester_id)`, and do not silently deduplicate repeated submissions. The existing non-unique indexes on `(post_id, status)` and `(requester_id, status)` remain appropriate for lookup.
+**Product policy:**
+- A requester may have only one active request for a given post. A second submission while the previous request is `pending` or `relay` is rejected with HTTP 409.
+- Cancellation permits immediate reapplication. The new submission creates a new booking ID and retains the same `requester_id` and `post_id`.
+- Rejection imposes a seven-day cooldown measured from the rejected booking's `updated_at` timestamp. Reapplication is allowed at or after that timestamp plus seven days.
+- Historical booking rows are retained. There is deliberately no permanent unique constraint on `(post_id, requester_id)`, because cancellation and elapsed rejection cooldown permit legitimate later rows. The existing non-unique lookup indexes remain.
 
-**Concurrency correction:** `BookingService::createRequest()` now opens a transaction, locks and reloads the post row, and rechecks publication status, active domain association, read permission, and the self-request restriction before inserting. The post lock serializes request creation against post lifecycle changes; it does not impose a one-booking-per-requester policy.
+**Concurrency correction:** `BookingService::createRequest()` locks and reloads the post row, rechecks publication status, active domain association, read permission, and self-request restriction, then checks the requester's latest booking history before inserting. The post lock serializes submissions for the same post, preventing concurrent duplicate active requests through the shared service. Unknown prior statuses fail closed rather than being assumed eligible.
 
-**Regression tests:** A feature test verifies that the same requester can create two distinct pending booking records for the same post. Another supplies a stale route-bound post after it has been unpublished and verifies that no booking is inserted. Dedicated simultaneous duplicate-submission tests may still be useful to confirm that both transactions can commit independently on MySQL and PostgreSQL.
+**Regression tests:** Feature coverage verifies duplicate pending requests are blocked, cancellation permits immediate reapplication, rejection blocks reapplication before seven days, reapplication is allowed at seven days, and stale route-bound post state cannot create a booking. Independent-connection MySQL/PostgreSQL race coverage remains important to verify the shared post-lock invariant.
 
 ### C-06 — Booking upload preconditions are checked before the booking lock
 
