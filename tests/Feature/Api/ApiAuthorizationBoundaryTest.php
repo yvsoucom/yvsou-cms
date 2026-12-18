@@ -222,6 +222,47 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         ]);
     }
 
+    public function test_api_comment_moderation_uses_the_same_post_owner_authority_and_pending_transition_as_web(): void
+    {
+        [$owner, $commenter, $post] = array_slice($this->createPublicPosts(), 0, 3);
+        $comment = $this->createComment($commenter, $post);
+        $ownerToken = app(ApiTokenService::class)->issue(
+            $owner,
+            'user',
+            ['comments.write'],
+            'comment-moderator'
+        );
+        $commenterToken = app(ApiTokenService::class)->issue(
+            $commenter,
+            'user',
+            ['comments.write'],
+            'comment-author'
+        );
+
+        $this->withToken($commenterToken)
+            ->patchJson('/api/v1/comments/'.$comment->id.'/approve')
+            ->assertForbidden();
+
+        $this->withToken($ownerToken)
+            ->patchJson('/api/v1/comments/'.$comment->id.'/approve')
+            ->assertOk()
+            ->assertJsonPath('message', 'Comment approved');
+
+        self::assertSame(DomainComment::STATUS_APPROVED, (int) $comment->fresh()->comment_approved);
+
+        $pending = $this->createComment($commenter, $post);
+        $this->withToken($ownerToken)
+            ->patchJson('/api/v1/comments/'.$pending->id.'/reject')
+            ->assertOk()
+            ->assertJsonPath('message', 'Comment rejected');
+
+        self::assertSame(DomainComment::STATUS_REJECTED, (int) $pending->fresh()->comment_approved);
+
+        $this->withToken($ownerToken)
+            ->patchJson('/api/v1/comments/'.$pending->id.'/approve')
+            ->assertStatus(409);
+    }
+
     private function createPublicPosts(): array
     {
         $owner = $this->makeUser();
