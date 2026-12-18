@@ -12,6 +12,7 @@
             <input type="hidden" name="groupid" value="{{ $groupid }}">
             @if ($isEdit)
                 <input type="hidden" name="postid" value="{{ $post->id }}">
+                <input type="hidden" name="expected_updated_at" value="{{ $post->updated_at?->format('Y-m-d H:i:s.u') }}">
             @endif
 
             <x-form-field id="title" :label="__('post.posttitle')" required>
