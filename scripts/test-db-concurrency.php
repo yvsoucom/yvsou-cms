@@ -445,18 +445,17 @@ try {
     ensure(in_array($finalAssociations->first()->groupid, [$moveGroupA, $moveGroupB], true), 'Conflicting concurrent move ended at an unexpected destination.');
     echo "PASS: conflicting concurrent post moves (".implode(',', $conflictingMoveStatuses).")\n";
 
-    // Permanent domain deletion and copying an associated post race on the
-    // same domain-path -> post -> association lock order.
+    // Permanent domain deletion races with an API post edit. Both paths
+    // serialize on the domain-path -> post lock; deletion must leave no orphan.
     $deleteRoot = 'parallel-domain-delete-'.bin2hex(random_bytes(5)).'.example';
     $deleteChild = $deleteRoot.'.501';
-    $outsideGroup = 'parallel-domain-outside-'.bin2hex(random_bytes(5)).'.example';
-    foreach ([$deleteRoot, $deleteChild, $outsideGroup] as $id) {
+    foreach ([$deleteRoot, $deleteChild] as $id) {
         DomainManager::query()->create([
             'domainid' => $id,
             'userid' => $owner->id,
             'm_type' => 'c',
             'bHide' => false,
-            'bTrash' => in_array($id, [$deleteRoot, $deleteChild], true),
+            'bTrash' => true,
             'IP' => '127.0.0.1',
             'cDate' => now(),
         ]);
@@ -466,25 +465,25 @@ try {
         'child_id' => 501,
     ]);
     $domainDeletePost = createConcurrencyTestPost($owner, $deleteChild, 'Domain deletion race');
-    $domainDeleteRace = concurrentAssociationCalls([
+    $domainDeleteRace = concurrentRequests([
         [
             'domain_delete_operation' => true,
             'domain_id' => $deleteRoot,
         ],
-        associationCall('copy', $domainDeletePost, $deleteChild, $outsideGroup, $owner->id),
+        [
+            'url' => $baseUrl.'/api/v1/posts/'.$domainDeletePost->id,
+            'method' => 'PATCH',
+            'token' => $ownerTokenB,
+            'body' => ['post_title' => 'Edit racing with permanent domain deletion'],
+        ],
     ]);
-    $domainDeleteStatuses = array_column($domainDeleteRace, 'status');
-    ensure($domainDeleteStatuses[0] === 200, 'Permanent domain deletion failed during association contention: '.json_encode($domainDeleteRace));
-    ensure($domainDeleteStatuses[1] === 200 || $domainDeleteStatuses[1] === 404, 'Concurrent post copy returned an unexpected status: '.json_encode($domainDeleteRace));
+    ensure($domainDeleteRace[0]['status'] === 200, 'Permanent domain deletion failed during post-edit contention: '.json_encode($domainDeleteRace));
+    ensure($domainDeleteRace[1]['status'] === 200 || $domainDeleteRace[1]['status'] === 404, 'Concurrent API post edit returned an unexpected status: '.json_encode($domainDeleteRace));
     ensure(!DomainManager::query()->where('domainid', $deleteRoot)->exists(), 'Permanent domain deletion left its root domain behind.');
     ensure(!DomainManager::query()->where('domainid', $deleteChild)->exists(), 'Permanent domain deletion left its child domain behind.');
-    ensure(!DomainPostId::query()->where('postid', $domainDeletePost->id)->where('groupid', $deleteChild)->exists(), 'Permanent domain deletion left a subtree association behind.');
-    $outsideAssociationExists = DomainPostId::query()->where('postid', $domainDeletePost->id)->where('groupid', $outsideGroup)->exists();
-    ensure(
-        DomainPost::query()->whereKey($domainDeletePost->id)->exists() === $outsideAssociationExists,
-        'Domain deletion left an orphaned post or removed a post that still has an outside association.'
-    );
-    echo "PASS: concurrent permanent domain deletion/post copy (".implode(',', $domainDeleteStatuses).")\n";
+    ensure(!DomainPostId::query()->where('postid', $domainDeletePost->id)->exists(), 'Permanent domain deletion left a subtree association behind.');
+    ensure(!DomainPost::query()->whereKey($domainDeletePost->id)->exists(), 'Permanent domain deletion left an orphaned post behind.');
+    echo "PASS: concurrent permanent domain deletion/API post edit (".implode(',', array_column($domainDeleteRace, 'status')).")\\n";
 
     echo "All real parallel database contention checks passed on {$connection}.\n";
 } finally {
