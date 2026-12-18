@@ -7,28 +7,28 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\\Services;
 
-use App\Models\Booking;
-use App\Models\DomainPost;
-use App\Models\DomainPostId;
-use App\Models\User;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use App\\Models\\Booking;
+use App\\Models\\DomainPost;
+use App\\Models\\DomainPostId;
+use App\\Models\\User;
+use Illuminate\\Http\\UploadedFile;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\Storage;
 use RuntimeException;
 
 final class BookingService
 {
     public function __construct(
-        private readonly ApiPostAccessService $postAccess,
+        private readonly PostAccessService $postAccess,
         private readonly DomainService $domains,
     ) {
     }
 
     public function createRequest(User $requester, DomainPost $post): Booking
     {
-        abort_unless($this->postAccess->canRead($post), 404);
+        abort_unless($this->postAccess->canRead($requester, $post), 404);
         abort_unless((int) $post->post_status === 0, 404);
         abort_if((int) $post->post_author === (int) $requester->id, 409, 'Authors cannot request their own files.');
 
@@ -59,12 +59,9 @@ final class BookingService
                     throw new RuntimeException('This booking has already been fulfilled.');
                 }
 
-                $locked->update([
-                    'status' => 'relay',
-                    'tmp_file' => $path,
-                ]);
+                $locked->update(['status' => 'relay', 'tmp_file' => $path]);
             }, 3);
-        } catch (\Throwable $exception) {
+        } catch (\\Throwable $exception) {
             Storage::disk('local')->delete($path);
             throw $exception;
         }
@@ -94,17 +91,12 @@ final class BookingService
 
     public function hasActivePostDomain(DomainPost $post): bool
     {
-        $groupIds = DomainPostId::query()
-            ->where('postid', $post->id)
-            ->where('isTrash', false)
-            ->pluck('groupid');
-
+        $groupIds = DomainPostId::query()->where('postid', $post->id)->where('isTrash', false)->pluck('groupid');
         foreach ($groupIds as $groupId) {
             if ($this->domains->isActiveDomainPath((string) $groupId)) {
                 return true;
             }
         }
-
         return false;
     }
 
@@ -135,13 +127,12 @@ final class BookingService
         }
 
         $segments = explode('/', $booking->tmp_file);
-
         return count($segments) === 3
             && $segments[0] === 'bookings'
             && $segments[1] === (string) $booking->id
             && $segments[2] !== ''
             && $segments[2] !== '.'
             && $segments[2] !== '..'
-            && !str_contains($segments[2], '\\');
+            && !str_contains($segments[2], '\\\\');
     }
 }
