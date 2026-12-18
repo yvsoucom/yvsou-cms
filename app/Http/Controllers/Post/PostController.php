@@ -407,26 +407,49 @@ class PostController extends Controller
 
             $user = Auth::user();
             $ip = $request->ip();
-            $lastVersion = PostReversion::where('postid', $pid)->max('version') ?? 0;
 
-            $comment = DomainComment::create([
-                'postid' => $request->comment_postid,
-                'comment_ip' => $ip,
-                'comment_date' => now(),
-                'comment_content' => $request->comment_content,
-                'comment_parent' => $request->comment_parent ?? 0,
-                'userid' => $user->id,
-                'post_version' => $lastVersion,
-                'comment_approved' => DomainComment::STATUS_PENDING,
-            ]);
+            // Serialize comment version assignment with post edits/restores. The
+            // post row is the common lock used by those revision writers, so a
+            // comment records the exact latest committed revision at insertion.
+            $comment = DB::transaction(function () use ($pid, $groupid, $request, $user, $ip): DomainComment {
+                $post = DomainPost::query()->whereKey($pid)->lockForUpdate()->firstOrFail();
 
+                abort_unless(
+                    DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(),
+                    404
+                );
 
-            // Notify actual User models so notifications have a stable recipient identity.
-            // The commenter is told that the comment is pending, not yet published.
+                if ($request->filled('comment_parent')) {
+                    abort_unless(
+                        DomainComment::query()
+                            ->where('id', (int) $request->comment_parent)
+                            ->where('postid', $pid)
+                            ->exists(),
+                        404
+                    );
+                }
+
+                $lastVersion = PostReversion::query()
+                    ->where('postid', $pid)
+                    ->max('version') ?? 0;
+
+                return DomainComment::create([
+                    'postid' => $pid,
+                    'comment_ip' => $ip,
+                    'comment_date' => now(),
+                    'comment_content' => $request->comment_content,
+                    'comment_parent' => $request->comment_parent ?? 0,
+                    'userid' => $user->id,
+                    'post_version' => $lastVersion,
+                    'comment_approved' => DomainComment::STATUS_PENDING,
+                ]);
+            }, 3);
+
+            // Notifications are dispatched only after the comment transaction
+            // commits, avoiding external side effects for a rolled-back write.
             $route = route('post.index', compact('groupid', 'pid'));
             $user->notify(new CommentPublished($user, $comment, $route));
 
-            $post = DomainPost::query()->findOrFail($pid);
             $postOwner = User::query()->find($post->post_author);
             if ($postOwner !== null && (int) $postOwner->id !== (int) $user->id) {
                 $postOwner->notify(new PostCommented($user, $comment, $route));
@@ -440,9 +463,7 @@ class PostController extends Controller
                 $parentAuthor->notify(new CommentReplied($user, $comment, $route));
             }
 
-
             return redirect()->route('post.index', compact('groupid', 'pid'));
-
         }
 
         return redirect('/')->with('message', 'No right to create new post in this domain.');
