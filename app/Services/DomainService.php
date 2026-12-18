@@ -246,8 +246,30 @@ class DomainService
                 ->lockForUpdate()
                 ->get(['postid', 'groupid']);
 
+            // Preflight the posts that would lose their final association.
+            // Booking rows are request history and must not be silently removed
+            // by the bookings.post_id cascade when a domain subtree is deleted.
+            $postsLosingFinalAssociation = DB::table('domain_post_ids')
+                ->whereIn('groupid', $domainIds)
+                ->whereNotIn(
+                    'postid',
+                    DB::table('domain_post_ids')
+                        ->whereNotIn('groupid', $domainIds)
+                        ->select('postid')
+                )
+                ->distinct()
+                ->pluck('postid')
+                ->all();
+
+            if (
+                $postsLosingFinalAssociation !== []
+                && DB::table('bookings')->whereIn('post_id', $postsLosingFinalAssociation)->exists()
+            ) {
+                return false;
+            }
+
             // Remove only associations belonging to this subtree after all
-            // associated posts are locked.
+            // associated posts are locked and booking-history retention is safe.
             DB::table('domain_post_ids')->whereIn('groupid', $domainIds)->delete();
 
             // A post is owned by the post store, not by one domain association.
