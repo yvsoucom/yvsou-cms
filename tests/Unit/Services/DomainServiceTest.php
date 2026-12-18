@@ -147,15 +147,16 @@ final class DomainServiceTest extends TestCase
 
     private function createTrashedDomainSubtree(): void
     {
+        $owner = User::factory()->create();
         DomainManager::query()->create([
-            'userid' => 1,
+            'userid' => $owner->id,
             'domainid' => '500',
             'm_type' => 'c',
             'bTrash' => true,
             'cDate' => now(),
         ]);
         DomainManager::query()->create([
-            'userid' => 1,
+            'userid' => $owner->id,
             'domainid' => '500.501',
             'm_type' => 'c',
             'bTrash' => true,
