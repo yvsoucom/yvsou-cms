@@ -15,6 +15,7 @@ use App\Models\DomainPost;
 use App\Models\DomainPostId;
 use App\Models\User;
 use App\Services\PostAccessService;
+use App\Services\ConstantService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -139,8 +140,8 @@ class PostVisibilityIntegrationTest extends TestCase
 
     public function test_private_domain_post_is_visible_to_administrator_when_admin_bypass_is_enabled(): void
     {
-        $previousSetting = \\App\\Services\\ConstantService::$adminHasAllRights;
-        \\App\\Services\\ConstantService::$adminHasAllRights = true;
+        $previousSetting = ConstantService::$adminHasAllRights;
+        ConstantService::$adminHasAllRights = true;
 
         try {
             [, $post] = $this->makePostFixture('admin.example', true);
@@ -148,7 +149,7 @@ class PostVisibilityIntegrationTest extends TestCase
 
             $this->actingAs($admin)->getJson('/api/v1/posts/'.$post->id)->assertOk();
         } finally {
-            \\App\\Services\\ConstantService::$adminHasAllRights = $previousSetting;
+            ConstantService::$adminHasAllRights = $previousSetting;
         }
     }
 
