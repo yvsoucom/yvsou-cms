@@ -42,7 +42,7 @@ final class CommentApiMassAssignmentSecurityTest extends TestCase
         $actor = $this->makeUser('comment-actor');
         $attacker = $this->makeUser('comment-attacker');
 
-        $this->mock(ApiPostAccessService::class)
+        $this->mock(PostAccessService::class)
             ->shouldReceive('canComment')
             ->once()
             ->andReturn(true);
@@ -144,7 +144,7 @@ final class CommentApiMassAssignmentSecurityTest extends TestCase
             'comment_ip' => '127.0.0.1',
         ]);
 
-        $this->mock(ApiPostAccessService::class)
+        $this->mock(PostAccessService::class)
             ->shouldReceive('canRead')
             ->twice()
             ->andReturn(true);
