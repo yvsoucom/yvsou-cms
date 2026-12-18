@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\DomainManager;
-use App\\Models\\DomainName;
-use App\\Models\\User;
-use Illuminate\\Support\\Facades\\DB;
+use App\Models\DomainManager;
+use App\Models\DomainName;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Shared, transport-neutral domain membership workflows.
