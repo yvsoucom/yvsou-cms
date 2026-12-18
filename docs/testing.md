@@ -695,3 +695,14 @@ The API Post, Comment, and Search controllers now call this service with the aut
 Added a regression test that calls the shared service with an explicit member while no authenticated guard actor is set, and verifies that the same private-domain post is denied to a null/guest actor. The test also exercises the domain `WRITEDIR` decision. Existing visibility integration tests continue to cover private-domain membership, direct and group grants, owner/author/admin visibility, and trashed-path denial.
 
 This is an incremental extraction, not yet a complete authorization consolidation: legacy `RightsService` still contains request-global checks used by other application areas, and the compatibility adapter remains until all callers are migrated. Full PHPUnit, browser, and database-matrix validation for these commits is pending; no pass claim is made here.
+
+
+## Authorization consolidation — 18 December 2026
+
+Extended the transport-neutral `PostAccessService` to support exact post/domain authorization, comment permission checks, and domain capability checks. The exact-association methods require a live post/domain association and a complete active domain path before applying owner, author, membership, grant, public-right, or configured administrator rules. Comment permission is tied to the same post/domain association that the actor can read, preventing rights from one association being borrowed for another.
+
+The legacy `RightsService` remains as a Web compatibility facade for redirect/response behavior and attachment ownership, but its core `checkFileAccess`, `checkCommentRightPermission`, and `checkRightPermission` decisions now delegate to `PostAccessService`. The Web `SearchService` and the `User` model's comment/domain-right helpers now call the shared service with an explicit actor.
+
+Updated the API comment security tests to mock the service actually used by the migrated API controllers. Extended the explicit-actor visibility test to verify that a member with `WRITEDIR` can write within a domain but still cannot update domain metadata through `canUpdateDomainRights`.
+
+The API-named `ApiPostAccessService` is retained as a compatibility adapter and is still exercised by a legacy compatibility assertion. It should be removed only after that adapter contract is no longer needed. PHPUnit, browser, SPDX, and MySQL/PostgreSQL workflows for this batch have not yet been confirmed; no pass claim is made.
