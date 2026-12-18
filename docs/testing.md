@@ -778,3 +778,11 @@ Validation completed on code commit `6956873f24874b82ac2ff1e226b1fb3b8f5b95d8`:
 - SPDX Header Compliance Check: passed.
 
 The initial run identified an administrator trash-list visibility regression. The listing behavior was restored without weakening owner/admin checks on mutations, and the complete workflow passed on the corrected code commit.
+
+### Backend concurrency audit — 18 December 2026
+
+A static backend concurrency review was recorded in [backend-concurrency-audit.md](architecture/backend-concurrency-audit.md), based on `dev-4` commit `3099245009398a57ecd623d737d407d9bcedd735`.
+
+The review identified seven findings covering domain-tree creation versus deletion, concurrent post revisions, post association deletion, domain grant uniqueness, duplicate booking requests, booking upload versus post/domain lifecycle changes, and membership authorization rechecks under lock.
+
+This is an audit report, not a concurrency-test pass. No runtime behavior was changed in this audit commit. The findings require independent-connection integration tests against MySQL and PostgreSQL; SQLite-only tests are insufficient to validate row-lock behavior. Remediation is prioritized in the audit document.
