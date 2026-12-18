@@ -127,20 +127,20 @@ class DomainName extends Model
 	{
 		$user = auth()->user();
 		return $user instanceof User
-			&& app(\\App\\Services\\DomainMembershipService::class)->join($user, $groupid)['outcome'] === 'created';
+			&& app(\App\Services\DomainMembershipService::class)->join($user, $groupid)['outcome'] === 'created';
 	}
 
 	public static function quitGroup(string $groupid): bool
 	{
 		$user = auth()->user();
 		return $user instanceof User
-			&& app(\\App\\Services\\DomainMembershipService::class)->leave($user, $groupid) === 'left';
+			&& app(\App\Services\DomainMembershipService::class)->leave($user, $groupid) === 'left';
 	}
 
 
 	public static function approveGroup(string $groupid, int $userid): bool
 	{
-		return app(\\App\\Services\\DomainMembershipService::class)
+		return app(\App\Services\DomainMembershipService::class)
 			->approvePending($groupid, [$userid]) > 0;
 	}
 
