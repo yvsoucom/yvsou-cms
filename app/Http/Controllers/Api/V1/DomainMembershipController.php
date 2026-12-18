@@ -11,10 +11,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\DomainManager;
-use App\Models\DomainName;
-use App\Models\User;
 use App\Support\Api\ApiResponse;
 use App\Services\DomainService;
+use App\Services\DomainAdministrationService;
 use App\Services\DomainMembershipService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -113,7 +112,7 @@ class DomainMembershipController extends Controller
         if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
             return ApiResponse::error('Domain not found', null, 404);
         }
-        if (!$this->canManage($domain)) {
+        if (!app(DomainAdministrationService::class)->canManage($request->user(), $domain)) {
             return ApiResponse::error('Forbidden', null, 403);
         }
 
@@ -137,7 +136,7 @@ class DomainMembershipController extends Controller
         if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
             return ApiResponse::error('Domain not found', null, 404);
         }
-        if (!$this->canManage($domain)) {
+        if (!app(DomainAdministrationService::class)->canManage($request->user(), $domain)) {
             return ApiResponse::error('Forbidden', null, 403);
         }
 
@@ -154,7 +153,7 @@ class DomainMembershipController extends Controller
         if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
             return ApiResponse::error('Domain not found', null, 404);
         }
-        if (!$this->canManage($domain)) {
+        if (!app(DomainAdministrationService::class)->canManage($request->user(), $domain)) {
             return ApiResponse::error('Forbidden', null, 403);
         }
         $outcome = app(DomainMembershipService::class)->remove($domainId, $userId);
@@ -166,5 +165,4 @@ class DomainMembershipController extends Controller
             default => ApiResponse::success(['domain_id' => $domainId, 'user_id' => $userId], 'Member removed'),
         };
     }
-
 }
