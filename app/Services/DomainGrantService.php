@@ -106,30 +106,44 @@ final class DomainGrantService
      */
     public function delete(?User $actor, string $domainId, string $type, int $grantId): array
     {
-        $domain = $this->findActiveDomain($domainId);
-        if ($domain === null) {
-            return ['outcome' => 'domain_not_found'];
-        }
-
-        if (!$this->administration->canManage($actor, $domain)) {
-            return ['outcome' => 'forbidden'];
-        }
-
-        $deleted = match ($type) {
-            'user' => DomainGrantUser::query()
-                ->where('domainid', $domainId)->whereKey($grantId)->delete(),
-            'group' => DomainGrantGroup::query()
-                ->where('domainid', $domainId)->whereKey($grantId)->delete(),
-            default => null,
-        };
-
-        if ($deleted === null) {
+        if (!in_array($type, ['user', 'group'], true)) {
             return ['outcome' => 'invalid_grant_type'];
         }
 
-        return $deleted > 0
-            ? ['outcome' => 'deleted']
-            : ['outcome' => 'grant_not_found'];
+        return DB::transaction(function () use ($actor, $domainId, $type, $grantId): array {
+            // Match create(): serialize all grant mutations on the parent domain.
+            $domain = DomainManager::query()
+                ->where('domainid', $domainId)
+                ->where('m_type', 'c')
+                ->where('bTrash', false)
+                ->lockForUpdate()
+                ->first();
+
+            if ($domain === null || !$this->domains->isActiveDomainPath($domainId)) {
+                return ['outcome' => 'domain_not_found'];
+            }
+
+            if (!$this->administration->canManage($actor, $domain)) {
+                return ['outcome' => 'forbidden'];
+            }
+
+            $query = $type === 'user'
+                ? DomainGrantUser::query()
+                : DomainGrantGroup::query();
+
+            $grant = $query->where('domainid', $domainId)
+                ->whereKey($grantId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($grant === null) {
+                return ['outcome' => 'grant_not_found'];
+            }
+
+            $grant->delete();
+
+            return ['outcome' => 'deleted'];
+        }, 3);
     }
 
     private function findActiveDomain(string $domainId): ?DomainManager
