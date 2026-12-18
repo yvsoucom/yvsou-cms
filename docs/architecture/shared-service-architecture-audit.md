@@ -177,3 +177,10 @@ Moved the Web post-view access response handling out of `RightsService`. `PostCo
 ### CI failure diagnosis and regression fixture correction — 18 December 2026
 
 The failed application workflow for commit `829f7630` was traced to a duplicate `PostAccessService` import in `PostVisibilityIntegrationTest.php`; the duplicate import has been removed. The browser workflow had 32 passing tests and one failure: the directory-writer journey signed in a newly registered user who had not been seeded as a domain member. The browser fixture now signs in the seeded member and grants that member the intended directory-write bit, so the test exercises a real writer rather than relying on an unconfigured account. The Web private-domain access test now also checks that the authenticated denial response retains its group-join link. A fresh workflow run is required to validate these corrections.
+
+
+### RightsService compatibility-facade reduction — 18 December 2026
+
+Migrated the remaining application call sites in `PostService`, `PagelineService`, and `DomainViewController` to call `PostAccessService` directly with an explicit actor. The domain-view controller now resolves the owner from `DomainManager` rather than asking the legacy rights service. Removed unused `RightsService` imports from Web controllers.
+
+Reduced `RightsService` to a narrow compatibility adapter: legacy permission-bit parsing plus wrappers for domain-right, exact post/comment access, and protected-attachment access. Removed its duplicated owner/group/grant/file permission evaluators and unused unread-subscription logic. New application code should use `PostAccessService` and `AttachmentAccessService` directly.
