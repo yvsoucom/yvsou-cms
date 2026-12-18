@@ -904,3 +904,42 @@ Workflow evidence:
 - [SPDX compliance run 49710090149](https://github.com/yvsoucom/yvsou-cms/actions/runs/49710090149)
 
 Next: continue seeded public search-result navigation coverage, inspect remaining public/user-facing controllers, and keep the browser and database matrix running on `dev-4`.
+
+
+## Shared Web/API services and post/domain concurrency audit — 19 December 2026
+
+### Shared business logic and authorization
+
+The Web and API layers now converge on shared service decisions for the post/domain/comment paths audited in this pass:
+
+- `PostAccessService::canManagePost()` centralizes post-owner and configured-administrator authority. The API controller previously also accepted `revised_author` and bypassed the configured administrator override; it now uses the same `User::canManagePaper()` policy as the Web controller.
+- `PostCommentService` owns comment creation, update, deletion and moderation for both transports. Creation sanitizes HTML, binds replies to comments on the same post, and verifies an active domain association. API-level moderation now uses the same pending-only transition and post-owner authority as Web moderation.
+- `DomainLifecycleService` owns domain trash, restore and permanent deletion for Web and API controllers. Descendant trash state remains independent of its parent's state; an owner can manage a child record even while an ancestor is trashed. Permanent deletion still refuses a subtree containing an active or missing descendant.
+- `PostDomainAssociationService` owns post copy/move transactions. It acquires active domain-path locks in deterministic order, then the post row, then the association row.
+- Permanent domain-subtree deletion locks domain rows root-to-leaf, locks associated posts in ascending ID order, then locks/removes subtree associations. Posts and comments are retained when another domain still references the post; orphaned posts and their dependent comments/revisions are removed atomically.
+
+### Defects found and corrected
+
+1. **API post-management policy drift:** revised authors could manage posts through the API although the Web controller did not grant that authority. Both now call the shared `PostAccessService` method.
+2. **API comment moderation with a null domain context:** the shared service previously passed a nullable group ID to a non-null association helper. API moderation now checks whether the post has any active domain association; Web moderation checks its exact association and active path.
+3. **Comment active-association validation:** the API path now rejects a post with no active domain association, matching the Web path.
+4. **API post-creation transaction capture:** the transaction closure referenced the shared access service without capturing it. The closure now captures the service; an API integration test exercises authorized creation.
+5. **Concurrency harness drift:** worker calls no longer matched the current copy/move service signatures, and missing associations were not translated to the expected HTTP 404 result. The worker arguments and exception mapping have been corrected. Domain deletion fixtures now use isolated numeric identifiers to avoid touching unrelated dictionary IDs.
+6. **Descendant lifecycle independence:** trashing a child beneath a trashed parent was incorrectly rejected by a full active-path check. Trash now changes only the selected domain record, consistent with restore and the independent-child lifecycle rule.
+
+### Regression coverage added or extended
+
+- `tests/Unit/Services/DomainServiceTest.php`: shared lifecycle state transitions, independent child trash/restore, shared-post retention, orphan cleanup, and refusal to delete a subtree with an active descendant.
+- `tests/Feature/Api/ApiAuthorizationBoundaryTest.php`: API comment moderation authority and pending-only transitions, API post-management parity with Web, API post creation through the shared domain-write policy, and API domain lifecycle transitions/owner checks.
+- `tests/Unit/Api/CommentApiTest.php`: moderation route middleware and `comments.write` scope.
+- `tests/Feature/PostWorkflowAuthorizationTest.php`: shared Web/API comment sanitization expectation.
+- `scripts/test-db-concurrency.php`: real independent-process post copy/move contention and permanent-domain-deletion/post-edit contention, with corrected worker argument and result handling.
+- `docs/api/openapi.yaml`: comment approve/reject endpoints and updated comment-author/post-owner descriptions.
+
+### Validation status
+
+- SPDX header compliance passed on intermediate commits in this pass.
+- The application test and database concurrency workflows were repeatedly cancelled while successive commits were being pushed to `dev-4`; those cancellations are not test failures, but they also do not establish a passing result.
+- A final uninterrupted PHPUnit, frontend/Playwright, installer-compatibility and MySQL/PostgreSQL concurrency run is still required for this batch. No unexecuted test is reported as passed.
+
+Continue on `dev-4`; do not merge this audit batch to `main`.
