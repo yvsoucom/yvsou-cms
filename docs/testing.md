@@ -737,3 +737,8 @@ Validated on `dev-4` at commit `a57867e5c87cee2a67cbcd54437df3bc14f8801a`:
 - SPDX header compliance: passed.
 
 The same shared membership service is used by Web group actions and API V1 membership endpoints. The Blade domain workspace now receives membership status from the controller, which queries the service with the explicit current user.
+
+
+### Domain administration and grant service extraction — 18 December 2026
+
+API domain grant listing, creation, and deletion now delegate to `DomainGrantService`; the owner/admin rule is centralized in `DomainAdministrationService` and shared with API membership administration. Existing API authorization-boundary coverage verifies that the owner can list grants and an outsider is forbidden. A fresh application and SPDX workflow is required for this change batch.
