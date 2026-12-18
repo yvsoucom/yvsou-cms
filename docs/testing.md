@@ -1,3 +1,30 @@
+## Cross-interface comments, domain deletion and shared mutation services — 19 December 2026
+
+### 1. API and Web comment lifecycle
+
+- Added `PostCommentService` as the shared transaction boundary for comment creation, update, deletion and moderation.
+- Both Web and API creation now lock the parent post, recheck active association/access, validate same-post reply parents, sanitize HTML, bind the latest committed post revision, and create comments as pending.
+- Web notifications remain transport-specific and are dispatched only after the shared transaction commits.
+- API comment update/delete now use the same post-first lock order. The comment author or post owner/configured administrator may manage the comment.
+- Web moderation and the new API endpoints `PATCH /api/v1/comments/{id}/approve` and `/reject` share the same moderation transaction. Only pending comments may transition; repeated moderation returns HTTP 409.
+- `PostAccessService::canCommentInDomain` now uses the same published-post, read-access and comment-right checks as API comment creation.
+
+### 2. Permanent domain deletion and concurrent post mutations
+
+- Added `DomainLifecycleService` and routed both Web and API domain trash, restore and permanent deletion through it. Owner/admin authorization and lifecycle-state checks now run under the selected domain row lock.
+- Permanent subtree deletion locks domain rows root-to-leaf, then locks all associated post rows in ascending ID order, then locks/removes association rows. It rechecks every descendant's trash state under lock.
+- Web and API post creation now lock the active domain path before inserting a post association. Copy/move operations lock source and destination domain paths before locking the post and association rows, and recheck destination write permission and post-management authority under those locks.
+- Shared posts and their comments/revisions are retained when any association outside the deleted subtree remains. Orphaned posts and their dependent comments/revisions are removed in the same transaction.
+- Extended the independent-process database harness to race permanent domain deletion against an API post edit and verify that no orphaned post or association remains.
+
+### 3. Shared mutation services
+
+- Added `PostMutationService` for transaction-guarded post, association and ordered batch-post row locks.
+- Web post edits, revision restores, trash/untrash, permanent deletion and language changes now use the shared post/association lock primitives.
+- API post updates/deletes, comment operations, post association copy/move and domain subtree cleanup use the same post-row locking service.
+- `PostAccessService::canManagePost` is the common post-owner/configured-administrator policy used by Web and API controllers.
+- The concurrency workflow now watches the shared access/mutation services, comment/domain lifecycle controllers, route definitions, tests and independent-process harness. MySQL 8.4 and PostgreSQL 17 remain the authoritative row-lock integration targets; SQLite is used for functional tests, not as a substitute for row-lock verification.
+
 ## Backend concurrency audit continuation — 18 December 2026
 
 ### Findings and remediation
