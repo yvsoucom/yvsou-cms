@@ -30,7 +30,7 @@ class PostController extends Controller
             $posts = DomainPost::query()->select(['id', 'post_title', 'post_content', 'post_date', 'updated_at', 'post_status'])->where('post_status', 0)->orderByDesc('post_date')->simplePaginate(20);
             $items = $posts->getCollection();
             $visibleItems = $items->filter(
-                fn (DomainPost $post): bool => app(ApiPostAccessService::class)->canRead($post)
+                fn (DomainPost $post): bool => app(PostAccessService::class)->canRead(auth()->user(), $post)
             )->values()->all();
             $items->splice(0, $items->count(), $visibleItems);
             return ApiResponse::success($posts, 'Posts fetched');
@@ -48,7 +48,7 @@ class PostController extends Controller
                 return ApiResponse::error('Post not found', ['id' => $id], 404);
             }
 
-            if (!app(ApiPostAccessService::class)->canRead($post)) {
+            if (!app(PostAccessService::class)->canRead(auth()->user(), $post)) {
                 return ApiResponse::error('Post not found', null, 404);
             }
             $post->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
@@ -67,8 +67,8 @@ class PostController extends Controller
             $groupId = $payload['groupid'];
             unset($payload['groupid']);
 
-            $access = app(ApiPostAccessService::class);
-            if (!$access->canWriteToDomain($groupId)) {
+            $access = app(PostAccessService::class);
+            if (!$access->canWriteToDomain(auth()->user(), $groupId)) {
                 return ApiResponse::error('You do not have permission to create posts in this domain', null, 403);
             }
 
