@@ -141,6 +141,8 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::middleware(['scope:bookings.write'])->group(function (): void {
             Route::post('/posts/{post}/bookings', [BookingController::class, 'store'])->whereNumber('post')->middleware('throttle:30,1');
             Route::post('/bookings/{booking}/upload', [BookingController::class, 'upload'])->whereNumber('booking')->middleware('throttle:30,1');
+            Route::patch('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->whereNumber('booking')->middleware('throttle:30,1');
+            Route::patch('/bookings/{booking}/reject', [BookingController::class, 'reject'])->whereNumber('booking')->middleware('throttle:30,1');
         });
 
         Route::middleware(['scope:users.read'])->group(function (): void {
