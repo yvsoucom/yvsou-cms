@@ -527,8 +527,8 @@ final class PostWorkflowAuthorizationTest extends TestCase
         // not infer its lifecycle from the association alone.
         $post->update(['post_status' => 2]);
 
-        $this->expectException(\\Symfony\\Component\\HttpKernel\\Exception\\HttpException::class);
-        app(\\App\\Services\\PostCommentService::class)->moderate(
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        app(\App\Services\PostCommentService::class)->moderate(
             $owner,
             $groupId,
             (int) $post->id,
