@@ -441,7 +441,6 @@ class PostController extends Controller
         $groupid = $validated['groupid'];
         $user = Auth::user();
         abort_unless($user !== null, 403);
-        $this->authorizeDomainWrite($groupid);
 
         // Preserve the Web editor's relative-URL normalization. Shared
         // sanitization and persistence are performed by PostCreationService.
