@@ -23,7 +23,8 @@ final class DomainAdministrationService
     public function canManage(?User $actor, DomainManager $domain): bool
     {
         return $actor instanceof User && (
-            $actor->isAdmin() || (int) $domain->userid === (int) $actor->id
+            (ConstantService::$adminHasAllRights && $actor->isAdmin())
+            || (int) $domain->userid === (int) $actor->id
         );
     }
 }
