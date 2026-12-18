@@ -42,12 +42,19 @@ if (($argv[1] ?? null) === 'worker') {
         usleep(1000);
     }
 
-    if (isset($payload['association_operation'])) {
+    if (isset($payload['association_operation']) || isset($payload['domain_delete_operation'])) {
         require dirname(__DIR__).'/vendor/autoload.php';
         $app = require dirname(__DIR__).'/bootstrap/app.php';
         $app->make(Kernel::class)->bootstrap();
 
         try {
+            if (isset($payload['domain_delete_operation'])) {
+                $deleted = app(\App\Services\DomainService::class)
+                    ->permanentlyDeleteDomain($payload['domain_id']);
+                echo json_encode(['status' => $deleted ? 200 : 409], JSON_THROW_ON_ERROR);
+                exit(0);
+            }
+
             $service = app(PostDomainAssociationService::class);
             if ($payload['association_operation'] === 'copy') {
                 $service->copy(
@@ -437,6 +444,47 @@ try {
     ensure($finalAssociations->count() === 1, 'Conflicting concurrent moves left multiple associations.');
     ensure(in_array($finalAssociations->first()->groupid, [$moveGroupA, $moveGroupB], true), 'Conflicting concurrent move ended at an unexpected destination.');
     echo "PASS: conflicting concurrent post moves (".implode(',', $conflictingMoveStatuses).")\n";
+
+    // Permanent domain deletion and copying an associated post race on the
+    // same domain-path -> post -> association lock order.
+    $deleteRoot = 'parallel-domain-delete-'.bin2hex(random_bytes(5)).'.example';
+    $deleteChild = $deleteRoot.'.501';
+    $outsideGroup = 'parallel-domain-outside-'.bin2hex(random_bytes(5)).'.example';
+    foreach ([$deleteRoot, $deleteChild, $outsideGroup] as $id) {
+        DomainManager::query()->create([
+            'domainid' => $id,
+            'userid' => $owner->id,
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => in_array($id, [$deleteRoot, $deleteChild], true),
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+    }
+    DB::table('domain_tree_child_ids')->insert([
+        'domainid' => $deleteRoot,
+        'child_id' => 501,
+    ]);
+    $domainDeletePost = createConcurrencyTestPost($owner, $deleteChild, 'Domain deletion race');
+    $domainDeleteRace = concurrentAssociationCalls([
+        [
+            'domain_delete_operation' => true,
+            'domain_id' => $deleteRoot,
+        ],
+        associationCall('copy', $domainDeletePost, $deleteChild, $outsideGroup, $owner->id),
+    ]);
+    $domainDeleteStatuses = array_column($domainDeleteRace, 'status');
+    ensure($domainDeleteStatuses[0] === 200, 'Permanent domain deletion failed during association contention: '.json_encode($domainDeleteRace));
+    ensure($domainDeleteStatuses[1] === 200 || $domainDeleteStatuses[1] === 404, 'Concurrent post copy returned an unexpected status: '.json_encode($domainDeleteRace));
+    ensure(!DomainManager::query()->where('domainid', $deleteRoot)->exists(), 'Permanent domain deletion left its root domain behind.');
+    ensure(!DomainManager::query()->where('domainid', $deleteChild)->exists(), 'Permanent domain deletion left its child domain behind.');
+    ensure(!DomainPostId::query()->where('postid', $domainDeletePost->id)->where('groupid', $deleteChild)->exists(), 'Permanent domain deletion left a subtree association behind.');
+    $outsideAssociationExists = DomainPostId::query()->where('postid', $domainDeletePost->id)->where('groupid', $outsideGroup)->exists();
+    ensure(
+        DomainPost::query()->whereKey($domainDeletePost->id)->exists() === $outsideAssociationExists,
+        'Domain deletion left an orphaned post or removed a post that still has an outside association.'
+    );
+    echo "PASS: concurrent permanent domain deletion/post copy (".implode(',', $domainDeleteStatuses).")\n";
 
     echo "All real parallel database contention checks passed on {$connection}.\n";
 } finally {
