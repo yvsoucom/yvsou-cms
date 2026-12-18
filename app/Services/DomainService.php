@@ -221,11 +221,38 @@ class DomainService
             $postIds = DB::table('domain_post_ids')
                 ->whereIn('groupid', $domainIds)
                 ->distinct()
+                ->orderBy('postid')
                 ->pluck('postid')
                 ->map(static fn ($id): int => (int) $id)
                 ->all();
 
-            // Remove only associations belonging to this subtree.
+            // Domain rows are locked root-to-leaf above. Lock every affected
+            // post in ascending primary-key order before touching associations.
+            // Post writers use the same domain -> post -> association order,
+            // preventing an association from appearing after the orphan scan.
+            if ($postIds !== []) {
+                $lockedPostIds = DB::table('domain_posts')
+                    ->whereIn('id', $postIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->pluck('id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->all();
+
+                if (count($lockedPostIds) !== count($postIds)) {
+                    return false;
+                }
+            }
+
+            DB::table('domain_post_ids')
+                ->whereIn('groupid', $domainIds)
+                ->orderBy('postid')
+                ->orderBy('groupid')
+                ->lockForUpdate()
+                ->get(['postid', 'groupid']);
+
+            // Remove only associations belonging to this subtree after all
+            // associated posts are locked.
             DB::table('domain_post_ids')->whereIn('groupid', $domainIds)->delete();
 
             // A post is owned by the post store, not by one domain association.
@@ -653,6 +680,15 @@ class DomainService
 
             return $domainId;
         }, 3);
+    }
+
+    /**
+     * Lock an existing active domain path before associating a post with it.
+     * The root-to-leaf order is shared with child creation and subtree deletion.
+     */
+    public function lockActiveDomainPathForMutation(string $domainId): void
+    {
+        $this->lockActiveParentPathForChildCreation(trim($domainId));
     }
 
     /**
