@@ -842,7 +842,7 @@ class PostController extends Controller
         $actor = Auth::user();
         abort_unless($actor instanceof User, 401);
 
-        app(\\App\\Services\\PostModerationService::class)->setAuditStatus(
+        app(\App\Services\PostModerationService::class)->setAuditStatus(
             $actor,
             (int) $pid,
             (string) $groupid,
@@ -858,7 +858,7 @@ class PostController extends Controller
         $actor = Auth::user();
         abort_unless($actor instanceof User, 401);
 
-        app(\\App\\Services\\PostModerationService::class)->setAuditStatus(
+        app(\App\Services\PostModerationService::class)->setAuditStatus(
             $actor,
             (int) $pid,
             (string) $groupid,
