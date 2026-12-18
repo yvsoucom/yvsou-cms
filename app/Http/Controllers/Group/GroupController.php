@@ -102,8 +102,12 @@ class GroupController extends Controller
 
         $groupid = $validated['groupid'];
         $userids = array_map('intval', $validated['selected_users']);
+        $actor = auth()->user();
+        abort_unless($actor instanceof User, 401);
 
-        app(DomainMembershipService::class)->approvePending($groupid, $userids);
+        // The service rechecks owner/admin authority after locking the active
+        // domain path, so middleware authorization cannot become stale.
+        app(DomainMembershipService::class)->approvePending($actor, $groupid, $userids);
 
         return redirect()->route('domainview.index', $groupid);
     }

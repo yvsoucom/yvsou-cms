@@ -184,19 +184,28 @@ final class DomainMembershipService
      * Approve only pending requests; active and blocked rows are untouched.
      * The caller is responsible for transport-level manager authorization.
      */
-    public function approvePending(string $domainId, array $userIds): int
+    public function approvePending(User $actor, string $domainId, array $userIds): int
     {
-        return DB::transaction(function () use ($domainId, $userIds): int {
+        return DB::transaction(function () use ($actor, $domainId, $userIds): int {
+            try {
+                // Lock the complete path root-to-leaf before checking current
+                // ownership. This matches domain trash/deletion lock ordering.
+                $this->domains->lockActiveDomainPathForMutation($domainId);
+            } catch (\\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException) {
+                return 0;
+            }
+
             $domain = DomainManager::query()
                 ->where('domainid', $domainId)
                 ->where('m_type', 'c')
                 ->where('bTrash', false)
-                ->lockForUpdate()
                 ->first();
 
-            if ($domain === null || !$this->domains->isActiveDomainPath($domainId)) {
+            if ($domain === null) {
                 return 0;
             }
+
+            abort_unless($this->administration->canManage($actor, $domain), 403, 'Forbidden');
 
             $pendingIds = DomainName::query()
                 ->where('domainid', $domainId)
@@ -220,18 +229,28 @@ final class DomainMembershipService
     /**
      * @return 'domain_not_found'|'owner'|'membership_not_found'|'removed'
      */
-    public function remove(string $domainId, int $userId): string
+    public function remove(User $actor, string $domainId, int $userId): string
     {
-        return DB::transaction(function () use ($domainId, $userId): string {
+        return DB::transaction(function () use ($actor, $domainId, $userId): string {
+            try {
+                // Lock the complete path root-to-leaf before checking current
+                // ownership. This matches domain trash/deletion lock ordering.
+                $this->domains->lockActiveDomainPathForMutation($domainId);
+            } catch (\\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException) {
+                return 'domain_not_found';
+            }
+
             $domain = DomainManager::query()
                 ->where('domainid', $domainId)
                 ->where('m_type', 'c')
                 ->where('bTrash', false)
-                ->lockForUpdate()
                 ->first();
 
-            if ($domain === null || !$this->domains->isActiveDomainPath($domainId)) {
+            if ($domain === null) {
                 return 'domain_not_found';
+            }
+            if (!$this->administration->canManage($actor, $domain)) {
+                return 'forbidden';
             }
 
             if ((int) $domain->userid === $userId) {

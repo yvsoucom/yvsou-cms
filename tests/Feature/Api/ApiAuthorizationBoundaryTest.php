@@ -171,6 +171,94 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         }
     }
 
+    public function test_api_membership_approval_rechecks_current_domain_owner_inside_the_service(): void
+    {
+        $previous = ConstantService::$adminHasAllRights;
+        ConstantService::$adminHasAllRights = false;
+        try {
+            $formerOwner = $this->makeUser();
+            $currentOwner = $this->makeUser();
+            $member = $this->makeUser();
+
+            DomainManager::query()->create([
+                'userid' => $currentOwner->id,
+                'domainid' => '701',
+                'm_type' => 'c',
+                'bHide' => false,
+                'bTrash' => false,
+                'cDate' => now(),
+            ]);
+            DomainName::query()->create([
+                'domainid' => '701',
+                'userid' => $member->id,
+                'checked' => 2,
+                'name4group' => 'Pending member',
+            ]);
+            $token = app(ApiTokenService::class)->issue(
+                $formerOwner,
+                'user',
+                ['domains.members'],
+                'former-domain-owner'
+            );
+
+            $this->withToken($token)
+                ->patchJson('/api/v1/domains/701/membership-requests/'.$member->id.'/approve')
+                ->assertForbidden();
+
+            $this->assertDatabaseHas('domain_names', [
+                'domainid' => '701',
+                'userid' => $member->id,
+                'checked' => 2,
+            ]);
+        } finally {
+            ConstantService::$adminHasAllRights = $previous;
+        }
+    }
+
+    public function test_api_membership_removal_rechecks_current_domain_owner_inside_the_service(): void
+    {
+        $previous = ConstantService::$adminHasAllRights;
+        ConstantService::$adminHasAllRights = false;
+        try {
+            $formerOwner = $this->makeUser();
+            $currentOwner = $this->makeUser();
+            $member = $this->makeUser();
+
+            DomainManager::query()->create([
+                'userid' => $currentOwner->id,
+                'domainid' => '702',
+                'm_type' => 'c',
+                'bHide' => false,
+                'bTrash' => false,
+                'cDate' => now(),
+            ]);
+            DomainName::query()->create([
+                'domainid' => '702',
+                'userid' => $member->id,
+                'checked' => 0,
+                'name4group' => 'Active member',
+            ]);
+            $token = app(ApiTokenService::class)->issue(
+                $formerOwner,
+                'user',
+                ['domains.members'],
+                'former-domain-owner-remove'
+            );
+
+            $this->withToken($token)
+                ->deleteJson('/api/v1/domains/702/members/'.$member->id)
+                ->assertForbidden();
+
+            $this->assertDatabaseHas('domain_names', [
+                'domainid' => '702',
+                'userid' => $member->id,
+                'checked' => 0,
+            ]);
+        } finally {
+            ConstantService::$adminHasAllRights = $previous;
+        }
+    }
+
     public function test_api_domain_lifecycle_uses_shared_owner_authorization_and_state_transitions(): void
     {
         $owner = $this->makeUser();

@@ -105,15 +105,15 @@ class DomainMembershipController extends Controller
 
     public function approve(Request $request, string $domainId, int $userId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
-        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
-            return ApiResponse::error('Domain not found', null, 404);
+        try {
+            $updated = app(DomainMembershipService::class)->approvePending(
+                $request->user(),
+                $domainId,
+                [$userId]
+            );
+        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface $exception) {
+            return ApiResponse::error($exception->getMessage(), null, $exception->getStatusCode());
         }
-        if (!app(DomainAdministrationService::class)->canManage($request->user(), $domain)) {
-            return ApiResponse::error('Forbidden', null, 403);
-        }
-
-        $updated = app(DomainMembershipService::class)->approvePending($domainId, [$userId]);
 
         return $updated
             ? ApiResponse::success(['domain_id' => $domainId, 'user_id' => $userId], 'Membership approved')
@@ -122,17 +122,11 @@ class DomainMembershipController extends Controller
 
     public function remove(Request $request, string $domainId, int $userId): JsonResponse
     {
-        $domain = DomainManager::query()->where('domainid', $domainId)->where('bTrash', false)->first();
-        if (!$domain || !(new DomainService())->isActiveDomainPath($domainId)) {
-            return ApiResponse::error('Domain not found', null, 404);
-        }
-        if (!app(DomainAdministrationService::class)->canManage($request->user(), $domain)) {
-            return ApiResponse::error('Forbidden', null, 403);
-        }
-        $outcome = app(DomainMembershipService::class)->remove($domainId, $userId);
+        $outcome = app(DomainMembershipService::class)->remove($request->user(), $domainId, $userId);
 
         return match ($outcome) {
             'domain_not_found' => ApiResponse::error('Domain not found', null, 404),
+            'forbidden' => ApiResponse::error('Forbidden', null, 403),
             'owner' => ApiResponse::error('The domain owner cannot be removed from the domain', null, 409),
             'membership_not_found' => ApiResponse::error('Membership not found', null, 404),
             default => ApiResponse::success(['domain_id' => $domainId, 'user_id' => $userId], 'Member removed'),
