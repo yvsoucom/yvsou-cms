@@ -574,6 +574,7 @@ class PostController extends Controller
             'groupid' => ['required', 'string'],
             'postid' => ['required', 'integer', 'exists:domain_posts,id'],
             'local_file' => ['nullable', 'string', 'max:2048'],
+            'expected_updated_at' => ['sometimes', 'date'],
         ]);
         $post = DomainPost::findOrFail($validated['postid']);
         $this->authorizePostManagement($post);
@@ -598,6 +599,17 @@ class PostController extends Controller
             // authoritative snapshot used to compute the diff and next version.
             $post = DomainPost::query()->whereKey($post->id)->lockForUpdate()->firstOrFail();
             $this->authorizePostManagement($post);
+
+            // Browser forms submit the timestamp they originally edited.
+            // A stale form receives 409 instead of silently overwriting a newer edit.
+            if (isset($validated['expected_updated_at'])) {
+                $expectedUpdatedAt = \\Illuminate\\Support\\Carbon::parse($validated['expected_updated_at']);
+                abort_unless(
+                    $post->updated_at !== null && $expectedUpdatedAt->equalTo($post->updated_at),
+                    409,
+                    'This post has changed since you opened the editor. Reload it before saving.'
+                );
+            }
 
             $oldContent = $post->post_content;
             $oldTitle = $post->post_title;
