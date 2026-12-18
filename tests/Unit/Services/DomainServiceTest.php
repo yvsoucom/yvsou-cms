@@ -67,6 +67,118 @@ final class DomainServiceTest extends TestCase
         self::assertTrue(true);
     }
 
+    public function test_permanent_subtree_deletion_preserves_a_post_and_comments_when_another_domain_still_references_it(): void
+    {
+        $owner = User::factory()->create();
+        $this->createTrashedDomainSubtree();
+        $post = $this->createMappedPost($owner, '500.501');
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => 'outside-domain',
+            'lang' => 30,
+            'guserid' => $owner->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+        $comment = $this->createComment($owner, $post);
+
+        self::assertTrue((new DomainService())->permanentlyDeleteDomain('500'));
+
+        $this->assertDatabaseMissing('domain_managers', ['domainid' => '500']);
+        $this->assertDatabaseMissing('domain_managers', ['domainid' => '500.501']);
+        $this->assertDatabaseMissing('domain_post_ids', ['postid' => $post->id, 'groupid' => '500.501']);
+        $this->assertDatabaseHas('domain_post_ids', ['postid' => $post->id, 'groupid' => 'outside-domain']);
+        $this->assertDatabaseHas('domain_posts', ['id' => $post->id]);
+        $this->assertDatabaseHas('domain_comments', ['id' => $comment->id]);
+    }
+
+    public function test_permanent_subtree_deletion_removes_orphaned_post_and_its_comments(): void
+    {
+        $owner = User::factory()->create();
+        $this->createTrashedDomainSubtree();
+        $post = $this->createMappedPost($owner, '500.501');
+        $comment = $this->createComment($owner, $post);
+
+        self::assertTrue((new DomainService())->permanentlyDeleteDomain('500'));
+
+        $this->assertDatabaseMissing('domain_post_ids', ['postid' => $post->id]);
+        $this->assertDatabaseMissing('domain_posts', ['id' => $post->id]);
+        $this->assertDatabaseMissing('domain_comments', ['id' => $comment->id]);
+    }
+
+    public function test_permanent_subtree_deletion_refuses_a_live_descendant(): void
+    {
+        $this->createTrashedDomainSubtree();
+        DomainManager::query()->where('domainid', '500.501')->update(['bTrash' => false]);
+
+        self::assertFalse((new DomainService())->permanentlyDeleteDomain('500'));
+        $this->assertDatabaseHas('domain_managers', ['domainid' => '500']);
+        $this->assertDatabaseHas('domain_managers', ['domainid' => '500.501']);
+    }
+
+    private function createTrashedDomainSubtree(): void
+    {
+        DomainManager::query()->create([
+            'userid' => 1,
+            'domainid' => '500',
+            'm_type' => 'c',
+            'bTrash' => true,
+            'cDate' => now(),
+        ]);
+        DomainManager::query()->create([
+            'userid' => 1,
+            'domainid' => '500.501',
+            'm_type' => 'c',
+            'bTrash' => true,
+            'cDate' => now(),
+        ]);
+        DB::table('domain_tree_child_ids')->insert([
+            'domainid' => '500',
+            'child_id' => 501,
+        ]);
+    }
+
+    private function createMappedPost(User $owner, string $groupId): DomainPost
+    {
+        $post = DomainPost::query()->create([
+            'post_title' => 'Subtree cleanup post',
+            'post_author' => $owner->id,
+            'revised_author' => $owner->id,
+            'post_content' => '<p>Content</p>',
+            'post_date' => now(),
+            'updated_at' => now(),
+            'post_status' => 0,
+            'ip' => '127.0.0.1',
+            'md5code' => md5('Content'),
+            'rights' => '44444',
+            'comment_rights' => '66666',
+        ]);
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => $groupId,
+            'lang' => 30,
+            'guserid' => $owner->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        return $post;
+    }
+
+    private function createComment(User $author, DomainPost $post): DomainComment
+    {
+        return DomainComment::query()->create([
+            'postid' => $post->id,
+            'comment_ip' => '127.0.0.1',
+            'comment_date' => now(),
+            'comment_content' => 'Comment retained only with its post',
+            'comment_parent' => 0,
+            'userid' => $author->id,
+            'post_version' => 0,
+            'comment_approved' => DomainComment::STATUS_APPROVED,
+        ]);
+    }
+
     public function test_it_returns_child_ids_for_the_normalized_domain_id(): void
     {
         DB::table('domain_managers')->insert([
