@@ -73,6 +73,8 @@ if (($argv[1] ?? null) === 'worker') {
                 );
             }
             echo json_encode(['status' => 200], JSON_THROW_ON_ERROR);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $exception) {
+            echo json_encode(['status' => 404], JSON_THROW_ON_ERROR);
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception) {
             echo json_encode(['status' => $exception->getStatusCode()], JSON_THROW_ON_ERROR);
         }
