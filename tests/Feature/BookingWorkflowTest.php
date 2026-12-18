@@ -17,6 +17,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
+use Symfony\\Component\\HttpKernel\\Exception\\HttpException;
 use Tests\TestCase;
 
 final class BookingWorkflowTest extends TestCase
@@ -502,4 +503,26 @@ final class BookingWorkflowTest extends TestCase
 
         self::assertDatabaseCount('bookings', 0);
     }
+
+    #[Test]
+    public function booking_request_rechecks_a_stale_route_bound_post_after_it_is_unpublished(): void
+    {
+        $provider = User::factory()->create(['role' => 'user']);
+        $requester = User::factory()->create(['role' => 'user']);
+        $post = $this->makeReadablePost($provider);
+        $staleRouteBoundPost = $post->replicate();
+        $staleRouteBoundPost->setAttribute($post->getKeyName(), $post->getKey());
+
+        DomainPost::query()->whereKey($post->id)->update(['post_status' => 2]);
+
+        try {
+            app(BookingService::class)->createRequest($requester, $staleRouteBoundPost);
+            self::fail('A booking must not be created from a stale published-post snapshot.');
+        } catch (HttpException $exception) {
+            self::assertSame(404, $exception->getStatusCode());
+        }
+
+        self::assertDatabaseCount('bookings', 0);
+    }
+
 }
