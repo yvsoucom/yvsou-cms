@@ -107,3 +107,36 @@ This is a static source audit. Runtime tests, database-matrix tests, browser wor
 - API V1 Domain, Post, Comment, Search, File, Booking, Membership, Permission, and Current User Permissions controllers
 - Web DomainView, Post, Group, and Booking controllers
 
+
+## Implementation progress — 18 December 2026
+
+### Completed: shared booking workflow extraction
+
+Added `app/Services/BookingService.php` and adapted both:
+- `app/Http/Controllers/Post/BookingController.php` (Web-facing booking endpoints)
+- `app/Http/Controllers/Api/V1/BookingController.php` (REST API booking endpoints)
+
+The service now owns:
+- Request creation checks and booking persistence.
+- Provider-only upload authorization and booking-state transition.
+- Transactional state update and deletion of the newly stored file when persistence fails.
+- Participant-only download authorization.
+- Active post-domain association checks.
+- Booking file-path confinement validation.
+- A shared booking payload representation.
+
+Controllers retain request validation, API error-envelope handling, JSON response formatting, and storage download response construction.
+
+The existing booking workflow feature tests already cover ordinary-user request flow, provider upload, requester/provider downloads, guest/private/unpublished/trashed denial, path traversal, invalid uploads, repeated fulfillment, unauthorized upload/download, and file cleanup after persistence failure. These existing tests now exercise the refactored Web controller. An explicit REST API booking contract test is still needed.
+
+### Important transitional note
+
+`BookingService` currently delegates post-read authorization to the existing `ApiPostAccessService`. That class is still API-named and relies on the authenticated request context. The next authorization phase should extract a transport-neutral shared post/domain access service and migrate Web and API callers before treating authorization consolidation as complete.
+
+### Verification status
+
+- GitHub commit created for the shared service: `44567cb5cc8c463c1d7f0ca5afbdfebb0b088bfb`.
+- Web controller refactor: `d22e43c3114fbc5b6164aa510ccc05ba392a94bc`.
+- API controller refactor: `af667da06692be0c25c0992b3050933086177118`.
+- SPDX Header Compliance Check passed for the API controller commit.
+- Application test suite was still running when this audit entry was written; no test-pass claim is made here.
