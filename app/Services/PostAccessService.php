@@ -12,7 +12,6 @@ namespace App\Services;
 use App\Models\DomainManager;
 use App\Models\DomainName;
 use App\Models\DomainGrantUser;
-use App\Models\DomainGrantGroup;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
 use App\Models\User;
