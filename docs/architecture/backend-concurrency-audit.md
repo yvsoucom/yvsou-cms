@@ -194,11 +194,11 @@ C-05 product policy is now confirmed and implemented: one active request per req
 ### C-08 — Post audit-status actions bypass the shared post lock
 
 **Severity:** Medium  
-**Status:** Implemented on `dev-4`; CI verification pending.
+**Status:** Implemented on `dev-4`; an independent-process MySQL/PostgreSQL race check has been added and is awaiting CI.
 
 **Finding:** The Web `auditcheck` and `audituncheck` actions previously authorized against a route-loaded post, checked the association, then updated `domain_posts.post_status` directly. They did not lock and reload the post row. These writes could race with ordinary edits, trash, association changes, or deletion, all of which use the post row as their serialization point. In particular, an audit action could overwrite a concurrent trash state.
 
 **Correction:** Added `PostModerationService::setAuditStatus()`. It starts a transaction, locks the post through `PostMutationService`, rechecks management authority, rejects trashed posts with HTTP 409, locks the exact active post/domain association, and then changes the audit status. Both Web actions now call this service. The lock order is post then association, matching other post lifecycle mutations.
 
-**Regression coverage:** Existing tests continue to verify successful audit/review transitions and reject unrelated domain IDs. A new test verifies that neither audit action can change a post already in trash.
+**Regression coverage:** Existing tests continue to verify successful audit/review transitions and reject unrelated domain IDs. A new feature test verifies that neither audit action can change a post already in trash. The independent-process concurrency harness now races a Web moderation-service operation against API trash and asserts that the final post state is trashed.
 
