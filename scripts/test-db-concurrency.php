@@ -571,6 +571,73 @@ try {
     ensure(in_array($finalAssociations->first()->groupid, [$moveGroupA, $moveGroupB], true), 'Conflicting concurrent move ended at an unexpected destination.');
     echo "PASS: conflicting concurrent post moves (".implode(',', $conflictingMoveStatuses).")\n";
 
+    // Group grants reference both source and target domains. Opposite-direction
+    // grants must use one deterministic lock order, and target deletion must
+    // remove every grant that references the deleted domain.
+    $grantRaceSource = (string) random_int(920000000, 940000000);
+    $grantRaceTarget = (string) random_int(940000001, 960000000);
+    foreach ([$grantRaceSource, $grantRaceTarget] as $id) {
+        DomainManager::query()->create([
+            'domainid' => $id,
+            'userid' => $owner->id,
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+    }
+
+    $oppositeGrantRace = concurrentAssociationCalls([
+        [
+            'domain_grant_create_operation' => true,
+            'user_id' => $owner->id,
+            'source_domain_id' => $grantRaceSource,
+            'target_domain_id' => $grantRaceTarget,
+        ],
+        [
+            'domain_grant_create_operation' => true,
+            'user_id' => $owner->id,
+            'source_domain_id' => $grantRaceTarget,
+            'target_domain_id' => $grantRaceSource,
+        ],
+    ]);
+    $oppositeGrantStatuses = array_column($oppositeGrantRace, 'status');
+    sort($oppositeGrantStatuses);
+    ensure($oppositeGrantStatuses === [200, 200], 'Opposite-direction group grants did not both complete: '.json_encode($oppositeGrantRace));
+
+    $grantDeleteRace = concurrentAssociationCalls([
+        [
+            'domain_grant_create_operation' => true,
+            'user_id' => $owner->id,
+            'source_domain_id' => $grantRaceSource,
+            'target_domain_id' => $grantRaceTarget,
+        ],
+        [
+            'domain_parent_delete_operation' => true,
+            'user_id' => $owner->id,
+            'domain_id' => $grantRaceTarget,
+        ],
+    ]);
+    ensure(
+        in_array($grantDeleteRace[0]['status'], [200, 404], true) && $grantDeleteRace[1]['status'] === 200,
+        'Group grant/target deletion race produced an unexpected result: '.json_encode($grantDeleteRace)
+    );
+    ensure(
+        !DomainManager::query()->where('domainid', $grantRaceTarget)->exists(),
+        'Target-domain deletion left the target domain behind.'
+    );
+    ensure(
+        !DB::table('domain_grant_groups')->where(function ($query) use ($grantRaceTarget): void {
+            $query->where('domainid', $grantRaceTarget)->orWhere('grant_domain', $grantRaceTarget);
+        })->exists(),
+        'Target-domain deletion left a group grant referencing the deleted domain.'
+    );
+    $grantCleanup = app(DomainLifecycleService::class);
+    ensure($grantCleanup->trash($owner, $grantRaceSource) === 'trashed', 'Unable to trash the group-grant race source domain.');
+    ensure($grantCleanup->permanentlyDelete($owner, $grantRaceSource) === 'deleted', 'Unable to clean up the group-grant race source domain.');
+    echo "PASS: opposite-direction group grants and target-domain deletion\\n";
+
     // Child creation must serialize with parent trash and permanent deletion.
     // Exactly one of two outcomes is legal: creation commits first and deletion
     // refuses the active child, or deletion commits first and creation sees 404.
