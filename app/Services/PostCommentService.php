@@ -244,12 +244,4 @@ final class PostCommentService
         return $lockedGroupIds;
     }
 
-    private function activeAssociation(int $postId, string $groupId): bool
-    {
-        return DomainPostId::query()
-            ->where('postid', $postId)
-            ->where('groupid', $groupId)
-            ->where('isTrash', false)
-            ->exists();
-    }
 }
