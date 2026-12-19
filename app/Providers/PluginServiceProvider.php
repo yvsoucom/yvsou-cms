@@ -14,60 +14,8 @@ class PluginServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $pluginPath = base_path('plugins');
-        if (!is_dir($pluginPath)) {
-            return;
-        }
+        // Plugin providers run only inside their isolated plugin runtime.
 
-        foreach (glob($pluginPath . '/*/src/*ServiceProvider.php') ?: [] as $providerPath) {
-            try {
-                $pluginRoot = dirname(dirname($providerPath));
-                if (!is_file($pluginRoot . '/enabled.flag')) {
-                    continue;
-                }
-
-                // Application plugins are API clients, not trusted Core extensions.
-                // Only themes retain the legacy in-process provider mechanism.
-                $metadataPath = $pluginRoot . '/plugin.json';
-                $metadata = is_file($metadataPath)
-                    ? json_decode((string) file_get_contents($metadataPath), true)
-                    : null;
-                if (!is_array($metadata) || ($metadata['type'] ?? null) !== 'theme') {
-                    logger()->warning('Skipping in-process provider for non-theme plugin: [' . basename($pluginRoot) . ']');
-                    continue;
-                }
-
-                $providerClass = $this->getProviderClassFromFile($providerPath);
-                if ($providerClass === null) {
-                    logger()->warning("Skipping plugin provider without a discoverable class: [{$providerPath}]");
-                    continue;
-                }
-
-                require_once $providerPath;
-                if (!class_exists($providerClass)) {
-                    logger()->warning("Plugin service provider class [{$providerClass}] was not declared by [{$providerPath}]");
-                    continue;
-                }
-
-                if (!is_subclass_of($providerClass, ServiceProvider::class)) {
-                    logger()->warning("Plugin class [{$providerClass}] is not a Laravel service provider.");
-                    continue;
-                }
-
-                $this->app->register($providerClass);
-
-                $pluginRoot = dirname(dirname($providerPath));
-                $langPath = $pluginRoot . '/resources/lang';
-                if (is_dir($langPath)) {
-                    $this->loadTranslationsFrom($langPath, basename($pluginRoot));
-                }
-            } catch (Throwable $exception) {
-                // A missing, incompatible, or broken optional extension must not prevent
-                // the CMS core from booting.
-                logger()->warning("Optional plugin provider skipped [{$providerPath}]: " . $exception->getMessage());
-                report($exception);
-            }
-        }
     }
 
     private function getProviderClassFromFile(string $path): ?string
