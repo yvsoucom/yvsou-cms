@@ -5,8 +5,8 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiFile, type ApiTokenRecord, type ApiIssuedToken, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser, listFiles, uploadFile as apiUploadFile, downloadFile as apiDownloadFile, deleteFile as apiDeleteFile, listApiTokens, createApiToken as apiCreateToken, revokeApiToken as apiRevokeToken } from './api';
-type Page='overview'|'domains'|'media'|'content'|'bookings'|'users'|'settings'|'website';
+import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiFile, type ApiMessage, type ApiNotification, type ApiTokenRecord, type ApiIssuedToken, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser, listFiles, uploadFile as apiUploadFile, downloadFile as apiDownloadFile, deleteFile as apiDeleteFile, listApiTokens, createApiToken as apiCreateToken, revokeApiToken as apiRevokeToken, listMessages, listNotifications, unreadNotificationCount, sendMessage as apiSendMessage, markMessageRead, deleteMessage as apiDeleteMessage, markNotificationRead } from './api';
+type Page='overview'|'domains'|'media'|'content'|'bookings'|'messages'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('AUTO');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
 const userEditorOpen=ref(false), editingUserId=ref<number|null>(null), userName=ref(''), userAlias=ref(''), userEmail=ref(''), userPassword=ref(''), userRole=ref('user'), userSaving=ref(false);
@@ -17,6 +17,7 @@ const domainRecords=ref<{domainid:string;userid?:number;title?:string;original_t
 const trashedDomainRecords=ref<{domainid:string;userid?:number}[]>([]);
 const mediaFiles=ref<ApiFile[]>([]), mediaLoading=ref(false), mediaUploading=ref(false);
 const apiTokens=ref<ApiTokenRecord[]>([]), tokensLoading=ref(false), tokenEditorOpen=ref(false), tokenName=ref(''), tokenExpiry=ref(30), tokenScopes=ref<string[]>(['posts.read']), tokenSaving=ref(false), issuedToken=ref<ApiIssuedToken|null>(null);
+const messages=ref<ApiMessage[]>([]), notifications=ref<ApiNotification[]>([]), unreadCount=ref(0), messagesLoading=ref(false), messageRecipient=ref(''), messageContent=ref(''), messageSending=ref(false), messageView=ref<'messages'|'notifications'>('messages');
 const domainTrashMode=ref(false);
 const domainSearch=ref(''), domainViewMode=ref<'search'|'tree'>('search');
 const expandedDomainIds=ref(new Set<string>());
@@ -34,17 +35,18 @@ const sampleTree:UiDomainTreeNode[]=[{title:'Company',domainid:'1',depth:0,child
 const posts=ref<UiPost[]>([]);
 const bookings=ref<UiBooking[]>([]);
 const tree=ref<UiDomainTreeNode[]>([]);
-const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'},{id:'domains',label:'Domains',icon:'⌘'},{id:'media',label:'Media library',icon:'▧'},{id:'content',label:'Content',icon:'▤'},{id:'bookings',label:'Bookings',icon:'▣'}]},{group:'MANAGEMENT',items:[{id:'users',label:'Users & rights',icon:'♙'},{id:'settings',label:'Settings',icon:'⚙'}]}];
+const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'},{id:'domains',label:'Domains',icon:'⌘'},{id:'media',label:'Media library',icon:'▧'},{id:'content',label:'Content',icon:'▤'},{id:'bookings',label:'Bookings',icon:'▣'}]},{group:'COMMUNICATION',items:[{id:'messages',label:'Messages',icon:'✉'}]},{group:'MANAGEMENT',items:[{id:'users',label:'Users & rights',icon:'♙'},{id:'settings',label:'Settings',icon:'⚙'}]}];
 const visibleNav=computed(()=>nav.map(group=>({...group,items:group.items.filter(item=>{
  if(!apiUser.value)return ['overview','domains','content'].includes(item.id);
  if(item.id==='domains')return hasApiScope('domains.read');
  if(item.id==='content')return hasApiScope('posts.read');
  if(item.id==='media')return hasApiScope('files.read');
  if(item.id==='bookings')return hasApiScope('bookings.read');
+ if(item.id==='messages')return hasApiScope('messages.read')||hasApiScope('messages.write');
  if(item.id==='users')return apiUser.value.role==='admin'&&hasApiScope('users.read');
  return true;
 })})).filter(group=>group.items.length>0));
-const heading:Record<Page,string>={overview:'Overview',domains:'Domain management',media:'Media library',content:'Content',bookings:'Bookings',users:'Users & rights',settings:'Settings',website:'Website preview'};
+const heading:Record<Page,string>={overview:'Overview',domains:'Domain management',media:'Media library',content:'Content',bookings:'Bookings',messages:'Messages & notifications',users:'Users & rights',settings:'Settings',website:'Website preview'};
 const visiblePosts=computed(()=>posts.value.filter(x=>(x.title+x.domain+x.status).toLowerCase().includes(search.value.toLowerCase())));
 const visibleBookings=computed(()=>bookings.value.filter(x=>(x.id+x.customer+x.service+x.status).toLowerCase().includes(search.value.toLowerCase())));
 const selectedDomainRecord=computed(()=>{
@@ -92,6 +94,7 @@ function notify(message:string){notice.value=message;window.setTimeout(()=>notic
 function go(target:string){
  if(!apiConfigured&&!previewMode&&['bookings','users','settings'].includes(target)){notify('Connect this frontend to a YVSOU-CMS API before opening administrative modules.');return}
  if(target==='domains'&&apiConfigured&&apiUser.value&&!hasApiScope('domains.read')){notify('Your API token does not include domain read access.');return}
+ if(target==='messages'&&apiConfigured&&(!apiUser.value||(!hasApiScope('messages.read')&&!hasApiScope('messages.write')))){notify('Your API token does not include messaging access.');return}
  if(target==='media'&&apiConfigured&&(!apiUser.value||!hasApiScope('files.read'))){notify('Your API token does not include file read access.');return}
  if(target==='content'&&apiConfigured&&apiUser.value&&!hasApiScope('posts.read')){notify('Your API token does not include content read access.');return}
  if(target==='bookings'&&apiConfigured&&(!apiUser.value||!hasApiScope('bookings.read'))){notify('Sign in with a token that has booking read access.');return}
@@ -144,7 +147,7 @@ function toggleLanguage(){
  if(language.value==='EN'){language.value='简体中文';void loadPublicData(1);return}
  language.value='AUTO';void loadPublicData();
 }
-async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'&&permissions.api_scopes.includes('users.read')?await listUsers():[];apiConnected.value=true;await loadMediaFiles();await loadApiTokens()}
+async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'&&permissions.api_scopes.includes('users.read')?await listUsers():[];apiConnected.value=true;await loadMediaFiles();await loadApiTokens();await loadCommunication()}
 async function runContentSearch(){
  const term=search.value.trim();
  if(term.length<2){notify('Enter at least two characters to search public content.');return}
@@ -156,6 +159,37 @@ async function runContentSearch(){
  }catch(error){showApiError(error)}
 }
 async function loadTrashedDomains(){trashedDomainRecords.value=await listTrashedDomains()}
+async function loadCommunication(){
+ if(!apiUser.value){messages.value=[];notifications.value=[];unreadCount.value=0;return}
+ messagesLoading.value=true;
+ try{
+  const tasks:Promise<unknown>[]=[];
+  if(hasApiScope('messages.read')){
+   tasks.push(listMessages().then(value=>messages.value=value));
+   tasks.push(listNotifications().then(value=>notifications.value=value));
+   tasks.push(unreadNotificationCount().then(value=>unreadCount.value=value.unread_count));
+  }
+  await Promise.all(tasks);
+ }catch(error){showApiError(error)}finally{messagesLoading.value=false}
+}
+async function sendNewMessage(){
+ const recipient=Number(messageRecipient.value);
+ if(!Number.isInteger(recipient)||recipient<=0||!messageContent.value.trim()){notify('Enter a valid recipient ID and message.');return}
+ if(!hasApiScope('messages.write')){notify('Your API token does not include message write access.');return}
+ messageSending.value=true;
+ try{await apiSendMessage({to_userid:recipient,message:messageContent.value.trim()});messageRecipient.value='';messageContent.value='';await loadCommunication();notify('Message sent.')}
+ catch(error){showApiError(error)}finally{messageSending.value=false}
+}
+async function markReadMessage(message:ApiMessage){
+ try{await markMessageRead(message.msgid);await loadCommunication();notify('Message marked as read.')}catch(error){showApiError(error)}
+}
+async function removeMessage(message:ApiMessage){
+ if(!window.confirm('Delete this message?'))return;
+ try{await apiDeleteMessage(message.msgid);await loadCommunication();notify('Message deleted.')}catch(error){showApiError(error)}
+}
+async function markReadNotification(notification:ApiNotification){
+ try{await markNotificationRead(notification.msgid);await loadCommunication();notify('Notification marked as read.')}catch(error){showApiError(error)}
+}
 async function loadApiTokens(){
  if(!hasApiScope('tokens.manage')){apiTokens.value=[];return}
  tokensLoading.value=true;
@@ -438,6 +472,12 @@ onMounted(async()=>{if(!apiConfigured){if(previewMode){posts.value=[...samplePos
         <template v-else-if="page==='content'">
           <div class="page-head"><div><p class="eyebrow">WORKSPACE / PUBLISHING</p><h1>Content</h1><p class="muted">Create, organize and publish pages across your domains.</p></div><button v-if="canWriteContent" class="primary" @click="createOpen=true">＋ Create content</button></div>
           <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search published content..." @keyup.enter="runContentSearch" /></label><button v-if="apiConfigured" class="secondary" @click="runContentSearch">Search</button><button v-else class="secondary" @click="notify('Additional filters are planned.')">☷ Filters</button></div><div class="table-scroll"><table><thead><tr><th>TITLE</th><th>DOMAIN</th><th>STATUS</th><th>LAST UPDATED</th><th></th></tr></thead><tbody><tr v-for="post in visiblePosts" :key="post.id"><td><span class="doc">▤</span><b>{{ post.title }}</b></td><td>{{ post.domain }}</td><td><span class="status" :class="post.status.toLowerCase()">{{ post.status }}</span></td><td>{{ post.updated }}</td><td><button v-if="canWriteContent" class="link-button" @click="openEditPost(post)">Edit</button><button v-if="!apiConfigured || (apiUser && hasApiScope('bookings.write'))" class="link-button" @click="requestFile(post.id)">Request file</button></td></tr><tr v-if="!visiblePosts.length"><td colspan="5" class="empty">No content matches your search.</td></tr></tbody></table></div></section>
+        </template>
+
+        <template v-else-if="page==='messages'">
+          <div class="page-head"><div><p class="eyebrow">COMMUNICATION / INBOX</p><h1>Messages & notifications</h1><p class="muted">Read messages and notifications addressed to your account.</p></div><span class="status review">{{ unreadCount }} unread</span></div>
+          <section class="panel"><div class="panel-head"><div><h2>Inbox</h2><p>Messages and system notifications returned by the CMS API.</p></div><div class="domain-mode"><button class="secondary" :class="{active:messageView==='messages'}" @click="messageView='messages'">Messages</button><button class="secondary" :class="{active:messageView==='notifications'}" @click="messageView='notifications'">Notifications</button></div></div><p v-if="messagesLoading" class="muted">Loading communication…</p><template v-else-if="messageView==='messages'"><p v-if="!messages.length" class="empty">No messages found.</p><div v-for="message in messages" :key="message.msgid" class="grant-row"><div><b>{{ message.msg_content || 'Message' }}</b><small>From #{{ message.from_userid }} · To #{{ message.to_userid }} · {{ message.dtime || '' }}</small><span class="status" :class="message.msg_handled?'published':'pending'">{{ message.msg_handled?'Read':'Unread' }}</span></div><div><button v-if="message.to_userid===apiUser?.id && !message.msg_handled" class="link-button" @click="markReadMessage(message)">Mark read</button><button v-if="message.from_userid===apiUser?.id || apiUser?.role==='admin'" class="link-button danger" @click="removeMessage(message)">Delete</button></div></div></template><template v-else><p v-if="!notifications.length" class="empty">No unread notifications.</p><div v-for="notification in notifications" :key="notification.msgid" class="grant-row"><div><b>{{ notification.msg_content || 'Notification' }}</b><small>{{ notification.dtime || '' }}</small></div><button class="link-button" @click="markReadNotification(notification)">Mark read</button></div></template></section>
+          <section v-if="hasApiScope('messages.write')" class="panel"><div class="panel-head"><div><h2>Compose message</h2><p>Send a private message to another registered user.</p></div></div><label>Recipient user ID<input v-model="messageRecipient" inputmode="numeric" placeholder="Numeric user ID" /></label><label>Message<textarea v-model="messageContent" rows="4" maxlength="60000" placeholder="Write your message…"></textarea></label><button class="primary" :disabled="messageSending" @click="sendNewMessage">{{ messageSending?'Sending…':'Send message' }}</button></section>
         </template>
 
         <template v-else-if="page==='bookings'">
