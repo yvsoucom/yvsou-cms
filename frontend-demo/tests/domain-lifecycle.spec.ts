@@ -250,7 +250,7 @@ test('direct Vue routes enforce backend API scopes before rendering private modu
   await page.addInitScript(() => sessionStorage.setItem('yvsou-cms-api-token', 'read-only-token'));
   await page.goto('/#/bookings');
 
-  await expect(page.getByRole('heading', { name: 'Welcome to YVSOU-CMS' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Workspace overview' })).toBeVisible();
   expect(calls.some(call => call.path === '/auth/permissions')).toBeTruthy();
   expect(calls.some(call => call.path === '/bookings')).toBeFalsy();
 });
