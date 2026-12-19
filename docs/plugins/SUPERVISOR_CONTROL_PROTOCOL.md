@@ -142,6 +142,20 @@ Core now includes a pinned-key loader and Ed25519 detached-signature verifier. `
 
 This is verification infrastructure only. No supervisor transport invokes it, no challenge is consumed as part of a verified exchange, and no runtime registry state can be promoted by it. Private keys remain outside Core. Key rotation remains an out-of-band administrator operation; the protocol is not enabled and plugin activation remains blocked.
 
+Deployment configuration example:
+
+```dotenv
+PLUGIN_SUPERVISOR_SIGNING_KEYS_FILE=/etc/yvsou/plugin-supervisor/trusted-signing-keys.json
+```
+
+The referenced file is administrator-created outside the application tree, owned by the deployment administrator, and not group/world-writable (for example mode `0600`). Its JSON object maps key IDs to unpadded base64url Ed25519 public keys, each exactly 32 bytes:
+
+```json
+{"primary-2026":"BASE64URL_ENCODED_32_BYTE_PUBLIC_KEY"}
+```
+
+Do not place private signing keys in this file. Do not generate or silently trust a key from the Core application. The key store intentionally returns no key when the file is missing, malformed, writable by group/others, inside the application tree, or the key ID is not pinned.
+
 ## Filesystem and process policy
 
 The supervisor derives all host paths from a fixed administrator-owned root and the validated plugin ID. It rejects symlinks in every path component and verifies canonical paths remain beneath the configured root.
