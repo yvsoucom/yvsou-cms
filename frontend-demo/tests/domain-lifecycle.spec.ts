@@ -218,6 +218,24 @@ test('expired stored token falls back to anonymous public browsing', async ({ pa
   expect(calls.some(call => call.path === '/domains' && call.authorization === undefined)).toBeTruthy();
 });
 
+test('direct links to private Vue modules require an authenticated session', async ({ page }) => {
+  const calls = await mockCmsApi(page);
+  await page.goto('/#/bookings');
+
+  await expect(page.getByRole('heading', { name: 'Welcome to YVSOU-CMS' })).toBeVisible();
+  expect(calls.some(call => call.path === '/bookings')).toBeFalsy();
+});
+
+test('direct Vue routes enforce backend API scopes before rendering private modules', async ({ page }) => {
+  const calls = await mockCmsApi(page, { scopes: ['posts.read'] });
+  await page.addInitScript(() => sessionStorage.setItem('yvsou-cms-api-token', 'read-only-token'));
+  await page.goto('/#/bookings');
+
+  await expect(page.getByRole('heading', { name: 'Welcome to YVSOU-CMS' })).toBeVisible();
+  expect(calls.some(call => call.path === '/auth/permissions')).toBeTruthy();
+  expect(calls.some(call => call.path === '/bookings')).toBeFalsy();
+});
+
 test('domain owner can restore a trashed domain without changing its children', async ({ page }) => {
   const calls = await mockCmsApi(page);
   await signIn(page);
