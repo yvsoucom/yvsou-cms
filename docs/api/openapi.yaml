@@ -71,6 +71,34 @@ paths:
       summary: Revoke current bearer token
       responses:
         '200': { description: Token revoked }
+  /admin/settings/mail:
+    get:
+      summary: Read SMTP settings metadata (settings.manage; administrator only); never returns the saved password
+      responses:
+        '200': { description: SMTP settings and has_password flag }
+        '401': { description: Unauthorized }
+        '403': { description: Administrator role and settings.manage scope required }
+    put:
+      summary: Update SMTP settings (settings.manage; administrator only); an empty password preserves the existing secret
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                host: { type: [string, 'null'], maxLength: 255 }
+                port: { type: [integer, 'null'], minimum: 1, maximum: 65535 }
+                encryption: { type: [string, 'null'], enum: [tls, ssl] }
+                username: { type: [string, 'null'], maxLength: 255 }
+                password: { type: [string, 'null'], maxLength: 4096, writeOnly: true }
+                from_address: { type: [string, 'null'], format: email, maxLength: 255 }
+                from_name: { type: [string, 'null'], maxLength: 255 }
+      responses:
+        '200': { description: SMTP settings updated; password is never returned }
+        '401': { description: Unauthorized }
+        '403': { description: Administrator role and settings.manage scope required }
+        '422': { description: Validation error }
   /admin/api-usage:
     get:
       summary: List API request audit records (tokens.manage; administrator only)
