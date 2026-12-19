@@ -15,11 +15,16 @@ use Tests\TestCase;
 final class SupervisorResponseSignatureVerifierTest extends TestCase
 {
     private ?string $keyFile = null;
+    private ?string $keyDirectory = null;
 
     protected function tearDown(): void
     {
         if ($this->keyFile !== null) {
             File::delete($this->keyFile);
+        }
+
+        if ($this->keyDirectory !== null) {
+            @rmdir($this->keyDirectory);
         }
 
         parent::tearDown();
@@ -178,10 +183,16 @@ final class SupervisorResponseSignatureVerifierTest extends TestCase
         $publicKey = sodium_crypto_sign_publickey($pair);
         $encoded = rtrim(strtr(base64_encode($publicKey), '+/', '-_'), '=');
 
-        $this->keyFile = tempnam(sys_get_temp_dir(), 'yvsou-supervisor-keys-');
+        $this->keyDirectory = sys_get_temp_dir() . '/yvsou-supervisor-keys-' . bin2hex(random_bytes(8));
+        mkdir($this->keyDirectory, 0700);
+        chmod($this->keyDirectory, 0700);
+        $this->keyFile = $this->keyDirectory . '/trusted-keys.json';
         file_put_contents($this->keyFile, json_encode(['primary-2026' => $encoded], JSON_THROW_ON_ERROR));
         chmod($this->keyFile, 0600);
-        config(['plugin_supervisor.signing_keys_file' => $this->keyFile]);
+        config([
+            'plugin_supervisor.signing_keys_file' => $this->keyFile,
+            'plugin_supervisor.trusted_owner_uid' => fileowner($this->keyFile),
+        ]);
 
         return [$secretKey, $publicKey];
     }
