@@ -32,7 +32,7 @@ class PluginController extends Controller
 
         $plugins = collect(File::directories($pluginsRoot))
             ->filter(fn (string $dir): bool => !is_link($dir) && is_file($dir . '/plugin.json') && !is_link($dir . '/plugin.json'))
-            ->map(function ($dir) use ($configuredPlugins) {
+            ->map(function ($dir) use ($configuredPlugins, $allDatabasePlugins) {
                 $name = basename($dir);
                 $meta = @json_decode(@file_get_contents($dir . '/plugin.json'), true);
 
@@ -46,6 +46,9 @@ class PluginController extends Controller
                     'database_configured' => ($meta['type'] ?? null) === 'plugin'
                         ? in_array($name, $configuredPlugins, true)
                         : false,
+                    'database_reconfirmation_required' => ($meta['type'] ?? null) === 'plugin'
+                        && in_array($name, $allDatabasePlugins, true)
+                        && !in_array($name, $configuredPlugins, true),
                 ];
             });
 
