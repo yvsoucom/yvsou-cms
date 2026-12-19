@@ -685,92 +685,30 @@ class PostController extends Controller
 
 
 
-    public function restoreUpdate($post, $reversion)
-    {
-
-        $user = Auth::user();
-        $this->authorizePostManagement($post);
-        $curtime = now();
-
-        DB::beginTransaction();
-        try {
-            // Match normal edits: lock the post before reading its revision
-            // sequence, then reload the requested revision under that lock.
-            $post = app(\App\Services\PostMutationService::class)->lockPost((int) $post->id);
-            $this->authorizePostManagement($post);
-            $hasActiveAssociation = DomainPostId::query()
-                ->where('postid', $post->id)
-                ->where('isTrash', false)
-                ->exists();
-            abort_if(!$hasActiveAssociation, 409, 'A post without an active domain association cannot restore a revision.');
-            abort_if((int) $post->post_status === 2, 409, 'A post in the legacy non-public workflow state cannot restore a revision.');
-            $reversion = PostReversion::query()
-                ->whereKey($reversion->id)
-                ->where('postid', $post->id)
-                ->firstOrFail();
-
-            $oldContent = $post->post_content;
-            $oldTitle = $post->post_title;
-
-            $content = (new ReversionService())->reconstructHtmlPostVersion($reversion->postid, $reversion->version);
-            $lastVersion = PostReversion::where('postid', $post->id)->max('version') ?? 0;
-
-            $restoreDiff = $oldContent === $content
-                ? null
-                : (new ReversionService())->generateCompareJson($oldContent, $content);
-
-            PostReversion::create([
-                'postid' => $post->id,
-                'userid' => auth()->id(),
-                'post_title' => $post->post_title,
-                'version' => $lastVersion + 1,
-                'base_content' => $restoreDiff === null ? $oldContent : null,
-                'diff' => $restoreDiff,
-                'ip' => $post->ip,
-                'updated_at' => $curtime,
-                'md5code' => $post->md5code,
-            ]);
-
-            // Update main post
-            $post->update([
-                'post_title' => $reversion->post_title,
-                'post_content' => $content,
-                'revised_author' => auth()->id(),
-                'ip' => $reversion->ip,
-                'updated_at' => $curtime,
-                'md5code' => $reversion->md5code,
-            ]);
-            DB::commit();
-        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
-            DB::rollBack();
-            throw $e;
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            $errorno = '2';
-            Log::error('Post revision restore error: ' . $e->getMessage());
-
-            return redirect()->route('error.attachedfile', compact(['errorno']));
-
-        }
-        return true;
-
-    }
-
-
     public function restorereversion(int $reversionID)
     {
-
         $reversion = PostReversion::findOrFail($reversionID);
         $post = DomainPost::findOrFail($reversion->postid);
         $this->authorizePostManagement($post);
 
-        $result = $this->restoreUpdate($post, $reversion);
-        if ($result !== true) {
-            return $result;
+        try {
+            app(\\App\\Services\\PostRevisionService::class)->restore(
+                Auth::user(),
+                (int) $post->id,
+                (int) $reversion->id,
+            );
+        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface $exception) {
+            throw $exception;
+        } catch (\\Throwable $exception) {
+            Log::error('Post revision restore error: ' . $exception->getMessage());
+            return redirect()->route('error.attachedfile', ['errorno' => '2']);
         }
 
         return response()->json(['success' => true]);
     }
+
+
+
 
 
     public function trash($groupid, $pid)
