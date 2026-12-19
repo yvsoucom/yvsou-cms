@@ -118,6 +118,7 @@ class PostController extends Controller
                 $expectedUpdatedAt,
                 $request->ip(),
             );
+            $updatedPost = $updateResult['post'];
             $updatedPost->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
 
             return ApiResponse::success($updatedPost, 'Post updated');
