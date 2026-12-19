@@ -233,7 +233,7 @@ final class PluginControllerTest extends TestCase
         }
     }
 
-    public function test_admin_can_toggle_an_installed_plugin(): void
+    public function test_legacy_theme_package_cannot_be_enabled_as_a_plugin(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $plugin = 'TogglePluginTest' . bin2hex(random_bytes(3));
@@ -242,12 +242,8 @@ final class PluginControllerTest extends TestCase
         File::ensureDirectoryExists($directory);
         File::put($directory . '/plugin.json', json_encode([
             'name' => $plugin,
-            'type' => 'plugin',
+            'type' => 'theme',
         ]));
-
-        Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
-        Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
-        Artisan::shouldReceive('call')->once()->with('view:clear')->andReturn(0);
 
         try {
             $this->actingAs($admin)
