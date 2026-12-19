@@ -4,7 +4,8 @@ SPDX-FileContributor: Lican Huang
 SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
-import type { ApiPermissions, ApiTokenRecord, ApiUsageRecord } from '../api';
+import { reactive, watch } from 'vue';
+import type { ApiMailSettings, ApiMailSettingsUpdate, ApiPermissions, ApiTokenRecord, ApiUsageRecord } from '../api';
 
 defineProps<{
   permissions: ApiPermissions | null;
@@ -15,12 +16,42 @@ defineProps<{
   canManageTokens: boolean;
   isAdmin: boolean;
   previewMode: boolean;
+  mailSettings: ApiMailSettings | null;
+  mailSettingsLoading: boolean;
+  mailSettingsSaving: boolean;
+  canManageSettings: boolean;
 }>();
+
+const props = defineProps;
+const mailForm = reactive({ host: '', port: '', encryption: '', username: '', password: '', from_address: '', from_name: '' });
+watch(() => props.mailSettings, settings => {
+  mailForm.host = settings?.host ?? '';
+  mailForm.port = settings?.port == null ? '' : String(settings.port);
+  mailForm.encryption = settings?.encryption ?? '';
+  mailForm.username = settings?.username ?? '';
+  mailForm.password = '';
+  mailForm.from_address = settings?.from_address ?? '';
+  mailForm.from_name = settings?.from_name ?? '';
+}, { immediate: true });
+
+function submitMailSettings() {
+  const payload: ApiMailSettingsUpdate = {
+    host: mailForm.host || null,
+    port: mailForm.port ? Number(mailForm.port) : null,
+    encryption: mailForm.encryption ? mailForm.encryption as 'tls' | 'ssl' : null,
+    username: mailForm.username || null,
+    from_address: mailForm.from_address || null,
+    from_name: mailForm.from_name || null,
+  };
+  if (mailForm.password) payload.password = mailForm.password;
+  emit('save-mail-settings', payload);
+}
 
 const emit = defineEmits<{
   'create-token': [];
   'revoke-token': [token: ApiTokenRecord];
   'refresh-usage': [];
+  'save-mail-settings': [payload: ApiMailSettingsUpdate];
 }>();
 </script>
 
@@ -98,6 +129,24 @@ const emit = defineEmits<{
         </tbody>
       </table>
     </div>
+  </section>
+
+  <section v-if="canManageSettings" class="panel">
+    <div class="panel-head">
+      <div><h2>Mail delivery (SMTP)</h2><p>These settings are stored by Laravel and shared with the Blade administration frontend.</p></div>
+    </div>
+    <p v-if="mailSettingsLoading" class="muted">Loading mail settings…</p>
+    <form v-else class="settings-form" @submit.prevent="submitMailSettings">
+      <label>SMTP host<input v-model="mailForm.host" autocomplete="off" /></label>
+      <label>Port<input v-model="mailForm.port" type="number" min="1" max="65535" /></label>
+      <label>Encryption<select v-model="mailForm.encryption"><option value="">None</option><option value="tls">TLS</option><option value="ssl">SSL</option></select></label>
+      <label>Username<input v-model="mailForm.username" autocomplete="off" /></label>
+      <label>Password<input v-model="mailForm.password" type="password" autocomplete="new-password" placeholder="Leave blank to keep the saved password" /></label>
+      <label>From address<input v-model="mailForm.from_address" type="email" /></label>
+      <label>From name<input v-model="mailForm.from_name" /></label>
+      <p class="muted">{{ mailSettings?.has_password ? 'A password is saved. It is never returned by the API.' : 'No SMTP password is currently saved.' }}</p>
+      <div><button class="primary" type="submit" :disabled="mailSettingsSaving">{{ mailSettingsSaving ? 'Saving…' : 'Save mail settings' }}</button></div>
+    </form>
   </section>
 
   <section class="panel">
