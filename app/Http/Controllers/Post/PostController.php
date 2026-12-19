@@ -309,7 +309,6 @@ class PostController extends Controller
             if ($content === "-1")
                 return redirect()->route('error.attachedfile', compact('errorno'));
             $content = do_shortcode($content);
-            $content = do_plugin_shortcode($content);
 
             $post_title = "<del>$post->post_title  </del>";
             $author_by = $post->post_date . " by " . (new User())->getAliasNameByID($post->post_author);
