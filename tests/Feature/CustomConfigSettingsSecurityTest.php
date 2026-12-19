@@ -42,7 +42,7 @@ final class CustomConfigSettingsSecurityTest extends TestCase
             app()->setLocale($locale);
 
             $this->expectException(HttpException::class);
-            app(CustomConfigSettingsController::class)->edit();
+            app(CustomConfigSettingsController::class)->edit(app(CustomPageSettingsService::class));
         } finally {
             @unlink($localeDirectory . DIRECTORY_SEPARATOR . 'pages.php');
             @rmdir($localeDirectory);
