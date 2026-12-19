@@ -89,6 +89,8 @@ final class PostUpdateService
                 : $oldContent;
             $contentChanged = $newContent !== $oldContent;
             $titleChanged = $newTitle !== $oldTitle;
+            $localFileChanged = array_key_exists('local_file', $attributes)
+                && $attributes['local_file'] !== $post->local_file;
 
             $allowed = [
                 'post_title',
@@ -96,6 +98,7 @@ final class PostUpdateService
                 'rights',
                 'comment_rights',
                 'canzip',
+                'local_file',
             ];
             $attributes = array_intersect_key($attributes, array_flip($allowed));
             if ($attributes === []) {
@@ -103,7 +106,7 @@ final class PostUpdateService
             }
 
             $now = now();
-            if ($titleChanged || $contentChanged) {
+            if ($titleChanged || $contentChanged || $localFileChanged) {
                 $lastVersion = (int) (PostReversion::query()
                     ->where('postid', $postId)
                     ->max('version') ?? 0);
@@ -138,7 +141,7 @@ final class PostUpdateService
                 ]);
             }
 
-            if (array_key_exists('post_content', $attributes)) {
+            if ($titleChanged || $contentChanged || $localFileChanged) {
                 $attributes['md5code'] = md5($newContent);
             }
             $attributes['revised_author'] = (int) $actor->id;
