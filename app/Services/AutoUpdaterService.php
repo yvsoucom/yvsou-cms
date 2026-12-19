@@ -184,7 +184,6 @@ class AutoUpdaterService
         } catch (Throwable $exception) {
             Log::error('Post-update processing failed.', [
                 'exception_class' => get_class($exception),
-                'message' => $exception->getMessage(),
             ]);
 
             return false;
@@ -513,7 +512,7 @@ class AutoUpdaterService
 
             // Database backup must succeed before application files are touched.
             $databaseBackup = $this->backupDatabase($backupDir);
-            $this->copyTree(base_path(), $backupDir, ['storage', 'node_modules']);
+            $this->copyTree(base_path(), $backupDir, ['.env', 'storage', 'node_modules']);
             File::ensureDirectoryExists($backupDir . DIRECTORY_SEPARATOR . 'database');
             File::put($backupDir . DIRECTORY_SEPARATOR . 'backup-manifest.json', json_encode([
                 'created_at' => now()->toIso8601String(),
@@ -568,7 +567,6 @@ class AutoUpdaterService
                     Log::critical('[Updater] Automatic rollback failed; manual recovery is required.', [
                         'backup' => $backupDir,
                         'exception_class' => get_class($rollbackException),
-                        'message' => $rollbackException->getMessage(),
                     ]);
                 }
             }
