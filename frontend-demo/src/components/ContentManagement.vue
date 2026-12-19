@@ -14,7 +14,6 @@ export type ContentViewItem = {
 };
 
 defineProps<{
-  posts: ContentViewItem[];
   visiblePosts: ContentViewItem[];
   search: string;
   apiConfigured: boolean;
