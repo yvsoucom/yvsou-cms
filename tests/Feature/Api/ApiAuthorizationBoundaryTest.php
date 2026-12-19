@@ -524,6 +524,56 @@ final class ApiAuthorizationBoundaryTest extends TestCase
             ->assertStatus(409);
     }
 
+    public function test_api_post_updates_create_the_same_reconstructable_revision_history_as_web_edits(): void
+    {
+        [$owner, , $post] = array_slice($this->createPublicPosts(), 0, 3);
+        $token = app(ApiTokenService::class)->issue(
+            $owner,
+            'user',
+            ['posts.write'],
+            'api-post-revision-writer'
+        );
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/posts/'.$post->id, [
+                'post_title' => 'Updated API title',
+                'post_content' => '<p>Updated API content</p>',
+            ])
+            ->assertOk()
+            ->assertJsonPath('message', 'Post updated');
+
+        $this->assertDatabaseHas('post_reversions', [
+            'postid' => $post->id,
+            'version' => 0,
+            'post_title' => 'First post',
+            'base_content' => '<p>First post</p>',
+        ]);
+        $this->assertDatabaseHas('post_reversions', [
+            'postid' => $post->id,
+            'version' => 1,
+            'post_title' => 'Updated API title',
+        ]);
+
+        $this->assertDatabaseHas('domain_posts', [
+            'id' => $post->id,
+            'post_title' => 'Updated API title',
+            'post_content' => '<p>Updated API content</p>',
+        ]);
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/posts/'.$post->id, [
+                'post_title' => 'Title-only API revision',
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('post_reversions', [
+            'postid' => $post->id,
+            'version' => 2,
+            'post_title' => 'Title-only API revision',
+            'base_content' => '<p>Updated API content</p>',
+        ]);
+    }
+
     public function test_api_post_edit_is_rejected_when_all_domain_paths_are_trashed(): void
     {
         [$owner, , $post] = $this->createPublicPosts();
