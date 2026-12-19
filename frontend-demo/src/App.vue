@@ -5,6 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import MediaLibrary from './components/MediaLibrary.vue';
 import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiFile, type ApiMessage, type ApiNotification, type ApiTokenRecord, type ApiIssuedToken, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser, listFiles, uploadFile as apiUploadFile, downloadFile as apiDownloadFile, deleteFile as apiDeleteFile, listApiTokens, createApiToken as apiCreateToken, revokeApiToken as apiRevokeToken, listMessages, listNotifications, unreadNotificationCount, sendMessage as apiSendMessage, markMessageRead, deleteMessage as apiDeleteMessage, markNotificationRead } from './api';
 type Page='overview'|'domains'|'media'|'content'|'bookings'|'messages'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('AUTO');
@@ -464,10 +465,18 @@ onMounted(async()=>{if(!apiConfigured){if(previewMode){posts.value=[...samplePos
             </section></div>
         </template>
 
-        <template v-else-if="page==='media'">
-          <div class="page-head"><div><p class="eyebrow">WORKSPACE / ASSETS</p><h1>Media library</h1><p class="muted">Manage files uploaded to your CMS account.</p></div><label v-if="hasApiScope('files.write')" class="primary upload-action">{{ mediaUploading?'Uploading…':'＋ Upload file' }}<input type="file" :disabled="mediaUploading" @change="uploadMedia" /></label></div>
-          <section class="panel"><div class="panel-head"><div><h2>Your files</h2><p>Private uploads associated with your account.</p></div><button class="secondary" :disabled="mediaLoading" @click="loadMediaFiles">Refresh</button></div><p v-if="mediaLoading" class="muted">Loading files…</p><p v-else-if="!mediaFiles.length" class="empty">No files have been uploaded yet.</p><div v-else class="table-scroll"><table><thead><tr><th>FILE NAME</th><th>TYPE</th><th>ACTIONS</th></tr></thead><tbody><tr v-for="file in mediaFiles" :key="file.id"><td><b>{{ file.download_name }}</b><small>#{{ file.id }}</small></td><td>{{ file.extension.toUpperCase() }}</td><td><button class="link-button" @click="downloadMediaFile(file)">Download</button><button v-if="hasApiScope('files.write')" class="link-button danger" @click="deleteMediaFile(file)">Delete</button></td></tr></tbody></table></div></section>
-        </template>
+        <MediaLibrary
+          v-else-if="page==='media'"
+          :files="mediaFiles"
+          :loading="mediaLoading"
+          :uploading="mediaUploading"
+          :can-upload="hasApiScope('files.write')"
+          :can-delete="hasApiScope('files.write')"
+          @refresh="loadMediaFiles"
+          @upload="uploadMedia"
+          @download="downloadMediaFile"
+          @delete="deleteMediaFile"
+        />
 
         <template v-else-if="page==='content'">
           <div class="page-head"><div><p class="eyebrow">WORKSPACE / PUBLISHING</p><h1>Content</h1><p class="muted">Create, organize and publish pages across your domains.</p></div><button v-if="canWriteContent" class="primary" @click="createOpen=true">＋ Create content</button></div>
