@@ -62,6 +62,67 @@ final class SupervisorResponseSignatureVerifier
         return sodium_crypto_sign_verify_detached($rawSignature, $canonicalPayload, $publicKey);
     }
 
+
+    /**
+     * Verify signature and bind the signed response to the exact outstanding request.
+     *
+     * Expected fields: protocol, request_id, plugin_id, generation,
+     * package_digest; credential_version is additionally required when supplied.
+     */
+    public function verifyResponse(
+        string $canonicalPayload,
+        string $keyId,
+        string $signature,
+        array $expected,
+    ): bool {
+        if (!$this->verify($canonicalPayload, $keyId, $signature)) {
+            return false;
+        }
+
+        try {
+            $response = json_decode($canonicalPayload, true, 32, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return false;
+        }
+
+        $required = [
+            'protocol', 'request_id', 'status', 'plugin_id', 'generation',
+            'package_digest', 'supervisor_instance_id', 'observed_at', 'key_id',
+        ];
+        $allowed = [...$required, 'credential_version'];
+        $keys = array_keys($response);
+
+        if (array_diff($required, $keys) !== []
+            || array_diff($keys, $allowed) !== []
+            || ($response['key_id'] ?? null) !== $keyId
+            || !is_string($response['status'])
+            || preg_match('/\\A(?:ok|[a-z][a-z0-9_]{0,63})\\z/D', $response['status']) !== 1
+            || !is_string($response['supervisor_instance_id'])
+            || preg_match('/\\A[A-Za-z0-9_-]{1,128}\\z/D', $response['supervisor_instance_id']) !== 1
+            || !is_string($response['observed_at'])
+            || preg_match('/\\A\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z\\z/D', $response['observed_at']) !== 1) {
+            return false;
+        }
+
+        foreach (['protocol', 'request_id', 'plugin_id', 'generation', 'package_digest'] as $field) {
+            if (!array_key_exists($field, $expected) || ($response[$field] ?? null) !== $expected[$field]) {
+                return false;
+            }
+        }
+
+        if (array_key_exists('credential_version', $expected)
+            && ($response['credential_version'] ?? null) !== $expected['credential_version']) {
+            return false;
+        }
+
+        if (array_key_exists('credential_version', $response)
+            && (!is_int($response['credential_version']) || $response['credential_version'] < 1)) {
+            return false;
+        }
+
+        return true;
+    }
+
     private function hasSafeJsonValues(mixed $value): bool
     {
         if ($value === null || is_string($value) || is_bool($value) || is_int($value)) {
