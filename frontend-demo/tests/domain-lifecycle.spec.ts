@@ -450,7 +450,7 @@ test('user can upload, download, and delete private media files through the file
 
 test('workspace pages support direct links and browser back and forward navigation', async ({ page }) => {
   await mockCmsApi(page);
-  await page.goto('/domains');
+  await page.goto('/#/domains');
   await expect(page.getByRole('heading', { name: 'Domain management' })).toBeVisible();
 
   await page.locator('.nav-item').filter({ hasText: 'Content' }).click();
