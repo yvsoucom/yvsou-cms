@@ -190,15 +190,35 @@ final class PluginDatabaseManager
     {
         $this->assertPluginName($plugin);
 
-        $directory = base_path('plugins/' . $plugin);
+        $pluginsRoot = base_path('plugins');
+        $directory = $pluginsRoot . DIRECTORY_SEPARATOR . $plugin;
         $manifestPath = $directory . DIRECTORY_SEPARATOR . 'plugin.json';
-        if (is_link($directory) || !is_file($manifestPath) || is_link($manifestPath)) {
+
+        if (is_link($pluginsRoot) || !is_dir($pluginsRoot)
+            || is_link($directory) || !is_dir($directory)
+            || !is_file($manifestPath) || is_link($manifestPath)) {
             throw new InvalidArgumentException('The plugin manifest does not exist or is unsafe.');
         }
 
-        $manifest = json_decode((string) file_get_contents($manifestPath), true);
-        if (!is_array($manifest) || ($manifest['type'] ?? null) !== 'plugin') {
-            throw new InvalidArgumentException('Dedicated application databases can only be configured for application plugins.');
+        $realPluginsRoot = realpath($pluginsRoot);
+        $realDirectory = realpath($directory);
+        $realManifest = realpath($manifestPath);
+        if ($realPluginsRoot === false || $realDirectory === false || $realManifest === false
+            || !str_starts_with($realDirectory, rtrim($realPluginsRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)
+            || dirname($realManifest) !== $realDirectory) {
+            throw new InvalidArgumentException('The plugin manifest path is outside the plugin directory.');
+        }
+
+        try {
+            $manifest = json_decode((string) file_get_contents($realManifest), true, 32, JSON_THROW_ON_ERROR);
+        } catch (\\JsonException) {
+            throw new InvalidArgumentException('The plugin manifest is invalid.');
+        }
+
+        if (!is_array($manifest)
+            || ($manifest['name'] ?? null) !== $plugin
+            || ($manifest['type'] ?? null) !== 'plugin') {
+            throw new InvalidArgumentException('Dedicated application databases require a matching application plugin manifest.');
         }
     }
 
