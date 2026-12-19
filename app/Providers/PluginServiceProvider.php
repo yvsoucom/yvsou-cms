@@ -26,6 +26,17 @@ class PluginServiceProvider extends ServiceProvider
                     continue;
                 }
 
+                // Application plugins are API clients, not trusted Core extensions.
+                // Only themes retain the legacy in-process provider mechanism.
+                $metadataPath = $pluginRoot . '/plugin.json';
+                $metadata = is_file($metadataPath)
+                    ? json_decode((string) file_get_contents($metadataPath), true)
+                    : null;
+                if (!is_array($metadata) || ($metadata['type'] ?? null) !== 'theme') {
+                    logger()->warning('Skipping in-process provider for non-theme plugin: [' . basename($pluginRoot) . ']');
+                    continue;
+                }
+
                 $providerClass = $this->getProviderClassFromFile($providerPath);
                 if ($providerClass === null) {
                     logger()->warning("Skipping plugin provider without a discoverable class: [{$providerPath}]");
