@@ -27,7 +27,7 @@ class ApiTokenController extends Controller
         'files.read', 'files.write',
         'bookings.read', 'bookings.write',
         'messages.read', 'messages.write',
-        'search.read',
+        'search.read', 'settings.manage',
         'demo.tasks.read', 'demo.tasks.write',
     ];
 
