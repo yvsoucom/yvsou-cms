@@ -79,7 +79,13 @@ final class PostCommentService
     {
         return DB::transaction(function () use ($actor, $commentId, $payload): DomainComment {
             $comment = DomainComment::query()->findOrFail($commentId);
-            app(PostMutationService::class)->lockPost((int) $comment->postid);
+            $post = app(PostMutationService::class)->lockPost((int) $comment->postid);
+            abort_unless(
+                $this->hasAnyActiveDomainAssociation((int) $post->id),
+                404,
+                'The post has no active domain association.'
+            );
+            abort_if((int) $post->post_status === 2, 409, 'Comments on a trashed post cannot be changed.');
 
             $comment = DomainComment::query()->whereKey($commentId)->lockForUpdate()->firstOrFail();
             abort_unless($this->canManageComment($actor, $comment), 403, 'Forbidden.');
@@ -113,7 +119,13 @@ final class PostCommentService
     {
         DB::transaction(function () use ($actor, $commentId): void {
             $comment = DomainComment::query()->findOrFail($commentId);
-            app(PostMutationService::class)->lockPost((int) $comment->postid);
+            $post = app(PostMutationService::class)->lockPost((int) $comment->postid);
+            abort_unless(
+                $this->hasAnyActiveDomainAssociation((int) $post->id),
+                404,
+                'The post has no active domain association.'
+            );
+            abort_if((int) $post->post_status === 2, 409, 'Comments on a trashed post cannot be changed.');
 
             $comment = DomainComment::query()->whereKey($commentId)->lockForUpdate()->firstOrFail();
             abort_unless($this->canManageComment($actor, $comment), 403, 'Forbidden.');
