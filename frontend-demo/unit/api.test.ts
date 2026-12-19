@@ -23,6 +23,7 @@ describe('Vue API client', () => {
     vi.resetModules();
     vi.stubEnv('VITE_API_BASE_URL', 'http://cms.test/api/v1');
     window.localStorage.clear();
+    window.sessionStorage.clear();
     vi.stubGlobal('fetch', vi.fn());
   });
 
@@ -78,6 +79,19 @@ describe('Vue API client', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[0][0])).toContain('page=1');
     expect(String(fetchMock.mock.calls[1][0])).toContain('page=2');
+  });
+
+  it('keeps bearer credentials in session storage, not persistent local storage', async () => {
+    const api = await import('../src/api');
+    api.saveApiToken('session-only-token');
+
+    expect(api.getApiToken()).toBe('session-only-token');
+    expect(window.sessionStorage.getItem('yvsou-cms-api-token')).toBe('session-only-token');
+    expect(window.localStorage.getItem('yvsou-cms-api-token')).toBeNull();
+
+    api.clearApiToken();
+    expect(api.getApiToken()).toBeNull();
+    expect(window.sessionStorage.getItem('yvsou-cms-api-token')).toBeNull();
   });
 
   it('treats HTTP 204 as a successful empty response', async () => {
