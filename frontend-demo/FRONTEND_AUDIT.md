@@ -155,5 +155,8 @@ These are backend parity tasks, not reasons to duplicate business logic in Vue. 
 - Additional Vitest coverage checks session-only token storage, simple-paginator domain retrieval, and multi-page user/trash retrieval.
 - Production build, Vitest API unit tests, and the expanded Playwright suite passed in GitHub Actions on commit `a56ade1` (before the latest comment moderation additions).
 - The Vue build, unit tests, and expanded browser suite passed on commit `7b8aa8c`; that run includes the packaged Vue output verification and user/media/booking/comment workflows. Subsequent content-view extraction and API usage refinements are undergoing a fresh run. The Laravel PHPUnit suite for the new comment moderation API is still pending a completed run.
+- Release packaging now has an explicit archive-content check: both the Composer-on-server installer ZIP and the vendor-inclusive ZIP must contain `public/admin-vue/index.html` and compiled JavaScript/CSS assets.
+- Installer translations now describe Headless as Vue administration through Core API v1, rather than REST API only. Web and Both labels distinguish the complete administration frontends.
+- The root README now identifies Vue as the first-class Headless administration frontend rather than a prototype/demo. The current setup wizard remains a separate server-rendered bootstrap UI; a restricted Vue installer/bootstrap API and wizard are still planned.
 - Browser tests currently mock API responses; they do not yet prove operation against a real installed CMS or full Headless/ Both installation workflows.
 - Full module parity and headless-mode independence: not yet achieved or verified.
