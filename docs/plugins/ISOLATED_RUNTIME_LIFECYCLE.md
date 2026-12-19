@@ -1,0 +1,158 @@
+<!--
+SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+SPDX-FileContributor: Lican Huang
+SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+-->
+
+# Isolated plugin runtime and migration lifecycle
+
+## Status
+
+This document defines the implementation contract. It does not claim that a process supervisor, runtime gateway, credential broker, or isolated migration runner already exists.
+
+Until every activation prerequisite below is implemented and verified, application-plugin activation must remain blocked. A database registry entry or successful database connection is not runtime verification.
+
+## Security invariants
+
+1. Core executes Core-owned PHP only. It never includes, requires, autoloads, evaluates, or invokes third-party plugin PHP, providers, route files, commands, jobs, event listeners, Blade templates, or migrations.
+2. Every application plugin backend runs outside the Core PHP process, under a distinct unprivileged OS identity and an enforceable filesystem, network, and process boundary. A separate PHP-FPM pool alone is insufficient unless OS permissions and reachable secrets are independently restricted.
+3. A plugin process receives only its own database credentials and minimum runtime configuration. It never receives Core database credentials, the Laravel application key, Core environment files, unrestricted filesystem access, Docker socket access, host control sockets, or another plugin's secrets.
+4. Core-owned data and operations are available only through versioned Core REST APIs. Core independently authenticates the existing user bearer token and enforces object-level authorization on every request. Plugin identity is not a substitute for user authorization.
+5. A plugin is routable only when its package identity, database, runtime identity, runtime health, and protocol compatibility have all been verified for the current deployment generation.
+6. Disable removes the plugin from routing before stopping its process. Disable and code removal preserve plugin-owned data unless a separately authorized data-destruction operation is explicitly introduced.
+7. All lifecycle transitions fail closed. Missing, stale, ambiguous, or unverifiable state means not routable.
+
+## Lifecycle state model
+
+Keep installation, database provisioning, runtime deployment, and activation as separate state dimensions. Do not represent all of them with a single enabled flag.
+
+Suggested persisted lifecycle values:
+
+- Package: absent, staged, validated, removed.
+- Database: unconfigured, configured, verified, unavailable.
+- Runtime: absent, provisioning, starting, healthy, unhealthy, stopping, stopped.
+- Activation: disabled, activation_pending, active, disable_pending, failed.
+
+Core computes routing eligibility from authoritative persisted state. A plugin is eligible only when all of these are true:
+
+- package manifest and package digest are validated;
+- the manifest declares the supported application-plugin contract and API protocol version;
+- the dedicated database is verified and its credential version matches the runtime deployment;
+- an isolated runtime is provisioned for the same plugin ID and deployment generation;
+- the runtime proves possession of a short-lived verification challenge through the trusted local control channel;
+- runtime health and protocol compatibility checks pass;
+- administrator activation has completed successfully.
+
+A filesystem enabled flag, manifest field, database record, or plugin-supplied HTTP health response alone must never authorize routing.
+
+## Runtime deployment boundary
+
+The runtime supervisor is a Core-host control-plane component, not plugin code. It must:
+
+- provision a distinct unprivileged OS identity or an equivalently strong container boundary per plugin;
+- pin the executable/runtime image and plugin package digest for each deployment generation;
+- mount only the plugin's own code and explicitly allowed writable directories;
+- mount no Core application source, Core storage, Core environment file, host credentials, or other plugin directories;
+- deliver plugin database credentials through a protected local secret channel, never command-line arguments, environment variables visible to other processes, plugin manifests, browser responses, or logs;
+- deny access to the container runtime socket and host control interfaces;
+- enforce CPU, memory, process-count, disk, and request limits;
+- restrict outbound network access by default and allow only explicitly configured destinations;
+- expose the plugin service only on a private transport reachable by the Core gateway;
+- record deployment generation, package digest, runtime identity, start/stop outcome, and health transitions without recording secrets.
+
+For remote runtimes, use mutually authenticated transport and bind each runtime identity to one plugin ID and deployment generation. A public URL or self-reported plugin name is not proof of identity.
+
+The supervisor must not execute a plugin-provided shell command or arbitrary deployment script with Core privileges. Runtime launch configuration is generated from Core-owned policy and validated manifest metadata.
+
+## Runtime verification and routing
+
+Use a Core-generated, unpredictable, single-use challenge with a short expiry. Deliver it only over the trusted supervisor control channel. The runtime proves its deployment identity and challenge possession over that channel. Core records a verification result bound to:
+
+- plugin ID;
+- deployment generation;
+- immutable package digest;
+- runtime identity;
+- database credential version;
+- protocol version;
+- verification timestamp and expiry.
+
+A restart, package update, credential rotation, runtime replacement, or generation change invalidates previous verification. Health checks must not extend verification indefinitely. Failed or expired verification removes the plugin from routing.
+
+The gateway resolves destinations from Core's trusted runtime registry, never from a URL supplied by a browser, plugin manifest, request header, or plugin response. It must prevent SSRF, arbitrary host/port selection, path traversal, and forwarding of Core cookies or unrelated authorization headers.
+
+For user-initiated calls, Core authenticates the existing bearer token and applies its normal authorization policy before proxying only the explicitly allowed request contract. Do not blindly forward the bearer token to arbitrary plugin URLs. Define a narrow, versioned user-context exchange for the isolated plugin and ensure the plugin cannot use it to impersonate another user.
+
+Public plugin routes, if supported, must be explicitly declared, independently rate-limited, and must not inherit authenticated user context. A plugin cannot make a route public merely by declaring it in its own manifest.
+
+## Plugin-owned migration lifecycle
+
+Plugin migration code is executable untrusted code and must never run in Core. The migration runner executes inside the plugin's isolated deployment boundary, with only:
+
+- the plugin package version and digest being migrated;
+- the plugin's own database endpoint and credentials;
+- a plugin-owned migration ledger;
+- bounded execution time, memory, disk, and process resources.
+
+It must not receive the Core database connection, Core application key, Core environment file, or credentials for another plugin.
+
+Migration sequence:
+
+1. Stage and validate the plugin package without executing PHP.
+2. Provision or verify the dedicated plugin database and restricted account.
+3. Deploy a disabled isolated migration-runner instance for the exact package digest.
+4. Verify runtime identity and database identity over trusted channels.
+5. Acquire a per-plugin migration lock to prevent concurrent migration runs.
+6. Verify that the connected database is the registered database for this plugin; reject unexpected database/schema identities.
+7. Read the plugin-owned migration ledger and calculate pending migrations from the immutable package.
+8. Run each migration in order, recording its identifier, package digest, checksum, start/end status, and timestamp in the plugin database.
+9. Stop on the first failure. Never continue with later migrations after a failed migration.
+10. Run plugin-specific schema/health checks and verify the resulting migration ledger.
+11. Report the result to Core through the trusted control channel.
+12. Keep the plugin disabled until runtime verification and explicit activation complete.
+
+The ledger lives in the plugin database, not Core's migration table. Migration identifiers are unique and ordered. A checksum mismatch for an already-applied migration is a deployment error; do not silently rerun edited migration code.
+
+DDL transaction support differs by database engine. Do not promise automatic rollback for migrations that perform non-transactional DDL or external side effects. Require forward-fix migrations for those cases and document database-specific rollback guarantees. A rollback operation must itself run in the isolated migration runner against the same plugin database.
+
+Never automatically drop plugin tables or databases on migration failure, disable, package removal, or uninstall.
+
+## Credential rotation and database changes
+
+Store a monotonically increasing credential/configuration version in Core's registry. Provision new credentials through the protected secret channel, verify them from the isolated runtime, and only then retire old credentials. Any credential change invalidates runtime verification and removes the plugin from routing until reverified.
+
+A database endpoint change is a migration/redeployment event, not a simple configuration edit. Keep the previous database intact until an explicit, verified data migration and cutover have completed.
+
+## Disable, uninstall, and recovery
+
+Disable sequence:
+
+1. Persist a deny-routing state.
+2. Remove the plugin from gateway discovery and invalidate active runtime verification.
+3. Confirm that new requests can no longer be routed.
+4. Stop the isolated process through the supervisor.
+5. Retain the package, database, migration ledger, and encrypted database registry unless separately requested.
+
+Uninstall removes staged or installed code only after confirming the runtime is stopped and unroutable. It preserves plugin data and credentials by default. Data deletion requires a separate administrator action, clear plugin/database identity confirmation, and an auditable irreversible-operation record.
+
+On Core restart, do not infer that a plugin is active from stale process IDs, old health results, or an enabled flag. Reconcile every runtime against its deployment generation and re-verify before routing.
+
+## Required acceptance tests
+
+Before enabling any application plugin, automated tests must prove:
+
+- plugin PHP, providers, routes, commands, views, and migrations are never executed in Core;
+- a configured database without a deployed runtime cannot activate or route;
+- a running but unverified runtime cannot activate or route;
+- a runtime with a mismatched plugin ID, package digest, generation, protocol, or database credential version is rejected;
+- expired and replayed verification challenges are rejected;
+- a plugin runtime cannot read Core files, Core secrets, another plugin's files, or another plugin's database;
+- the migration runner cannot connect to Core or another plugin database;
+- migration concurrency is serialized per plugin;
+- failed migrations stop the sequence and preserve diagnostic state without deleting plugin data;
+- checksum changes to applied migrations are rejected;
+- disabling removes routing before process termination and preserves data;
+- Core restart never restores routing from stale verification;
+- gateway destination selection cannot be influenced by user input or plugin-supplied URLs;
+- authenticated requests retain Core-side object-level authorization, while explicitly public routes receive no user identity.
+
+Until these tests and the corresponding production controls exist, the safe behavior is to keep all application plugins disabled.
