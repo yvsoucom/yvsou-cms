@@ -10,6 +10,7 @@ import MediaLibrary from './components/MediaLibrary.vue';
 import MessagesCenter from './components/MessagesCenter.vue';
 import UserManagement from './components/UserManagement.vue';
 import SettingsManagement from './components/SettingsManagement.vue';
+import DomainManagement from './components/DomainManagement.vue';
 import CommentsModeration from './components/CommentsModeration.vue';
 import BookingManagement, { type BookingViewItem } from './components/BookingManagement.vue';
 import ContentManagement, { type ContentViewItem } from './components/ContentManagement.vue';
@@ -471,48 +472,63 @@ onMounted(async()=>{if(!apiConfigured){if(previewMode){posts.value=[...samplePos
           <div class="system"><span><i></i><b>{{ apiConnected ? 'Connected to YVSOU-CMS API v1' : (previewMode ? 'Local fixture environment' : (apiError ? 'API connection error' : (apiConfigured ? 'API configured · sign in' : 'API not configured'))) }}</b> · {{ apiConfigured ? (apiError || 'API base URL configured') : (previewMode ? 'Explicit local fixture mode; changes are not persisted.' : (apiError || 'API URL not configured')) }}</span><small>YVSOU-CMS · Vue administration frontend</small></div>
         </template>
 
-        <template v-else-if="page==='domains'">
-          <div class="page-head"><div><p class="eyebrow">WORKSPACE / STRUCTURE</p><h1>Domain management</h1><p class="muted">Find a domain by title, then add a subdirectory or publish content directly inside it.</p></div></div>
-          <div class="domain-layout"><section class="panel">
-            <div class="panel-head"><div><h2>Find a domain</h2><p>Search localized or original titles across all visible domains.</p></div><div class="domain-mode"><button class="secondary" :class="{active:domainViewMode==='search'}" @click="domainViewMode='search'">Search</button><button class="secondary" :class="{active:domainViewMode==='tree'}" @click="domainViewMode='tree'">Root tree</button></div></div>
-            <template v-if="!domainTrashMode">
-              <label v-if="domainViewMode==='search'" class="search domain-search">⌕ <input v-model="domainSearch" placeholder="Search domain title or numeric ID..." /></label>
-              <template v-if="domainViewMode==='search'">
-                <p v-if="!domainSearch.trim()" class="empty">Enter a title to find a domain anywhere in the hierarchy.</p>
-                <button v-for="item in domainSearchResults" :key="item.domainid" class="tree-node domain-result" :class="{selected:selectedDomainRecord?.domainid===item.domainid}" @click="selectDomain(item.domainid)">
-                  <span>▰</span><span class="domain-result-copy"><b>{{ item.title || item.original_title || ('Domain '+item.domainid) }}</b><small>{{ item.original_title || item.title }} · {{ item.domainid }}</small></span><span>→</span>
-                </button>
-                <p v-if="domainSearch.trim()&&!domainSearchResults.length" class="empty">No visible domain matches this title.</p>
-              </template>
-              <template v-else>
-                <div class="root-entry"><b>⌂ Root directory</b><small>Top-level domains</small></div>
-                <div v-for="node in visibleTree" :key="node.domainid" class="tree-group" :style="{marginLeft:(node.depth*15)+'px'}">
-                  <button class="tree-node" :class="{selected:selectedDomainRecord?.domainid===node.domainid}" @click="selectDomain(node.domainid)">
-                    <span v-if="domainHasChildren(node.domainid)" class="tree-expander" @click.stop="toggleDomainNode(node.domainid)">{{ expandedDomainIds.has(node.domainid)?'▾':'▸' }}</span><span v-else>·</span><b>▰ {{ node.title }}</b><small class="domain-path">{{ node.domainid }}</small>
-                  </button>
-                </div>
-                <p v-if="!tree.length" class="empty">No active domains available.</p>
-              </template>
-            </template>
-            <template v-else>
-              <button v-for="domain in trashedDomainRecords" :key="domain.domainid" class="tree-node" :class="{selected:selectedDomain==='Domain '+domain.domainid}" @click="selectedDomain='Domain '+domain.domainid"><b>▰ Domain {{ domain.domainid }}</b><span class="status draft">Trash</span></button>
-              <p v-if="!trashedDomainRecords.length" class="empty">Trash is empty.</p>
-            </template>
-            <div class="admin-subsection"><div class="domain-mode"><button class="secondary" :class="{active:!domainTrashMode}" @click="showActiveDomains">Active domains</button><button class="secondary" :class="{active:domainTrashMode}" @click="showDomainTrash">Trash</button></div></div>
-          </section>
-            <section class="panel"><div class="panel-head"><div><p class="eyebrow">SELECTED DOMAIN</p><h2>{{ selectedDomainRecord?.title || selectedDomain }}</h2><p v-if="selectedDomainRecord?.description" class="muted">{{ selectedDomainRecord.description }}</p></div><span class="status" :class="domainTrashMode?'draft':'published'">{{ domainTrashMode?'Trashed':'Active' }}</span></div><dl class="details"><div><dt>Dictionary identity</dt><dd>{{ (domainTrashMode ? selectedTrashedDomainRecord?.domainid : selectedDomainRecord?.domainid) || '—' }}</dd></div><div><dt>Original title</dt><dd>{{ selectedDomainRecord?.original_title || selectedDomainRecord?.title || '—' }}</dd></div><div><dt>Original language ID</dt><dd>{{ selectedDomainRecord?.original_lang ?? '—' }}</dd></div><div><dt>Parent domain</dt><dd>{{ selectedDomainParentId }}</dd></div><div><dt>Access model</dt><dd>Creator + directory rights</dd></div></dl>
-              <dl v-if="selectedDomainPermissions" class="details"><div><dt>Read directory</dt><dd>{{ selectedDomainPermissions.read_directory ? 'Allowed' : 'Not allowed' }}</dd></div><div><dt>Write directory</dt><dd>{{ selectedDomainPermissions.write_directory ? 'Allowed' : 'Not allowed' }}</dd></div><div><dt>Add child</dt><dd>{{ selectedDomainPermissions.add_child ? 'Allowed' : 'Not allowed' }}</dd></div><div><dt>Manage domain</dt><dd>{{ selectedDomainPermissions.manage_domain ? 'Allowed' : 'Not allowed' }}</dd></div><div><dt>Manage members</dt><dd>{{ selectedDomainPermissions.manage_members ? 'Allowed' : 'Not allowed' }}</dd></div><div><dt>Manage permissions</dt><dd>{{ selectedDomainPermissions.manage_permissions ? 'Allowed' : 'Not allowed' }}</dd></div></dl><p v-else-if="apiUser && permissionLoading" class="muted">Loading effective domain permissions…</p>
-              <div class="callout"><b>Permission boundary</b><p>Directory write permission allows content operations inside this domain. Adding a child requires the separate child-domain permission. Domain lifecycle actions remain restricted to the creator unless the core explicitly grants an applicable capability.</p></div>
-              <div class="domain-actions" v-if="!domainTrashMode && selectedDomainRecord">
-                <button v-if="canCreateChildDomain" class="primary" @click="openCreateChildDomain">＋ Add subdirectory</button>
-                <button v-if="canWriteContent" class="secondary" @click="openNewPostForSelectedDomain">＋ Post in this domain</button>
-                <button v-if="mayManageSelectedDomain" class="secondary danger-outline" @click="trashSelectedDomain">Move to trash</button>
-                <span v-if="apiUser&&!canCreateChildDomain&&!canWriteContent&&!mayManageSelectedDomain" class="muted">No write or management operations are available for this domain.</span>
-              </div>
-              <div class="domain-actions" v-else-if="domainTrashMode"><button v-if="mayManageSelectedTrashedDomain" class="secondary" @click="restoreSelectedDomain">Restore domain</button><button v-if="mayManageSelectedTrashedDomain" class="secondary danger-outline" @click="permanentlyDeleteSelectedDomain">Permanently delete</button><span v-else class="muted">The core has not granted domain-management permission.</span></div>
-              <template v-if="apiUser && !domainTrashMode && selectedDomainRecord"><p v-if="domainAdministrationErrors.length" class="error" role="alert">{{ domainAdministrationErrors.join(' · ') }}</p><section v-if="hasApiScope('domains.members')" class="admin-subsection"><div class="panel-head"><div><h3>Membership</h3><p>Membership and requests for this domain.</p></div></div><p v-if="membershipStatus" class="muted">Your status: <b>{{ membershipStatus.state }}</b></p><div class="domain-actions" v-if="membershipStatus?.state==='not_a_member'"><button class="secondary" :disabled="membershipBusy" @click="performMembership(()=>joinDomain(selectedDomainRecord!.domainid),'Membership request submitted.')">Join domain</button></div><div class="domain-actions" v-else-if="membershipStatus?.state==='member'"><button class="secondary" :disabled="membershipBusy" @click="performMembership(()=>leaveDomain(selectedDomainRecord!.domainid),'You left the domain.')">Leave domain</button></div><template v-if="selectedDomainPermissions?.manage_members"><h4>Members</h4><div v-for="member in domainMembers" :key="member.id" class="grant-row"><span>{{ member.alias_name || member.name }} <small>#{{ member.id }}</small></span><button class="link-button" :disabled="membershipBusy" @click="performMembership(()=>removeDomainMember(selectedDomainRecord!.domainid,member.id),'Member removed.')">Remove</button></div><h4>Pending requests</h4><div v-for="member in membershipRequests" :key="member.id" class="grant-row"><span>{{ member.alias_name || member.name }} <small>#{{ member.id }}</small></span><button class="link-button" :disabled="membershipBusy" @click="performMembership(()=>approveDomainMembership(selectedDomainRecord!.domainid,member.id),'Membership approved.')">Approve</button></div><p v-if="!domainMembers.length && !membershipRequests.length" class="muted">No members or pending requests were returned.</p></template></section><section v-if="selectedDomainPermissions?.manage_permissions && hasApiScope('domains.permissions')" class="admin-subsection"><div class="panel-head"><div><h3>Permission grants</h3><p>Direct user and domain-group grants.</p></div></div><label>User ID<input v-model="grantUserId" inputmode="numeric" placeholder="Numeric user ID" /></label><button class="secondary" :disabled="grantsBusy" @click="addUserGrant">＋ Add user grant</button><label>Group domain path<input v-model="grantGroupId" placeholder="e.g. 12.34" /></label><button class="secondary" :disabled="grantsBusy" @click="addGroupGrant">＋ Add group grant</button><h4>User grants</h4><div v-for="grant in domainGrants.users" :key="grant.id" class="grant-row"><span>User #{{ grant.userid }}</span><button class="link-button" :disabled="grantsBusy" @click="deleteGrant('user',grant.id)">Remove</button></div><h4>Group grants</h4><div v-for="grant in domainGrants.groups" :key="grant.id" class="grant-row"><span>Domain {{ grant.grant_domain }}</span><button class="link-button" :disabled="grantsBusy" @click="deleteGrant('group',grant.id)">Remove</button></div><p v-if="!domainGrants.users.length && !domainGrants.groups.length" class="muted">No direct grants configured.</p></section></template>
-            </section></div>
-        </template>
+        <DomainManagement
+          v-else-if="page==='domains'"
+          :domain-trash-mode="domainTrashMode"
+          :domain-records="domainRecords"
+          :trashed-domain-records="trashedDomainRecords"
+          :selected-domain="selectedDomain"
+          :selected-domain-record="selectedDomainRecord"
+          :selected-trashed-domain-record="selectedTrashedDomainRecord"
+          :selected-domain-parent-id="selectedDomainParentId"
+          :selected-domain-permissions="selectedDomainPermissions"
+          :permission-loading="permissionLoading"
+          :api-user="apiUser"
+          :domain-administration-errors="domainAdministrationErrors"
+          :membership-status="membershipStatus"
+          :domain-members="domainMembers"
+          :membership-requests="membershipRequests"
+          :domain-grants="domainGrants"
+          :domain-search="domainSearch"
+          :domain-search-results="domainSearchResults"
+          :domain-view-mode="domainViewMode"
+          :tree="tree"
+          :visible-tree="visibleTree"
+          :expanded-domain-ids="expandedDomainIds"
+          :can-create-child-domain="canCreateChildDomain"
+          :can-write-content="canWriteContent"
+          :may-manage-selected-domain="mayManageSelectedDomain"
+          :may-manage-selected-trashed-domain="mayManageSelectedTrashedDomain"
+          :can-read-membership="hasApiScope('domains.members')"
+          :can-manage-members="!!selectedDomainPermissions?.manage_members"
+          :can-manage-permissions="!!selectedDomainPermissions?.manage_permissions && hasApiScope('domains.permissions')"
+          :membership-busy="membershipBusy"
+          :grants-busy="grantsBusy"
+          :grant-user-id="grantUserId"
+          :grant-group-id="grantGroupId"
+          :has-children="domainHasChildren"
+          @update:domain-search="domainSearch=$event"
+          @update:domain-view-mode="domainViewMode=$event"
+          @update:grant-user-id="grantUserId=$event"
+          @update:grant-group-id="grantGroupId=$event"
+          @select-domain="selectDomain"
+          @select-trashed-domain="selectedDomain='Domain '+$event"
+          @toggle-domain-node="toggleDomainNode"
+          @show-active-domains="showActiveDomains"
+          @show-trash="showDomainTrash"
+          @create-child-domain="openCreateChildDomain"
+          @create-post="openNewPostForSelectedDomain"
+          @trash-domain="trashSelectedDomain"
+          @restore-domain="restoreSelectedDomain"
+          @permanently-delete-domain="permanentlyDeleteSelectedDomain"
+          @join-domain="performMembership(()=>joinDomain(selectedDomainRecord!.domainid),'Membership request submitted.')"
+          @leave-domain="performMembership(()=>leaveDomain(selectedDomainRecord!.domainid),'You left the domain.')"
+          @remove-member="performMembership(()=>removeDomainMember(selectedDomainRecord!.domainid,$event),'Member removed.')"
+          @approve-member="performMembership(()=>approveDomainMembership(selectedDomainRecord!.domainid,$event),'Membership approved.')"
+          @add-user-grant="addUserGrant"
+          @add-group-grant="addGroupGrant"
+          @delete-grant="deleteGrant($event.type,$event.grantId)"
+        />
 
         <MediaLibrary
           v-else-if="page==='media'"
