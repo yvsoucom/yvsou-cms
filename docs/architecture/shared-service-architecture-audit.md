@@ -19,6 +19,20 @@ This is a static source audit. Runtime tests, database-matrix tests, browser wor
 - Blade views and API Resources own presentation/serialization.
 - Services return domain objects/results and raise domain/application exceptions; they do not return redirects, JSON responses, or HTTP response objects.
 
+## Authorization trust boundary (mandatory for every client)
+
+1. **The backend is the sole authorization authority.** Vue/SPA, Blade/Web, mobile, and external API clients are untrusted transports. Client-side checks may hide or disable controls for usability, but they never grant access.
+2. **Capabilities are presentation hints.** Values such as `can_view`, `can_edit`, `can_comment`, `can_delete`, and domain capabilities may be returned by the backend to render UI. They are advisory snapshots, not credentials or authorization proofs. The server must ignore any client-submitted capability values.
+3. **Token scopes and content rights are separate.** API scopes authorize use of endpoint categories only. They do not grant access to a particular post, domain, file, booking, comment, or message.
+4. **Authorize the actual target and its relationships.** Every read or mutation must resolve the target from trusted persistence and check the authenticated actor against the target's current owner, membership, grants, parent post/domain, association, and lifecycle state as applicable. Never trust a client-supplied owner ID, domain ID, post ID, association ID, or capability flag in isolation.
+5. **Re-authorize at mutation time.** A prior list/detail/capability response is not reusable authorization. Recheck inside the mutation service; when concurrent lifecycle changes matter, perform the check in the same transaction and lock order as the mutation.
+6. **Share policy across transports.** Web and API controllers must delegate to the same application/access services. Controllers adapt HTTP input/output only and must not implement their own interpretation of rights.
+7. **Fail closed.** Missing, stale, inconsistent, or unverifiable relationship data must not fall back to permissive access. Hidden resources should retain the established non-disclosure response behavior.
+
+### Capability response convention
+
+When a resource response includes capabilities, use stable boolean fields named for the operation (for example, `can_view`, `can_edit`, `can_comment`, `can_delete`). Include only capabilities meaningful for that resource. Compute them on the server using the same access services that protect the corresponding operations. Do not treat the presence or value of a capability field as a substitute for checking authorization again when an operation is invoked.
+
 ## Findings
 
 ### High priority
@@ -213,3 +227,11 @@ Added `DomainGrantService` for listing, creating, and deleting user/group grants
 Added `DomainAccessService` as the read-side counterpart to the existing domain administration, membership, grant, and post-access services. It centralizes active-domain lookup, private-domain visibility, and the effective capability payload returned to API clients. Capability flags for domain metadata, membership, and permission management now use the same owner/admin rule as write-side authorization; administrator bypass respects `ConstantService::$adminHasAllRights`.
 
 The API domain detail endpoint and current-user permissions endpoint now share these visibility rules. Domain listing also applies the shared visibility decision and includes domains visible through group grants. Membership and pending-request lists have moved into `DomainMembershipService`, with explicit actor checks and active-domain validation. This leaves response formatting and HTTP status mapping in the API controller.
+
+## Authorization audit follow-up (2026-12-19)
+
+- The current API permission endpoint returns domain capability flags, and the API documentation already states that protected operations are checked again by the core. The trust-boundary rules above now make this a project-wide requirement for all clients and all resource types; the convention is a target, not a claim that capability fields have been implemented on every endpoint.
+- **Attachment relationship verification remains an open security finding.** `AttachmentAccessService::canAccess()` verifies that the requested post/domain association is active and that the actor can read that post in that domain, but the inspected `domain_upload_attachs` schema records only uploader and storage metadata. The inspected access path does not verify that the exact attachment is actually referenced by that post. Therefore a reader of one accessible post may be able to request a known registered attachment path belonging to another post. Trace the canonical attachment-reference format (including legacy rich-text references and `domain_posts.local_file`) and add a server-side exact-reference check plus regression tests before treating protected attachment authorization as complete. Do not guess at the reference format or weaken existing uploader access while fixing this.
+- **Comment collection filtering remains inefficient and page-inexact.** The API currently paginates approved comments, then loads each parent post individually and filters the page. This can underfill pages and create N+1 queries. The filtering is present, so this is not an authorization bypass; implement an authorized query/pagination strategy with regression tests rather than removing the filter or materializing the entire table.
+
+These are tracked follow-up findings, not fixes completed by this documentation change.
