@@ -8,6 +8,8 @@
 namespace App\Providers;
 
 use App\Services\PluginSecurityAuditor;
+use App\Services\Plugins\PluginStorage;
+use App\Services\Plugins\PluginSchema;
 use Illuminate\Support\ServiceProvider;
 use Throwable;
 
@@ -32,6 +34,11 @@ class PluginServiceProvider extends ServiceProvider
                     logger()->error("Plugin blocked by security audit [{$pluginRoot}]", ['findings' => $audit['findings']]);
                     continue;
                 }
+
+                $pluginName = basename($pluginRoot);
+                $storage = new PluginStorage($pluginName);
+                $this->app->instance(PluginStorage::class, $storage);
+                $this->app->instance(PluginSchema::class, new PluginSchema($storage));
 
                 $providerClass = $this->getProviderClassFromFile($providerPath);
                 if ($providerClass === null) {

@@ -107,6 +107,29 @@ class PluginSecurityAuditor
                             ];
                         }
 
+                        if ($node instanceof FuncCall && $node->name instanceof Name
+                            && in_array(strtolower($node->name->toString()), ['app', 'resolve'], true)
+                            && isset($node->args[0])
+                            && $node->args[0]->value instanceof Node\Scalar\String_
+                            && in_array(strtolower($node->args[0]->value->value), ['db', 'database', 'db.connection'], true)) {
+                            $this->findings[] = [
+                                'file' => $this->path, 'line' => $node->getStartLine(),
+                                'rule' => 'database.container-resolution',
+                                'message' => 'Resolving the database connection from the service container is forbidden.',
+                            ];
+                        }
+
+                        if ($node instanceof FuncCall && $node->name instanceof Name
+                            && in_array(strtolower($node->name->toString()), ['class_alias'], true)) {
+                            $this->findings[] = [
+                                'file' => $this->path, 'line' => $node->getStartLine(),
+                                'rule' => 'dynamic.class-alias',
+                                'message' => 'Dynamic class aliases are not permitted in plugin source.',
+                            ];
+                        }
+
+                        
+
                         if ($node instanceof New_ && $node->class instanceof Name
                             && in_array(strtolower(ltrim($node->class->toString(), '\\')), $forbidden, true)) {
                             $this->findings[] = [

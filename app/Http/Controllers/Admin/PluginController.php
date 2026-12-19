@@ -14,6 +14,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\PluginSecurityAuditor;
+use App\Services\Plugins\PluginStorage;
+use App\Services\Plugins\PluginSchema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -122,28 +124,6 @@ class PluginController extends Controller
         }
     }
 
-    function replaceMigrationPrefix(string $pluginName): void
-    {
-        $pluginPath = base_path("plugins/$pluginName");  // e.g., plugins/MoneyPlugin
-        $prefix = strtolower($pluginName) . '_';         // e.g., moneyplugin_
-
-        $migrationPath = $pluginPath . '/database/migrations';
-
-        if (!File::exists($migrationPath)) {
-            return;
-        }
-
-        $files = File::allFiles($migrationPath);
-
-        foreach ($files as $file) {
-            $content = File::get($file);
-            if (strpos($content, '{{prefix}}') !== false) {
-                $updatedContent = str_replace('{{prefix}}', $prefix, $content);
-                File::put($file, $updatedContent);
-            }
-        }
-    }
-
     public function upload(Request $request)
     {
         $request->validate([
@@ -245,7 +225,7 @@ class PluginController extends Controller
 
             $audit = app(PluginSecurityAuditor::class)->audit($destination);
             if (!$audit['passed']) {
-                throw new \\RuntimeException('Plugin security audit failed: ' . json_encode($audit['findings']));
+                throw new \RuntimeException('Plugin security audit failed: ' . json_encode($audit['findings']));
             }
 
             $metadata = json_decode((string) File::get($destination . '/plugin.json'), true);
@@ -253,7 +233,10 @@ class PluginController extends Controller
                 throw new \RuntimeException('The plugin metadata file is invalid.');
             }
 
-            $this->replaceMigrationPrefix($pluginName);
+            // Migrations resolve only the current plugin's Core-scoped schema contract.
+            $pluginStorage = new PluginStorage($pluginName);
+            app()->instance(PluginStorage::class, $pluginStorage);
+            app()->instance(PluginSchema::class, new PluginSchema($pluginStorage));
 
             if (File::isDirectory($destination . '/database/migrations')) {
                 $migrationExitCode = Artisan::call('migrate', [

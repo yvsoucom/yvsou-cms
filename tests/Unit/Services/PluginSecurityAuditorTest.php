@@ -54,6 +54,16 @@ final class PluginSecurityAuditorTest extends TestCase
         self::assertSame([], $result['findings']);
     }
 
+    public function test_container_database_resolution_fails_audit(): void
+    {
+        file_put_contents($this->pluginPath . '/Unsafe.php', "<?php\\napp('db')->table('users')->get();\\n");
+
+        $result = app(PluginSecurityAuditor::class)->audit($this->pluginPath);
+
+        self::assertFalse($result['passed']);
+        self::assertSame('database.container-resolution', $result['findings'][0]['rule']);
+    }
+
     public function test_unparseable_php_fails_audit(): void
     {
         file_put_contents($this->pluginPath . '/Broken.php', "<?php class {");

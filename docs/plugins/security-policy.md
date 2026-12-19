@@ -1,58 +1,38 @@
 # Plugin Security Policy
 
-## Purpose
-
-Plugins own their business logic and plugin-owned data. Core owns the CMS identity, authorization, domain, post, and other Core data boundaries. A plugin must not bypass those boundaries by issuing database operations directly.
-
 ## Required access rules
 
-1. **Plugin-owned data:** a plugin may create its own services and repositories. Those repositories must use the Core-provided, plugin-scoped storage contract. The caller identity is supplied by the trusted plugin runtime, not by a plugin-controlled request parameter.
-2. **Core-owned data — reads:** read through explicit Core service contracts. Every read must apply the current user's authorization and data-visibility rules. Read-only does not mean unrestricted.
-3. **Core-owned data — writes:** denied by default. A plugin may request a narrowly defined Core operation only when that operation is explicitly exposed, authorized, validated, audited, and safe to retry.
-4. **Other plugins' data:** access only through an explicitly exposed service contract of the owning plugin. No cross-plugin table access.
-5. **Schema and migrations:** plugins declare their own schema through the Core migration/installation contract. Plugins must not execute Schema facade calls or arbitrary DDL themselves.
-6. **Transactions:** Core owns transaction boundaries whenever an operation changes Core data or coordinates Core and plugin data. A plugin cannot make a Core write atomic merely by opening its own transaction.
-7. **No bypasses:** direct DB/Schema facades, raw SQL, PDO/mysqli, Core Eloquent models, reflection-based access, dynamic service resolution to bypass allowlists, and direct connection access are prohibited in plugin code.
+1. **Plugin-owned data:** plugins use their own services and repositories. Repositories receive a Core-created `App\\Services\\Plugins\\PluginStorage` scoped to that plugin. It prefixes and restricts table access to that plugin's namespace.
+2. **Core-owned data — reads:** read through explicit Core business-service contracts only. Every service must apply the current user's authorization and visibility rules. There is no generic Core table/query API for plugins.
+3. **Core-owned data — writes:** denied by default. A write is possible only through a narrow Core business operation explicitly exposed for that purpose, with authorization, validation, audit logging, transaction control, and idempotency where needed.
+4. **Other plugins' data:** access only through an explicitly exposed service contract of the owning plugin.
+5. **Schema and migrations:** plugin migrations use Core's `PluginSchema` contract. It prefixes table names and limits create/drop/check operations to the plugin namespace. Direct Schema/DB/PDO access is rejected by the source auditor.
+6. **No bypasses:** direct DB/Schema facades, raw SQL, PDO/mysqli, Core Eloquent models, reflection-based access, dynamic service resolution to bypass allowlists, and direct connection access are prohibited in plugin code.
 
 ## Service architecture
 
-A plugin keeps its own domain services and repositories. A plugin repository talks to the Core plugin-scoped storage API for its own data. Plugin domain services call Core business services for Core-owned information or approved state changes.
+Plugin business logic remains in plugin services and repositories:
 
-Example flow:
-
-`PluginController -> PluginDomainService -> PluginRepository -> Core PluginStorage API -> plugin-owned tables`
+`PluginController -> PluginDomainService -> PluginRepository -> Core PluginStorage -> plugin-owned tables`
 
 For Core data:
 
-`PluginDomainService -> allowlisted Core business service -> authorization + validation + audit -> Core data`
+`PluginDomainService -> explicit Core business service -> authorization + validation + audit -> Core data`
 
-The storage API is infrastructure, not a replacement for plugin-owned services or business logic.
+The storage API is not a generic Core data API. Plugin code must never choose a Core table name or receive an unrestricted Core query builder.
 
-## Required controls for Core write operations
+## Enablement and installation gate
 
-Every exposed write operation must:
-- have a narrow business-purpose method (never a generic table update);
-- derive the acting user and plugin identity from trusted server context;
-- authorize the user and plugin for the exact target object;
-- validate state transitions and amounts on the server;
-- use atomic database operations/locking where required;
-- support idempotency for callbacks and retries;
-- record an audit event with plugin, user, operation, target, and outcome;
-- avoid exposing generic query builders or arbitrary column/table names.
+Core audits every PHP file in a plugin before enablement, provider registration, and plugin installation migrations. A failed or incomplete audit blocks the operation. The audit runs again at boot before a provider is loaded, so editing an enabled plugin after installation does not bypass the gate.
 
-## Enforcement and limitations
+## Important security boundary
 
-Static AST auditing is a useful admission gate, not a PHP sandbox. A plugin loaded in the CMS PHP process can still potentially use reflection, dynamic calls, native extensions, filesystem access, or dependencies to reach process capabilities. Do not describe the static auditor as a hard isolation boundary.
+Static AST auditing and in-process storage wrappers are defense-in-depth controls for trusted extensions, not a PHP sandbox. PHP code loaded into the Core process may attempt reflection, dynamic calls, native extensions, filesystem access, or other process capabilities. Hostile third-party plugins require process/container isolation and separate OS/database credentials. Until that exists, install only reviewed plugins and do not describe the auditor as hard isolation.
 
-For hostile third-party plugins, use process/container isolation and separate OS/database credentials. Until that exists, only install reviewed plugins from trusted sources and treat the auditor as defense in depth.
+## Migration requirements
 
-## Migration plan
-
-1. Introduce a plugin-scoped storage and migration contract in Core.
-2. Register each plugin's owned tables and enforce a namespace/prefix allowlist at the storage boundary.
-3. Expose explicit Core read services and narrow Core write operations.
-4. Migrate plugins' repositories and migrations to those contracts.
-5. Run the static auditor and tests against the migrated plugin source.
-6. Keep plugins disabled when audit or runtime contract validation fails.
-
-The current static auditor blocks direct database access, including plugin-owned table access. This is intentional until the plugin-scoped storage/migration API exists; it must not be interpreted as meaning existing plugins are already compatible.
+- Each plugin gets a unique normalized table prefix.
+- A plugin migration may create/drop/check only its own prefixed tables through `PluginSchema`.
+- Core runs migrations only after a successful full-source audit.
+- Never rewrite migration source files to inject prefixes; use the runtime contract.
+- Existing plugin tables and financial records must be preserved during migrations. Use explicit backfills, reconciliation, backups, and rollback plans.
