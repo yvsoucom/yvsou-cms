@@ -17,6 +17,7 @@ use App\Http\Requests\Api\V1\UpdateCommentRequest;
 use App\Http\Controllers\Controller;
 use App\Models\DomainComment;
 use App\Services\PostAccessService;
+use App\Services\ConstantService;
 use Illuminate\Http\JsonResponse;
 use Throwable;
 
@@ -64,6 +65,59 @@ class CommentController extends Controller
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to fetch comments', null, 500);
+        }
+    }
+
+    /**
+     * Return pending/rejected comments only for posts the actor can manage.
+     * The public comments index intentionally remains approved-only.
+     */
+    public function moderationIndex(): JsonResponse
+    {
+        try {
+            $actor = auth()->user();
+            abort_unless($actor !== null, 401);
+
+            $mayManageAll = ConstantService::$adminHasAllRights && $actor->isAdmin();
+
+            $comments = DomainComment::query()
+                ->select(['id', 'postid', 'comment_content', 'comment_date', 'comment_parent', 'comment_approved'])
+                ->with('post:id,post_title,post_author,post_status')
+                ->whereIn('comment_approved', [
+                    DomainComment::STATUS_PENDING,
+                    DomainComment::STATUS_REJECTED,
+                ])
+                ->whereHas('post', function ($posts) use ($actor, $mayManageAll): void {
+                    $posts->where('post_status', '!=', 2)
+                        ->whereExists(function ($associations): void {
+                            $associations->selectRaw('1')
+                                ->from('domain_post_ids')
+                                ->whereColumn('domain_post_ids.postid', 'domain_posts.id')
+                                ->where('domain_post_ids.isTrash', false);
+                        });
+
+                    if (!$mayManageAll) {
+                        $posts->where('post_author', $actor->id);
+                    }
+                })
+                ->orderByDesc('comment_date')
+                ->paginate(20)
+                ->through(static fn (DomainComment $comment): array => [
+                    'id' => (int) $comment->id,
+                    'postid' => (int) $comment->postid,
+                    'post_title' => $comment->post?->post_title,
+                    'comment_content' => $comment->comment_content,
+                    'comment_date' => $comment->comment_date,
+                    'comment_parent' => (int) $comment->comment_parent,
+                    'comment_approved' => (int) $comment->comment_approved,
+                ]);
+
+            return ApiResponse::success($comments, 'Comment moderation queue fetched');
+        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to fetch comment moderation queue', null, 500);
         }
     }
 
