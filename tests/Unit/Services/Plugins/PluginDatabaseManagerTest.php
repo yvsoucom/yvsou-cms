@@ -119,7 +119,7 @@ final class PluginDatabaseManagerTest extends TestCase
         ]));
 
         try {
-            $this->expectException(\\InvalidArgumentException::class);
+            $this->expectException(\InvalidArgumentException::class);
             app(PluginDatabaseManager::class)->configureSqlite($plugin);
         } finally {
             File::deleteDirectory($directory);
