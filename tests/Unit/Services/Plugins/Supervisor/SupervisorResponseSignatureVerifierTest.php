@@ -46,6 +46,24 @@ final class SupervisorResponseSignatureVerifierTest extends TestCase
         self::assertFalse(app(SupervisorResponseSignatureVerifier::class)->verify($payload, 'untrusted-key', $signature));
     }
 
+    public function test_signing_key_is_rejected_when_owner_does_not_match_trusted_uid(): void
+    {
+        if (!extension_loaded('sodium')) {
+            self::markTestSkipped('The sodium extension is required.');
+        }
+
+        [$secretKey] = $this->writePinnedKey();
+        $payload = '{"generation":4,"package_digest":"' . str_repeat('a', 64)
+            . '","plugin_id":"SignedPlugin","protocol":1,"request_id":"123e4567-e89b-42d3-a456-426614174000",'
+            . '"status":"ok"}';
+        $signature = rtrim(strtr(base64_encode(sodium_crypto_sign_detached($payload, $secretKey)), '+/', '-_'), '=');
+        config(['plugin_supervisor.trusted_owner_uid' => fileowner($this->keyFile) + 1]);
+
+        self::assertFalse(
+            app(SupervisorResponseSignatureVerifier::class)->verify($payload, 'primary-2026', $signature)
+        );
+    }
+
     public function test_tampered_or_noncanonical_payload_is_rejected(): void
     {
         if (!extension_loaded('sodium')) {
