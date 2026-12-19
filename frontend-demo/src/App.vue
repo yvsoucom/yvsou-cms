@@ -102,6 +102,14 @@ const canWriteBookings=computed(()=>!!apiUser.value&&hasApiScope('bookings.write
 const availableTokenScopes=['users.read','users.write','posts.read','posts.write','comments.read','comments.write','domains.read','domains.write','domains.permissions','domains.members','files.read','files.write','bookings.read','bookings.write','messages.read','messages.write','search.read'];
 let permissionRequestVersion=0;
 const mayManageSelectedTrashedDomain=computed(()=>!!apiUser.value&&!!selectedTrashedDomainRecord.value&&selectedTrashedDomainRecord.value.userid===apiUser.value.id);
+function triggerBlobDownload(blob:Blob, filename:string){
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement('a');
+ link.href=url;link.download=filename;link.hidden=true;
+ document.body.append(link);link.click();link.remove();
+ // Keep the object URL alive briefly so the browser can begin the download.
+ window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function notify(message:string){notice.value=message;window.setTimeout(()=>notice.value='',2600)}
 function go(target:string){
  if(!apiConfigured&&!previewMode&&['bookings','users','settings'].includes(target)){notify('Connect this frontend to a YVSOU-CMS API before opening administrative modules.');return}
@@ -253,7 +261,7 @@ async function uploadMedia(event:Event){
  try{await apiUploadFile(file);await loadMediaFiles();notify('File uploaded.')}catch(error){showApiError(error)}finally{mediaUploading.value=false;input.value=''}
 }
 async function downloadMediaFile(file:ApiFile){
- try{const blob=await apiDownloadFile(file.id);const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=file.download_name;link.click();URL.revokeObjectURL(url)}catch(error){showApiError(error)}
+ try{const blob=await apiDownloadFile(file.id);triggerBlobDownload(blob,file.download_name)}catch(error){showApiError(error)}
 }
 async function deleteMediaFile(file:ApiFile){
  if(!hasApiScope('files.write')||!window.confirm('Delete '+file.download_name+'?'))return;
@@ -420,7 +428,7 @@ async function uploadBooking(event:Event,bookingId:string){
  try{await uploadBookingFile(Number(bookingId),file);await loadBookings();notify('File uploaded for the requester.')}catch(error){showApiError(error)}finally{input.value=''}
 }
 async function downloadBooking(bookingId:string){
- try{const blob=await downloadBookingFile(Number(bookingId));const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='booking-'+bookingId+'-file';link.click();URL.revokeObjectURL(url)}catch(error){showApiError(error)}
+ try{const blob=await downloadBookingFile(Number(bookingId));triggerBlobDownload(blob,'booking-'+bookingId+'-file')}catch(error){showApiError(error)}
 }
 function toggleBooking(id:string){if(apiConfigured){loginOpen.value=!apiUser.value;notify(apiUser.value?'Booking changes are handled through the live upload/download workflow.':'Sign in to access live bookings.');return}if(!previewMode){notify('Connect this frontend to a YVSOU-CMS API to manage bookings.');return}const item=bookings.value.find(x=>x.id===id);if(item)item.status=item.status==='Pending'?'Confirmed':'Pending'}
 watch([selectedDomain,domainTrashMode,apiUser],()=>{void loadSelectedDomainPermissions()});
