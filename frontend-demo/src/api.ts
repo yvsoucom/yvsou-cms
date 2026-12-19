@@ -172,19 +172,6 @@ export function currentPermissions(domainId?: string): Promise<ApiPermissions> {
 }
 
 
-type ApiToken = { id: number; name: string; is_revoked: boolean };
-
-export async function revokeLegacyDemoTokens(): Promise<void> {
-  try {
-    const result = await request<{ data?: ApiToken[] } | ApiToken[]>('/tokens');
-    const tokens = Array.isArray(result) ? result : (result.data ?? []);
-    for (const token of tokens.filter(item => item.name === 'Vue frontend demo' && !item.is_revoked)) {
-      await request<null>(`/tokens/${token.id}`, { method: 'DELETE' });
-    }
-  } catch {
-    // Legacy-token cleanup must not block sign-in; all current requests use the primary token.
-  }
-}
 
 export function logout(): Promise<null> {
   return request<null>('/auth/logout', { method: 'POST' });
