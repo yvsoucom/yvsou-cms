@@ -15,7 +15,6 @@ final readonly class SupervisorRequest
     private const OPERATIONS = [
         'inspect',
         'provision',
-        'deliver_database_credential',
         'verify',
         'stop',
         'remove_code',
@@ -56,7 +55,7 @@ final readonly class SupervisorRequest
         }
 
         $stateChanging = in_array($operation, [
-            'provision', 'deliver_database_credential', 'stop', 'remove_code',
+            'provision', 'verify', 'stop', 'remove_code',
         ], true);
 
         if ($stateChanging && ($idempotencyKey === null || !self::isUuidV4($idempotencyKey))) {
@@ -67,8 +66,7 @@ final readonly class SupervisorRequest
             throw new InvalidArgumentException('Invalid idempotency key.');
         }
 
-        if (in_array($operation, ['verify', 'deliver_database_credential'], true)
-            && ($credentialVersion === null || $credentialVersion < 1)) {
+        if ($operation === 'verify' && ($credentialVersion === null || $credentialVersion < 1)) {
             throw new InvalidArgumentException('A positive credential version is required.');
         }
 
@@ -82,7 +80,7 @@ final readonly class SupervisorRequest
             throw new InvalidArgumentException('A valid manifest digest is required.');
         }
 
-        if ($operation !== 'verify' && $challenge !== null) {
+        if ($operation !== 'verify' && ($challenge !== null || $credentialVersion !== null)) {
             throw new InvalidArgumentException('Challenge is not valid for this operation.');
         }
 
