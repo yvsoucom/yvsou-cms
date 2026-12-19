@@ -45,8 +45,8 @@ https://your-domain.example/install
 The installer is a multi-step, browser-based workflow:
 
 1. **Choose the site settings.** Select the site language, enter the site name and public URL, and choose a deployment mode:
-   - `web`: use the Laravel Blade/Alpine administration interface and the REST API as configured by the application.
-   - `headless`: use the packaged Vue administration frontend at `/admin-vue/` with the REST API; Blade administration is not required.
+   - `web`: enable the Laravel Blade/Alpine administration interface; the REST API is disabled in this mode.
+   - `headless`: enable the REST API and use the packaged Vue administration frontend at `/admin-vue/`; Blade administration is disabled and not required.
    - `both`: enable both complete administration frontends—Blade/Alpine and Vue—over the same Laravel services and database.
    
    The installer and application health endpoint remain available in each mode.
