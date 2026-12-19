@@ -76,10 +76,30 @@ final class PluginSecurityAuditorTest extends TestCase
     {
         $this->write(
             'database/migrations/2026_01_01_000000_alter_users.php',
-            "<?php Schema::table('moneyplugin_entries', function (Blueprint \$table): void {});"
+            "<?php Schema::table('users', function (Blueprint \$table): void {});"
         );
 
         self::assertNotSame([], $this->auditor->audit($this->pluginPath, 'MoneyPlugin'));
+    }
+
+    public function test_plugin_migration_may_alter_its_own_table(): void
+    {
+        $this->write(
+            'database/migrations/2026_01_01_000000_alter_entries.php',
+            "<?php Schema::table('moneyplugin_entries', function (Blueprint \$table): void {});"
+        );
+
+        self::assertSame([], $this->auditor->audit($this->pluginPath, 'MoneyPlugin'));
+    }
+
+    public function test_plugin_migration_may_drop_its_own_table(): void
+    {
+        $this->write(
+            'database/migrations/2026_01_01_000000_drop_entries.php',
+            "<?php Schema::dropIfExists('moneyplugin_entries');"
+        );
+
+        self::assertSame([], $this->auditor->audit($this->pluginPath, 'MoneyPlugin'));
     }
 
     private function write(string $relativePath, string $contents): void
