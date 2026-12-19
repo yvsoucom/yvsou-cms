@@ -26,7 +26,7 @@ final class PluginCatalogService
 
         $plugins = [];
         foreach (glob($pluginPath . DIRECTORY_SEPARATOR . '*/plugin.json') ?: [] as $manifestPath) {
-            if (is_link($manifestPath) || !is_file($manifestPath)) {
+            if (is_link(dirname($manifestPath)) || is_link($manifestPath) || !is_file($manifestPath)) {
                 continue;
             }
 
