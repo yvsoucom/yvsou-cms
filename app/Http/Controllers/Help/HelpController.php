@@ -27,6 +27,8 @@ namespace App\Http\Controllers\Help;
 
 use App\Services\LocaleService;
 use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
 
@@ -68,10 +70,38 @@ class HelpController extends Controller
 
     }
 
-    public function search()
+    public function search(Request $request)
     {
+        $validated = $request->validate([
+            'q' => ['required', 'string', 'max:100', 'regex:/\\S/'],
+        ]);
+        $query = trim($validated['q']);
+        $locale = (new LocaleService())->getcurlangcode();
+        $directory = resource_path("docs/help/{$locale}");
+        $results = [];
 
+        if (File::isDirectory($directory)) {
+            foreach (File::files($directory) as $file) {
+                if (strtolower($file->getExtension()) !== 'md') {
+                    continue;
+                }
 
+                $contents = File::get($file->getPathname());
+                if (!Str::contains(Str::lower($contents), Str::lower($query))) {
+                    continue;
+                }
+
+                $matchingLine = collect(preg_split('/\\R/u', $contents) ?: [])
+                    ->first(fn (string $line): bool => Str::contains(Str::lower($line), Str::lower($query)));
+
+                $results[] = [
+                    'title' => Str::headline($file->getFilenameWithoutExtension()),
+                    'snippet' => trim((string) $matchingLine),
+                ];
+            }
+        }
+
+        return view('help.search', compact('query', 'results'));
     }
 
 

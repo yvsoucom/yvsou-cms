@@ -15,6 +15,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\PreventReinstall;
 use App\Http\Middleware\EnsureGroupManager;
 use App\Http\Middleware\ThrottleApiFileUploads;
+use App\Http\Middleware\RestrictDeploymentMode;
 
 
 
@@ -32,6 +33,11 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // session has started, without starting a second session globally.
         $middleware->web(append: [
             \App\Http\Middleware\SetLocale::class,
+            RestrictDeploymentMode::class,
+        ]);
+
+        $middleware->api(append: [
+            RestrictDeploymentMode::class,
         ]);
 
         // Route middleware (used by name in routes)

@@ -1,52 +1,78 @@
 <?php
-// SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileCopyrightText: 2025  
+// SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
-
-/**
- * This program is dual-licensed under GPLv3 or a commercial license.
- * See the GPLv3 license at: https://www.gnu.org/licenses/gpl-3.0.html
- * For commercial use, contact: yvsoucom@gmail.com
- */
 ?>
 @extends('layouts.app')
+
 @section('content')
-    <main class="min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-gray-50 dark:bg-gray-900">
-        <div class="max-w-4xl mx-auto bg-white dark:bg-gray-800 shadow-md rounded-xl p-6">
-            <form method="POST" action="{{ route('domainview.storesub') }}" class="space-y-6">
-                @csrf
-                <input type="hidden" name="groupid" value="{{$groupid}}">
-                <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-4">{{ __( 'domain.createdomaintitledescription') }}</h2>
-
-                <div class="grid gap-6 md:grid-cols-2">
-                    @foreach ($getlangSet as $code => $language)
-                        <div class="space-y-3">
-                            <label for="title-{{ $code }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                {{ $language }} {{ __( 'domain.domaintitle') }}
-                            </label>
-                            <input type="text" id="title-{{ $code }}" name="titles[{{ $code }}]"
-                                placeholder="Title in {{ $language }}"
-                                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 p-2 focus:ring focus:ring-blue-300 focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200">
-
-                            <label for="desc-{{ $code }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                {{ $language }} {{ __( 'domain.domaindescription') }}
-                            </label>
-                            <textarea id="desc-{{ $code }}" name="descriptions[{{ $code }}]"
-                                placeholder="Description in {{ $language }}" rows="3"
-                                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 p-2 focus:ring focus:ring-blue-300 focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"></textarea>
-                        </div>
-                    @endforeach
+    <main class="domain-workspace">
+        <header class="domain-page-header">
+            <div class="domain-title-block">
+                <p class="domain-eyebrow">{{ __('Domain workspace') }}</p>
+                <h1 class="domain-title">{{ __('domain.createdomaintitledescription') }}</h1>
+                <p class="domain-description">{{ __('Create a child domain and provide its title in the available languages.') }}</p>
+                <div class="domain-id-row">
+                    <span>{{ __('Parent domain ID') }}</span>
+                    <code>{{ $groupid }}</code>
                 </div>
+            </div>
+            <a href="{{ route('domainview.index', ['groupid' => $groupid]) }}" class="domain-button domain-button-secondary">
+                <span aria-hidden="true">←</span>{{ __('Back to domain') }}
+            </a>
+        </header>
 
-                <div class="pt-4">
-                    <button type="submit"
-                        class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-800 text-white font-semibold py-2 px-6 rounded-lg transition-colors duration-200">
-                        {{ __( 'domain.submit') }}
-                    </button>
-                </div>
-            </form>
-        </div>
+        <x-form-error-summary />
+
+        <form method="POST" action="{{ route('domainview.storesub') }}" class="domain-form-card">
+            @csrf
+            <input type="hidden" name="groupid" value="{{ $groupid }}">
+
+            <div class="domain-form-grid">
+                @foreach ($getlangSet as $code => $language)
+                    <fieldset class="domain-form-field">
+                        <legend class="domain-form-language">{{ $language }}</legend>
+
+                        <x-form-field
+                            :id="'title-' . $code"
+                            :label="__('domain.domaintitle')"
+                            :error-key="'titles.' . $code"
+                            :required="$code === app()->getLocale()"
+                        >
+                            <x-text-input
+                                :id="'title-' . $code"
+                                type="text"
+                                :name="'titles[' . $code . ']'"
+                                :value="old('titles.' . $code)"
+                                :placeholder="__('Title in :language', ['language' => $language])"
+                                :required="$code === app()->getLocale()"
+                                class="domain-form-input"
+                            />
+                        </x-form-field>
+
+                        <x-form-field
+                            :id="'desc-' . $code"
+                            :label="__('domain.domaindescription')"
+                            :error-key="'descriptions.' . $code"
+                        >
+                            <textarea
+                                id="desc-{{ $code }}"
+                                name="descriptions[{{ $code }}]"
+                                rows="4"
+                                placeholder="{{ __('Description in :language', ['language' => $language]) }}"
+                                class="domain-form-input"
+                            >{{ old('descriptions.' . $code) }}</textarea>
+                        </x-form-field>
+                    </fieldset>
+                @endforeach
+            </div>
+
+            <div class="domain-form-footer">
+                <a href="{{ route('domainview.index', ['groupid' => $groupid]) }}" class="domain-button domain-button-secondary">
+                    {{ __('Cancel') }}
+                </a>
+                <x-primary-button>{{ __('domain.submit') }}</x-primary-button>
+            </div>
+        </form>
     </main>
 @endsection
- 

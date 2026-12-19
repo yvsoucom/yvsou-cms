@@ -21,6 +21,7 @@ class UpdatePostRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'expected_updated_at' => ['sometimes', 'nullable', 'date'],
             'post_title' => ['sometimes', 'string', 'max:220'],
             'post_content' => ['sometimes', 'string', 'max:1000000'],
             'rights' => ['sometimes', 'string', 'regex:/^[0-9A-Fa-f]{5}$/'],

@@ -33,6 +33,7 @@ use Illuminate\Http\Request;
 use Dotenv\Dotenv;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Symfony\Component\Process\Process;
 
@@ -72,11 +73,6 @@ class InstallController extends Controller
     public function envForm()
     {
 
-        // Optionally clear old temp files
-        array_map('unlink', glob('../storage/logs/*.log'));
-        array_map('unlink', glob('../storage/framework/sessions/*'));
-        array_map('unlink', glob('../storage/framework/views/*'));
-
         return view('install.step1');
     }
 
@@ -97,7 +93,7 @@ class InstallController extends Controller
         return '"' . $escaped . '"';
     }
 
-    protected function updateEnvDatabaseEngine($selectedEngine, $data): void
+    protected function updateEnvDatabaseEngine($selectedEngine, $data, ?string $content = null): string
     {
         $dbName = (string) ($data['DB_DATABASE'] ?? '');
         if ($dbName === '.' || $dbName === '..' || preg_match('/\A[A-Za-z0-9_.-]{1,64}\z/D', $dbName) !== 1) {
@@ -106,8 +102,12 @@ class InstallController extends Controller
             ]);
         }
 
-        $envPath = base_path('.env');
-        $content = file_get_contents($envPath);
+        if ($content === null) {
+            $content = file_get_contents(base_path('.env'));
+        }
+        if ($content === false) {
+            throw new \RuntimeException('Unable to read the environment configuration.');
+        }
 
         $blocks = [
             'mysql' => ['### MYSQL_START ###', '### MYSQL_END ###'],
@@ -115,10 +115,57 @@ class InstallController extends Controller
             'sqlite' => ['### SQLITE_START ###', '### SQLITE_END ###'],
         ];
 
+        if (!array_key_exists($selectedEngine, $blocks)) {
+            throw new \InvalidArgumentException('Unsupported installer database connection.');
+        }
+
+
+        // Support existing .env files that do not use the env.example marker blocks.
+        // This is also useful for minimal deployments and CI-created environments.
+        $hasAllBlocks = true;
+        foreach ($blocks as [$startMarker, $endMarker]) {
+            if (!str_contains($content, $startMarker) || !str_contains($content, $endMarker)) {
+                $hasAllBlocks = false;
+                break;
+            }
+        }
+
+        if (!$hasAllBlocks) {
+            $values = [
+                'DB_CONNECTION' => $selectedEngine,
+            ];
+
+            if ($selectedEngine === 'sqlite') {
+                $dbPath = storage_path('sqlite/' . $dbName);
+                $directory = dirname($dbPath);
+                File::ensureDirectoryExists($directory);
+                if (!is_dir($directory) || !is_writable($directory)) {
+                    throw new \RuntimeException('The SQLite database directory is not writable.');
+                }
+                $values['DB_DATABASE'] = $dbPath;
+            } else {
+                $values += [
+                    'DB_HOST' => (string) (($data['DB_HOST'] ?? '') ?: '127.0.0.1'),
+                    'DB_PORT' => (string) (($data['DB_PORT'] ?? '') ?: ($selectedEngine === 'mysql' ? '3306' : '5432')),
+                    'DB_DATABASE' => $dbName,
+                    'DB_USERNAME' => (string) (($data['DB_USERNAME'] ?? '') ?: ($selectedEngine === 'mysql' ? 'root' : 'postgres')),
+                    'DB_PASSWORD' => (string) ($data['DB_PASSWORD'] ?? ''),
+                ];
+            }
+
+            $content = preg_replace('/^(?:DB_CONNECTION|DB_HOST|DB_PORT|DB_DATABASE|DB_USERNAME|DB_PASSWORD)=.*(?:\R|$)/m', '', $content);
+            $lines = [];
+            foreach ($values as $key => $value) {
+                $lines[] = $key . '=' . $this->formatEnvValue((string) $value);
+            }
+
+            return rtrim($content) . PHP_EOL . implode(PHP_EOL, $lines) . PHP_EOL;
+        }
+
         foreach ($blocks as $engine => [$startMarker, $endMarker]) {
             $pattern = '/(' . preg_quote($startMarker, '/') . ')(.*?)(' . preg_quote($endMarker, '/') . ')/s';
             if (!preg_match($pattern, $content, $matches)) {
-                continue;
+                throw new \RuntimeException("Missing {$engine} environment configuration block.");
             }
 
             $blockContent = $matches[2];
@@ -127,10 +174,10 @@ class InstallController extends Controller
 
                 if ($engine === 'sqlite') {
                     $dbPath = storage_path('sqlite/' . $dbName);
-                    File::ensureDirectoryExists(dirname($dbPath));
-                    if (!file_exists($dbPath)) {
-                        touch($dbPath);
-                        chmod($dbPath, 0664);
+                    $directory = dirname($dbPath);
+                    File::ensureDirectoryExists($directory);
+                    if (!is_dir($directory) || !is_writable($directory)) {
+                        throw new \RuntimeException('The SQLite database directory is not writable.');
                     }
 
                     $blockContent = preg_replace_callback(
@@ -172,7 +219,33 @@ class InstallController extends Controller
             );
         }
 
-        File::put($envPath, $content);
+        return $content;
+    }
+
+    /**
+     * Replace .env atomically so a failed write cannot leave a truncated file.
+     */
+    protected function writeEnvAtomically(string $content): void
+    {
+        $envPath = base_path('.env');
+        $directory = dirname($envPath);
+        $temporaryPath = $directory . DIRECTORY_SEPARATOR . '.env.' . bin2hex(random_bytes(8)) . '.tmp';
+        $permissions = is_file($envPath) ? (fileperms($envPath) & 0777) : 0640;
+
+        try {
+            if (file_put_contents($temporaryPath, $content, LOCK_EX) === false) {
+                throw new \RuntimeException('Unable to write temporary environment configuration.');
+            }
+
+            @chmod($temporaryPath, $permissions);
+            if (!@rename($temporaryPath, $envPath)) {
+                throw new \RuntimeException('Unable to replace environment configuration.');
+            }
+        } finally {
+            if (is_file($temporaryPath)) {
+                @unlink($temporaryPath);
+            }
+        }
     }
 
 
@@ -292,9 +365,7 @@ class InstallController extends Controller
                 $contents = rtrim($contents) . PHP_EOL . 'APP_KEY=' . $key . PHP_EOL;
             }
 
-            if (File::put($envPath, $contents, true) === false) {
-                return false;
-            }
+            $this->writeEnvAtomically($contents);
 
             putenv('APP_KEY=' . $key);
             $_ENV['APP_KEY'] = $key;
@@ -310,15 +381,47 @@ class InstallController extends Controller
 
     public function saveAdmin(Request $request)
     {
+        abort_unless(
+            Schema::hasTable('users'),
+            409,
+            'Database migrations must complete before creating an administrator account.'
+        );
+
+        // If account creation succeeded but writing installed.lock failed, allow
+        // the same administrator to safely resume installation with their password.
+        $existingAdmin = \App\Models\User::query()->where('role', 'admin')->first();
+        if ($existingAdmin) {
+            if (
+                hash_equals((string) $existingAdmin->email, (string) $request->input('email'))
+                && is_string($request->input('password'))
+                && Hash::check($request->input('password'), $existingAdmin->password)
+            ) {
+                // Rotate the session after proving administrator ownership to
+                // prevent a pre-authentication session identifier being reused.
+                $request->session()->regenerate();
+                $request->session()->put('installer.admin_verified', true);
+
+                return redirect()->route('install.done');
+            }
+
+            abort(409, 'An administrator account already exists. Use that account to resume installation.');
+        }
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:12', 'max:255'],
+            'password' => ['required', 'string', 'min:12', 'max:255', 'confirmed'],
         ]);
 
-        $this->insert_admin($validated['name'], $validated['email'], $validated['password']);
-        return redirect(route('install.done'));
+        DB::transaction(function () use ($validated): void {
+            $this->insert_admin($validated['name'], $validated['email'], $validated['password']);
+        });
+
+        // Rotate the session before granting the installer verification state.
+        $request->session()->regenerate();
+        $request->session()->put('installer.admin_verified', true);
+
+        return redirect()->route('install.done');
     }
     public function saveEnv(Request $request)
     {
@@ -348,6 +451,7 @@ class InstallController extends Controller
                 },
             ],
             'db_connection' => ['required', 'in:mysql,pgsql,sqlite'],
+            'deployment_mode' => ['sometimes', 'required', 'in:web,headless,both'],
             'db_host' => ['nullable', 'string', 'max:255', 'regex:/\A[A-Za-z0-9_.:-]{1,255}\z/D'],
             'db_port' => ['nullable', 'integer', 'between:1,65535'],
             'db_username' => ['nullable', 'string', 'max:255', 'not_regex:/[\r\n]/'],
@@ -357,6 +461,9 @@ class InstallController extends Controller
             'lang_set.*' => ['string', 'in:en,zh,ja,fr'],
         ]);
 
+
+        $deploymentMode = $validated['deployment_mode'] ?? 'both';
+        Config::set('cms.deployment_mode', $deploymentMode);
 
         $isAdmin = $request->boolean('is_adminsp', false);
         $isBlockBot = $request->boolean('is_blockbot', false);
@@ -377,7 +484,7 @@ class InstallController extends Controller
         #  file_put_contents(config_path('yvsou_example_config.php'), json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         $env = File::get(base_path('.env'));
         $defaultLang = $validated['default_lang'] ?? 'en';
-        $env = str_replace('APP_LOCALE=en', 'APP_LOCALE=' . $defaultLang, $env);
+        $env = preg_replace('/^APP_LOCALE=.*$/m', 'APP_LOCALE=' . $defaultLang, $env, 1);
 
         $languages = $validated['lang_set'] ?? [];
 
@@ -404,13 +511,13 @@ class InstallController extends Controller
         if ($isAdmin)
             $adminstring = 'true';
 
-        $env = str_replace("ADMINHASRIGHTS=true", "ADMINHASRIGHTS=$adminstring", $env);
+        $env = preg_replace('/^ADMINHASRIGHTS=.*$/m', "ADMINHASRIGHTS=$adminstring", $env, 1);
 
         $blockbotstring = 'false';
         if ($isBlockBot)
             $blockbotstring = 'true';
 
-        $env = str_replace("BLOCKBOT=false", "BLOCKBOT=$blockbotstring ", $env);
+        $env = preg_replace('/^BLOCKBOT=.*$/m', "BLOCKBOT=$blockbotstring", $env, 1);
 
         $websocketEnabledString = $websocket_enabled ? 'true' : 'false';
         $env = preg_replace(
@@ -430,16 +537,42 @@ class InstallController extends Controller
             'DB_PASSWORD' => $validated['db_password'] ?? '',
         ];
 
-        $env = str_replace('APP_NAME=yvsou-cms', 'APP_NAME=' . $this->formatEnvValue($validated['app_name']), $env);
-        $env = str_replace('APP_URL=http://127.0.0.1:8000', 'APP_URL=' . $this->formatEnvValue($validated['app_url']), $env);
+        $env = preg_replace('/^APP_NAME=.*$/m', 'APP_NAME=' . $this->formatEnvValue($validated['app_name']), $env, 1);
+        $env = preg_replace('/^APP_URL=.*$/m', 'APP_URL=' . $this->formatEnvValue($validated['app_url']), $env, 1);
+
+        // Persist the selected interface/API exposure mode for subsequent requests.
+        if (preg_match('/^CMS_DEPLOYMENT_MODE=.*$/m', $env) === 1) {
+            $env = preg_replace('/^CMS_DEPLOYMENT_MODE=.*$/m', 'CMS_DEPLOYMENT_MODE=' . $deploymentMode, $env, 1);
+        } else {
+            $env = rtrim($env) . PHP_EOL . 'CMS_DEPLOYMENT_MODE=' . $deploymentMode . PHP_EOL;
+        }
 
         logger("before  put env", [""]);
 
-        File::put(base_path('.env'), $env);
-        logger("After  put env", [""]);
+        try {
+            $env = $this->updateEnvDatabaseEngine($validated['db_connection'], $envData, $env);
+            $this->writeEnvAtomically($env);
 
-        $this->updateEnvDatabaseEngine($validated['db_connection'], $envData);
-        logger("After  updateEnvDatabaseEngine", [""]);
+            if ($validated['db_connection'] === 'sqlite') {
+                $sqlitePath = storage_path('sqlite/' . $validated['db_database']);
+                if (!file_exists($sqlitePath) && !@touch($sqlitePath)) {
+                    throw new \RuntimeException('Unable to create the SQLite database file.');
+                }
+                if (!is_file($sqlitePath) || !is_readable($sqlitePath) || !is_writable($sqlitePath)) {
+                    throw new \RuntimeException('The SQLite database file must be readable and writable.');
+                }
+                @chmod($sqlitePath, 0664);
+            }
+        } catch (\Throwable $e) {
+            Log::error('Unable to persist installer environment configuration.', [
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
+
+            return back()->withErrors([
+                'configuration' => 'Unable to save the environment configuration. Check file and directory permissions.',
+            ])->withInput();
+        }
         if (!$this->generateAppKey()) {
             return back()->withErrors([
                 'configuration' => 'Unable to create or preserve the application encryption key. Check .env permissions.',
@@ -550,8 +683,25 @@ class InstallController extends Controller
 
 
 
-    public function done()
+    public function showCompletion(Request $request)
     {
+        abort_unless(
+            $request->session()->get('installer.admin_verified') === true,
+            403,
+            'Administrator verification is required before installation can be completed.'
+        );
+
+        return view('install.finalizing');
+    }
+
+    public function done(Request $request)
+    {
+        abort_unless(
+            $request->session()->get('installer.admin_verified') === true,
+            403,
+            'Administrator verification is required before installation can be completed.'
+        );
+
         abort_unless(
             Schema::hasTable('users')
                 && \App\Models\User::query()->where('role', 'admin')->exists(),
@@ -573,7 +723,11 @@ class InstallController extends Controller
             'Unable to write the installation marker. Check storage permissions.'
         );
 
-        return view('install.done');
+        $request->session()->forget('installer.admin_verified');
+
+        return view('install.done', [
+            'deploymentMode' => config('cms.deployment_mode', 'both'),
+        ]);
     }
 
 

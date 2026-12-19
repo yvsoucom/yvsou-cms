@@ -32,10 +32,43 @@ class HomeController extends Controller
     protected function getPageContent($key)
     {
         $lang = (new LocaleService())->getcurlangcode();
-        $file = resource_path("lang/{$lang}/pages.php");
+        $supportedLocales = config('yvsou_config.LANGUAGESET', []);
 
-        $pages = file_exists($file) ? include $file : [];
-        return $pages[$key] ?? "Content not found.";
+        if (
+            !is_array($supportedLocales)
+            || !in_array($lang, $supportedLocales, true)
+            || preg_match('/\\A[a-z]{2}(?:-[A-Za-z0-9]{2,8})?\\z/D', $lang) !== 1
+        ) {
+            return 'Content not found.';
+        }
+
+        $root = realpath(resource_path('lang'));
+        $directory = realpath(resource_path('lang/' . $lang));
+
+        if (
+            $root === false
+            || $directory === false
+            || !str_starts_with($directory, $root . DIRECTORY_SEPARATOR)
+        ) {
+            return 'Content not found.';
+        }
+
+        $file = $directory . DIRECTORY_SEPARATOR . 'pages.php';
+        if (is_link($file)) {
+            return 'Content not found.';
+        }
+
+        $realFile = realpath($file);
+        if (
+            $realFile !== false
+            && !str_starts_with($realFile, $directory . DIRECTORY_SEPARATOR)
+        ) {
+            return 'Content not found.';
+        }
+
+        $pages = $realFile !== false ? include $realFile : [];
+
+        return is_array($pages) ? ($pages[$key] ?? 'Content not found.') : 'Content not found.';
     }
 
     public function home()

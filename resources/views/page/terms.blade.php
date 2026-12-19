@@ -1,23 +1,16 @@
 <?php
-// SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileCopyrightText: 2025  
+// SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
-
-/**
- * This program is dual-licensed under GPLv3 or a commercial license.
- * See the GPLv3 license at: https://www.gnu.org/licenses/gpl-3.0.html
- * For commercial use, contact: yvsoucom@gmail.com
- */
 ?>
 @extends('layouts.app')
 
 @section('content')
- 
-    <div class="text-left mt-12">
-        <p class="text-lg text-gray-700 dark:text-gray-300 transition-colors duration-200">
-            {{ $aboutText }}
-        </p>
-    </div>
-
+    <x-ui.page class="mx-auto max-w-4xl">
+        <x-ui.panel>
+            <div class="prose dark:prose-invert max-w-none">
+                <p>{{ $aboutText }}</p>
+            </div>
+        </x-ui.panel>
+    </x-ui.page>
 @endsection

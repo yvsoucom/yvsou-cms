@@ -12,27 +12,33 @@
 ?>
 @extends('layouts.app')
 @section('content')
-    <div class="space-y-4">
-        <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-3">Found directories</h2>
+    <x-ui.page class="content-workspace">
+        <header class="content-page-header">
+            <div>
+                <p class="content-eyebrow">{{ __('Directory search') }}</p>
+                <h1 class="content-page-title">Found directories</h1>
+                <p class="content-page-subtitle">Browse matching domain directories.</p>
+            </div>
+            <div class="content-total-badge">
+                <strong>{{ count($dirlines) }}</strong>
+                <span>Found items</span>
+            </div>
+        </header>
 
-        {{-- Display count --}}
-        <p class="text-gray-600 dark:text-gray-400 mb-4">
-            Found {{ count($dirlines) }} items
-        </p>
-
-        <!-- Scrollable container -->
-        <div
-            class="max-h-64 overflow-y-auto border border-gray-200 dark:border-gray-600 rounded-lg p-3 bg-white dark:bg-gray-800 shadow-sm dark:shadow-gray-700/50 transition-colors duration-200">
-            <ul class="space-y-2">
-                @foreach ($dirlines as $item)
-                    <li class="hover:bg-gray-50 dark:hover:bg-gray-700/50 px-2 py-1 rounded transition-colors">
-                        <a href="{{ $item['url'] }}"
-                            class="text-blue-600 dark:text-blue-400 hover:underline hover:text-blue-800 dark:hover:text-blue-300">
+        <x-ui.panel class="content-panel">
+            <ul class="content-result-list">
+                @forelse ($dirlines as $item)
+                    <li class="content-result-item">
+                        <a href="{{ $item['url'] }}" class="content-result-title">
+                            <span class="content-result-icon" aria-hidden="true">📁</span>
                             {{ $item['title'] }}
                         </a>
+                        <span class="content-result-arrow" aria-hidden="true">→</span>
                     </li>
-                @endforeach
+                @empty
+                    <li class="content-empty-state">No matching directories found.</li>
+                @endforelse
             </ul>
-        </div>
-    </div>
+        </x-ui.panel>
+    </x-ui.page>
 @endsection

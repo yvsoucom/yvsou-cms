@@ -41,6 +41,35 @@ test.describe('guest authentication page', () => {
     });
 });
 
+test.describe('human verification browser journey', () => {
+    test('renders a CAPTCHA challenge and rejects an incorrect answer', async ({ page }) => {
+        const response = await page.goto('/verify');
+
+        expect(response).not.toBeNull();
+        expect(response.status()).toBe(200);
+        const captchaImage = page.locator('img[alt="CAPTCHA challenge"]');
+        await expect(captchaImage).toBeVisible();
+        const initialCaptchaSource = await captchaImage.getAttribute('src');
+        await page.getByRole('button', { name: 'Reload' }).click();
+        await expect(captchaImage).not.toHaveAttribute('src', initialCaptchaSource);
+
+        const answer = page.locator('input[name="captcha"]');
+        const dragConfirmation = page.locator('input[name="drag_verified"]');
+        await expect(answer).toBeVisible();
+        await expect(answer).toHaveAttribute('required', '');
+        await expect(dragConfirmation).toHaveAttribute('required', '');
+
+        await answer.fill('definitely-not-the-displayed-answer');
+        await dragConfirmation.check();
+        await page.locator('form[action$="/verify"] button[type="submit"]').click();
+
+        await expect(page).toHaveURL(/\/verify$/);
+        await expect(page.locator('form[action$="/verify"]')).toBeVisible();
+        await expect(page.locator('form[action$="/verify"] p').filter({ hasText: /captcha/i })).toBeVisible();
+        await expect(page.locator('input[name="captcha"]')).toHaveValue('');
+    });
+});
+
 test.describe('registered user browser journey', () => {
     test('registers a user, opens the dashboard, and hides administrator-only navigation', async ({ page }) => {
         const uniqueSuffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
@@ -121,5 +150,47 @@ test.describe('registered user browser journey', () => {
 
         await page.keyboard.press('Tab');
         await expect(page.locator('form[method="POST"] button[type="submit"]')).toBeFocused();
+    });
+});
+
+
+test.describe('administration workspace browser journey', () => {
+    test('renders consistent admin pages and remains usable on a mobile viewport', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/login');
+        await page.locator('#email').fill('e2e-admin@example.test');
+        await page.locator('#password').fill('SecureE2EBrowserPass!2026');
+        await page.locator('form[method="POST"] button[type="submit"]').click();
+        await expect(page).toHaveURL(/dashboard$/);
+
+        await expect(page.locator('.admin-shell')).toBeVisible();
+        await expect(page.locator('.admin-sidebar')).toBeVisible();
+        await expect(page.locator('.admin-nav')).toBeVisible();
+        await expect(page.locator('.admin-main')).toBeVisible();
+
+        const adminPages = [
+            '/admin/profile/edit',
+            '/admin/plugins',
+            '/admin/setmail/edit',
+            '/admin/setcustomconfig/edit',
+            '/admin/castmsg/edit',
+            '/admin/usercenter',
+        ];
+
+        for (const path of adminPages) {
+            const response = await page.goto(path);
+            expect(response, `the ${path} route should return an HTTP response`).not.toBeNull();
+            expect(response.status()).toBe(200);
+            await expect(page.locator('.admin-shell')).toBeVisible();
+            await expect(page.locator('.admin-topbar')).toBeVisible();
+            await expect(page.locator('.admin-main h1').first()).toBeVisible();
+            await expect(page.locator('.admin-nav-link.is-active')).toBeVisible();
+        }
+
+        const dimensions = await page.evaluate(() => ({
+            viewport: document.documentElement.clientWidth,
+            content: document.documentElement.scrollWidth,
+        }));
+        expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
     });
 });

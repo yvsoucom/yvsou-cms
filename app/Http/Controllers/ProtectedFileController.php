@@ -27,7 +27,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Services\RightsService;
+use App\Services\AttachmentAccessService;
 class ProtectedFileController extends Controller
 {
     public function show(string $filename, Request $request)
@@ -64,7 +64,7 @@ class ProtectedFileController extends Controller
             abort(404);
         }
 
-        if (!(new RightsService())->attachfileAccess($filename, $groupId, $postId)) {
+        if (!app(AttachmentAccessService::class)->canAccess(auth()->user(), $filename, $groupId, $postId)) {
             abort(404);
         }
 

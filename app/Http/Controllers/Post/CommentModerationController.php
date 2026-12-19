@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DomainComment;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
+use App\Services\DomainService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -47,22 +48,15 @@ final class CommentModerationController extends Controller
     {
         $this->authorizeModeration($groupid, $pid);
 
-        DB::transaction(function () use ($pid, $commentid, $status): void {
-            $comment = DomainComment::query()
-                ->where('id', $commentid)
-                ->where('postid', $pid)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            abort_unless(
-                $comment->comment_approved === DomainComment::STATUS_PENDING,
-                409,
-                'Only pending comments can be moderated.'
-            );
-
-            $comment->comment_approved = $status;
-            $comment->save();
-        }, 3);
+        $actor = Auth::user();
+        abort_unless($actor !== null, 403);
+        app(\App\Services\PostCommentService::class)->moderate(
+            $actor,
+            $groupid,
+            $pid,
+            $commentid,
+            $status,
+        );
 
         return redirect()
             ->route('post.comments.moderation', compact('groupid', 'pid'))
@@ -76,7 +70,12 @@ final class CommentModerationController extends Controller
         $post = DomainPost::query()->findOrFail($pid);
 
         abort_unless(
-            DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(),
+            DomainPostId::query()
+                ->where('postid', $pid)
+                ->where('groupid', $groupid)
+                ->where('isTrash', false)
+                ->exists()
+                && app(DomainService::class)->isActiveDomainPath($groupid),
             404
         );
         abort_unless(Auth::user() !== null && Auth::user()->canManagePaper($pid), 403);

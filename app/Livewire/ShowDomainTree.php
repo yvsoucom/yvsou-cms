@@ -44,6 +44,10 @@ class ShowDomainTree extends Component
         if ($tmpgroupid)
             $this->groupid = trim((new DomainService())->get_topid_from_groupid($tmpgroupid));
 
+        if ($this->groupid && !(new DomainService())->isActiveDomainPath($this->groupid)) {
+            $this->groupid = null;
+        }
+
         if ($this->groupid) {
             $thislink = (new DomainService())->get_joinLink_by_uniqid($this->groupid);
             $this->domain = [

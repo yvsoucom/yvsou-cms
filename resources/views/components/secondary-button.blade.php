@@ -1,9 +1,8 @@
 <?php
-// SPDX-FileCopyrightText: Laravel auto generate
-//
-// SPDX-License-Identifier: MIT
-?>  
- 
-<button {{ $attributes->merge(['type' => 'button', 'class' => 'inline-flex items-center px-4 py-2 bg-white border border-gray-300 rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-25 transition ease-in-out duration-150']) }}>
+// SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+// SPDX-FileContributor: Lican Huang
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+?>
+<button {{ $attributes->merge(['type' => 'button', 'class' => 'ui-button ui-button-secondary']) }}>
     {{ $slot }}
 </button>

@@ -11,7 +11,8 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\DomainPost;
-use App\Services\ApiPostAccessService;
+use App\Services\PostAccessService;
+use App\Services\PostApiResourceService;
 use App\Support\Api\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,10 +38,9 @@ class SearchController extends Controller
             ->orderByDesc('post_date')
             ->simplePaginate((int) ($payload['per_page'] ?? 20));
         $items = $posts->getCollection();
-        $visibleItems = $items->filter(
-            fn (DomainPost $post): bool => app(ApiPostAccessService::class)->canRead($post)
-        )->values()->all();
-        $items->splice(0, $items->count(), $visibleItems);
+        $visibleItems = app(PostAccessService::class)->filterReadablePosts(auth()->user(), $items);
+        $items->splice(0, $items->count(), $visibleItems->all());
+        app(PostApiResourceService::class)->attachDomainIds($visibleItems);
 
         return ApiResponse::success($posts, 'Search results fetched', 200, [
             'query' => $term,

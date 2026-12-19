@@ -107,6 +107,7 @@ class InstallerWizardTest extends TestCase
             'app_name' => 'YVSOU CI Installer',
             'app_url' => 'http://127.0.0.1:8000',
             'db_connection' => $this->databaseDriver,
+            'deployment_mode' => 'headless',
             'db_database' => $databaseName,
             'default_lang' => 'en',
             'lang_set' => ['en', 'zh', 'ja', 'fr'],
@@ -152,9 +153,11 @@ class InstallerWizardTest extends TestCase
             'name' => 'YVSOU CI Administrator',
             'email' => 'ci-admin@example.test',
             'password' => 'CI-only-Temporary-Password-2026!',
+            'password_confirmation' => 'CI-only-Temporary-Password-2026!',
         ])->assertRedirect(route('install.done'));
 
-        $this->get('/install/done')->assertOk();
+        $this->get('/install/done')->assertOk()->assertViewIs('install.finalizing');
+        $this->post('/install/done')->assertOk()->assertViewIs('install.done');
 
         $this->assertDatabaseHas('users', [
             'name' => 'YVSOU CI Administrator',
@@ -165,6 +168,7 @@ class InstallerWizardTest extends TestCase
 
         $savedEnvironment = File::get(base_path('.env'));
         $this->assertStringContainsString('APP_NAME="YVSOU CI Installer"', $savedEnvironment);
+        $this->assertStringContainsString('CMS_DEPLOYMENT_MODE=headless', $savedEnvironment);
         $this->assertStringContainsString('APP_LOCALE=en', $savedEnvironment);
         $this->assertStringContainsString('LANGUAGESET=en,zh,ja,fr', $savedEnvironment);
     }

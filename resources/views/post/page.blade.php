@@ -10,18 +10,19 @@
  * For commercial use, contact: yvsoucom@gmail.com
  */
 ?>
-<div class="mt-4 space-y-2 dark:text-gray-200">
+<article class="post-detail-card mt-4 space-y-5 dark:text-gray-200">
 
     {{-- Domain Links --}}
    
-    <div class=" dark:text-gray-300 w-full">
+    <nav class="post-detail-breadcrumb dark:text-gray-300 w-full" aria-label="{{ __('Domain breadcrumb') }}">
         <div class="flex flex-wrap gap-x-1 gap-y-1 break-all">
             {!! $domain_links !!}
         </div>
-    </div>
+    </nav>
 
 
     {{-- Post Info Table --}}
+    <x-responsive-table :label="__('Post information')">
     <table class="w-full table-auto border-separate border-spacing-y-2">
         <tbody>
             <tr class="border-b dark:border-gray-700">
@@ -104,14 +105,15 @@
 
                                     @if (!\App\Models\DomainPostId::isTrashedFor($pid, $groupid))
                                         <li>
-                                            <form method="POST" action="{{ route('post.trash', compact('groupid', 'pid')) }}"
-                                                onsubmit="return confirm('{{ __('post.comfirmtrash') }}');">
-
-                                                @csrf @method('PATCH')
-                                                <button type="submit"
-                                                    class="w-full text-left px-4 py-2 hover:bg-red-100 dark:hover:bg-red-900/30">{{ __('post.trash') }}
-                                                </button>
-                                            </form>
+                                            <x-confirm-dialog
+                                                :name="'post-trash-' . $pid"
+                                                :action="route('post.trash', compact('groupid', 'pid'))"
+                                                method="PATCH"
+                                                :title="__('post.trash')"
+                                                :message="__('post.comfirmtrash')"
+                                                :trigger-label="__('post.trash')"
+                                                :confirm-label="__('post.trash')"
+                                            />
                                         </li>
                                     @else
                                         <li>
@@ -123,15 +125,17 @@
                                             </form>
                                         </li>
                                     @endif
-                                    @if ($post->post_status == 2)
+                                    @if (\App\Models\DomainPostId::isTrashedFor($pid, $groupid))
                                         <li>
-                                            <form method="POST" action="{{ route('post.destroy', compact('groupid', 'pid')) }}"
-                                                onsubmit="return confirm('{{ __('post.comfirmdelete') }}');">
-
-                                                @csrf @method('DELETE')
-                                                <button type="submit"
-                                                    class="w-full text-left px-4 py-2 hover:bg-red-100 dark:hover:bg-red-900/30">{{ __('post.deletepermanent') }}</button>
-                                            </form>
+                                            <x-confirm-dialog
+                                                :name="'post-delete-' . $pid"
+                                                :action="route('post.destroy', compact('groupid', 'pid'))"
+                                                method="DELETE"
+                                                :title="__('post.deletepermanent')"
+                                                :message="__('post.comfirmdelete')"
+                                                :trigger-label="__('post.deletepermanent')"
+                                                :confirm-label="__('post.deletepermanent')"
+                                            />
                                         </li>
                                     @endif
 
@@ -149,8 +153,9 @@
             </tr>
         </tbody>
     </table>
+    </x-responsive-table>
 
     {{-- Post Content --}}
-    <div class="prose max-w-none dark:prose-invert dark:text-gray-300">{!! $content !!}</div>
+    <div class="post-rich-content prose max-w-none dark:prose-invert dark:text-gray-300">{!! $content !!}</div>
 
-</div>
+</article>

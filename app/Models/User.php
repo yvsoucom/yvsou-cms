@@ -28,7 +28,7 @@ namespace App\Models;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
-use App\Services\RightsService;
+use App\Services\PostAccessService;
 use App\Services\ConstantService;
 use App\Services\DomainService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -181,7 +181,8 @@ class User extends Authenticatable implements MustVerifyEmail
 	}
 	public function canComment($pid, $groupId, $type)
 	{
-		return (new RightsService())->checkCommentRightPermission($pid, $groupId, $type);
+		$post = DomainPost::query()->find($pid);
+		return $post !== null && app(PostAccessService::class)->canCommentInDomain($this, $post, $groupId, $type);
 	}
 	public function canDomainRights($groupId, $type)
 	{
@@ -196,7 +197,7 @@ class User extends Authenticatable implements MustVerifyEmail
 			if ($this->isAdmin())
 				return true;
 
-		return (new RightsService())->checkRightPermission($groupId, $type);
+		return app(PostAccessService::class)->canAccessDomainRight($this, $groupId, $type);
 	}
 
 	public function canUpdateDomainRights($groupId )

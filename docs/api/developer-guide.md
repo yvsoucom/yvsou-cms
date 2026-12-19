@@ -16,9 +16,10 @@ The current API base path is `/api/v1`. Existing browser-facing web routes are s
 ## Authentication
 
 1. Register using `POST /api/v1/auth/register`, or authenticate an existing account with `POST /api/v1/auth/login`.
-2. Send the returned opaque token in the `Authorization: Bearer <token>` header.
-3. Create a purpose-specific token using `POST /api/v1/tokens`. Only the primary login token carries `tokens.manage`; the scope is reserved and cannot be delegated when creating secondary tokens.
-4. Request only the scopes needed by the integration. Revoke unused tokens and never commit tokens to source control.
+2. Keep the single returned primary token for the signed-in user and send it in the `Authorization: Bearer <token>` header for the interactive application.
+3. Use this same token across all domains. Do not create or store a token per domain. The token contains API endpoint scopes, not domain IDs or domain grants.
+4. The core checks the token scope and then evaluates the user's actual rights for the requested domain/resource on every protected operation. A user may have different rights in different domains while using the same token.
+5. Secondary tokens are optional and intended only for separate integrations that need a narrower scope set. Only the primary login token carries `tokens.manage`; this scope cannot be delegated to secondary tokens.
 
 Public content reads can be called without a token. If a bearer token is supplied to a public read endpoint, it must be valid and include that endpoint's read scope.
 
@@ -34,6 +35,7 @@ Public content reads can be called without a token. If a bearer token is supplie
 | `domains.permissions` | Domain user/group grants |
 | `domains.members` | Domain membership and membership administration |
 | `files.read` / `files.write` | Private file listing/download and upload/delete |
+| `bookings.read` / `bookings.write` | Booking list/download and file-request/upload operations |
 | `messages.read` / `messages.write` | Direct messages and unread direct-message notifications |
 | `search.read` | Published-content search |
 
@@ -71,10 +73,29 @@ Authorization: Bearer YOUR_WRITE_TOKEN
 Content-Type: application/json
 
 {
-  "title": "API-created article",
-  "content": "Article body"
+  "groupid": "1",
+  "post_title": "API-created article",
+  "post_content": "Article body"
 }
 ```
+
+## Booking workflow
+
+- `GET /api/v1/bookings` lists only bookings where the authenticated user is the requester or the post owner. Storage paths are never returned.
+- `POST /api/v1/posts/{post}/bookings` requests a file from the owner of a readable, published post.
+- `POST /api/v1/bookings/{booking}/upload` lets the post owner upload the requested file (multipart field `file`).
+- `GET /api/v1/bookings/{booking}/download` streams the relayed file only to the requester or post owner.
+
+The upload allowlist and 20 MiB size limit match the existing web workflow. Booking endpoints require purpose-specific `bookings.read` and/or `bookings.write` scopes in addition to the existing participant and post-visibility checks.
+
+## Domain trash lifecycle
+
+- `GET /api/v1/domains/trash` lists trashed domains owned by the caller; administrators can list all trashed domains. Requires `domains.write`.
+- `DELETE /api/v1/domains/{id}` moves only the selected domain to trash. Child domains retain their existing state.
+- `POST /api/v1/domains/{id}/restore` restores only the selected domain. Child domains retain their existing state.
+- `DELETE /api/v1/domains/{id}/permanent` permanently deletes the selected trashed domain and its complete descendant subtree.
+
+Permanent deletion is permitted only to the domain owner or an administrator, and only after every descendant has independently been moved to trash. Missing descendant records also block deletion. The backend validates the complete subtree before cleanup and performs deletion transactionally; the API never attempts to cascade-trash children automatically.
 
 ## Error handling
 

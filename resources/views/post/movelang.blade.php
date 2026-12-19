@@ -1,48 +1,36 @@
 <?php
 // SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileCopyrightText: 2025  
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
-
-/**
- * This program is dual-licensed under GPLv3 or a commercial license.
- * See the GPLv3 license at: https://www.gnu.org/licenses/gpl-3.0.html
- * For commercial use, contact: yvsoucom@gmail.com
- */
 ?>
 @extends('layouts.app')
+
 @section('content')
-<div class="max-w-xl mx-auto mt-10 px-4 sm:px-6 lg:px-8">
-    <form id="copypostlink" method="POST" action="{{ route('post.movelangupdate', compact('groupid', 'pid')) }}"
-          class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md dark:shadow-gray-900/50 space-y-6 transition-colors duration-200">
-        @csrf
-        @method('PATCH')
+    <x-ui.page>
+        <x-admin.page-heading
+            :title="__('post.move_targetlang')"
+            :description="__('Move this post to the selected language.')"
+            :eyebrow="__('Post management')"
+        />
+        <x-ui.panel>
+            <form id="copypostlink" method="POST" action="{{ route('post.movelangupdate', compact('groupid', 'pid')) }}" class="space-y-5">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="groupid" value="{{ $groupid }}">
+                <input type="hidden" name="pid" value="{{ $pid }}">
 
-        <input type="hidden" name="groupid" value="{{ $groupid }}">
-        <input type="hidden" name="pid" value="{{ $pid }}">
+                <x-form-field id="language" :label="__('post.select_lang')">
+                    <select name="language" id="language" class="ui-form-control">
+                        @foreach ($langIdSet as $item)
+                            <option value="{{ $item['langid'] }}">{{ $item['language'] }}</option>
+                        @endforeach
+                    </select>
+                </x-form-field>
 
-        <!-- Language Dropdown -->
-        <div>
-            <label for="language" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                {{ __('post.select_lang') }}
-            </label>
-            <select name="language" id="language"
-                    class="mt-1 block w-full pl-3 pr-10 py-2 text-base rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 hover:cursor-pointer">
-                @foreach ($langIdSet as $item)
-                    <option value="{{ $item['langid'] }}" class="bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600">
-                        {{ $item['language'] }}
-                    </option>
-                @endforeach
-            </select>
-        </div>
-
-        <!-- Submit Button -->
-        <div class="flex justify-end space-x-3">
-            <button type="submit"
-                    class="inline-flex items-center px-6 py-2 text-sm font-medium text-white bg-blue-600 dark:bg-blue-700 rounded-md shadow hover:bg-blue-700 dark:hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-800 transition-colors duration-200">
-                {{ __('post.move_targetlang') }}
-            </button>
-        </div>
-    </form>
-</div>
-@endsection 
+                <div class="flex justify-end">
+                    <x-primary-button>{{ __('post.move_targetlang') }}</x-primary-button>
+                </div>
+            </form>
+        </x-ui.panel>
+    </x-ui.page>
+@endsection

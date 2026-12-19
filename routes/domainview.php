@@ -13,7 +13,6 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\DomainViewController;
-use App\Http\Controllers\DomainItemController;
 
 // Public
 Route::prefix('domainview')->name('domainview.')->group(function () {
@@ -30,9 +29,9 @@ Route::middleware(['auth'])->prefix('domainview')->name('domainview.')->group(fu
   Route::get('/editdomain/{groupid}', [DomainViewController::class, 'editdomain'])->name('editdomain');
   Route::post('updatedomain', [DomainViewController::class, 'updatedomain'])
     ->name('updatedomain');
-  Route::post('destroy', [DomainViewController::class, 'destroy'])
-    ->name('destroy');
-  Route::delete('/{groupid}', [DomainViewController::class, 'destroydomain'])->name('destroydomain');
+  // Permanent deletion is guarded by descendant-trash validation and
+  // transactional subtree/reference cleanup in DomainService.
+  Route::delete('/{groupid}', [DomainViewController::class, 'destroy'])->name('destroy');
   Route::patch('/trash/{groupid}', [DomainViewController::class, 'trash'])->name('trash');
   Route::patch('/{groupid}/untrash', [DomainViewController::class, 'untrash'])->name('untrash');
   Route::patch('/{groupid}/auditcheck', [DomainViewController::class, 'auditcheck'])->name('auditcheck');

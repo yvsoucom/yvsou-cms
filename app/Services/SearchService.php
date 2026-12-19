@@ -29,7 +29,8 @@ use App\Models\DomainPostId;
 use App\Models\DomainManager;
 use Illuminate\Support\Carbon;
 use App\Services\LocaleService;
-use App\Services\RightsService;
+use App\Models\DomainPost;
+use App\Services\PostAccessService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 class SearchService
@@ -39,9 +40,8 @@ class SearchService
         $langid = (new LocaleService())->getcurlang();
         $results = $this->getpostfromkeys($keyword);
         $postlines = [];
+        $access = app(PostAccessService::class);
         foreach ($results as $item) {
-            logger("getKeywordPosts item", [$item]);
-            logger("getKeywordPosts id", [$item->id]);
             $postsQuery = DB::table('domain_post_ids')
                 ->select('postid', 'lang', 'groupid')
                 ->where('isTrash', 0)
@@ -49,14 +49,14 @@ class SearchService
                 ->where('lang', $langid)
                 ->get();
             foreach ($postsQuery as $row) {
-                logger("getKeywordPosts row", [$row]);
                 $postId = $row->postid;
                 $groupId = trim($row->groupid);
                 $title = (new PostService())->getPostTitle($postId);
                 if (trim($title) === '') {
                     continue;
                 }
-                if ((new RightsService())->checkFileAccess($groupId, $postId)) {
+                $post = DomainPost::query()->find((int) $postId);
+                if ($post !== null && $access->canReadInDomain(Auth::user(), $post, $groupId)) {
                     $url = route('post.index', ['groupid' => $groupId, 'pid' => $postId]);
                     $postlines[] = ['url' => $url, 'title' => $title, 'groupid' => $groupId, 'postid' => $postId];
                 }
@@ -70,9 +70,8 @@ class SearchService
         $langid = (new LocaleService())->getcurlang();
         $results = $this->getmypostfromkeys($keyword);
         $postlines = [];
+        $access = app(PostAccessService::class);
         foreach ($results as $item) {
-            logger("getKeywordPosts item", [$item]);
-            logger("getKeywordPosts id", [$item->id]);
             $postsQuery = DB::table('domain_post_ids')
                 ->select('postid', 'lang', 'groupid')
                 ->where('isTrash', 0)
@@ -80,14 +79,14 @@ class SearchService
                 ->where('lang', $langid)
                 ->get();
             foreach ($postsQuery as $row) {
-                logger("getKeywordPosts row", [$row]);
                 $postId = $row->postid;
                 $groupId = trim($row->groupid);
                 $title = (new PostService())->getPostTitle($postId);
                 if (trim($title) === '') {
                     continue;
                 }
-                if ((new RightsService())->checkFileAccess($groupId, $postId)) {
+                $post = DomainPost::query()->find((int) $postId);
+                if ($post !== null && $access->canReadInDomain(Auth::user(), $post, $groupId)) {
                     $url = route('post.index', ['groupid' => $groupId, 'pid' => $postId]);
                     $postlines[] = ['url' => $url, 'title' => $title, 'groupid' => $groupId, 'postid' => $postId];
                 }
@@ -125,14 +124,29 @@ class SearchService
     {
         $domainName = str_replace(' ', '', strtoupper(trim($likeitem)));
 
-        $results = DB::table('domain_trees')
-            ->select('id')
+        // Search translated titles for the active browser language first.
+        $translationIds = DB::table('domain_trees')
             ->where('lang', $lang)
-            ->whereRaw('REPLACE(UPPER(TRIM(domain_dict_name)), " ", "") LIKE ?', ["%$domainName%"])
+            ->whereRaw("REPLACE(UPPER(TRIM(domain_dict_name)), ' ', '') LIKE ?", ["%{$domainName}%"])
+            ->orderBy('id')
             ->limit(200)
             ->pluck('id');
 
-        return $results->toArray(); // returns plain array
+        // Original titles are a fallback, not an additional search source.
+        // Fall back only when the translated-title search returns no matches.
+        if ($translationIds->isNotEmpty()) {
+            return $translationIds
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+        }
+
+        return DB::table('domain_dicts')
+            ->whereRaw("REPLACE(UPPER(TRIM(title)), ' ', '') LIKE ?", ["%{$domainName}%"])
+            ->orderBy('id')
+            ->limit(200)
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
     }
 
     public function getKeywordDirs($keyword): array
@@ -141,7 +155,7 @@ class SearchService
         $results = $this->getDomainIdsFromDirkey($keyword, $langid);
         logger("getKeywordDirs", $results);
         $dirlines = [];
-        $rightsService = new RightsService();
+        $access = app(PostAccessService::class);
         $domainService = new DomainService();
         foreach ($results as $dictid) {
             $likestringtmp = '%.' . $dictid . '.%';
@@ -154,9 +168,11 @@ class SearchService
                 ->get(['domainid']);
             foreach ($items as $item) {
                 $domainId = $item['domainid'];
-                if (trim($domainId) == "")
+                $domainId = trim((string) $domainId);
+                if ($domainId === '' || !$domainService->isActiveDomainPath($domainId)) {
                     continue;
-                if ($rightsService->checkRightPermission($domainId, 'SHOWDIR')) {
+                }
+                if ($access->canAccessDomainRight(Auth::user(), $domainId, 'SHOWDIR')) {
                     $url = route('post.postview', ['groupid' => urlencode($domainId)]);
                     $title = $domainService->get_jointitle_by_uniqid($domainId);
                     $dirlines[] = [
@@ -172,21 +188,20 @@ class SearchService
 
     public function getMyALLDirs(): array
     {
-        $langid = (new LocaleService())->getcurlang();
-
         $dirlines = [];
-        $rightsService = new RightsService();
         $domainService = new DomainService();
 
         $currentUserId = Auth::id();
 
         $items = DomainManager::where('userid', $currentUserId)
+            ->where('bTrash', false)
             ->limit(200)
             ->get(['domainid']);
         foreach ($items as $item) {
-            $domainId = $item['domainid'];
-            if (trim($domainId) == "")
+            $domainId = trim((string) $item['domainid']);
+            if ($domainId === '' || !$domainService->isActiveDomainPath($domainId)) {
                 continue;
+            }
             $url = route('post.postview', ['groupid' => urlencode($domainId)]);
             $title = $domainService->get_jointitle_by_uniqid($domainId);
             $dirlines[] = [
@@ -201,9 +216,7 @@ class SearchService
 
     public function getMyALLGroups(): array
     {
-        $langid = (new LocaleService())->getcurlang();
         $dirlines = [];
-        $rightsService = new RightsService();
         $domainService = new DomainService();
         $currentUserId = Auth::id();
         $items = DB::table('domain_names')
@@ -211,8 +224,10 @@ class SearchService
             ->where('checked', 0)
             ->pluck('domainid');
         foreach ($items as $domainId) {
-            if (trim($domainId) == "")
+            $domainId = trim((string) $domainId);
+            if ($domainId === '' || !$domainService->isActiveDomainPath($domainId)) {
                 continue;
+            }
             $url = route('post.postview', ['groupid' => urlencode($domainId)]);
             $title = $domainService->get_jointitle_by_uniqid($domainId);
             $dirlines[] = [
@@ -226,4 +241,3 @@ class SearchService
     }
 
 }
-

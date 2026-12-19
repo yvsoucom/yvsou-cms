@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http\Controllers;
 
+use Illuminate\Support\Facades\Validator;
 use Tests\TestCase;
 
 final class CaptchaControllerTest extends TestCase
@@ -41,4 +42,34 @@ final class CaptchaControllerTest extends TestCase
             ])
             ->assertSessionHasErrors(['captcha', 'drag_verified']);
     }
+
+    public function test_successful_verification_sets_the_session_flag(): void
+    {
+        Validator::extend('captcha', static fn ($attribute, $value, $parameters, $validator): bool => true);
+
+        $this->from('/verify')
+            ->post(route('verify'), [
+                'captcha' => 'valid-test-answer',
+                'drag_verified' => '1',
+            ])
+            ->assertRedirect('/verify')
+            ->assertSessionHas('human_verified', true)
+            ->assertSessionHas('success', 'Human verification passed!');
+    }
+
+    public function test_verification_attempts_are_rate_limited(): void
+    {
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $this->post(route('verify'), [
+                'captcha' => 'invalid-test-answer',
+                'drag_verified' => '1',
+            ]);
+        }
+
+        $this->post(route('verify'), [
+            'captcha' => 'invalid-test-answer',
+            'drag_verified' => '1',
+        ])->assertTooManyRequests();
+    }
+
 }

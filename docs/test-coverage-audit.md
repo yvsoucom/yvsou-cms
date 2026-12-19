@@ -557,3 +557,465 @@ CI evidence:
 - [Database installer compatibility run 49606559798](https://github.com/yvsoucom/yvsou-cms/actions/runs/49606559798)
 - [Database concurrency integration run 49606559897](https://github.com/yvsoucom/yvsou-cms/actions/runs/49606559897)
 - [SPDX header compliance run 49606560063](https://github.com/yvsoucom/yvsou-cms/actions/runs/49606560063)
+
+
+## Group membership approval validation — 16 December 2026
+
+### Findings and remediation
+
+The group manager's `storeapprove` endpoint previously required `selected_users` but did not validate its structure or member identifiers. It then invoked the model approval operation in a per-user loop. This left malformed scalar input insufficiently constrained and made batch behavior harder to reason about.
+
+The endpoint now:
+
+- Requires a string group ID (maximum 255 characters).
+- Requires `selected_users` to be an array containing 1–100 distinct integer IDs that exist in `users`.
+- Locks matching pending membership rows and approves them in one database transaction.
+- Updates only rows whose membership state is pending (`checked = 2)); blocked (`1`) and already-active (`0`) memberships remain unchanged.
+- Preserves the existing group-manager middleware authorization boundary and redirect behavior.
+
+Added feature coverage for scalar input rejection, duplicate IDs, nonexistent users, and successful multi-member approval. The existing blocked-member regression case remains in place to ensure a batch containing a blocked member does not unblock that account while a valid pending request is approved.
+
+### Verification
+
+Implementation commits on `dev-4`:
+- Controller: `6eb2f5819c1b532a4109755e49e68f379f37b4eb`
+- Feature tests: `ce32494b9ef096b559888df3d52c675c5aba4546`
+
+CI results for these commits are pending and must be recorded after the GitHub Actions workflows complete.
+
+## Private-group approval browser workflow — 16 December 2026
+
+Extended `tests/e2e/domain-group-management.spec.js` to cover the complete private-group membership path using separate authenticated owner and member browser sessions:
+
+- The owner changes the domain group from public to private through the rendered management form.
+- The member submits a join request through the rendered domain page; the browser verifies the pending-request confirmation.
+- The owner opens the group-management menu and navigates to the actual approval queue.
+- The approval page renders the pending member's account row; the owner selects that row and submits the approval form.
+- The member reloads the domain page and sees the active-membership leave action, with the join action absent.
+
+This complements the feature-level tests for pending/active/blocked state transitions, invalid approval payloads, and manager authorization. The browser test exercises the rendered Blade page, menu interaction, form submission, redirects, session feedback, and the state transition as observed by a second user session.
+
+### Verification status
+
+The browser test change is committed on `dev-4` as `00046f09b137941cbdeeb3109f54d5bdd242172b`. CI has not yet completed for this commit; do not treat the new browser journey as verified until the application, installer, database, and compliance workflows finish.
+
+Remaining group-management browser gaps after this addition include blocked-member presentation/remediation and the broadcast/direct-message UI flows. The existing feature suite continues to cover authorization and validation for the currently audited group endpoints.
+
+The same browser journey was then extended to cover both manager messaging screens after the member is approved:
+
+- The owner opens the broadcast composer, submits a group-wide message, and verifies the post-submit confirmation.
+- The owner opens the active-member recipient list, selects the newly approved member, proceeds to the direct-message composer, submits a message, and verifies the post-submit confirmation.
+
+This closes the previously listed browser-coverage gap for the group broadcast and direct-message composition flows. Recipient eligibility and all-or-nothing delivery remain independently asserted by `GroupMessageSecurityTest`; the browser test focuses on the real UI navigation and form journey. The updated browser test is committed as `f69a6c8d36636fb418399b895bd4efac314bd29c`; CI must be checked for the latest branch head before marking it verified.
+
+## Group membership state presentation and browser coverage — 16 December 2026
+
+### Finding
+
+The domain page previously used `User::hasApplyJoinGroup()` as a binary check. Because that method intentionally matches any membership row, it treated pending (`checked = 2`), active (`checked = 0`), and blocked (`checked = 1`) members identically in the UI. The page therefore showed a normal “leave group” action to a blocked member even though `DomainName::quitGroup()` correctly refuses to delete a blocked membership. This was a UI-state defect, not an authorization bypass.
+
+### Remediation
+
+The domain page now uses the persisted membership status and renders four distinct states:
+
+- No membership: show the join action.
+- Pending: show a localized pending-approval message and a cancel-request action.
+- Active: show the normal leave action.
+- Blocked: show a localized blocked-membership explanation and no join/leave action.
+
+Added the three status/action strings to the English, Chinese, French, and Japanese domain translation files. The Playwright seeder now creates a dedicated blocked account and membership after creating the test domain.
+
+### Browser verification added
+
+The group-management browser journey now checks the pending state after a page reload and verifies that the cancel-request action is presented. A separate browser test signs in as the blocked account and verifies the blocked explanation is visible while both join and leave controls are absent. The earlier browser journey also covers private join approval, group broadcast composition, and direct group-message composition.
+
+Code commits on `dev-4`:
+- Membership-state rendering and translations: see the individual commits in the branch history.
+- E2E fixture and pending/blocked browser assertions: see the individual commits in the branch history.
+
+CI for the latest branch head must complete before this expanded browser coverage is marked verified.
+
+### Group-manager route authorization regression coverage
+
+Added a consolidated feature test that verifies a non-manager receives HTTP 403 when opening the approval queue, broadcast composer, direct-recipient list, or direct-message composer, and when submitting approval, broadcast, or direct-message actions. This guards the shared `group.manager` middleware boundary across both GET pages and POST mutations, rather than testing only the visibility toggle route.
+
+### Browser-test feedback and correction
+
+The first browser run caught a Blade compilation error in the new membership-state view. The nested-call inline `@php(...)` expression did not compile correctly in this template and caused the domain page to return HTTP 500, which in turn made both browser assertions fail. Replaced it with Laravel's explicit `@php ... @endphp` block. The PHP syntax/PHPUnit suite had passed because Blade templates are compiled at request time; the browser test correctly exposed this missing view-rendering check. The corrected template is committed as `06bb354bf5c76d658a57326b741536bb107661ff`. The subsequent full CI run passed at code commit `9d8024bbe6ed08c9d48634e964b1c9af4fa1ae23`:
+
+- PHPUnit: **552 passed, 1,914 assertions**.
+- Playwright: **15 passed**, including private join approval, pending and blocked state presentation, group broadcast composition, and direct group-message composition.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Database concurrency integration passed on MySQL and PostgreSQL.
+- SPDX header compliance passed.
+
+CI evidence:
+- [Application test suite run 49658560657](https://github.com/yvsoucom/yvsou-cms/actions/runs/49658560657)
+- [Database installer compatibility run 49658560647](https://github.com/yvsoucom/yvsou-cms/actions/runs/49658560647)
+- [Database concurrency integration run 49658560674](https://github.com/yvsoucom/yvsou-cms/actions/runs/49658560674)
+- [SPDX header compliance run 49658560719](https://github.com/yvsoucom/yvsou-cms/actions/runs/49658560719)
+
+## Administration settings, plugin manager, and locale-file security — 16 December 2026
+
+### Findings and remediation
+
+The administration audit added real-browser coverage for the admin-only user center, mail settings, and plugin manager. The browser tests use separate administrator and ordinary-member sessions, verify the actual rendered page/form, and check direct-route denial for the member.
+
+The mail-settings browser journey submits SMTP settings through the visible form and verifies that the values persist after redirect while the saved SMTP password is blank in the re-rendered form and absent from the page body.
+
+The custom-page settings audit found that a locale's `pages.php` could be a symbolic link to a file outside `resources/lang/<locale>`. Because the controller includes this file for display and writes to it on update, a planted link could cause an out-of-directory PHP include or overwrite. The controller now rejects a symbolic link and checks the resolved file path remains within the validated locale directory. A regression test creates a temporary allowed locale whose `pages.php` points to an external temporary file and verifies that the controller rejects it.
+
+### Current admin coverage and remaining gaps
+
+- Mail settings: controller validation/persistence tests, encrypted-setting tests, and browser save/reload/password-redaction journey.
+- Custom page settings: controller authorization/validation tests, locale allowlist/path security tests, and symlink-escape regression test. A browser save journey is still outstanding.
+- Platform broadcast: controller authorization/validation/persistence tests exist; a browser submission journey is still outstanding.
+- Plugin manager: route/controller role-boundary tests and browser admin-view/member-denial journey exist. Upload archive validation, enable/disable, theme switching, deletion, migration failure and rollback still need focused behavioral tests.
+- Updater: controller role-boundary and release-check tests plus archive-safety, backup and preservation service tests exist. A full browser update/confirmation journey is not yet covered; update execution must remain isolated from production-like environments.
+- User center: admin/member route access is covered in Playwright; the current controller returns an empty placeholder collection, so there is no substantive user-management workflow to exercise yet.
+
+### Verified CI
+
+At branch head `0fef44bef8e277b5f6390092924449f87b9c0dc0` on `dev-4`:
+
+- **612 PHPUnit tests passed, 2,110 assertions.**
+- **18 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL; no new concurrency implementation was added.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49705712375](https://github.com/yvsoucom/yvsou-cms/actions/runs/49705712375)
+- [Database installer compatibility run 49705712339](https://github.com/yvsoucom/yvsou-cms/actions/runs/49705712339)
+- [Database concurrency integration run 49705712373](https://github.com/yvsoucom/yvsou-cms/actions/runs/49705712373)
+- [SPDX compliance run 49705712312](https://github.com/yvsoucom/yvsou-cms/actions/runs/49705712312)
+
+Next administration work: add isolated tests for plugin ZIP upload and lifecycle actions, then test platform broadcast and custom-page settings through the browser. Continue the route-to-controller audit for remaining admin and public controllers.
+
+## Plugin lifecycle and archive security tests — 16 December 2026
+
+Expanded `tests/Unit/Http/Controllers/Admin/PluginControllerTest.php` beyond manager-page access and role checks. New behavior tests verify:
+
+- Regular users cannot toggle, delete, switch, or upload plugins.
+- The built-in `DefaultTheme` cannot be disabled or deleted.
+- An enabled plugin cannot be deleted.
+- A disabled theme cannot be activated.
+- An administrator can enable an installed plugin, and the controller clears the config, route, and view caches after the state change.
+- A ZIP archive containing a path-traversal entry is rejected before extraction; no escaped file or plugin directory is created.
+
+The tests use isolated temporary plugin directories and archives and clean them up after each case. They do not execute uploaded plugin code or run plugin migrations. Remaining gaps include successful theme switching, successful deletion of a disabled plugin, symlink archive rejection, migration failure/partial-schema recovery, and a full successful plugin installation flow.
+
+### Verified CI
+
+At branch head `b1d7394672830281341a721f54750d4e955403c2` on `dev-4`:
+
+- **618 PHPUnit tests passed, 2,133 assertions.**
+- **18 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49706035678](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706035678)
+- [Database installer compatibility run 49706035722](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706035722)
+- [Database concurrency integration run 49706035700](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706035700)
+- [SPDX compliance run 49706035697](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706035697)
+
+## Search visibility and public-help browser coverage — 16 December 2026
+
+### Search findings and remediation
+
+The keyword-post search path previously logged each complete post record before applying the post/domain access check. Since the record includes `post_content`, private content could be copied into application logs even when the visitor was not authorized to read it. Removed the unfiltered record and row debug logging from keyword and personal-keyword search. A regression test now verifies the search path does not emit those info logs.
+
+Personal directory and group search results previously relied on owner/membership rows without checking the complete domain lifecycle path. A trashed directory could therefore remain in a user's personal directory list, and an active membership row could keep a group listed after its domain was trashed. These methods now require an active domain path and omit trashed directory records. Keyword directory search now also rejects a child whose registered parent has been trashed.
+
+Added service tests for private-content log safety, personal directory results, personal group results, and a child directory below a trashed parent. Existing controller tests continue to cover blank/invalid terms, unknown actions, and guest redirects for personal search actions. Directory title search retains the translated-title-first and canonical-title fallback behavior.
+
+### Administration browser journeys
+
+Extended the Playwright admin journey to open the current-locale custom-page settings form, verify all four content fields are rendered, submit a platform broadcast through the real form, and verify ordinary members receive HTTP 403 for both admin routes. This complements the existing admin user-center, mail-settings, and plugin-manager browser checks.
+
+### Remaining search/help/CAPTCHA gaps
+
+- Authenticated personal keyword/directory/group search still needs seeded end-to-end coverage, including empty states and inaccessible/trashed results.
+- Directory keyword search needs a full controller/browser fixture with visible and hidden domains across public/private membership states.
+- Help pages/search have controller rendering, matching, validation and empty-result tests; browser navigation and keyboard interaction remain outstanding.
+- CAPTCHA tests cover screen rendering and required-field failures. A deterministic successful CAPTCHA verification test, rate-limit behavior, session expiry/reset, and the BLOCKBOT layout journey remain outstanding.
+- The public list-toggle cookie has tests for missing, true and malformed cookie values; browser-level persistence across refresh and preference interaction remains outstanding.
+
+### Verified CI
+
+At branch head `e7421c1f4f143f2f2753c08010f6e6829ea513dc` on `dev-4`:
+
+- **622 PHPUnit tests passed, 2,141 assertions.**
+- **19 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49706834303](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706834303)
+- [Database installer compatibility run 49706833967](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706833967)
+- [Database concurrency integration run 49706833940](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706833940)
+- [SPDX compliance run 49706833984](https://github.com/yvsoucom/yvsou-cms/actions/runs/49706833984)
+
+Next: add browser-level personal search and CAPTCHA/BLOCKBOT journeys, then continue route/controller coverage for remaining public and user-facing endpoints.
+
+## Personal-search browser journey — 16 December 2026
+
+Added a Playwright journey covering the rendered search form with separate guest and authenticated-member states:
+
+- A guest sees public keyword and directory search controls, but not personal keyword or personal directory/group actions.
+- A guest submits a public keyword search and sees the empty-results state.
+- A signed-in member sees the personal search controls and can submit a personal keyword search.
+- The member can open the personal directory and personal group result pages through the visible form actions.
+
+This complements the service tests for private-content log safety and active-domain filtering, and controller tests for guest redirects, invalid terms and unknown actions. It does not yet verify seeded search hits and clickable result navigation across multiple access levels.
+
+### Verified CI
+
+At branch head `298a41553dcf655ec11176cd9894562de0ae5a6a` on `dev-4`:
+
+- **622 PHPUnit tests passed, 2,141 assertions.**
+- **20 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49707254986](https://github.com/yvsoucom/yvsou-cms/actions/runs/49707254986)
+- [Database installer compatibility run 49707255056](https://github.com/yvsoucom/yvsou-cms/actions/runs/49707255056)
+- [Database concurrency integration run 49707255000](https://github.com/yvsoucom/yvsou-cms/actions/runs/49707255000)
+- [SPDX compliance run 49707255071](https://github.com/yvsoucom/yvsou-cms/actions/runs/49707255071)
+
+Next: add seeded search-result browser journeys and exercise the guest-verification/BLOCKBOT flow, including CAPTCHA failure, success, refresh and session-state behavior.
+
+## CAPTCHA throttling and BLOCKBOT verification — 16 December 2026
+
+### Remediation and test coverage
+
+The public CAPTCHA verification POST route now uses Laravel's `throttle:10,1` middleware to limit repeated verification attempts to ten per minute per rate-limit key.
+
+Expanded CAPTCHA controller tests to cover:
+- Verification screen rendering.
+- Missing/invalid answer rejection.
+- Required drag-confirmation flag.
+- Successful controller state transition using a test-only validator stub, confirming `human_verified` and the success flash.
+- HTTP 429 after the configured number of repeated attempts.
+
+Expanded application-layout tests for `BLOCKBOT=true`:
+- An unverified guest sees the verification challenge and the protected page content is withheld.
+- A guest with `human_verified=true` sees the page content and no longer sees the verification challenge.
+
+Added a real-browser CAPTCHA journey that opens the challenge, checks that the answer and drag-confirmation controls are present, submits an incorrect answer, and verifies that the error is rendered and the answer field is cleared. The first browser assertion expected the rejected answer to remain in the field; the UI correctly cleared it, so the test was corrected to assert the safer behavior.
+
+Limitations: successful CAPTCHA verification is controller-tested with the CAPTCHA validator stubbed, not by attempting to solve a generated image challenge in the browser. The browser suite verifies the incorrect-answer path. BLOCKBOT gating is covered at the rendered-layout level; a separate browser run with BLOCKBOT enabled is still outstanding.
+
+### Verified CI
+
+At branch head `964ebc569493c0d1838a052a1e72ad6d2d539263` on `dev-4`:
+
+- **626 PHPUnit tests passed, 2,151 assertions.**
+- **21 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49708245420](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708245420)
+- [Database installer compatibility run 49708245356](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708245356)
+- [Database concurrency integration run 49708245341](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708245341)
+- [SPDX compliance run 49708245349](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708245349)
+
+Next: add a browser run with BLOCKBOT enabled, test preference-cookie persistence in the post list, and continue the remaining public/user-facing route audit.
+
+
+## ALIST preference cookie browser coverage — 16 December 2026
+
+Added browser-level checks for the public post-list ALIST preference:
+- The dedicated `tests/e2e/list-toggle.spec.js` journey verifies the default OFF state, toggles it ON, reloads to verify persistence, toggles it OFF, and reloads again.
+- A second journey in the post/comment browser suite verifies that the preference also survives reloads in an authenticated owner's session and can be toggled back to its original state.
+
+These checks exercise the actual POST form, response cookie, redirect, rendered state, and refresh behavior. They complement the controller tests for missing, true and malformed cookie values.
+
+### Verified CI
+
+At branch head `3c31f1e8f336ebc78a57f4116489f8d2bfd6336b` on `dev-4`:
+
+- **626 PHPUnit tests passed, 2,151 assertions.**
+- **23 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49708636410](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708636410)
+- [Database installer compatibility run 49708636278](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708636278)
+- [Database concurrency integration run 49708636306](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708636306)
+- [SPDX compliance run 49708636255](https://github.com/yvsoucom/yvsou-cms/actions/runs/49708636255)
+
+Next: continue the remaining public/user-facing route audit and add seeded browser journeys for search-result navigation and BLOCKBOT-enabled request behavior.
+
+
+## Public locale-file and verification-session hardening — 16 December 2026
+
+### Public locale-file protection
+
+The public `HomeController` pages previously included `resources/lang/<locale>/pages.php` directly. That bypassed the symlink check added to the administrator custom-page settings controller. The public page loader now:
+- Requires the active locale to be in the configured language allowlist and match the supported locale-code format.
+- Resolves the language directory and confirms it remains under `resources/lang`.
+- Rejects a symlinked `pages.php` and verifies the resolved file remains inside the language directory.
+- Returns the safe "Content not found." fallback for unsupported or unsafe locale files.
+
+A regression test temporarily replaces the English `pages.php` with a symlink to an external temporary file, requests the public About page, verifies the fallback is rendered, and restores the original file in a `finally` block.
+
+### CAPTCHA refresh and verification-session lifecycle
+
+- The standalone `/verify` page and BLOCKBOT guest-verification panel both expose CAPTCHA refresh controls.
+- The browser journey now clicks Reload and verifies the image URL changes before submitting an incorrect answer; the error is rendered and the answer field is cleared.
+- Layout tests verify the BLOCKBOT guest challenge markup, protected-content withholding, verified-session display, and the guest CAPTCHA refresh script.
+- Authentication tests verify a completed guest verification survives login session regeneration and is removed on logout.
+- CAPTCHA verification POST attempts are rate-limited to ten per minute. Controller tests cover invalid input, required drag confirmation, successful state transition using a test validator stub, and HTTP 429 throttling.
+
+The generated CAPTCHA answer is never read or extracted by browser automation. Successful image-challenge solving remains intentionally unautomated; the controller success path is tested with a deterministic validator stub.
+
+### Latest verified CI
+
+At branch head `621e859b6ccdad873493f5dc03f50ea1e06ab743` on `dev-4`:
+
+- **629 PHPUnit tests passed, 2,166 assertions.**
+- **23 Playwright browser tests passed.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installation passed on MySQL 8.4 and PostgreSQL 17.
+- Existing database concurrency integration passed on MySQL and PostgreSQL; no new concurrency implementation was added.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49710090169](https://github.com/yvsoucom/yvsou-cms/actions/runs/49710090169)
+- [Database installer compatibility run 49710090103](https://github.com/yvsoucom/yvsou-cms/actions/runs/49710090103)
+- [Database concurrency integration run 49710090185](https://github.com/yvsoucom/yvsou-cms/actions/runs/49710090185)
+- [SPDX compliance run 49710090149](https://github.com/yvsoucom/yvsou-cms/actions/runs/49710090149)
+
+Next: continue seeded public search-result navigation coverage, inspect remaining public/user-facing controllers, and keep the browser and database matrix running on `dev-4`.
+
+
+## Shared Web/API services and post/domain concurrency audit — 19 December 2026
+
+### Shared business logic and authorization
+
+The Web and API layers now converge on shared service decisions for the post/domain/comment paths audited in this pass:
+
+- `PostAccessService::canManagePost()` centralizes post-owner and configured-administrator authority. The API controller previously also accepted `revised_author` and bypassed the configured administrator override; it now uses the same `User::canManagePaper()` policy as the Web controller.
+- `PostCommentService` owns comment creation, update, deletion and moderation for both transports. Creation sanitizes HTML, binds replies to comments on the same post, and verifies an active domain association. API-level moderation now uses the same pending-only transition and post-owner authority as Web moderation.
+- `DomainLifecycleService` owns domain trash, restore and permanent deletion for Web and API controllers. Descendant trash state remains independent of its parent's state; an owner can manage a child record even while an ancestor is trashed. Permanent deletion still refuses a subtree containing an active or missing descendant.
+- `PostDomainAssociationService` owns post copy/move transactions. It acquires active domain-path locks in deterministic order, then the post row, then the association row.
+- Permanent domain-subtree deletion locks domain rows root-to-leaf, locks associated posts in ascending ID order, then locks/removes subtree associations. Posts and comments are retained when another domain still references the post; orphaned posts and their dependent comments/revisions are removed atomically.
+
+### Defects found and corrected
+
+1. **API post-management policy drift:** revised authors could manage posts through the API although the Web controller did not grant that authority. Both now call the shared `PostAccessService` method.
+2. **API comment moderation with a null domain context:** the shared service previously passed a nullable group ID to a non-null association helper. API moderation now checks whether the post has any active domain association; Web moderation checks its exact association and active path.
+3. **Comment active-association validation:** the API path now rejects a post with no active domain association, matching the Web path.
+4. **API post-creation transaction capture:** the transaction closure referenced the shared access service without capturing it. The closure now captures the service; an API integration test exercises authorized creation.
+5. **Concurrency harness drift:** worker calls no longer matched the current copy/move service signatures, and missing associations were not translated to the expected HTTP 404 result. The worker arguments and exception mapping have been corrected. Domain deletion fixtures now use isolated numeric identifiers to avoid touching unrelated dictionary IDs.
+6. **Descendant lifecycle independence:** trashing a child beneath a trashed parent was incorrectly rejected by a full active-path check. Trash now changes only the selected domain record, consistent with restore and the independent-child lifecycle rule.
+
+### Regression coverage added or extended
+
+- `tests/Unit/Services/DomainServiceTest.php`: shared lifecycle state transitions, independent child trash/restore, shared-post retention, orphan cleanup, and refusal to delete a subtree with an active descendant.
+- `tests/Feature/Api/ApiAuthorizationBoundaryTest.php`: API comment moderation authority and pending-only transitions, API post-management parity with Web, API post creation through the shared domain-write policy, and API domain lifecycle transitions/owner checks.
+- `tests/Unit/Api/CommentApiTest.php`: moderation route middleware and `comments.write` scope.
+- `tests/Feature/PostWorkflowAuthorizationTest.php`: shared Web/API comment sanitization expectation.
+- `scripts/test-db-concurrency.php`: real independent-process post copy/move contention and permanent-domain-deletion/post-edit contention, with corrected worker argument and result handling.
+- `docs/api/openapi.yaml`: comment approve/reject endpoints and updated comment-author/post-owner descriptions.
+
+### Validation status
+
+- SPDX header compliance passed on intermediate commits in this pass.
+- The application test and database concurrency workflows were repeatedly cancelled while successive commits were being pushed to `dev-4`; those cancellations are not test failures, but they also do not establish a passing result.
+- A final uninterrupted PHPUnit, frontend/Playwright, installer-compatibility and MySQL/PostgreSQL concurrency run is still required for this batch. No unexecuted test is reported as passed.
+
+Continue on `dev-4`; do not merge this audit batch to `main`.
+
+
+### Follow-up: shared post creation and API entitlement parity — 19 December 2026
+
+The shared-service pass was extended to post creation:
+
+- Added `PostCreationService` as the single transactional path for Web and API post creation. It locks and validates the active domain path, checks the shared `PostAccessService` write policy, sanitizes title/content, creates the post, and creates its domain association atomically.
+- The Web controller retains editor-specific relative-URL normalization and local-file metadata; the API controller retains its validated rights/canzip options and defaults. Both now delegate persistence and authorization to the same service.
+- Web and API post title validation now matches the database's 220-character column limit.
+- Web copy/move destination checks now use `PostAccessService::canWriteToDomain()`, avoiding a second authorization implementation.
+- API domain trash, restore, permanent deletion and trash listing now enforce the same Pro entitlement gate that the Web lifecycle actions already enforce. The API lifecycle feature test verifies the disabled-Pro denial as well as the owner-authorized lifecycle transitions.
+- API comment creation's content limit now matches the Web limit (10,000 characters), and the OpenAPI contract has been updated accordingly.
+- Booking upload now rechecks the active domain path and published post under the same domain → post → association → booking lock order used by permanent deletion. Uploads staged before a conflict are compensated by deleting the staged file.
+- Permanent subtree deletion now removes booking rows for orphaned posts and schedules their private upload files for deletion after the outer transaction commits.
+- The independent-process harness now races provider upload against permanent subtree deletion and verifies that neither a booking record nor an orphaned private file survives.
+
+### Current verification state
+
+<badge>Verified 19 December 2026</badge>
+
+Final CI passed at commit `8abf5a8216115038ef6d323d71edeaba2fd90758` on `dev-4`:
+
+- PHPUnit: **718 passed, 2,692 assertions**; targeted lifecycle regressions passed.
+- Frontend Vitest: **3 passed**; Playwright: **33 passed**; production build passed.
+- Installer wizard compatibility passed.
+- Independent-process contention passed on **MySQL 8.4** and **PostgreSQL 17**, including post-edit/domain-deletion and booking-upload/domain-deletion races.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849668)
+- [Database concurrency integration](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849602)
+- [SPDX Header Compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849679)
+
+Earlier cancelled workflow attempts and intermediate failures belong to superseded commits; they are not the result for this verified commit.
+
+
+### Follow-up: domain lifecycle edge cases and validation reset — 19 December 2026
+
+- Corrected domain trash so it changes only the selected domain record. It no longer requires the entire ancestor path to be active; this preserves the established independent-child rule and allows an owner to trash a child beneath an already-trashed parent.
+- The API now reports an attempt to trash an already-trashed domain as HTTP 409 Conflict, matching the lifecycle regression test and distinguishing an invalid state transition from a missing resource.
+- Added an API entitlement regression test covering trash, trash listing, restore, and permanent deletion while the Pro entitlement is disabled. The test also verifies that a denied request leaves the domain unchanged.
+- Confirmed the comment sanitization regression test now asserts the sanitized stored value (\`hello\`) and verifies that script markup is not rendered. The earlier CI log showing the obsolete escaped-script expectation belongs to an earlier test revision.
+- Confirmed the OpenAPI contract separates the 10,000-character comment-creation limit from the 60,000-character comment-update limit, matching the respective FormRequests.
+
+The previous PHPUnit failure report was produced before these follow-up corrections and test updates. It must not be treated as the result for the current branch. Conversely, later cancelled workflow attempts do not establish a pass. A fresh, uninterrupted run on the updated \`dev-4\` head is still required.
+
+
+### Follow-up: booking lifecycle and membership authorization concurrency — 19 December 2026
+
+- **C-06 implemented:** booking uploads now stage the file, then lock candidate active domain paths root-to-leaf, the post, its active association rows, and finally the booking. The transaction rechecks publication state, provider ownership, active association, and pending booking state before setting \`relay\`. Failed checks remove the staged file.
+- Permanent domain-subtree deletion now captures safe private booking paths for orphaned posts and removes those files only after the outermost database transaction commits. Shared posts retain their bookings and files while another association remains.
+- Added functional API tests for upload rejection after a domain is trashed or a post is unpublished, plus a domain-service cleanup regression.
+- Extended the independent-process MySQL/PostgreSQL harness to race provider upload against root/child trash and permanent subtree deletion. It verifies that the post, booking, domain rows, and any staged private file are absent after deletion.
+- **C-07 implemented:** membership approval and removal now receive the actor explicitly. The service locks the active domain path root-to-leaf and rechecks current owner/administrator authority inside the transaction. Both API and Web approval paths use this service contract; API removal also maps the service's forbidden outcome consistently.
+- Added API regression tests proving a former owner cannot approve or remove members after ownership has changed, and that membership rows remain unchanged.
+- The API booking-request creation endpoint now has a 30-per-minute throttle.
+- Raised the file-library modal above the rich-text editor toolbar to eliminate the pointer-interception flake in its Playwright workflow.
+
+### Verified CI — 19 December 2026
+
+Verified \`dev-4\` code at commit \`8abf5a8216115038ef6d323d71edeaba2fd90758\`:
+
+- **718 PHPUnit tests passed, 2,692 assertions.**
+- Installer wizard: passed (1 test, 28 assertions).
+- PHP syntax scan, generated-test quality guard, and Laravel route registration: passed.
+- Frontend unit tests: **3 passed**; production asset build: passed.
+- Playwright browser tests: **33 passed**, with no flaky retries.
+- Independent-process concurrency checks: **MySQL 8.4 passed** and **PostgreSQL 17 passed**, including the booking-upload/domain-deletion race.
+- SPDX header compliance: passed.
+
+Workflow evidence:
+- [Application test suite run 50388849668](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849668)
+- [Database concurrency integration run 50388849602](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849602)
+- [SPDX compliance run 50388849679](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849679)
+
+C-05 remains open as a product-policy decision: whether one requester may have only one active booking per post or may create multiple requests. No uniqueness constraint was added without that decision.

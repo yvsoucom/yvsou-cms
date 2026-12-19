@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\DomainName;
+use App\Models\DomainManager;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -56,6 +57,14 @@ final class MessageCenterControllerTest extends TestCase
 
         $this->directMessage($sender, $recipient, 'Recipient direct message', 30);
         $this->directMessage($sender, $otherUser, 'Another user direct message', 30);
+        DomainManager::query()->create([
+            'domainid' => 'root.101',
+            'userid' => $sender->id,
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
         $this->groupMessage($sender, 'Active member group message', 'root.101', 30);
         $this->groupMessage($sender, 'Pending member group message', 'root.102', 30);
         DB::table('domain_msg_centers')->insert([
@@ -192,4 +201,32 @@ final class MessageCenterControllerTest extends TestCase
             'dtime' => now(),
         ]);
     }
+
+    public function test_group_broadcast_is_hidden_when_the_member_domain_is_trashed(): void
+    {
+        $recipient = User::factory()->create();
+        $sender = User::factory()->create();
+
+        DomainManager::query()->create([
+            'domainid' => 'root.104',
+            'userid' => $sender->id,
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => true,
+            'cDate' => now(),
+        ]);
+        DomainName::query()->create([
+            'userid' => $recipient->id,
+            'domainid' => 'root.104',
+            'checked' => 0,
+            'name4group' => 'Active-looking membership',
+        ]);
+        $this->groupMessage($sender, 'Trashed domain broadcast must be hidden', 'root.104', 30);
+
+        $this->actingAs($recipient)
+            ->get(route('message.index'))
+            ->assertOk()
+            ->assertDontSee('Trashed domain broadcast must be hidden');
+    }
+
 }

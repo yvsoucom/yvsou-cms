@@ -21,3 +21,4 @@ zipped_plugins/
 # Private uploads and generated process configuration
 /storage/app/private/
 /storage/ws-*.conf
+/public/admin-vue

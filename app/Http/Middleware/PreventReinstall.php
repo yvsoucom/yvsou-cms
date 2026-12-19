@@ -56,8 +56,14 @@ class PreventReinstall
                 }
             }
 
-            $isCompletionRoute = $request->is('install/done');
-            if ($isInstalled || ($adminAccountExists && !$isCompletionRoute)) {
+            // A missing marker after admin creation is recoverable only after the
+            // existing administrator has proved ownership through the recovery form.
+            $isAdminRecoveryRoute = $request->is('install/step3')
+                || $request->is('install/saveAdmin');
+            $isVerifiedCompletionRoute = $request->is('install/done')
+                && $request->session()->get('installer.admin_verified') === true;
+
+            if ($isInstalled || ($adminAccountExists && !$isAdminRecoveryRoute && !$isVerifiedCompletionRoute)) {
                 return redirect('/')->with('message', 'Site already installed.');
             }
         }

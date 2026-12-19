@@ -25,6 +25,8 @@ final class ShowDomainTreeTest extends TestCase
         $this->createRootDomain();
         DomainTreeChildId::query()->create(['domainid' => 'root.1', 'child_id' => 2]);
         DomainTreeChildId::query()->create(['domainid' => 'root.1', 'child_id' => 3]);
+        $this->createDomain('root.1.2');
+        $this->createDomain('root.1.3');
 
         Livewire::test(ShowDomainTree::class)
             ->call('loadChildren', ' root.1 ')
@@ -33,6 +35,9 @@ final class ShowDomainTreeTest extends TestCase
 
     public function test_toggle_expands_and_collapses_a_domain_and_loads_its_children(): void
     {
+        $this->createDomain('root.1');
+        $this->createDomain('root.1.2');
+        $this->createDomain('root.1.2.4');
         DomainTreeChildId::query()->create(['domainid' => 'root.1', 'child_id' => 2]);
         DomainTreeChildId::query()->create(['domainid' => 'root.1.2', 'child_id' => 4]);
 
@@ -48,13 +53,35 @@ final class ShowDomainTreeTest extends TestCase
             ->assertSet('expanded', []);
     }
 
-    private function createRootDomain(): void
+    public function test_loading_children_excludes_trashed_domains(): void
+    {
+        $this->createRootDomain();
+        DomainTreeChildId::query()->create(['domainid' => 'root.1', 'child_id' => 2]);
+        DomainTreeChildId::query()->create(['domainid' => 'root.1', 'child_id' => 3]);
+        $this->createDomain('root.1.2');
+        $this->createDomain('root.1.3', true);
+
+        Livewire::test(ShowDomainTree::class)
+            ->call('loadChildren', 'root.1')
+            ->assertSet('children', static fn (array $children): bool =>
+                ($children['root.1'] ?? null) === ['root.1.2']
+            );
+    }
+
+    private function createDomain(string $domainId, bool $trashed = false): void
     {
         DomainManager::query()->create([
-            'domainid' => 'root.1',
+            'domainid' => $domainId,
             'userid' => 1,
             'm_type' => 'c',
+            'bTrash' => $trashed,
             'cDate' => now(),
         ]);
+    }
+
+    private function createRootDomain(): void
+    {
+        $this->createDomain('root');
+        $this->createDomain('root.1');
     }
 }

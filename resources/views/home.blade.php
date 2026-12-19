@@ -1,6 +1,5 @@
 <?php
 // SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileCopyrightText: 2025  
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
@@ -14,38 +13,40 @@
 {{-- resources/views/home.blade.php --}}
 
 @extends('layouts.app')
- 
+
 @section('content')
-    <div class="p-2 md:p-8 text-gray-900 dark:text-gray-200">
-       
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {{-- Left panel: scrollable on desktop --}}
-            <div class="space-y-2 md:col-span-1 md:h-[calc(100vh-6rem)] md:overflow-y-auto md:sticky md:top-16">
-                {{-- Search Box --}}
-                <div class="bg-white dark:bg-gray-800 shadow dark:shadow-gray-700/50 rounded-2xl p-4">
+    <x-ui.page class="domain-home min-h-[calc(100dvh-4rem)] px-3 py-5 text-slate-900 dark:text-slate-100 sm:px-6 lg:px-8">
+        <div class="mx-auto grid max-w-7xl grid-cols-1 items-start gap-5 xl:grid-cols-12">
+            <aside class="space-y-5 xl:sticky xl:top-20 xl:col-span-5">
+                <x-ui.panel class="domain-home-card">
+                    <x-slot:heading>
+                        <div>
+                            <p class="ui-eyebrow">{{ __('search.keywordsearch') }}</p>
+                            <h1 class="ui-panel-title">{{ __('search.directorysearch') }}</h1>
+                        </div>
+                    </x-slot:heading>
                     @include('search.search')
-                </div>
+                </x-ui.panel>
 
-                {{-- Domain Tree --}}
-                <div class="bg-white dark:bg-gray-800 shadow dark:shadow-gray-700/50 rounded-2xl p-4 overflow-x-auto">
-                    <h2 class="text-lg md:text-xl font-semibold mb-4 dark:text-gray-100">{{__('domain.domaintree')}}</h2>
+                <x-ui.panel class="domain-home-card">
+                    <x-slot:heading>
+                        <div>
+                            <p class="ui-eyebrow">{{ __('domain.domaintree') }}</p>
+                            <h2 class="ui-panel-title">{{ __('domain.domaintree') }}</h2>
+                        </div>
+                    </x-slot:heading>
                     @livewire('show-domain-tree')
-                </div>
-            </div>
+                </x-ui.panel>
+            </aside>
 
-            {{-- Right panel --}}
-            <div class="space-y-4 md:col-span-2">
-                {{-- New Page --}}
-                <div class="bg-white dark:bg-gray-800 shadow dark:shadow-gray-700/50 rounded-2xl p-4">
+            <main class="space-y-5 xl:col-span-7" aria-label="{{ __('headline.newposts') }}">
+                <x-ui.panel class="domain-home-card">
                     @include('newpage')
-                </div>
-
-                {{-- New Directory --}}
-                <div class="bg-white dark:bg-gray-800 shadow dark:shadow-gray-700/50 rounded-2xl p-4">
+                </x-ui.panel>
+                <x-ui.panel class="domain-home-card">
                     @include('newdir')
-                </div>
-            </div>
+                </x-ui.panel>
+            </main>
         </div>
-    </div>
- 
+    </x-ui.page>
 @endsection

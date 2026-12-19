@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Services\ConstantService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreDomainRequest extends FormRequest
 {
@@ -20,8 +22,17 @@ class StoreDomainRequest extends FormRequest
 
     public function rules(): array
     {
+        $languageIds = array_values(array_map(
+            static fn (array $language): int => (int) $language['id'],
+            ConstantService::LANGUAGE_CONFIG
+        ));
+
         return [
-            'domainid' => ['required', 'string', 'max:600', 'unique:domain_managers,domainid'],
+            'domainid' => ['prohibited'],
+            'parent_domainid' => ['required', 'string', 'max:600', 'regex:/^(0|[0-9]+(?:\\.[0-9]+)*)$/'],
+            'title' => ['required', 'string', 'min:1', 'max:200'],
+            'lang' => ['required', 'integer', Rule::in($languageIds)],
+            'description' => ['nullable', 'string'],
             'owner_rights' => ['nullable', 'integer', 'min:0', 'max:255'],
             'own_group_rights' => ['nullable', 'integer', 'min:0', 'max:255'],
             'grant_group_rights' => ['nullable', 'integer', 'min:0', 'max:255'],

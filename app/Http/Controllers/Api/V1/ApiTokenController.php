@@ -25,8 +25,9 @@ class ApiTokenController extends Controller
         'comments.read', 'comments.write',
         'domains.read', 'domains.write', 'domains.permissions', 'domains.members',
         'files.read', 'files.write',
+        'bookings.read', 'bookings.write',
         'messages.read', 'messages.write',
-        'search.read',
+        'search.read', 'settings.manage',
         'demo.tasks.read', 'demo.tasks.write',
     ];
 
@@ -60,8 +61,12 @@ class ApiTokenController extends Controller
             $payload['name'],
             $expiresIn
         );
+        $tokenId = ApiToken::query()
+            ->where('token_hash', hash('sha256', $plainToken))
+            ->value('id');
 
         return ApiResponse::success([
+            'id' => $tokenId,
             'token_type' => 'Bearer',
             'access_token' => $plainToken,
             'name' => $payload['name'],

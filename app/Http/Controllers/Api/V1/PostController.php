@@ -16,7 +16,8 @@ use App\Http\Requests\Api\V1\UpdatePostRequest;
 use App\Http\Controllers\Controller;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
-use App\Services\ApiPostAccessService;
+use App\Services\PostAccessService;
+use App\Services\PostApiResourceService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Throwable;
@@ -29,10 +30,9 @@ class PostController extends Controller
             /** @var \Illuminate\Pagination\Paginator $posts */
             $posts = DomainPost::query()->select(['id', 'post_title', 'post_content', 'post_date', 'updated_at', 'post_status'])->where('post_status', 0)->orderByDesc('post_date')->simplePaginate(20);
             $items = $posts->getCollection();
-            $visibleItems = $items->filter(
-                fn (DomainPost $post): bool => app(ApiPostAccessService::class)->canRead($post)
-            )->values()->all();
-            $items->splice(0, $items->count(), $visibleItems);
+            $visibleItems = app(PostAccessService::class)->filterReadablePosts(auth()->user(), $items);
+            $items->splice(0, $items->count(), $visibleItems->all());
+            app(PostApiResourceService::class)->attachDomainIds($visibleItems);
             return ApiResponse::success($posts, 'Posts fetched');
         } catch (Throwable $e) {
             report($e);
@@ -48,7 +48,7 @@ class PostController extends Controller
                 return ApiResponse::error('Post not found', ['id' => $id], 404);
             }
 
-            if (!app(ApiPostAccessService::class)->canRead($post)) {
+            if (!app(PostAccessService::class)->canRead(auth()->user(), $post)) {
                 return ApiResponse::error('Post not found', null, 404);
             }
             $post->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
@@ -63,53 +63,38 @@ class PostController extends Controller
     public function store(StorePostRequest $request): JsonResponse
     {
         try {
+            $actor = auth()->user();
+            abort_unless($actor !== null, 401);
+
             $payload = $request->validated();
             $groupId = $payload['groupid'];
             unset($payload['groupid']);
+            $title = $payload['post_title'];
+            $content = $payload['post_content'];
+            unset($payload['post_title'], $payload['post_content']);
+            $attributes = array_merge([
+                'rights' => '44444',
+                'comment_rights' => '66666',
+                'canzip' => false,
+            ], $payload);
 
-            $access = app(ApiPostAccessService::class);
-            if (!$access->canWriteToDomain($groupId)) {
-                return ApiResponse::error('You do not have permission to create posts in this domain', null, 403);
-            }
-
-            $purifier = new \HTMLPurifier(\HTMLPurifier_Config::createDefault());
-            $title = $purifier->purify($payload['post_title']);
-            $content = $purifier->purify($payload['post_content']);
-            $now = now();
-            $userId = (int) auth()->id();
-
-            $post = DB::transaction(function () use ($payload, $groupId, $title, $content, $now, $userId, $request): DomainPost {
-                $post = DomainPost::query()->create([
-                    'post_title' => $title,
-                    'post_content' => $content,
-                    'post_author' => $userId,
-                    'revised_author' => $userId,
-                    'post_date' => $now,
-                    'updated_at' => $now,
-                    'post_status' => 0,
-                    'ip' => (string) ($request->ip() ?? '0.0.0.0'),
-                    'md5code' => md5($content),
-                    'rights' => $payload['rights'] ?? '44444',
-                    'comment_rights' => $payload['comment_rights'] ?? '66666',
-                    'canzip' => $payload['canzip'] ?? false,
-                ]);
-
-                DomainPostId::query()->create([
-                    'postid' => $post->id,
-                    'groupid' => $groupId,
-                    'lang' => (int) app(\App\Services\LocaleService::class)->getcurlang(),
-                    'guserid' => $userId,
-                    'gDate' => $now,
-                    'isTrash' => false,
-                ]);
-
-                return $post;
-            });
+            $post = app(\App\Services\PostCreationService::class)->create(
+                $actor,
+                $groupId,
+                $title,
+                $content,
+                $attributes,
+                $request->ip(),
+            );
 
             $post->setAttribute('domain_id', $groupId);
             $post->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
 
             return ApiResponse::success($post, 'Post created', 201);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return ApiResponse::error('Validation failed', $e->errors(), 422);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to create post', null, 500);
@@ -119,70 +104,123 @@ class PostController extends Controller
     public function update(UpdatePostRequest $request, int $id): JsonResponse
     {
         try {
-            $post = DomainPost::query()->find($id);
-            if ($post === null) {
-                return ApiResponse::error('Post not found', ['id' => $id], 404);
-            }
-
-            if (!$this->canManage($post)) {
-                return ApiResponse::error('Forbidden', null, 403);
-            }
-
             $payload = $request->validated();
-            if ($payload === []) {
-                return ApiResponse::error('At least one field must be provided', null, 422);
-            }
+            $expectedUpdatedAt = $payload['expected_updated_at'] ?? null;
+            unset($payload['expected_updated_at']);
 
-            if (array_key_exists('post_content', $payload)) {
-                $purifier = new \HTMLPurifier(\HTMLPurifier_Config::createDefault());
-                $payload['post_content'] = $purifier->purify($payload['post_content']);
-                $payload['md5code'] = md5($payload['post_content']);
-            }
+            $actor = auth()->user();
+            abort_unless($actor instanceof \App\Models\User, 401);
 
-            $payload['revised_author'] = (int) auth()->id();
-            $payload['updated_at'] = now();
-            $post->fill($payload);
-            $post->save();
-
-            $updatedPost = $post->fresh();
+            $updateResult = app(\App\Services\PostUpdateService::class)->update(
+                $actor,
+                $id,
+                $payload,
+                $expectedUpdatedAt,
+                $request->ip(),
+            );
+            $updatedPost = $updateResult['post'];
             $updatedPost->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
 
             return ApiResponse::success($updatedPost, 'Post updated');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return ApiResponse::error('Validation failed', $e->errors(), 422);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to update post', null, 500);
         }
     }
 
-    public function destroy(int $id): JsonResponse
+    public function destroy(\Illuminate\Http\Request $request, int $id): JsonResponse
     {
         try {
-            $post = DomainPost::query()->find($id);
-            if ($post === null) {
-                return ApiResponse::error('Post not found', ['id' => $id], 404);
-            }
+            $validated = $request->validate([
+                'groupid' => ['required', 'string', 'exists:domain_managers,domainid'],
+            ]);
+            $actor = auth()->user();
+            abort_unless($actor !== null, 401);
 
-            if (!$this->canManage($post)) {
-                return ApiResponse::error('Forbidden', null, 403);
-            }
+            app(\App\Services\PostLifecycleService::class)->trash(
+                $actor,
+                $id,
+                (string) $validated['groupid'],
+            );
 
-            $post->post_status = 2;
-            $post->updated_at = now();
-            $post->save();
-            return ApiResponse::success(['id' => $id], 'Post moved to trash');
+            return ApiResponse::success([
+                'id' => $id,
+                'groupid' => (string) $validated['groupid'],
+                'isTrash' => true,
+            ], 'Post association moved to trash');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return ApiResponse::error('Validation failed', $e->errors(), 422);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
-            return ApiResponse::error('Failed to delete post', null, 500);
+            return ApiResponse::error('Failed to move post association to trash', null, 500);
         }
     }
+
+    public function restore(\Illuminate\Http\Request $request, int $id): JsonResponse
+    {
+        try {
+            $validated = $request->validate([
+                'groupid' => ['required', 'string', 'exists:domain_managers,domainid'],
+            ]);
+            $actor = auth()->user();
+            abort_unless($actor !== null, 401);
+
+            app(\App\Services\PostLifecycleService::class)->restore(
+                $actor,
+                $id,
+                (string) $validated['groupid'],
+            );
+
+            return ApiResponse::success([
+                'id' => $id,
+                'groupid' => (string) $validated['groupid'],
+                'isTrash' => false,
+            ], 'Post association restored');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return ApiResponse::error('Validation failed', $e->errors(), 422);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to restore post association', null, 500);
+        }
+    }
+
+    public function permanentlyDestroyAssociation(\Illuminate\Http\Request $request, int $id, string $groupid): JsonResponse
+    {
+        try {
+            $actor = auth()->user();
+            abort_unless($actor !== null, 401);
+
+            $postDeleted = app(\App\Services\PostLifecycleService::class)->removeTrashedAssociation(
+                $actor,
+                $id,
+                $groupid,
+            );
+
+            return ApiResponse::success([
+                'id' => $id,
+                'groupid' => $groupid,
+                'post_deleted' => $postDeleted,
+            ], $postDeleted ? 'Post permanently deleted' : 'Post association permanently deleted');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return ApiResponse::error('Validation failed', $e->errors(), 422);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
+        } catch (Throwable $e) {
+            report($e);
+            return ApiResponse::error('Failed to permanently delete post association', null, 500);
+        }
+    }
+
     private function canManage(DomainPost $post): bool
     {
-        $user = auth()->user();
-
-        return $user !== null && (
-            $user->isAdmin()
-            || (int) $post->post_author === (int) $user->id
-            || (int) $post->revised_author === (int) $user->id
-        );
+        return app(PostAccessService::class)->canManagePost(auth()->user(), $post);
     }
 }

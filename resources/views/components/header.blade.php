@@ -1,194 +1,121 @@
 <?php
-// SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileCopyrightText: 2025  
+// SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
-
-/**
- * This program is dual-licensed under GPLv3 or a commercial license.
- * See the GPLv3 license at: https://www.gnu.org/licenses/gpl-3.0.html
- * For commercial use, contact: yvsoucom@gmail.com
- */
 ?>
-<header class="bg-white dark:bg-gray-900 border-b shadow-sm flex items-center top-0 z-50 ">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-    <div class="flex justify-between items-center h-16">
-      <!-- Logo -->
-      <div class="flex-shrink-0">
-        <a href="{{ route('home') }}">
-          <img class="h-8 w-auto"
-            src="{{asset('/build/images/app/yvsoulogo.svg')  }}"
-            alt="Logo">
-        </a>
-      </div>
+<header class="relative z-40 border-b border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="flex h-16 items-center justify-between gap-4">
+            <a href="{{ route('home') }}" class="flex shrink-0 items-center rounded focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="{{ config('app.name', 'Home') }}">
+                <img class="h-8 w-auto" src="{{ asset('/build/images/app/yvsoulogo.svg') }}" alt="{{ config('app.name', 'YVSOU') }}">
+            </a>
 
-      <!-- Desktop Navigation -->
-      <nav class="hidden md:flex items-center gap-6">
-        <!-- Language Dropdown -->
-        <div x-data="{ open: false }" class="relative">
-          <button @click="open = !open" aria-haspopup="true" :aria-expanded="open"
-            class="px-3 py-2 bg-gray-200 dark:bg-gray-800 rounded inline-flex items-center transition select-none">
-            🌐
-            <svg class="w-4 h-4 ml-1" fill="currentColor" viewBox="0 0 20 20">
-              <path d="M5.25 7L10 11.75 14.75 7z" />
-            </svg>
-          </button>
-          <div x-show="open" @click.away="open = false" x-transition:enter="transition ease-out duration-200"
-            x-transition:enter-start="opacity-0 transform scale-95"
-            x-transition:enter-end="opacity-100 transform scale-100" x-transition:leave="transition ease-in duration-75"
-            x-transition:leave-start="opacity-100 transform scale-100"
-            x-transition:leave-end="opacity-0 transform scale-95"
-            class="absolute left-0 z-10 mt-2 w-32 bg-white dark:bg-gray-800 border rounded shadow-md">
-            @foreach ($getlangSet as $code => $language)
-        <a href="{{ route('lang.setLang', $code) }}"
-          class="block px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200 {{ app()->getLocale() === $code ? 'font-bold text-blue-600' : '' }}">
-          {{ $language }}
-        </a>
-      @endforeach
-          </div>
+            <nav aria-label="{{ __('Primary navigation') }}" class="hidden items-center gap-2 md:flex">
+                <div x-data="{ open: false }" class="relative">
+                    <button type="button" @click="open = !open" @keydown.escape.window="open = false"
+                        :aria-expanded="open.toString()" aria-haspopup="true"
+                        class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
+                        <span aria-hidden="true">🌐</span><span>{{ __('Language') }}</span>
+                        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.22 7.22a.75.75 0 011.06 0L10 10.94l3.72-3.72a.75.75 0 111.06 1.06l-4.25 4.25a.75.75 0 01-1.06 0L5.22 8.28a.75.75 0 010-1.06z" clip-rule="evenodd"/></svg>
+                    </button>
+                    <div x-cloak x-show="open" @click.outside="open = false" x-transition
+                        class="absolute right-0 mt-2 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+                        @foreach ($getlangSet as $code => $language)
+                            <a href="{{ route('lang.setLang', $code) }}" @click="open = false"
+                                @class(['block px-4 py-2 text-sm transition hover:bg-slate-50 dark:hover:bg-slate-700', 'font-semibold text-blue-700 dark:text-blue-300' => app()->getLocale() === $code, 'text-slate-700 dark:text-slate-200' => app()->getLocale() !== $code])>
+                                {{ $language }}
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+
+                <a href="{{ route('domainview.index', ['groupid' => '0']) }}"
+                    @class(['rounded-lg px-3 py-2 text-sm font-medium transition', 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300' => request()->routeIs('domainview.*'), 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white' => !request()->routeIs('domainview.*')])
+                    @if(request()->routeIs('domainview.*')) aria-current="page" @endif>
+                    {{ __('header.rootdomaintool') }}
+                </a>
+
+                <div x-data="{ open: false }" class="relative">
+                    <button type="button" @click="open = !open" @keydown.escape.window="open = false"
+                        :aria-expanded="open.toString()" aria-haspopup="true"
+                        class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
+                        {{ __('header.help') }}
+                        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.22 7.22a.75.75 0 011.06 0L10 10.94l3.72-3.72a.75.75 0 111.06 1.06l-4.25 4.25a.75.75 0 01-1.06 0L5.22 8.28a.75.75 0 010-1.06z" clip-rule="evenodd"/></svg>
+                    </button>
+                    <div x-cloak x-show="open" @click.outside="open = false" x-transition
+                        class="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+                        <a href="{{ route('help.about') }}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">{{ __('help.about') }}</a>
+                        <a href="{{ route('help.menu') }}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">{{ __('help.menu') }}</a>
+                    </div>
+                </div>
+
+                @auth
+                    <x-dropdown align="right" width="48">
+                        <x-slot name="trigger">
+                            <button type="button" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
+                                <span>{{ Auth::user()->name }}</span>
+                                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.22 7.22a.75.75 0 011.06 0L10 10.94l3.72-3.72a.75.75 0 111.06 1.06l-4.25 4.25a.75.75 0 01-1.06 0L5.22 8.28a.75.75 0 010-1.06z" clip-rule="evenodd"/></svg>
+                            </button>
+                        </x-slot>
+                        <x-slot name="content">
+                            <div class="py-1">
+                                <a href="{{ route('admin.profile.edit') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">{{ __('profile.title') }}</a>
+                                <a href="{{ route('dashboard') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">{{ __('dashboard.dashboard') }}</a>
+                                <div class="my-1 border-t border-slate-100 dark:border-slate-700"></div>
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button type="submit" class="block w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">{{ __('auth.logout') }}</button>
+                                </form>
+                            </div>
+                        </x-slot>
+                    </x-dropdown>
+                @else
+                    <a href="{{ route('login') }}" class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">{{ __('auth.login') }}</a>
+                    @if (Route::has('register'))
+                        <a href="{{ route('register') }}" class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">{{ __('auth.register') }}</a>
+                    @endif
+                @endauth
+
+                <a href="{{ route('message.index') }}" class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">{{ __('message.message') }}</a>
+            </nav>
+
+            <details id="mobile-navigation" class="relative md:hidden">
+                <summary aria-controls="mobile-primary-navigation" aria-label="{{ __('Toggle navigation') }}"
+                    class="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-200 dark:hover:bg-slate-800 [&::-webkit-details-marker]:hidden">
+                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </summary>
+                <nav id="mobile-primary-navigation"
+                    class="absolute right-0 top-12 z-50 max-h-[80vh] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+                    aria-label="{{ __('Mobile navigation') }}">
+            <div class="space-y-1">
+                <p class="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-slate-400">{{ __('Language') }}</p>
+                @foreach ($getlangSet as $code => $language)
+                    <a href="{{ route('lang.setLang', $code) }}"
+                        @class(['block rounded-lg px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800', 'font-semibold text-blue-700 dark:text-blue-300' => app()->getLocale() === $code, 'text-slate-700 dark:text-slate-200' => app()->getLocale() !== $code])>
+                        {{ $language }}
+                    </a>
+                @endforeach
+                <div class="my-2 border-t border-slate-100 dark:border-slate-800"></div>
+                <a href="{{ route('domainview.index', ['groupid' => '0']) }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">{{ __('header.rootdomaintool') }}</a>
+                <a href="{{ route('help.about') }}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">{{ __('help.about') }}</a>
+                <a href="{{ route('help.menu') }}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">{{ __('help.menu') }}</a>
+                @auth
+                    <a href="{{ route('admin.profile.edit') }}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">{{ __('profile.title') }}</a>
+                    <a href="{{ route('dashboard') }}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">{{ __('dashboard.dashboard') }}</a>
+                    <form method="POST" action="{{ route('logout') }}" class="px-3 py-1">
+                        @csrf
+                        <button type="submit" class="w-full rounded-lg py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30">{{ __('auth.logout') }}</button>
+                    </form>
+                @else
+                    <a href="{{ route('login') }}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">{{ __('auth.login') }}</a>
+                    @if (Route::has('register'))
+                        <a href="{{ route('register') }}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">{{ __('auth.register') }}</a>
+                    @endif
+                @endauth
+                <a href="{{ route('message.index') }}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">{{ __('message.message') }}</a>
+                </div>
+                </nav>
+            </details>
         </div>
-
-        <!-- Root Domain Tool -->
-        <a href="{{ route('domainview.index', ['groupid' => '0']) }}"
-          class="px-4 py-2 text-sm border border-transparent rounded hover:border-gray-300 dark:hover:border-gray-600 dark:text-gray-100 transition">
-          {{ __('header.rootdomaintool') }}
-        </a>
-
-        <!-- Help Dropdown -->
-        <div x-data="{ open: false }" class="relative">
-          <button @click="open = !open" aria-haspopup="true" :aria-expanded="open"
-            class="px-3 py-2 flex items-center   text-sm border border-transparent rounded hover:border-gray-300 dark:hover:border-gray-600 dark:text-gray-100 transition select-none">
-            {{ __('header.help') }}
-            <svg class="w-4 h-4 ml-1" fill="currentColor" viewBox="0 0 20 20">
-              <path d="M5.25 7L10 11.75 14.75 7z" />
-            </svg>
-          </button>
-          <div x-show="open" @click.away="open = false" x-transition
-            class="absolute left-0 z-10 mt-2 w-48 bg-white dark:bg-gray-800 border rounded shadow-md p-2 space-y-1">
-            <a href="{{ route('help.about') }}"
-              class="block px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition">{{ __('help.about') }}</a>
-            <a href="{{ route('help.menu') }}"
-              class="block px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition">{{ __('help.menu') }}</a>
-          </div>
-        </div>
-
-        <!-- Auth Links -->
-        @auth
-      <x-dropdown align="right" width="48">
-        <x-slot name="trigger">
-        <button
-          class="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-600 rounded-md">
-          <span class="mr-2">{{ Auth::user()->name }}</span>
-          <svg class="w-4 h-4 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-          <path fill-rule="evenodd"
-            d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-            clip-rule="evenodd" />
-          </svg>
-        </button>
-        </x-slot>
-
-        <x-slot name="content">
-        <div
-          class="py-1 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-md shadow-lg">
-          <a href="{{ route('admin.profile.edit') }}"
-          class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-150">
-          {{ __('profile.title') }}
-          </a>
-          <a href="{{ route('dashboard') }}"
-          class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-150">
-          {{ __('dashboard.dashboard') }}
-          </a>
-          <div class="border-t border-gray-100 dark:border-gray-700"></div>
-          <form method="POST" action="{{ route('logout') }}">
-          @csrf
-          <button type="submit"
-            class="w-full text-left block px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-150">
-            {{ __('auth.logout') }}
-          </button>
-          </form>
-        </div>
-        </x-slot>
-      </x-dropdown>
-    @else
-        <a href="{{ route('login') }}"
-          class="px-4 py-2 text-sm border border-transparent rounded hover:border-gray-300 dark:hover:border-gray-600 dark:text-gray-100 transition">{{ __('auth.login') }}</a>
-        @if (Route::has('register'))
-        <a href="{{ route('register') }}"
-        class="px-4 py-2 text-sm border border-transparent rounded hover:border-gray-300 dark:hover:border-gray-600 dark:text-gray-100 transition">{{ __('auth.register') }}</a>
-      @endif
-    @endauth
-
-        <a href="{{ route('message.index') }}"
-          class="px-4 py-2 text-sm border border-transparent rounded hover:border-gray-300 dark:hover:border-gray-600 dark:text-gray-100 transition">
-          {{ __('message.message') }}
-        </a>
-      </nav>
-
-      <!-- Mobile Hamburger -->
-      <div class="md:hidden">
-        <button id="mobile-menu-button" aria-controls="mobile-menu" aria-expanded="false"
-          class="text-gray-700 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-md">
-          <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
-      </div>
     </div>
-  </div>
-
-  <!-- Mobile Nav -->
-  <nav id="mobile-menu"
-    class="hidden md:hidden flex-col space-y-2 px-4 pt-2 pb-4 bg-white dark:bg-gray-900 border-t shadow-inner" @foreach ($getlangSet as $code => $language) <a href="{{ route('lang.setLang', $code) }}"
-    class="block px-4 py-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200 {{ app()->getLocale() === $code ? 'font-bold text-blue-600' : '' }}"
-    @click="document.getElementById('mobile-menu').classList.add('hidden')">
-    {{ $language }}
-    </a>
-  @endforeach
-
-    <a href="{{ route('domainview.index', ['groupid' => '0']) }}"
-      class="block px-4 py-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition"
-      @click="document.getElementById('mobile-menu').classList.add('hidden')">
-      {{ __('header.rootdomaintool') }}
-    </a>
-
-    <a href="{{ route('help.about') }}"
-      class="block px-4 py-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition">{{ __('help.about') }}</a>
-    <a href="{{ route('help.menu') }}"
-      class="block px-4 py-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition">{{ __('help.menu') }}</a>
-
-    @auth
-    <a href="{{ route('admin.profile.edit') }}"
-      class="block px-4 py-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition">{{ __('profile.title') }}</a>
-    <a href="{{ route('dashboard') }}"
-      class="block px-4 py-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition">{{ __('dashboard.dashboard') }}</a>
-    <form method="POST" action="{{ route('logout') }}">
-      @csrf
-      <button type="submit"
-      class="w-full text-left block px-4 py-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition">
-      {{ __('auth.logout') }}
-      </button>
-    </form>
-  @else
-      <a href="{{ route('login') }}"
-        class="block px-4 py-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition">{{ __('auth.login') }}</a>
-      @if (Route::has('register'))
-      <a href="{{ route('register') }}"
-        class="block px-4 py-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition">{{ __('auth.register') }}</a>
-      @endif
-  @endauth
-
-    <a href="{{ route('message.index') }}"
-      class="block px-4 py-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition">{{ __('message.message') }}</a>
-  </nav>
-
-  <script>
-    const button = document.getElementById('mobile-menu-button');
-    const menu = document.getElementById('mobile-menu');
-    button.addEventListener('click', function () {
-      const isOpen = !menu.classList.contains('hidden');
-      menu.classList.toggle('hidden');
-      this.setAttribute('aria-expanded', !isOpen);
-    });
-  </script>
 </header>

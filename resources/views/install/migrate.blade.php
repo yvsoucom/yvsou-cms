@@ -1,57 +1,116 @@
-<?php
-// SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileCopyrightText: 2025  
-// SPDX-FileContributor: Lican Huang
-// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+{{-- SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd. --}}
+{{-- SPDX-FileContributor: Lican Huang --}}
+{{-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary --}}
+@extends('layouts.install')
 
-/**
- * This program is dual-licensed under GPLv3 or a commercial license.
- * See the GPLv3 license at: https://www.gnu.org/licenses/gpl-3.0.html
- * For commercial use, contact: yvsoucom@gmail.com
- */
-?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Installing Application</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-gray-100 flex items-center justify-center h-screen">
-    <div class="bg-white p-8 rounded shadow w-96 text-center">
-        <!-- Spinner -->
-        <div class="flex justify-center mb-4">
-            <svg class="animate-spin h-10 w-10 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+@section('title', __('installer.migration_page_title'))
+
+@section('content')
+    <section class="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-10"
+             aria-labelledby="migration-title">
+        <div class="mb-8 flex items-center justify-between gap-4">
+            <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">YVSOU CMS</span>
+            <span class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                {{ __('installer.migration_step') }}
+            </span>
+        </div>
+
+        <div class="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300">
+            <svg id="migration-spinner" class="h-9 w-9 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+                <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+            </svg>
+            <svg id="migration-error-icon" class="hidden h-9 w-9 text-red-600 dark:text-red-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v4m0 4h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13.1a2 2 0 0 0-3.4 0Z"></path>
             </svg>
         </div>
 
-        <p id="status" class="text-lg text-gray-700 mb-4">Running migrations, please wait...</p>
-    </div>
+        <div class="text-center">
+            <h2 id="migration-title" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                {{ __('installer.preparing_database') }}
+            </h2>
+            <p class="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-300">
+                {{ __('installer.migration_intro') }}
+            </p>
+        </div>
+
+        <div class="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950/60">
+            <p id="status" class="text-center text-sm font-medium text-slate-700 dark:text-slate-200" role="status" aria-live="polite">
+                {{ __('installer.migration_running') }}
+            </p>
+            <p id="migration-error" class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200" role="alert"></p>
+        </div>
+
+        <div class="mt-7 flex flex-col items-center gap-3">
+            <button id="retry-migration" type="button"
+                    class="hidden rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900">
+                {{ __('installer.migration_retry') }}
+            </button>
+            <p class="text-xs text-slate-500 dark:text-slate-400">{{ __('installer.migration_keep_open') }}</p>
+        </div>
+    </section>
 
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            fetch("{{ route('install.runMigrate') }}", {
-                method: "POST",
-                headers: {
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Content-Type': 'application/json'
+        document.addEventListener('DOMContentLoaded', () => {
+            const status = document.getElementById('status');
+            const errorMessage = document.getElementById('migration-error');
+            const spinner = document.getElementById('migration-spinner');
+            const errorIcon = document.getElementById('migration-error-icon');
+            const retryButton = document.getElementById('retry-migration');
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+
+            const setRunning = () => {
+                status.textContent = @json(__('installer.Running database migrations. Please wait…'));
+                errorMessage.classList.add('hidden');
+                retryButton.classList.add('hidden');
+                spinner.classList.remove('hidden');
+                errorIcon.classList.add('hidden');
+                retryButton.disabled = true;
+            };
+
+            const setFailed = (message) => {
+                status.textContent = @json(__('installer.migration_failed'));
+                errorMessage.textContent = message;
+                errorMessage.classList.remove('hidden');
+                spinner.classList.add('hidden');
+                errorIcon.classList.remove('hidden');
+                retryButton.disabled = false;
+                retryButton.classList.remove('hidden');
+            };
+
+            const runMigration = async () => {
+                setRunning();
+
+                try {
+                    const response = await fetch(@json(route('install.runMigrate')), {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken
+                        },
+                        credentials: 'same-origin'
+                    });
+
+                    const data = await response.json().catch(() => ({}));
+
+                    if (!response.ok || data.success !== true) {
+                        throw new Error(data.message || @json(__('installer.migration_unexpected_response')));
+                    }
+
+                    if (typeof data.redirect !== 'string' || data.redirect.length === 0) {
+                        throw new Error(@json(__('installer.migration_redirect_error')));
+                    }
+
+                    status.textContent = @json(__('installer.migration_completed'));
+                    window.location.assign(data.redirect);
+                } catch (error) {
+                    setFailed(error instanceof Error ? error.message : @json(__('installer.migration_unexpected_error')));
                 }
-            })
-            .then(res => res.json())
-            .then(data => {
-                if(data.success){
-                    window.location.href = data.redirect;
-                } else {
-                    document.getElementById('status').innerText = "Migration failed: " + data.message;
-                }
-            })
-            .catch(err => {
-                document.getElementById('status').innerText = "Error: " + err;
-            });
+            };
+
+            retryButton.addEventListener('click', runMigration);
+            runMigration();
         });
     </script>
-</body>
-</html>
+@endsection

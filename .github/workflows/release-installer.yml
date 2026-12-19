@@ -2,8 +2,12 @@ name: Build & Upload Installer Packages
 
 on:
   push:
+    branches:
+      - dev-4
     tags:
       - 'v*'
+    paths:
+      - '.github/workflows/release-installer.yml'
   workflow_dispatch:
 
 permissions:
@@ -38,11 +42,18 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-dev --optimize-autoloader --no-interaction
 
-      - name: Install and build frontend
+      - name: Install and build Laravel frontend
         run: |
           set -eux
           npm ci --no-audit --no-fund
           npm run build
+
+      - name: Build packaged Vue administration frontend
+        run: |
+          set -eux
+          npm --prefix frontend-demo install --no-audit --no-fund
+          npm --prefix frontend-demo run build
+          test -s public/admin-vue/index.html
 
       - name: Prepare common build structure
         run: |
@@ -84,6 +95,14 @@ jobs:
           (cd staging_vendor && zip -r "../$PACKAGE" yvsou-cms \
             --exclude='**/*.log' --exclude='node_modules/*' --exclude='.git/*' --exclude='bootstrap/cache/*.php')
           echo "VENDOR_PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
+
+      - name: Verify both release archives include the Vue administration app
+        run: |
+          set -eux
+          for archive in "$INSTALLER_PACKAGE" "$VENDOR_PACKAGE"; do
+            unzip -Z1 "$archive" | grep -Fx "yvsou-cms/public/admin-vue/index.html"
+            unzip -Z1 "$archive" | grep -Eq '^yvsou-cms/public/admin-vue/assets/.+\.(js|css)$'
+          done
 
       - name: Generate SHA-256 checksums
         run: |

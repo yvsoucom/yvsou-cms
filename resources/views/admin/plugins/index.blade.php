@@ -1,126 +1,128 @@
 <?php
-// SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileCopyrightText: 2025  
+// SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
-
-/**
- * This program is dual-licensed under GPLv3 or a commercial license.
- * See the GPLv3 license at: https://www.gnu.org/licenses/gpl-3.0.html
- * For commercial use, contact: yvsoucom@gmail.com
- */
 ?>
+@extends('layouts.admin')
 
-@extends('layouts.app')
-@section('content')
-    <div class="bg-white dark:bg-gray-900 p-6 rounded-lg shadow-md transition-colors duration-200">
-        <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-6">{{ __('plugin.Plugin Manager') }} </h1>
+@section('admin-breadcrumb', __('dashboard.plugins'))
 
-        <div class="overflow-x-auto">
-            <table class="w-full border-collapse border border-gray-300 dark:border-gray-600">
-                <thead>
-                    <tr class="bg-gray-100 dark:bg-gray-800">
-                        <th
-                            class="p-3 text-left text-gray-800 dark:text-gray-300 border-b border-gray-300 dark:border-gray-600">
-                            {{ __('plugin.Name') }}</th>
-                        <th
-                            class="p-3 text-left text-gray-800 dark:text-gray-300 border-b border-gray-300 dark:border-gray-600">
-                            {{ __('plugin.type') }}</th>    
-                            
-                        <th
-                            class="p-3 text-left text-gray-800 dark:text-gray-300 border-b border-gray-300 dark:border-gray-600">
-                            {{ __('plugin.Version') }}</th>
-                        <th
-                            class="p-3 text-left text-gray-800 dark:text-gray-300 border-b border-gray-300 dark:border-gray-600">
-                            {{ __('plugin.Status') }}</th>
-                        <th
-                            class="p-3 text-left text-gray-800 dark:text-gray-300 border-b border-gray-300 dark:border-gray-600">
-                            {{ __('plugin.Dependencies') }}</th>
-                        <th
-                            class="p-3 text-left text-gray-800 dark:text-gray-300 border-b border-gray-300 dark:border-gray-600">
-                            {{ __('plugin.Actions') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($plugins as $plugin)
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors duration-150">
-                            <td class="p-3 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
-                                {{ $plugin['name'] }}</td>
-                            <td class="p-3 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
-                                {{ $plugin['type'] }}</td>
-                            <td class="p-3 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
-                                {{ $plugin['version'] }}</td>
-                            <td class="p-3 border-b border-gray-200 dark:border-gray-700">
-                                <span
-                                    class="{{ $plugin['enabled'] ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }}">
-                                    {{ $plugin['enabled'] ? 'Enabled' : 'Disabled' }}
-                                </span>
-                                  @if($plugin['type'] == "theme")
-                                  <span
-                                    class="{{ $plugin['activated'] ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }}">
-                                    {{ $plugin['activated'] ? 'activated' : 'deactivated' }}
-                                </span>
-                                  @endif
- 
-                            </td>
-                            <td class="p-3 border-b border-gray-200 dark:border-gray-700">
-                                <pre
-                                    class="text-xs bg-gray-100 dark:bg-gray-800 p-2 rounded text-gray-700 dark:text-gray-300">{{ json_encode($plugin['dependencies'], JSON_PRETTY_PRINT) }}</pre>
-                            </td>
-                            <td class="p-3 border-b border-gray-200 dark:border-gray-700">
-                                @if( $plugin['name'] != "DefaultTheme")
-                                <form action="{{ route('admin.plugins.toggle', $plugin['name']) }}" method="POST" class="inline">
-                                    @csrf
-                                    <button type="submit" class="text-blue-600 dark:text-blue-400 hover:underline mr-2">
-                                        {{ $plugin['enabled'] ? 'Disable' : 'Enable' }}
-                                    </button>
-                                </form>
-                                @endif
-                                @if($plugin['enabled'])
-                                @if($plugin['type'] == "theme")
-                                @if(!$plugin['activated'])
-                                <form action="{{ route('admin.plugins.switch') }}" method="POST">
-                                @csrf
-                                <input type="hidden" name="theme" value="{{ $plugin['name'] }}">
-                                <button type="submit" class="text-blue-600 dark:text-blue-400 hover:underline mr-2">
-                                                {{ __('plugin.Activate') }}    
-                                 
-                                </button>
-                                </form>
-                                @endif
-                                @endif
-                                @endif
-                                @if( $plugin['name'] != "DefaultTheme")
-                                  @if(!$plugin['enabled'])
-                                <form action="{{ route('admin.plugins.destroy', $plugin['name']) }}" method="POST" class="inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="text-red-600 dark:text-red-400 hover:underline">
-                                        {{ __('plugin.Delete') }}
-                                    </button>
-                                </form>
-                                @endif
-                                @endif
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+@section('admin-content')
+    <x-ui.page>
+    <x-admin.page-heading
+        :title="__('plugin.Plugin Manager')"
+        :description="__('Review installed extensions, manage their status, and upload a plugin package.')"
+    />
+
+    @if (session('success'))
+        <x-alert type="success" class="mb-5">{{ session('success') }}</x-alert>
+    @endif
+    <x-form-error-summary />
+
+    <x-ui.panel class="overflow-hidden p-0">
+        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800 sm:px-6">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">{{ __('Installed plugins') }}</h2>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ count($plugins) }} {{ __('plugins registered') }}</p>
         </div>
 
-        <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200 mt-8 mb-4">{{ __('plugin.Upload Plugin')}}</h2>
-        <form action="{{ route('admin.plugins.upload') }}" method="POST" enctype="multipart/form-data"
-            class="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
+        <x-responsive-table :label="__('Installed plugins table')">
+            <table class="w-full min-w-[52rem] divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
+                <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
+                    <tr>
+                        <th scope="col" class="px-4 py-3 sm:px-6">{{ __('plugin.Name') }}</th>
+                        <th scope="col" class="px-4 py-3">{{ __('plugin.type') }}</th>
+                        <th scope="col" class="px-4 py-3">{{ __('plugin.Version') }}</th>
+                        <th scope="col" class="px-4 py-3">{{ __('plugin.Status') }}</th>
+                        <th scope="col" class="px-4 py-3">{{ __('plugin.Dependencies') }}</th>
+                        <th scope="col" class="px-4 py-3">{{ __('plugin.Actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @forelse ($plugins as $plugin)
+                        <tr class="align-top transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                            <th scope="row" class="px-4 py-4 font-semibold text-slate-900 dark:text-slate-100 sm:px-6">
+                                {{ $plugin['name'] }}
+                            </th>
+                            <td class="px-4 py-4 text-slate-600 dark:text-slate-300">{{ $plugin['type'] }}</td>
+                            <td class="px-4 py-4 font-mono text-xs text-slate-600 dark:text-slate-300">{{ $plugin['version'] }}</td>
+                            <td class="px-4 py-4">
+                                <div class="flex flex-wrap gap-1.5">
+                                    <span @class(['inline-flex rounded-full px-2 py-1 text-xs font-semibold', 'bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300' => $plugin['enabled'], 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' => !$plugin['enabled']])>
+                                        {{ $plugin['enabled'] ? __('Enabled') : __('Disabled') }}
+                                    </span>
+                                    @if ($plugin['type'] === 'theme')
+                                        <span @class(['inline-flex rounded-full px-2 py-1 text-xs font-semibold', 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' => $plugin['activated'], 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' => !$plugin['activated']])>
+                                            {{ $plugin['activated'] ? __('Active theme') : __('Inactive theme') }}
+                                        </span>
+                                    @endif
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <pre class="max-w-xs overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ json_encode($plugin['dependencies'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex min-w-28 flex-col items-start gap-2">
+                                    @if ($plugin['name'] !== 'DefaultTheme')
+                                        <form action="{{ route('admin.plugins.toggle', $plugin['name']) }}" method="POST">
+                                            @csrf
+                                            <button type="submit" class="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">
+                                                {{ $plugin['enabled'] ? __('Disable') : __('Enable') }}
+                                            </button>
+                                        </form>
+                                    @endif
+
+                                    @if ($plugin['enabled'] && $plugin['type'] === 'theme' && !$plugin['activated'])
+                                        <form action="{{ route('admin.plugins.switch') }}" method="POST">
+                                            @csrf
+                                            <input type="hidden" name="theme" value="{{ $plugin['name'] }}">
+                                            <button type="submit" class="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">
+                                                {{ __('plugin.Activate') }}
+                                            </button>
+                                        </form>
+                                    @endif
+
+                                    @if ($plugin['name'] !== 'DefaultTheme' && !$plugin['enabled'] && !$plugin['activated'])
+                                        <x-confirm-dialog
+                                            :name="'plugin-delete-' . md5($plugin['name'])"
+                                            :action="route('admin.plugins.destroy', $plugin['name'])"
+                                            method="DELETE"
+                                            :title="__('plugin.Delete')"
+                                            :message="__('Are you sure you want to permanently delete this plugin?')"
+                                            :trigger-label="__('plugin.Delete')"
+                                            :confirm-label="__('plugin.Delete')"
+                                        />
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+                                {{ __('No plugins are currently installed.') }}
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </x-responsive-table>
+    </x-ui.panel>
+
+    <x-ui.panel class="mt-6 max-w-2xl">
+        <div class="mb-5">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">{{ __('plugin.Upload Plugin') }}</h2>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ __('Upload a plugin package in ZIP format.') }}</p>
+        </div>
+
+        <form action="{{ route('admin.plugins.upload') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
             @csrf
-            <div class="mb-4">
-                <label class="block text-gray-700 dark:text-gray-300 mb-2">{{ __('plugin.Plugin ZIP File')}}</label>
-                <input type="file" name="plugin_zip" required
-                    class="block w-full text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg p-2 focus:ring-blue-500 focus:border-blue-500">
+            <x-form-field id="plugin_zip" :label="__('plugin.Plugin ZIP File')" error-key="plugin_zip" :required="true">
+                <input id="plugin_zip" type="file" name="plugin_zip" accept=".zip,application/zip" required
+                    class="block w-full rounded-lg border border-slate-300 bg-white text-sm text-slate-700 file:mr-4 file:border-0 file:bg-slate-100 file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:file:bg-slate-700 dark:file:text-slate-100">
+            </x-form-field>
+            <div class="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
+                <x-primary-button type="submit">{{ __('plugin.Upload ZIP') }}</x-primary-button>
             </div>
-            <button type="submit"
-                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600 text-white rounded transition-colors duration-200">
-                {{ __('plugin.Upload ZIP')}}  
-            </button>
         </form>
-    </div>
+    </x-ui.panel>
+    </x-ui.page>
 @endsection

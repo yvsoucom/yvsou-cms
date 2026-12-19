@@ -12,5 +12,7 @@ Route::middleware(['auth', 'throttle:30,1'])
     ->group(function (): void {
         Route::post('/posts/{post}/book', [BookingController::class, 'requestFile'])->name('request');
         Route::post('/bookings/{booking}/upload', [BookingController::class, 'relayUpload'])->name('upload');
+        Route::patch('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->name('cancel');
+        Route::patch('/bookings/{booking}/reject', [BookingController::class, 'reject'])->name('reject');
         Route::get('/bookings/{booking}/download', [BookingController::class, 'download'])->name('download');
     });

@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Http\Controllers\Post;
 
 use App\Models\DomainPost;
+use App\Models\DomainManager;
+use App\Models\DomainPostId;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -83,7 +85,16 @@ final class CommentRightsControllerTest extends TestCase
 
     private function makePost(User $owner): DomainPost
     {
-        return DomainPost::query()->create([
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.1',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+
+        $post = DomainPost::query()->create([
             'post_title' => 'Rights controller test',
             'post_author' => $owner->id,
             'revised_author' => $owner->id,
@@ -94,5 +105,59 @@ final class CommentRightsControllerTest extends TestCase
             'rights' => '00000',
             'comment_rights' => '00000',
         ]);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => 'root.1',
+            'lang' => 30,
+            'guserid' => $owner->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        return $post;
+    }
+
+    public function test_owner_cannot_change_comment_rights_through_an_unrelated_domain(): void
+    {
+        $owner = User::factory()->create();
+        $post = $this->makePost($owner);
+
+        $this->actingAs($owner)
+            ->post(route('post.comment-rights.update', ['id' => $post->id]), [
+                'groupid' => 'root.2',
+                'charorder' => 4,
+                'mwrite' => 1,
+            ])
+            ->assertNotFound();
+
+        self::assertSame('00000', $post->fresh()->comment_rights);
+    }
+
+    public function test_owner_cannot_change_comment_rights_through_a_trashed_domain_or_association(): void
+    {
+        $owner = User::factory()->create();
+        $post = $this->makePost($owner);
+
+        DomainManager::query()->where('domainid', 'root.1')->update(['bTrash' => true]);
+
+        $this->actingAs($owner)
+            ->post(route('post.comment-rights.update', ['id' => $post->id]), [
+                'groupid' => 'root.1',
+                'charorder' => 4,
+                'mwrite' => 1,
+            ])
+            ->assertNotFound();
+
+        DomainManager::query()->where('domainid', 'root.1')->update(['bTrash' => false]);
+        DomainPostId::query()->where('postid', $post->id)->update(['isTrash' => true]);
+
+        $this->post(route('post.comment-rights.update', ['id' => $post->id]), [
+            'groupid' => 'root.1',
+            'charorder' => 4,
+            'mwrite' => 1,
+        ])->assertNotFound();
+
+        self::assertSame('00000', $post->fresh()->comment_rights);
     }
 }

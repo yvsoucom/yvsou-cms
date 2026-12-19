@@ -11,11 +11,11 @@
  */
 ?>
 <div x-data="reversionModal()" x-init="init()" x-show="show"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 dark:bg-opacity-70" x-cloak>
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-2xl mx-4 p-6 transition-colors duration-200">
-        <div class="flex justify-between items-center mb-4">
-            <h3 class="text-lg font-bold text-gray-900 dark:text-gray-100">{{ __('post.reversionhist') }}</h3>
-            <button @click="show = false" class="text-gray-600 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 text-xl transition-colors">&times;</button>
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 dark:bg-black/70 p-4" x-cloak>
+    <div class="ui-panel w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
+        <div class="flex justify-between items-center gap-4 mb-4">
+            <h3 class="ui-panel-title">{{ __('post.reversionhist') }}</h3>
+            <button type="button" @click="show = false" class="ui-button ui-button-secondary" aria-label="{{ __('Close') }}">&times;</button>
         </div>
 
         <div x-show="loading" class="text-center text-gray-500 dark:text-gray-400 py-10">{{ __('post.loading') }}</div>
@@ -23,7 +23,7 @@
         <div x-show="!loading && reversions.length === 0" class="text-center text-gray-400 dark:text-gray-500">
             {{ __('post.norevrsionfound') }}</div>
 
-        <ul x-show="!loading" class="divide-y divide-gray-200 dark:divide-gray-700 max-h-80 overflow-y-auto">
+        <ul x-show="!loading" class="divide-y divide-gray-200 dark:divide-gray-700 max-h-80 overflow-y-auto flex-1 min-h-0">
             <template x-for="rev in reversions" :key="rev.id">
                 <li class="py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                     <div class="flex justify-between items-center mb-1">
@@ -36,9 +36,9 @@
                         </div>
                         <div class="space-x-2">
                             <a :href="`/post/reversion-diff/${rev.id}/`" target="_blank"
-                                class="text-blue-600 dark:text-blue-400 hover:underline text-sm">{{ __('post.diff') }}</a>
+                                class="ui-button ui-button-secondary">{{ __('post.diff') }}</a>
                             <button @click="restorereversion(rev.id)"
-                                class="text-green-600 dark:text-green-400 hover:underline text-sm">{{ __('post.restore') }}</button>
+                                class="ui-button ui-button-primary">{{ __('post.restore') }}</button>
                         </div>
                     </div>
                     <div class="text-sm text-gray-700 dark:text-gray-300 italic" x-text="rev.preview"></div>
@@ -47,7 +47,7 @@
         </ul>
 
         <div class="pt-4 text-center" x-show="nextPageUrl">
-            <button @click="loadMore" class="text-sm text-blue-600 dark:text-blue-400 hover:underline">{{ __('post.loadmore') }}</button>
+            <button type="button" @click="loadMore" class="ui-button ui-button-secondary">{{ __('post.loadmore') }}</button>
         </div>
     </div>
 </div> 

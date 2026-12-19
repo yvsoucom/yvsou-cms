@@ -13,18 +13,21 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="container mx-auto p-4 dark:bg-gray-900 dark:text-gray-200">
-        <h1 class="text-2xl font-bold mb-6 dark:text-gray-100">{{__('right.Manage Rights for Post')}}: {{ $post->id }} {{__('right.in Group')}} {{ $groupid }}</h1>
+    <x-ui.page>
+        <x-admin.page-heading
+            :title="__('right.Manage Rights for Post') . ': ' . $post->id"
+            :description="__('right.in Group') . ' ' . $groupid"
+        />
 
         @if (session('success'))
-            <div class="bg-green-200 dark:bg-green-800 dark:text-green-200 p-4 my-4 rounded">{{ session('success') }}</div>
+            <x-alert type="success">{{ session('success') }}</x-alert>
         @endif
 
-        <div class="overflow-x-auto">
+        <x-ui.panel>
+        <div class="ui-table-scroll">
             <table class="min-w-full border-collapse">
-                <thead class="bg-gray-100 dark:bg-gray-800">
                     <tr>
-                        <th class="text-left px-4 py-3 dark:text-gray-300">{{__('right.Role')}}</th>
+                        <th class="text-left px-4 py-3">{{__('right.Role')}}</th>
                         <th class="text-left px-4 py-3 dark:text-gray-300">{{__('right.Audit')}}</th>
                         <th class="text-left px-4 py-3 dark:text-gray-300">{{__('right.Read')}}</th>
                         <th class="text-left px-4 py-3 dark:text-gray-300">{{__('right.Write')}}</th>
@@ -41,7 +44,7 @@
                                 <input type="hidden" name="role_key" value="{{ $role['key'] }}">
                                 <input type="hidden" name="charorder" value="{{ $role['index'] }}">
 
-                                <td class="p-4 dark:text-gray-300">{{__('right.'.$role['label'])}}</td>
+                                <td class="p-4">{{__('right.'.$role['label'])}}</td>
 
                                 @php
                                     $value = hexdec($role['value'] ?? '0');
@@ -97,7 +100,7 @@
                                 </td>
                                 <td class="p-4">
                                     <button type="submit" 
-                                            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-800 text-white rounded transition-colors">
+                                            class="ui-button ui-button-primary">
                                         {{__('right.save')}}
                                     </button>
                                 </td>
@@ -107,5 +110,6 @@
                 </tbody>
             </table>
         </div>
-    </div>
+        </x-ui.panel>
+    </x-ui.page>
 @endsection 

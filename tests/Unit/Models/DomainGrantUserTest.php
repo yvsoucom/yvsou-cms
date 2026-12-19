@@ -29,4 +29,19 @@ final class DomainGrantUserTest extends TestCase
         self::assertIsInt($grant->fresh()->userid);
         self::assertSame(81, $grant->fresh()->userid);
     }
+    public function test_database_rejects_duplicate_user_grants_for_the_same_domain_and_user(): void
+    {
+        DomainGrantUser::query()->create([
+            'domainid' => 'root.private',
+            'userid' => 81,
+        ]);
+
+        $this->expectException(\Illuminate\Database\QueryException::class);
+
+        DomainGrantUser::query()->create([
+            'domainid' => 'root.private',
+            'userid' => 81,
+        ]);
+    }
+
 }

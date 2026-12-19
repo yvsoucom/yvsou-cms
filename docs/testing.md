@@ -1,3 +1,138 @@
+## Booking request cancellation and rejection — 19 December 2026
+
+- Added shared transactional `BookingService::cancelRequest()` and `rejectRequest()` operations.
+- A requester may cancel only their own pending request; only the current post owner may reject a pending request.
+- Both operations lock the post row before the booking row and recheck actor ownership and current booking status under lock.
+- Web routes: `PATCH /book/bookings/{booking}/cancel` and `/reject`.
+- API routes: `PATCH /api/v1/bookings/{booking}/cancel` and `/reject`, requiring `bookings.write`.
+- Requests in `relay`, `cancelled`, or `rejected` cannot be transitioned by these endpoints. Cancellation enables immediate reapplication; rejection starts the seven-day cooldown already enforced during request creation.
+- Added Web and API feature coverage for allowed actions, forbidden actors, and invalid-state conflicts. CI is required to validate this change batch.
+
+## Cross-interface comments, domain deletion and shared mutation services — 19 December 2026
+
+### 1. API and Web comment lifecycle
+
+- Added `PostCommentService` as the shared transaction boundary for comment creation, update, deletion and moderation.
+- Both Web and API creation now lock the parent post, recheck active association/access, validate same-post reply parents, sanitize HTML, bind the latest committed post revision, and create comments as pending.
+- Web notifications remain transport-specific and are dispatched only after the shared transaction commits.
+- API comment update/delete now use the same post-first lock order. The comment author or post owner/configured administrator may manage the comment.
+- Web moderation and the new API endpoints `PATCH /api/v1/comments/{id}/approve` and `/reject` share the same moderation transaction. Only pending comments may transition; repeated moderation returns HTTP 409.
+- `PostAccessService::canCommentInDomain` now uses the same published-post, read-access and comment-right checks as API comment creation.
+
+### 2. Permanent domain deletion and concurrent post mutations
+
+- Added `DomainLifecycleService` and routed both Web and API domain trash, restore and permanent deletion through it. Owner/admin authorization and lifecycle-state checks now run under the selected domain row lock.
+- Permanent subtree deletion locks domain rows root-to-leaf, then locks all associated post rows in ascending ID order, then locks/removes association rows. It rechecks every descendant's trash state under lock.
+- Web and API post creation now lock the active domain path before inserting a post association. Copy/move operations lock source and destination domain paths before locking the post and association rows, and recheck destination write permission and post-management authority under those locks.
+- Shared posts and their comments/revisions are retained when any association outside the deleted subtree remains. Orphaned posts and their dependent comments/revisions are removed in the same transaction.
+- Extended the independent-process database harness to race permanent domain deletion against an API post edit and verify that no orphaned post or association remains.
+
+### 3. Shared mutation services
+
+- Added `PostCreationService` as the shared Web/API post creation transaction, including active-domain-path locking and destination write-policy revalidation.
+- Booking uploads now use domain-path → post → association → booking locking. Permanent deletion removes booking records for orphaned posts and deletes their private upload files after commit; the contention harness races a provider upload against subtree deletion.
+- Added `PostMutationService` for transaction-guarded post, association and ordered batch-post row locks.
+- Web post edits, revision restores, trash/untrash, permanent deletion and language changes now use the shared post/association lock primitives.
+- API post updates/deletes, comment operations, post association copy/move and domain subtree cleanup use the same post-row locking service.
+- `PostAccessService::canManagePost` is the common post-owner/configured-administrator policy used by Web and API controllers.
+- The concurrency workflow now watches the shared access/mutation services, comment/domain lifecycle controllers, route definitions, tests and independent-process harness. MySQL 8.4 and PostgreSQL 17 remain the authoritative row-lock integration targets; SQLite is used for functional tests, not as a substitute for row-lock verification.
+
+## Final CI verification — 19 December 2026
+
+Verified the final implementation at `dev-4`, commit `8abf5a8216115038ef6d323d71edeaba2fd90758`:
+
+- Full PHPUnit suite: **718 passed, 2,692 assertions**.
+- Targeted cross-interface lifecycle regression tests: passed.
+- Frontend Vitest: **3 passed**.
+- Playwright browser suite: **33 passed**.
+- Vite production build: passed.
+- Installer wizard compatibility check: passed.
+- Independent-process database contention: **MySQL 8.4 passed** and **PostgreSQL 17 passed**, including API post edit/domain deletion and booking upload/domain subtree deletion races.
+- SPDX header compliance: passed.
+
+Workflow runs:
+- [Application test suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849668)
+- [Database concurrency integration](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849602)
+- [SPDX Header Compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849679)
+
+## Backend concurrency audit continuation — 18 December 2026
+
+### Findings and remediation
+
+The cross-interface review found that post mutation paths did not all share the same concurrency guarantees:
+
+- Web comment creation read the latest revision without locking the post. It now locks the post row, records the latest committed revision in a transaction, and sends notifications only after commit. The active post/domain association and parent-comment relationship are rechecked under the lock.
+- New web-created posts did not initialize `updated_at`. Because the editor uses that value for optimistic concurrency, new posts could fail to save through the browser editor. Creation now initializes the timestamp, and the regression suite checks it.
+- API post update and deletion previously wrote without the web editor's post-row lock. Both operations now lock and recheck ownership before mutation.
+- API updates accept optional `expected_updated_at`. Clients that submit the timestamp returned by the API receive HTTP 409 when the post has changed; clients omitting it retain backward-compatible behavior.
+- Comment submission now rechecks that the post/domain association is still active after acquiring the post lock, preventing a comment from being attached through an association trashed while the request was waiting.
+
+### Parallel contention coverage
+
+`scripts/test-db-concurrency.php` now uses independent PHP processes and separate API tokens to test:
+
+- Duplicate concurrent membership joins and grant creation.
+- Concurrent token revocation.
+- Duplicate post copy and move operations, including conflicting destinations.
+- Two API edits against the same post version: exactly one succeeds and the other receives HTTP 409.
+- API edit/delete contention: the final post lifecycle state remains trashed regardless of lock acquisition order.
+
+The database concurrency workflow now runs automatically on `dev-4` when the concurrency-sensitive controllers, services, harness, or workflow change. It tests MySQL 8.4 and PostgreSQL 17 rather than relying on SQLite to simulate row locks.
+
+### Verified CI
+
+Verified code and tests at commit `794f8fe394027ff42d01a075100a28996e50622c` on `dev-4`:
+
+- **700 PHPUnit tests passed, 2,591 assertions.**
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Playwright browser tests: **33 passed**.
+- Independent-process concurrency checks passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 50326367319](https://github.com/yvsoucom/yvsou-cms/actions/runs/50326367319)
+- [Database concurrency integration run 50326367288](https://github.com/yvsoucom/yvsou-cms/actions/runs/50326367288)
+- [SPDX compliance run 50326367334](https://github.com/yvsoucom/yvsou-cms/actions/runs/50326367334)
+
+
+## Canonical domain titles and optional translations — 16 December 2026
+
+### Data model and validation
+
+The domain dictionary now stores the mandatory original title, original language, and original description. The localized tree table stores only translations; a language without a translation has no row. Changing the interface language does not change the dictionary ID or original language.
+
+- New domain creation requires a non-empty title in the current interface language. Other language titles and descriptions are optional.
+- Editing the original language updates the canonical dictionary record. Editing another language inserts or updates a translation row for the same dictionary ID.
+- Display lookup uses the requested-language translation when present and otherwise falls back to the domain's original title. Domain search is language-aware: it searches non-empty translations for the active browser language first, then searches canonical original titles only for domains without a translation in that language. This mirrors the title actually displayed to the user and keeps translation matches ahead of fallback matches.
+- A title is unique within its language across canonical titles and translations. The current domain ID is excluded when editing, so saving an unchanged title is valid. Identical text in different languages is allowed.
+- `domain_title_registry` maintains a database unique constraint on language plus normalized title. The domain service checks both source tables and writes the registry in the same transaction.
+- The migration selects the configured default-language title for existing records when available, otherwise the first non-empty localized title. It preserves other non-empty translations. It stops before schema changes if a dictionary has no usable title, if orphan translation rows exist, if a description has no title, or if a same-language duplicate exists.
+- Empty-title rows are not retained as translations. The migration restores canonical rows to the legacy translation table on rollback.
+
+Coverage added:
+- `DomainServiceFirstTitleTest`: canonical title lookup.
+- `DomainServiceUpdateTreeTest`: canonical edits, adding missing translations, cross-table duplicate rejection, cross-language allowance, unchanged-title saves, and missing dictionaries.
+- `DomainServiceCreateTreeTest`: required original title, omission of empty translations, and duplicate rejection on creation.
+- `SearchServiceDomainTitleTest`: active-language translation priority, canonical fallback for untranslated domains, and exclusion of hidden original titles when a translation exists.
+
+### Verified CI
+
+Code and tests were verified at commit `f79cdbfdb6235a483dcd88440ee150cc00a828ad` on `dev-4`:
+
+- **588 PHPUnit tests passed, 2,031 assertions**.
+- PHP syntax scan, generated-test quality guard, and Laravel route registration passed.
+- Frontend unit tests and production asset build passed.
+- Playwright browser tests: **15 passed**.
+- Complete installer and schema/index/key compatibility passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 49688791091](https://github.com/yvsoucom/yvsou-cms/actions/runs/49688791091)
+- [Database installer compatibility run 49688791215](https://github.com/yvsoucom/yvsou-cms/actions/runs/49688791215)
+- [SPDX compliance run 49688791082](https://github.com/yvsoucom/yvsou-cms/actions/runs/49688791082)
+
+The documentation-only update follows the verified code/test commit; the cited workflows tested the implementation and tests at the code/test commit above.
+
 
 
 ## API domain trash lifecycle and grant-target audit — 15 December 2026
@@ -527,3 +662,283 @@ Evidence: [application suite](https://github.com/yvsoucom/yvsou-cms/actions/runs
 The first CI attempts on intermediate commits were superseded by later commits while fixes were being pushed. The results above are from the final current head, not those cancelled or failed intermediate runs.
 
 Outstanding items: comment moderation requires implementation of an actual authorized moderator workflow; local-file metadata editing and race-focused copy/move duplicate tests remain. Booking is still an API workflow rather than a browser-facing page.
+
+## Domain trash and permanent subtree deletion — 16 December 2026
+
+Permanent domain deletion is now implemented on `dev-4`. Trash and restore remain selected-domain-only operations. Permanent deletion validates the selected domain and every direct/indirect descendant inside a database transaction; if any node is active, missing, or part of a malformed cycle, no rows are deleted.
+
+When eligible, deletion removes the subtree's domain records and domain-scoped relationships, including memberships, incoming/outgoing hierarchy links, grants in either direction, permission state, unread state, domain-targeted messages, message templates, download metadata, dictionary ownership, localized dictionary entries, and domain/post associations.
+
+Post content is shared independently from its domain associations. A post association is removed only for the deleted subtree. The post, comments, and revision history are removed only when no domain association remains for that post. Shared posts remain intact.
+
+Added `tests/Feature/DomainPermanentDeletionTest.php` to verify complete subtree cleanup, preservation of shared posts, and rejection of permanent deletion when any descendant remains active. Updated the existing domain deletion authorization test to assert the implemented successful deletion rather than the former HTTP 501 placeholder.
+
+Verified at commit `5c0a1ff87851f0dea9315d45a3a4669ff2ac95be`:
+- PHPUnit: **575 passed, 1,997 assertions**.
+- Playwright: **15 passed**.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- Complete web installer compatibility passed on **MySQL 8.4** and **PostgreSQL 17**.
+- SPDX header compliance passed.
+
+CI:
+- [Application test suite](https://github.com/yvsoucom/yvsou-cms/actions/runs/49675303475)
+- [Installer compatibility](https://github.com/yvsoucom/yvsou-cms/actions/runs/49675303504)
+- [SPDX compliance](https://github.com/yvsoucom/yvsou-cms/actions/runs/49675303538)
+
+The database concurrency workflow was automatically triggered by the branch update but is not part of this domain-deletion change; concurrency work remains deferred as previously agreed.
+
+## Domain lifecycle follow-up — active-parent creation guard — 16 December 2026
+
+The lifecycle audit found that the web subdomain-creation endpoint checked the caller's `ADDSUB` permission but did not verify that the selected parent path was active. This could create a new child under a trashed parent, leaving the new child inaccessible through normal active-path navigation.
+
+Both `DomainViewController::storesub` and the lower-level `DomainService::insertDomainTree` now reject creation unless the parent is the special root target `0` or an active domain path. Existing child domains remain independently manageable; this change only prevents adding new children beneath an inactive parent.
+
+The API domain-trash endpoint now checks the result of the selected-domain trash operation and returns HTTP 409 if the state transition did not occur, rather than reporting false success.
+
+Regression coverage added for:
+- Rejecting subdomain creation beneath a trashed parent without creating dictionary/domain rows.
+- Allowing subdomain creation beneath an active parent when the owner has `ADDSUB`.
+- Existing API test coverage that trashing a parent leaves its child untrashed.
+- Rejecting permanent deletion when a hierarchy link points to a missing descendant record, without partially deleting the selected domain or its dictionary.
+
+The broader table-reference review found additional global tables (message casts/reads, search indexes, and upload-attachment registry) that do not carry a domain key and therefore must not be indiscriminately deleted during a domain purge. Uploaded files and globally scoped attachment records remain intentionally retained until ownership can be proven. A separate unresolved item is the legacy convention that infers dictionary IDs from the final numeric segment of a domain ID; this needs further review against API-created domain IDs before changing cleanup behavior.
+
+## Domain workspace UI and permission-aware controls — 16 December 2026
+
+The Laravel domain overview now presents actions according to the current user's effective domain rights. Post creation requires `WRITEDIR`; child-domain creation requires `ADDSUB`; metadata editing, rights management, group-management actions, and visibility changes require domain-management authority. The child-domain form GET endpoint now enforces `ADDSUB` and rejects inactive parent paths, matching the existing store endpoint.
+
+The domain forms display validation summaries, the rights editor labels each permission group for assistive technology, and keyboard focus indicators are visible in both light and dark themes.
+
+Coverage added:
+- Feature tests for directory writers without `ADDSUB`, users with `ADDSUB`, and the separation of read/write permissions from child creation.
+- Domain overview rendering test confirming that a writer can create posts but does not receive domain-management links.
+- Playwright coverage for the domain overview at a 390px viewport, writer-visible post actions, and owner-visible management controls.
+
+Verified on `dev-4` at commit `7bedd1e0e4ddc62c69b25d649972e3930fc5def6`:
+- PHPUnit: **658 passed, 2,308 assertions**.
+- Playwright: **33 passed**.
+- Frontend unit tests and production asset build: passed.
+- PHP syntax and route registration: passed.
+- SPDX header compliance: passed.
+- Complete installer compatibility: MySQL 8.4 and PostgreSQL 17 passed.
+
+
+## Shared Blade form components — 16 December 2026
+
+Added reusable `x-form-field` and `x-form-error-summary` components. The field component associates labels with controls, displays required indicators and optional hints, and renders field-level validation messages. The summary component renders an accessible error summary only when messages exist.
+
+The child-domain creation and domain metadata editing views now use these shared components while preserving their existing request field names, hidden domain IDs, route names, HTTP methods, language handling, and validation behavior. The components are presentation-only; controller authorization and validation remain authoritative.
+
+Feature coverage verifies that both domain forms render the shared field wrapper and that an invalid child-domain submission returns to the form with an accessible validation summary.
+
+## Shared Laravel UI components — 16 December 2026
+
+Standardized the existing primary, secondary, and danger Blade button components without changing their public component names or default button types. Added shared `x-alert`, `x-responsive-table`, and `x-confirm-dialog` components, and added accessible dialog semantics to the existing modal component.
+
+Applied the new components to the domain overview and rights editor:
+- Flash messages use polite status announcements.
+- Domain exit and public-visibility changes require explicit confirmation; the original routes, CSRF protection, PATCH method override, and hidden domain ID are preserved.
+- The rights table is wrapped in a keyboard-focusable, labelled horizontal-scroll region.
+- Rights-page success and validation feedback use the shared alert and error-summary components.
+
+Regression coverage verifies alert severity semantics, confirmation form fields and dialog labels, responsive table rendering, and the browser confirmation/cancel flow. Frontend presentation does not replace server-side authorization.
+
+
+## Post lifecycle confirmation and responsive table UI — 17 December 2026
+
+The post detail view now uses the shared `x-responsive-table` wrapper for its information table and `x-confirm-dialog` for trash and permanent deletion. The native JavaScript confirmation prompts were removed.
+
+The existing action semantics are preserved:
+- Trash submits to the existing post trash route using PATCH.
+- Permanent deletion submits to the existing destroy route using DELETE.
+- CSRF protection and method spoofing remain provided by the shared confirmation component.
+- The confirmation dialogs retain the existing localized prompt and action labels.
+
+A feature test renders the post detail view in both active and trashed states, checking the accessible responsive-table region, unique dialog names, correct action URLs, DELETE method override, and absence of native `confirm()` handlers.
+
+
+## Plugin administration shared UI adoption — 17 December 2026
+
+The administrator plugin manager now uses the shared alert, error-summary, responsive-table, form-field, primary-button, and confirmation-dialog components.
+
+The plugin delete dialog is rendered only for a plugin that is not the protected default theme, is disabled, and is not the currently active theme. The active-theme condition matches the controller's existing server-side prohibition. The upload field and submit action preserve the existing `plugin_zip` field, ZIP validation, multipart form, and route.
+
+Feature coverage verifies the admin page's accessible success announcement, labelled responsive table, upload label/control, and the DELETE confirmation dialog for a disabled non-active plugin. Existing controller tests continue to verify that unauthorized users cannot access plugin management and that enabled, default, and active plugins cannot be deleted.
+
+
+Verified at implementation commit `5ea0b05117d9095e39afe1ac8d2c2098ce177ea1` on `dev-4`:
+
+- PHPUnit: **665 passed, 2,375 assertions**.
+- Playwright: **33 passed**.
+- Frontend unit tests: **3 passed**; production asset build passed.
+- PHP syntax and route registration passed.
+- SPDX header compliance passed.
+
+The installer compatibility workflow was retried, but both database jobs were blocked during container initialization by Docker Hub HTTP 429 rate limiting while pulling the `php:8.4-cli` image. The installer test commands were skipped before application setup; this is an external image-registry availability issue, not an installer test failure. The concurrency workflow remains outside this UI phase, as previously deferred.
+
+## Shared booking service refactor — 18 December 2026
+
+The Web booking controller and API V1 booking controller now delegate booking request creation, provider upload/state transition, participant download authorization, active-domain checks, safe booking-file path validation, and booking payload construction to the shared `App\\Services\\BookingService`.
+
+The existing `tests/Feature/BookingWorkflowTest.php` covers the Web booking endpoints, and `tests/Feature/Api/BookingApiIntegrationTest.php` already covers the API V1 booking contract (request scope, author self-request denial, participant listing, provider upload, participant download, and invalid file rejection). These suites must be rerun against the shared-service commits; an explicit API upload-persistence-failure cleanup regression remains a useful addition. GitHub Actions validation for the refactor was pending when this entry was first written.
+
+
+## Transport-neutral post authorization service — 18 December 2026
+
+Added `app/Services/PostAccessService.php` as a shared authorization service whose post-read, comment-write, and domain-write decisions receive an explicit `User|null` actor. The service checks active post/domain associations and complete active domain paths before applying author/admin overrides, and evaluates hidden-domain membership/grants and the existing numeric domain/file/comment rights.
+
+The API Post, Comment, and Search controllers now call this service with the authenticated actor. The existing `ApiPostAccessService` remains as a backward-compatible adapter for other API call sites while migration continues. `BookingService` now depends directly on `PostAccessService` and passes the requester explicitly, removing its dependency on the API-named adapter and current request guard.
+
+Added a regression test that calls the shared service with an explicit member while no authenticated guard actor is set, and verifies that the same private-domain post is denied to a null/guest actor. The test also exercises the domain `WRITEDIR` decision. Existing visibility integration tests continue to cover private-domain membership, direct and group grants, owner/author/admin visibility, and trashed-path denial.
+
+This is an incremental extraction, not yet a complete authorization consolidation: legacy `RightsService` still contains request-global checks used by other application areas, and the compatibility adapter remains until all callers are migrated. Full PHPUnit, browser, and database-matrix validation for these commits is pending; no pass claim is made here.
+
+
+## Authorization consolidation — 18 December 2026
+
+Extended the transport-neutral `PostAccessService` to support exact post/domain authorization, comment permission checks, and domain capability checks. The exact-association methods require a live post/domain association and a complete active domain path before applying owner, author, membership, grant, public-right, or configured administrator rules. Comment permission is tied to the same post/domain association that the actor can read, preventing rights from one association being borrowed for another.
+
+The legacy `RightsService` remains as a Web compatibility facade for redirect/response behavior and attachment ownership, but its core `checkFileAccess`, `checkCommentRightPermission`, and `checkRightPermission` decisions now delegate to `PostAccessService`. The Web `SearchService` and the `User` model's comment/domain-right helpers now call the shared service with an explicit actor.
+
+Updated the API comment security tests to mock the service actually used by the migrated API controllers. Extended the explicit-actor visibility test to verify that a member with `WRITEDIR` can write within a domain but still cannot update domain metadata through `canUpdateDomainRights`.
+
+The API-named `ApiPostAccessService` and its legacy compatibility assertion have been removed; all current production callers use `PostAccessService`. PHPUnit, browser, SPDX, and MySQL/PostgreSQL workflows for this batch have not yet been confirmed; no pass claim is made.
+
+
+### Protected attachment authorization extraction — 18 December 2026
+
+Added `AttachmentAccessService` to centralize registered attachment ownership lookup and protected-file authorization. It resolves ownership by the exact stored path (not basename), rejects unknown metadata records and unsafe paths, and permits sharing only through the exact active post/domain association. The uploader shortcut is evaluated only after any supplied post/domain context has passed the active-association and active-ancestor checks.
+
+`ProtectedFileController` now calls the shared service with the actor explicitly. The Web Post controller uses it for attachment-owner lookup. The old `RightsService` methods remain as compatibility wrappers, while its duplicated attachment authorization implementation has been removed. Existing `ProtectedFileAccessSecurityTest` exercises the protected download route for unregistered files, exact-path collisions, unrelated domains, active sharing, trashed associations, and uploader access under trashed-domain conditions.
+
+The application and SPDX workflows for the current batch are still pending; no test-pass claim is made.
+
+
+## Shared domain membership service — 18 December 2026
+
+Added `app/Services/DomainMembershipService.php` for the shared membership status, join, leave, pending-request approval, and manager-removal workflows. Web group routes and API V1 membership endpoints now delegate membership state changes to this service; controllers retain their existing redirect and JSON response contracts. The service receives explicit actors for user-driven operations, validates active domain paths, serializes mutations in database transactions, and never allows a blocked user to remove their own block.
+
+The domain workspace now receives membership status from the same service rather than querying membership state independently in the Blade template. Existing Web group authorization tests and API membership security tests exercise these paths. On the first CI run after extraction, 687 PHPUnit tests passed and one controller unit test failed because its leave fixture omitted the active domain record now required by the shared service; the fixture has been corrected. The browser job passed. A fresh full workflow is required to validate the corrected fixture and membership refactor together.
+
+
+### Domain membership service validation — 18 December 2026
+
+The first membership-service run exposed one outdated controller unit-test fixture that attempted to leave a group without creating an active domain. The fixture was corrected to include the active `DomainManager` record; this preserves the service invariant that membership transitions apply only to active domains.
+
+Validated on `dev-4` at commit `a57867e5c87cee2a67cbcd54437df3bc14f8801a`:
+
+- PHP syntax and complete PHPUnit suite: **688 passed, 2,540 assertions**.
+- Installer wizard: passed.
+- Frontend unit tests and production build: passed.
+- Playwright browser tests: passed.
+- SPDX header compliance: passed.
+
+The same shared membership service is used by Web group actions and API V1 membership endpoints. The Blade domain workspace now receives membership status from the controller, which queries the service with the explicit current user.
+
+
+### Domain administration and grant service extraction — 18 December 2026
+
+API domain grant listing, creation, and deletion now delegate to `DomainGrantService`; the owner/admin rule is centralized in `DomainAdministrationService` and shared with API membership administration. Existing API authorization-boundary coverage verifies that the owner can list grants and an outsider is forbidden. A fresh application and SPDX workflow is required for this change batch.
+
+
+### Domain administration and grant service validation — 18 December 2026
+
+Added API authorization coverage for owner-only grant creation/deletion and outsider denial, plus a regression test proving that the shared domain administration service respects the configured administrator override. The Web `group.manager` middleware now uses the same service and rejects inactive domain paths. The SPDX workflow passed for the middleware integration commit; the full application suite is running for the latest changes and must complete before this batch is considered validated.
+
+
+Validation completed for shared domain administration and grants — 18 December 2026
+
+The first run exposed a missing test import for the configured administrator-override regression test; the imports were corrected and the complete workflow rerun.
+
+Validated on `dev-4` at commit `4baa49cdb8611a02198e51ffb08701e0a0a91532`:
+
+- Installer wizard: passed (1 test, 28 assertions).
+- PHP syntax and full PHPUnit suite: **689 passed, 2,550 assertions**.
+- Frontend unit tests and production build: passed.
+- Playwright browser tests: passed.
+- SPDX Header Compliance Check: passed.
+
+The API grant integration test verifies outsider denial, owner grant creation, and owner deletion. The domain administration regression test verifies that administrator bypass follows `ConstantService::$adminHasAllRights`.
+
+
+### Domain access and read-side capability validation — 18 December 2026
+
+Added a regression test covering the current-user permissions endpoint for a hidden domain: an administrator cannot view it when `adminHasAllRights` is disabled, and can view it and receives the matching management capabilities when enabled. The domain detail/list and membership-list endpoints now use the shared domain access and membership services.
+
+Validation completed on code commit `6956873f24874b82ac2ff1e226b1fb3b8f5b95d8`:
+
+- Installer wizard: passed (1 test, 28 assertions).
+- PHP syntax and route-registration checks: passed.
+- Full PHPUnit suite: **690 passed, 2,556 assertions**.
+- Frontend unit tests and production build: passed.
+- Playwright browser tests: passed.
+- SPDX Header Compliance Check: passed.
+
+The initial run identified an administrator trash-list visibility regression. The listing behavior was restored without weakening owner/admin checks on mutations, and the complete workflow passed on the corrected code commit.
+
+### Backend concurrency audit — 18 December 2026
+
+A static backend concurrency review was recorded in [backend-concurrency-audit.md](architecture/backend-concurrency-audit.md), based on `dev-4` commit `3099245009398a57ecd623d737d407d9bcedd735`.
+
+The review identified seven findings covering domain-tree creation versus deletion, concurrent post revisions, post association deletion, domain grant uniqueness, duplicate booking requests, booking upload versus post/domain lifecycle changes, and membership authorization rechecks under lock.
+
+This is an audit report, not a concurrency-test pass. No runtime behavior was changed in this audit commit. The findings require independent-connection integration tests against MySQL and PostgreSQL; SQLite-only tests are insufficient to validate row-lock behavior. Remediation is prioritized in the audit document.
+
+
+### Backend concurrency remediation — C-01 and C-02 — 18 December 2026
+
+Implemented the first two high-priority concurrency fixes on `dev-4`:
+
+- C-01: Web and API child-domain creation lock registered ancestors root-to-leaf and revalidate the active parent path inside the transaction. Functional tests cover active and trashed ancestor paths.
+- C-02: Web post edits/restores lock the post row before revision allocation. The editor sends its original `updated_at` value and stale submissions receive HTTP 409. A migration preflights duplicate revision numbers and adds a unique `(postid, version)` constraint without modifying legacy data.
+- Added tests for stale edit rejection and database rejection of duplicate revision numbers.
+
+These changes are not yet considered fully validated. The application and SPDX workflows for the latest code are still running. SQLite functional tests do not prove row-lock serialization; independent-connection concurrency tests on MySQL and PostgreSQL remain outstanding. API optimistic concurrency also remains to be assessed.
+
+
+### Backend concurrency remediation — C-03 — 18 December 2026
+
+Serialized post association changes and permanent deletion on the parent `domain_posts` row:
+
+- Copy/move, trash/untrash, permanent deletion, and language reassignment now lock the post first, then the association row.
+- Permanent deletion rechecks the requested association's trashed state and the complete active-association set inside the transaction before deleting the post, associations, and revisions.
+- Added a feature regression test covering a post shared across two domain associations, including trash/untrash and final deletion.
+- The implementation is covered by the application workflow, which is running for the current `dev-4` head. Independent-connection race tests on MySQL and PostgreSQL remain required; SQLite functional tests do not prove row-lock behavior.
+
+The lifecycle regression uses the registered PATCH routes for trash/untrash and DELETE for permanent removal; the test was corrected before final CI validation.
+
+
+### Backend concurrency remediation — C-04 — 18 December 2026
+
+- Domain grant creation and deletion now serialize on the active parent domain row. Deletion rechecks the active path and owner/admin authority after acquiring the lock, then locks the target grant row.
+- Added unique database constraints for user grants `(domainid, userid)` and group grants using a SHA-256 digest of the `(domainid, grant_domain)` pair. This compact key avoids MySQL utf8mb4 composite-index length limits for two 600-character columns while preserving per-domain uniqueness.
+- The migration checks for legacy duplicates first and aborts with the conflicting key; it does not discard or merge grants automatically.
+- Model regression tests cover duplicate rejection and digest maintenance.
+- SPDX and application workflows are being checked for the current branch head. Independent-connection MySQL/PostgreSQL race tests remain outstanding.
+
+
+## Booking and membership concurrency validation — 19 December 2026
+
+The latest \`dev-4\` implementation closes two remaining concurrency gaps from the backend audit:
+
+- Provider uploads now recheck the post, provider, active domain association, and pending booking state under the shared domain → post → association → booking lock order.
+- Permanent deletion of an orphaned post removes its private booking file only after the database transaction commits.
+- The independent-process harness races booking upload against domain-subtree trash and permanent deletion on both MySQL and PostgreSQL.
+- Membership approval/removal now recheck owner/admin authority after locking the active domain path; Web and API callers share this service decision.
+- API booking creation is rate-limited; the file-library modal stacking issue that caused one flaky Playwright retry is corrected.
+
+Verified at code commit \`8abf5a8216115038ef6d323d71edeaba2fd90758\` on \`dev-4\`:
+
+- PHPUnit: **718 passed, 2,692 assertions**.
+- Installer wizard: passed.
+- Frontend unit tests: **3 passed**; production build passed.
+- Playwright: **33 passed**, no flaky retries.
+- Independent-process concurrency: MySQL 8.4 and PostgreSQL 17 both passed, including booking upload versus permanent domain-subtree deletion.
+- SPDX header compliance passed.
+
+Workflow evidence:
+- [Application test suite run 50388849668](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849668)
+- [Database concurrency integration run 50388849602](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849602)
+- [SPDX compliance run 50388849679](https://github.com/yvsoucom/yvsou-cms/actions/runs/50388849679)
+
+The duplicate-booking policy in C-05 remains intentionally undecided; no uniqueness rule has been imposed.

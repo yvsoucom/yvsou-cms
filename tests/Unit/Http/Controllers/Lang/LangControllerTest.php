@@ -20,7 +20,8 @@ final class LangControllerTest extends TestCase
 
         $this->from('/about')
             ->get(route('lang.setLang', ['locale' => 'zh']))
-            ->assertRedirect('/about');
+            ->assertRedirect('/about')
+            ->assertCookie('locale', 'zh');
 
         self::assertSame('zh', app()->getLocale());
     }

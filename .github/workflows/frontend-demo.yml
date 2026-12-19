@@ -1,0 +1,60 @@
+name: Vue frontend
+
+on:
+  push:
+    branches: [dev-4]
+    paths:
+      - "frontend-demo/**"
+      - ".github/workflows/frontend-demo.yml"
+  pull_request:
+    branches: [dev-4]
+    paths:
+      - "frontend-demo/**"
+      - ".github/workflows/frontend-demo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-unit-tests:
+    name: Vue typecheck, unit tests and production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend-demo
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Vue frontend dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run API unit tests
+        run: npm run test:unit
+      - name: Typecheck and build
+        run: npm run build
+      - name: Verify Laravel-served Vue bundle
+        run: test -s ../public/admin-vue/index.html
+
+  browser-tests:
+    name: Vue browser workflow tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend-demo
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Vue frontend dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser tests
+        run: npm run test:e2e

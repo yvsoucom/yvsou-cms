@@ -85,6 +85,11 @@ class DomainComment extends Model
 		return $this->belongsTo(User::class, 'userid');
 	}
 
+	public function post()
+	{
+		return $this->belongsTo(DomainPost::class, 'postid', 'id');
+	}
+
 	public function children()
 	{
 		return $this->hasMany(DomainComment::class, 'comment_parent', 'id');

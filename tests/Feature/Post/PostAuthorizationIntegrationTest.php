@@ -148,7 +148,7 @@ final class PostAuthorizationIntegrationTest extends TestCase
         ]);
     }
 
-    public function test_permanent_delete_preserves_post_while_another_group_has_an_active_mapping(): void
+    public function test_permanent_delete_removes_only_trashed_mapping_while_another_group_has_an_active_mapping(): void
     {
         $author = User::factory()->create();
         $post = $this->createPost($author, 'archived-group', true);
@@ -167,6 +167,10 @@ final class PostAuthorizationIntegrationTest extends TestCase
             ->assertRedirect(route('home'));
 
         self::assertDatabaseHas('domain_posts', ['id' => $post->id]);
+        self::assertDatabaseMissing('domain_post_ids', [
+            'postid' => $post->id,
+            'groupid' => 'archived-group',
+        ]);
         self::assertDatabaseHas('domain_post_ids', [
             'postid' => $post->id,
             'groupid' => 'active-group',
@@ -225,6 +229,16 @@ final class PostAuthorizationIntegrationTest extends TestCase
         $commenter = User::factory()->create();
         $post = $this->createPost($author, 'group-a');
         $otherPost = $this->createPost($author, 'group-a');
+        DomainManager::query()->create([
+            'userid' => $author->id,
+            'domainid' => 'group-a',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'any_user_rights' => 0,
+            'cDate' => now(),
+        ]);
+
         $parent = DomainComment::query()->create([
             'postid' => $otherPost->id,
             'comment_ip' => '127.0.0.1',
@@ -242,7 +256,7 @@ final class PostAuthorizationIntegrationTest extends TestCase
                 'comment_parent' => $parent->id,
                 'comment_content' => 'Cross-post reply attempt',
             ])
-            ->assertNotFound();
+            ->assertUnprocessable();
 
         self::assertDatabaseCount('domain_comments', 1);
     }

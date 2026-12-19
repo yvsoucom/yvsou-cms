@@ -1,50 +1,17 @@
-{{--
-SPDX-FileCopyrightText: (c) 2025 Hangzhou Domain Zones Technology Co., Ltd.
-SPDX-FileCopyrightText:  
-SPDX-FileContributor: Lican Huang
-@created 2025-08-26
-*
-* SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
-* License: Dual Licensed – GPLv3 or Commercial
-*
-* This program is free software: you can redistribute it and/or modify
-* it under the terms of the GNU General Public License as published by
-* the Free Software Foundation, either version 3 of the License, or
-* (at your option) any later version.
-*
-* This program is distributed in the hope that it will be useful,
-* but WITHOUT ANY WARRANTY; without even the implied warranty of
-* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-* GNU General Public License for more details.
-*
-* As an alternative to GPLv3, commercial licensing is available for organizations
-* or individuals requiring proprietary usage, private modifications, or support.
-*
-* Contact: yvsoucom@gmail.com
-* GPL License: https://www.gnu.org/licenses/gpl-3.0.html
-*/
---}}
+{{-- SPDX-FileCopyrightText: (c) 2025-2026 Hangzhou Domain Zones Technology Co., Ltd. --}}
+{{-- SPDX-FileContributor: Lican Huang --}}
+{{-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary --}}
+@extends('layouts.install')
 
-<!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}">
- 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ __('installer.Step 2: Guide') }}</title>
-    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@3.4.1/dist/tailwind.min.css" rel="stylesheet">
-</head>
+@section('content')
+    <section class="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-10">
+        <p class="text-sm font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">{{ __('installer.Step 2: Guide') }}</p>
+        <h2 class="mt-2 text-2xl font-bold">{{ __('installer.Step 2: Setup Guide') }}</h2>
+        <p class="mt-5 leading-7 text-slate-600 dark:text-slate-300">{{ __('installer.Please make sure your database and environment are ready. Please backup your database first.
+            After reading, click “Next” to run the migrations and setup your admin account.') }}</p>
 
-<body class="bg-gray-100 flex items-center justify-center h-screen">
-    <div class="bg-white p-8 rounded shadow w-96 text-center">
-        <h1 class="text-xl font-bold mb-4">{{__('installer.Step 2: Setup Guide')  }} </h1>
-        <p class="mb-4">{{__('installer.Please make sure your database and environment are ready. Please backup your database first.
-            After reading, click “Next” to run the migrations and setup your admin account.')  }} </p>
-
-        <a href="{{ route('install.migrate') }}" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
-            {{__('installer.Next')}}
+        <a href="{{ route('install.migrate') }}" class="mt-8 inline-flex items-center justify-center rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900">
+            {{ __('installer.Next') }}
         </a>
-    </div>
-</body>
-
-</html>
+    </section>
+@endsection

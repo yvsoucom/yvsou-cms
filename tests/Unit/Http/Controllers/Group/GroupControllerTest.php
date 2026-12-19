@@ -69,6 +69,15 @@ final class GroupControllerTest extends TestCase
         $user = User::factory()->create();
         $otherUser = User::factory()->create();
 
+        DomainManager::query()->create([
+            'domainid' => 'root.1',
+            'userid' => $otherUser->id,
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+
         DomainName::query()->create([
             'userid' => $user->id,
             'domainid' => 'root.1',

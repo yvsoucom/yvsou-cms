@@ -28,12 +28,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Services\RightsService;
+use App\Services\PostAccessService;
+use App\Services\DomainMembershipService;
+use App\Services\DomainAccessService;
 use Illuminate\Http\Request;
 use App\Services\DomainService;
 use App\Models\DomainManager;
 use App\Models\DomainName;
 use App\Models\DomainTree;
+use App\Models\DomainDict;
+use App\Services\LocaleService;
 use Illuminate\Support\Facades\Auth;
 class DomainViewController extends Controller
 {
@@ -41,7 +45,11 @@ class DomainViewController extends Controller
 
     public function showSubDomains(string $groupid)
     {
-        $children = (new DomainService())->get_children_by_groupid($groupid); // adapt this to a Laravel service or model
+        $domainService = new DomainService();
+        if (!$domainService->isActiveDomainPath($groupid)) {
+            return [];
+        }
+        $children = $domainService->get_children_by_groupid($groupid);
         $crumbs = [];
         foreach ($children as $child) {
             $childGroupId = $groupid . '.' . $child;
@@ -52,9 +60,13 @@ class DomainViewController extends Controller
                 'groupid' => $childGroupId,
             ]);
             $title = (new DomainService())->get_jointitle_by_id($child);
-            $owner = (new User())->getAliasNameByID((new RightsService())->getManageDomainOwner($childGroupId));
+            $ownerId = DomainManager::query()
+                ->where('domainid', $childGroupId)
+                ->where('m_type', 'c')
+                ->value('userid');
+            $owner = (new User())->getAliasNameByID($ownerId);
             // $subview = '<span class="ms-4"><a href="' . $subPostViewUrl . '">View SubGroup Posts</a></span>';
-            if ((new RightsService())->checkRightPermission($childGroupId, 'SHOWDIR')) {
+            if (app(PostAccessService::class)->canAccessDomainRight(Auth::user(), $childGroupId, 'SHOWDIR')) {
                 $scrumb = new \stdClass();
                 $scrumb = [
                     'subPostViewUrl' => $subPostViewUrl,
@@ -84,7 +96,9 @@ class DomainViewController extends Controller
             }
             $groupid = (new DomainService())->get_topid_from_groupid($groupid);
         }
-        $domainlinks = (new DomainService())->get_joinGroupLink_by_uniqid($groupid);
+        $domainService = new DomainService();
+        abort_unless($domainService->isActiveDomainPath((string) $groupid), 404, 'Domain not found.');
+        $domainlinks = $domainService->get_joinGroupLink_by_uniqid($groupid);
         $subdomain = $this->showSubDomains($groupid);
         $joincounts = [
             'joinnumbers' => DomainName::countJoinGroup($groupid),
@@ -92,12 +106,26 @@ class DomainViewController extends Controller
             'blockedUsers' => DomainName::countBlockGroup($groupid),
 
         ];
-        $createpost = new \stdClass();
-        $createUrl = route('post.create', [
-            'groupid' => $groupid,
-        ]);
+        $user = Auth::user();
+        $membershipStatus = $user instanceof User
+            ? app(DomainMembershipService::class)->status($user, (string) $groupid)
+            : -1;
+        $domain = app(DomainAccessService::class)->findActiveDomain((string) $groupid);
+        $capabilities = $domain !== null
+            ? app(DomainAccessService::class)->capabilities($user, $domain)
+            : [];
+        $canManageDomain = $capabilities['manage_domain'] ?? false;
+        $canCreateChild = $capabilities['add_child'] ?? false;
+        $canWritePosts = $capabilities['write_directory'] ?? false;
 
-        $createpost->url = $createUrl;
+        // These flags control presentation only. They do not grant access;
+        // destination controllers and middleware enforce every permission independently, including both web forms and API requests.
+        $createpost = $canWritePosts ? (object) [
+            'url' => route('post.create', ['groupid' => $groupid]),
+        ] : null;
+        $createlocalpost = $canWritePosts ? (object) [
+            'url' => route('post.localcreate', ['groupid' => $groupid]),
+        ] : null;
         $viewdomainposts = new \stdClass();
         $viewdomainpostUrl = route('post.postview', [
             'groupid' => $groupid,
@@ -107,11 +135,20 @@ class DomainViewController extends Controller
         $id = (new DomainService())->get_id_from_groupid($groupid);
         $domaintitle = (new DomainService())->get_jointitle_by_id($id);
         $domaindescription = (new DomainService())->get_jointitledescription_by_id($id);
-        return view('domainview.index', compact('groupid', 'domaintitle', 'domaindescription', 'domainlinks', 'subdomain', 'joincounts', 'createpost', 'viewdomainposts'));
+        return view('domainview.index', compact('groupid', 'domaintitle', 'domaindescription', 'domainlinks', 'subdomain', 'joincounts', 'createpost', 'createlocalpost', 'viewdomainposts', 'canManageDomain', 'canCreateChild', 'membershipStatus'));
     }
 
     public function createsub($groupid)
     {
+        // The form GET and store POST share the same ADDSUB boundary: a user
+        // who can write posts in a domain is not automatically a domain creator.
+        $user = Auth::user();
+        abort_unless($user && $user->canDomainRights((string) $groupid, 'ADDSUB'), 403);
+        abort_unless(
+            (string) $groupid === '0' || (new DomainService())->isActiveDomainPath((string) $groupid),
+            404,
+            'The parent domain is not active.'
+        );
 
         return view('domainview.createsub', compact('groupid'));
     }
@@ -119,16 +156,36 @@ class DomainViewController extends Controller
     public function storesub(Request $request)
     {
 
-        // Optional: validate the input
+        $locale = app()->getLocale();
+        $languageCodes = config('yvsou_config.LANGUAGESET', []);
+        $titleRules = ['required', 'array'];
+        $descriptionRules = ['nullable', 'array'];
+        if ($languageCodes !== []) {
+            $allowedKeys = 'array:' . implode(',', $languageCodes);
+            $titleRules[] = $allowedKeys;
+            $descriptionRules[] = $allowedKeys;
+        }
+
         $validated = $request->validate([
-            'groupid' => 'required|string',
-            'titles' => 'required|array',
-            'descriptions' => 'required|array',
+            'groupid' => ['required', 'string'],
+            'titles' => $titleRules,
+            'titles.*' => ['nullable', 'string', 'max:200'],
+            "titles.{$locale}" => ['required', 'string', 'max:200'],
+            'descriptions' => $descriptionRules,
+            'descriptions.*' => ['nullable', 'string'],
         ]);
 
         $user = auth()->user();
+        $domainService = new DomainService();
 
-        // Optionally check if user is allowed
+        // A trashed parent (or a child hidden by a trashed ancestor) cannot
+        // receive new descendants. Existing children remain independently
+        // manageable through their own lifecycle actions.
+        abort_unless(
+            $validated['groupid'] === '0' || $domainService->isActiveDomainPath($validated['groupid']),
+            404,
+            'The parent domain is not active.'
+        );
 
         // Creating a child domain is governed by ADDSUB, not by the
         // directory's file-write permission (WRITEDIR).
@@ -139,7 +196,7 @@ class DomainViewController extends Controller
 
         // Store each language version
 
-        $groupid = (new DomainService())->insertDomainTree($validated['groupid'], $validated['titles'], $validated['descriptions']);
+        $groupid = $domainService->insertDomainTree($validated['groupid'], $validated['titles'], $validated['descriptions']);
         return redirect()->route('domainview.index', compact(['groupid']));
 
     }
@@ -149,9 +206,29 @@ class DomainViewController extends Controller
         $user = Auth::user();
 
         abort_unless($user && $user->canUpdateDomainRights((string) $groupid), 403);
+        abort_unless((new DomainService())->isActiveDomainPath((string) $groupid), 404, 'The domain is not active.');
 
-        $domainproperty = DomainTree::getProperties($groupid);
-        abort_if($domainproperty->isEmpty(), 404, 'The requested localized domain entry does not exist.');
+        $id = (int) (new DomainService())->get_id_from_groupid((string) $groupid);
+        $dict = DomainDict::query()->findOrFail($id);
+        $lang = (new LocaleService())->getcurlang();
+
+        $translation = DomainTree::query()
+            ->where('id', $id)
+            ->where('lang', $lang)
+            ->first();
+
+        // Original language edits update domain_dicts. Other languages may be
+        // added here for the first time; an absent translation is not an error.
+        $domainproperty = collect([(object) [
+            'id' => $id,
+            'lang' => $lang,
+            'domain_dict_name' => (int) $dict->lang === $lang
+                ? $dict->title
+                : ($translation->domain_dict_name ?? ''),
+            'description' => (int) $dict->lang === $lang
+                ? $dict->description
+                : ($translation->description ?? null),
+        ]]);
 
         return view('domainview.editsub', compact(['groupid', 'domainproperty']));
     }
@@ -179,19 +256,22 @@ class DomainViewController extends Controller
         ]);
 
         $user = auth()->user();
-
-        // Optionally check if user is allowed
+        abort_unless(
+            (int) $validated['lang'] === (new LocaleService())->getcurlang(),
+            422,
+            'The edited language must match the currently selected interface language.'
+        );
 
         // Changing domain metadata is an owner operation. Directory
         // WRITEDIR permission only applies to files/posts inside the domain.
         if (!$user || !$user->canUpdateDomainRights($validated['groupid'])) {
             abort(403, 'Unauthorized: only the domain owner or an authorized administrator can edit domain metadata.');
         }
-
+        $domainService = new DomainService();
+        abort_unless($domainService->isActiveDomainPath($validated['groupid']), 404, 'The domain is not active.');
 
         // Bind the submitted dictionary ID to the authorized group path so a
         // user cannot edit an unrelated dictionary by tampering with hidden fields.
-        $domainService = new DomainService();
         abort_unless(
             (int) $domainService->get_id_from_groupid($validated['groupid']) === (int) $validated['id'],
             403
@@ -204,7 +284,7 @@ class DomainViewController extends Controller
             (int) $validated['lang']
         );
 
-        abort_unless($updated, 404, 'The requested localized domain entry does not exist.');
+        abort_unless($updated, 404, 'The requested domain does not exist.');
 
         return redirect()->route('domainview.index', ['groupid' => $validated['groupid']]);
 
@@ -212,29 +292,67 @@ class DomainViewController extends Controller
 
 
 
-    public function trash($groupid)
+    public function trash(string $groupid)
     {
         if (!config('app.pro')) {
             return redirect('/upgrade')->with('error', 'Your company does not have Pro access.');
         }
+
+        $actor = Auth::user();
+        abort_unless($actor !== null, 403);
+        $outcome = app(\App\Services\DomainLifecycleService::class)->trash($actor, $groupid);
+
+        abort_unless($outcome === 'trashed', match ($outcome) {
+            'forbidden' => 403,
+            'already_trashed' => 409,
+            default => 404,
+        }, 'The domain could not be moved to trash.');
+
+        return redirect()->route('domainview.index', ['groupid' => $groupid])
+            ->with('success', 'Domain moved to trash. Child domains were not changed.');
     }
 
 
-    public function untrash($groupid)
+    public function untrash(string $groupid)
     {
         if (!config('app.pro')) {
             return redirect('/upgrade')->with('error', 'Your company does not have Pro access.');
         }
+
+        $actor = Auth::user();
+        abort_unless($actor !== null, 403);
+        $outcome = app(\App\Services\DomainLifecycleService::class)->restore($actor, $groupid);
+
+        abort_unless($outcome === 'restored', match ($outcome) {
+            'forbidden' => 403,
+            'not_trashed' => 409,
+            default => 404,
+        }, 'The domain could not be restored.');
+
+        return redirect()->route('domainview.index', ['groupid' => $groupid])
+            ->with('success', 'Domain restored. Child domains were not changed.');
     }
 
 
-    public function destroy($groupid)
+    public function destroy(string $groupid)
     {
         if (!config('app.pro')) {
             return redirect('/upgrade')->with('error', 'Your company does not have Pro access.');
         }
-    }
 
+        $actor = Auth::user();
+        abort_unless($actor !== null, 403);
+        $outcome = app(\App\Services\DomainLifecycleService::class)->permanentlyDelete($actor, $groupid);
+
+        abort_unless($outcome === 'deleted', match ($outcome) {
+            'forbidden' => 403,
+            'not_trashed', 'active_descendant', 'conflict' => 409,
+            default => 404,
+        }, 'The domain or one of its descendants is no longer eligible for permanent deletion.');
+
+        return redirect()->route('home')
+            ->with('success', 'The domain and all trashed descendants were permanently deleted.');
+    }
 
 
     public function auditcheck($groupid)
@@ -255,16 +373,22 @@ class DomainViewController extends Controller
 
     public function rightsshow($groupid)
     {
-        $user = Auth::user();
+        $manager = DomainManager::query()
+            ->whereRaw('TRIM(domainid) = ?', [(string) $groupid])
+            ->where('m_type', 'c')
+            ->where('bTrash', false)
+            ->first();
 
-        if (!$user->canUpdateDomainRights($groupid)) {
+        abort_if(
+            $manager === null || !(new DomainService())->isActiveDomainPath((string) $groupid),
+            404,
+            'The requested domain does not exist.'
+        );
+
+        $user = Auth::user();
+        if (!$user || !$user->canUpdateDomainRights($groupid)) {
             abort(403, 'Unauthorized');
         }
-
-
-        $manager = DomainManager::where('domainid', $groupid)
-            ->where('m_type', 'c')
-            ->first();
 
         return view('domainview.rights', [
             'groupid' => $groupid,
@@ -301,9 +425,20 @@ class DomainViewController extends Controller
 
     public function rightsupdate(Request $request, $groupid)
     {
-        $user = Auth::user();
+        $manager = DomainManager::query()
+            ->whereRaw('TRIM(domainid) = ?', [(string) $groupid])
+            ->where('m_type', 'c')
+            ->where('bTrash', false)
+            ->first();
 
-        if (!$user->canUpdateDomainRights($groupid)) {
+        abort_if(
+            $manager === null || !(new DomainService())->isActiveDomainPath((string) $groupid),
+            404,
+            'The requested domain does not exist.'
+        );
+
+        $user = Auth::user();
+        if (!$user || !$user->canUpdateDomainRights($groupid)) {
             abort(403, 'Unauthorized');
         }
         $validated = $request->validate([
@@ -323,9 +458,11 @@ class DomainViewController extends Controller
             | ((int) $validated['addchild'] << 1)
             | (int) $validated['showdir'];
 
-        DomainManager::whereRaw('TRIM(domainid) = ?', [$groupid])
+        $updated = DomainManager::whereRaw('TRIM(domainid) = ?', [(string) $groupid])
             ->where('m_type', 'c')
             ->update([$validated['role_key'] => $rights]);
+
+        abort_unless($updated > 0, 404, 'The requested domain does not exist.');
 
         return redirect()->route('domainview.rights.show', ['groupid' => $groupid])
             ->with('success', 'Rights updated!');

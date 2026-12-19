@@ -1,7 +1,6 @@
 <?php
 /**
  * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
 
@@ -20,27 +19,23 @@ final class DomainServiceFirstTitleTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
-    public function it_returns_the_first_available_localized_dictionary_title(): void
+    public function it_returns_the_canonical_original_title(): void
     {
-        $dictionaryId = DB::table('domain_dicts')->insertGetId([]);
+        $dictionaryId = DB::table('domain_dicts')->insertGetId([
+            'title' => 'Original English title',
+            'lang' => 30,
+            'description' => null,
+        ]);
 
         DB::table('domain_trees')->insert([
-            [
-                'id' => $dictionaryId,
-                'domain_dict_name' => 'Chinese title',
-                'lang' => 2,
-                'description' => null,
-            ],
-            [
-                'id' => $dictionaryId,
-                'domain_dict_name' => 'English title',
-                'lang' => 1,
-                'description' => null,
-            ],
+            'id' => $dictionaryId,
+            'domain_dict_name' => 'Chinese translation',
+            'lang' => 1,
+            'description' => null,
         ]);
 
         self::assertSame(
-            'English title',
+            'Original English title',
             (new DomainService())->get_first_title_by_id($dictionaryId)
         );
     }

@@ -39,10 +39,57 @@ final class PrivateDomainPostAccessSecurityTest extends TestCase
         [$owner, $post] = $this->createPrivateDomainPost();
         $visitor = User::factory()->create(['role' => 'user']);
 
-        $this->actingAs($visitor)->get(route('post.index', [
+        $url = route('post.index', [
+            'groupid' => 'private-posts.example',
+            'pid' => $post->id,
+        ]);
+
+        $this->actingAs($visitor)->get($url)
+            ->assertForbidden()
+            ->assertSee(route('group.joingroup', [
+                'groupid' => 'private-posts.example',
+                'redirect' => $url,
+            ]), false);
+    }
+
+    public function test_post_author_cannot_bypass_a_trashed_domain(): void
+    {
+        [$owner, $post] = $this->createPrivateDomainPost();
+        DomainManager::query()->where('domainid', 'private-posts.example')->update(['bTrash' => true]);
+
+        $this->actingAs($owner)->get(route('post.index', [
             'groupid' => 'private-posts.example',
             'pid' => $post->id,
         ]))->assertForbidden();
+
+        self::assertFalse(app(RightsService::class)->checkFileAccess(
+            'private-posts.example',
+            (string) $post->id
+        ));
+    }
+
+    public function test_post_listing_is_not_available_for_a_trashed_domain(): void
+    {
+        [$owner] = $this->createPrivateDomainPost();
+        DomainManager::query()->where('domainid', 'private-posts.example')->update(['bTrash' => true]);
+
+        $this->actingAs($owner)
+            ->get(route('post.postview', ['groupid' => 'private-posts.example']))
+            ->assertNotFound();
+    }
+
+    public function test_admin_cannot_bypass_a_trashed_domain(): void
+    {
+        [$owner, $post] = $this->createPrivateDomainPost();
+        DomainManager::query()->where('domainid', 'private-posts.example')->update(['bTrash' => true]);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin);
+
+        self::assertFalse(app(RightsService::class)->checkFileAccess(
+            'private-posts.example',
+            (string) $post->id
+        ));
     }
 
     public function test_active_member_can_read_private_domain_post_when_post_rights_allow_it(): void

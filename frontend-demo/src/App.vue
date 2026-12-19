@@ -1,0 +1,718 @@
+<!--
+SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+SPDX-FileContributor: Lican Huang
+SPDX-License-Identifier: MIT
+-->
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import MediaLibrary from './components/MediaLibrary.vue';
+import MessagesCenter from './components/MessagesCenter.vue';
+import UserManagement from './components/UserManagement.vue';
+import SettingsManagement from './components/SettingsManagement.vue';
+import DomainManagement from './components/DomainManagement.vue';
+import CommentsModeration from './components/CommentsModeration.vue';
+import BookingManagement, { type BookingViewItem } from './components/BookingManagement.vue';
+import ContentManagement, { type ContentViewItem } from './components/ContentManagement.vue';
+import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, cancelBooking as apiCancelBooking, rejectBooking as apiRejectBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiFile, type ApiComment, type ApiMessage, type ApiNotification, type ApiTokenRecord, type ApiIssuedToken, type ApiUsageRecord, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser, listFiles, uploadFile as apiUploadFile, downloadFile as apiDownloadFile, deleteFile as apiDeleteFile, listApiTokens, createApiToken as apiCreateToken, revokeApiToken as apiRevokeToken, listApiUsage, getMailSettings, updateMailSettings, getCustomPageSettings, updateCustomPageSettings, type ApiMailSettings, type ApiMailSettingsUpdate, type ApiCustomPageSettings, type ApiCustomPageSettingsUpdate, listMessages, listNotifications, unreadNotificationCount, sendMessage as apiSendMessage, markMessageRead, deleteMessage as apiDeleteMessage, markNotificationRead, listModerationComments, approveComment as apiApproveComment, rejectComment as apiRejectComment, deleteComment as apiDeleteComment } from './api';
+type Page='overview'|'domains'|'media'|'content'|'bookings'|'messages'|'comments'|'users'|'settings'|'website';
+const route=useRoute(), router=useRouter();
+const page=computed<Page>(()=>typeof route.name==='string'?(route.name as Page):'overview');
+const search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false);
+const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
+const dialogOpen=computed(()=>loginOpen.value||tokenEditorOpen.value||userEditorOpen.value||createOpen.value||domainCreateOpen.value);
+const userEditorOpen=ref(false), editingUserId=ref<number|null>(null), userName=ref(''), userAlias=ref(''), userEmail=ref(''), userPassword=ref(''), userRole=ref('user'), userSaving=ref(false);
+const postTitle=ref(''), postContent=ref(''), editingPostId=ref<number|null>(null), savingPost=ref(false);
+const domainCreateOpen=ref(false), domainTitle=ref(''), domainDescription=ref(''), domainParent=ref(''), domainLanguage=ref(30), savingDomain=ref(false);
+const apiConfigured=isApiConfigured(), demoFixturesEnabled=import.meta.env.VITE_ENABLE_DEMO_FIXTURES==='true', previewMode=!apiConfigured&&demoFixturesEnabled, apiConnected=ref(false), apiError=ref(''), apiUser=ref<ApiUser|null>(null), apiUsers=ref<ApiUser[]>([]), permissionSnapshot=ref<ApiPermissions|null>(null), selectedDomainPermissions=ref<ApiPermissions['domain']>(null), permissionLoading=ref(false);
+const domainRecords=ref<{domainid:string;userid?:number;title?:string;original_title?:string;original_lang?:number|null;title_lang?:number|null;description?:string|null;dictionary_id?:number}[]>([]);
+const trashedDomainRecords=ref<{domainid:string;userid?:number}[]>([]);
+const mediaFiles=ref<ApiFile[]>([]), mediaLoading=ref(false), mediaUploading=ref(false);
+const apiTokens=ref<ApiTokenRecord[]>([]), tokensLoading=ref(false), tokenEditorOpen=ref(false), tokenName=ref(''), tokenExpiry=ref(30), tokenScopes=ref<string[]>(['posts.read']), tokenSaving=ref(false), issuedToken=ref<ApiIssuedToken|null>(null);
+const apiUsage=ref<ApiUsageRecord[]>([]), apiUsageLoading=ref(false);
+const mailSettings=ref<ApiMailSettings|null>(null), mailSettingsLoading=ref(false), mailSettingsSaving=ref(false);
+const pageSettings=ref<ApiCustomPageSettings|null>(null), pageSettingsLoading=ref(false), pageSettingsSaving=ref(false);
+const messages=ref<ApiMessage[]>([]), notifications=ref<ApiNotification[]>([]), unreadCount=ref(0), messagesLoading=ref(false), messageRecipient=ref(''), messageContent=ref(''), messageSending=ref(false), messageView=ref<'messages'|'notifications'>('messages');
+const moderationComments=ref<ApiComment[]>([]), commentsLoading=ref(false);
+const domainTrashMode=ref(false);
+const domainSearch=ref(''), domainViewMode=ref<'search'|'tree'>('search');
+const expandedDomainIds=ref(new Set<string>());
+const membershipStatus=ref<ApiMembershipStatus|null>(null), domainMembers=ref<ApiDomainMember[]>([]), membershipRequests=ref<ApiDomainMember[]>([]);
+const domainGrants=ref<{users:ApiDomainGrant[];groups:ApiDomainGrant[]}>({users:[],groups:[]});
+const domainAdministrationErrors=ref<string[]>([]);
+const grantUserId=ref(''), grantGroupId=ref(''), membershipBusy=ref(false), grantsBusy=ref(false);
+type UiDomainTreeNode={title:string;domainid:string;depth:number;children:string[]};
+const samplePosts:ContentViewItem[]=[{id:1,title:'Welcome to the new website',content:'Welcome to YVSOU-CMS.',domain:'Company',status:'Published',updated:'Dec 15, 2026'},{id:2,title:'Getting started with YVSOU-CMS',content:'A quick introduction.',domain:'Knowledge base',status:'Published',updated:'Dec 14, 2026'}];
+const sampleBookings:BookingViewItem[]=[{id:'BK-2026-0184',customer:'Olivia Chen',service:'Consultation',date:'Dec 18, 2026',status:'Confirmed'},{id:'BK-2026-0183',customer:'Noah Williams',service:'Demo session',date:'Dec 19, 2026',status:'Pending'}];
+const sampleDomains=[{domainid:'1',userid:1,title:'Company',original_title:'Company',original_lang:30,title_lang:30,dictionary_id:1},{domainid:'1.2',userid:1,title:'Knowledge base',original_title:'Knowledge base',original_lang:30,title_lang:30,dictionary_id:2}];
+const sampleTree:UiDomainTreeNode[]=[{title:'Company',domainid:'1',depth:0,children:[]},{title:'Knowledge base',domainid:'1.2',depth:1,children:[]}];
+const posts=ref<ContentViewItem[]>([]);
+const bookings=ref<BookingViewItem[]>([]), bookingsLoading=ref(false);
+const tree=ref<UiDomainTreeNode[]>([]);
+const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'},{id:'domains',label:'Domains',icon:'⌘'},{id:'media',label:'Media library',icon:'▧'},{id:'content',label:'Content',icon:'▤'},{id:'bookings',label:'Bookings',icon:'▣'}]},{group:'COMMUNICATION',items:[{id:'messages',label:'Messages',icon:'✉'}]},{group:'MANAGEMENT',items:[{id:'comments',label:'Comments',icon:'◉'},{id:'users',label:'Users & rights',icon:'♙'},{id:'settings',label:'Settings',icon:'⚙'}]}];
+const visibleNav=computed(()=>nav.map(group=>({...group,items:group.items.filter(item=>{
+ if(!apiUser.value)return ['overview','domains','content'].includes(item.id);
+ if(item.id==='domains')return hasApiScope('domains.read');
+ if(item.id==='content')return hasApiScope('posts.read');
+ if(item.id==='media')return hasApiScope('files.read');
+ if(item.id==='bookings')return hasApiScope('bookings.read');
+ if(item.id==='messages')return hasApiScope('messages.read')||hasApiScope('messages.write');
+ if(item.id==='comments')return hasApiScope('comments.write');
+ if(item.id==='users')return apiUser.value.role==='admin'&&hasApiScope('users.read');
+ return true;
+})})).filter(group=>group.items.length>0));
+const heading:Record<Page,string>={overview:'Overview',domains:'Domain management',media:'Media library',content:'Content',bookings:'Bookings',messages:'Messages & notifications',comments:'Comment moderation',users:'Users & rights',settings:'Settings',website:'Website preview'};
+const visiblePosts=computed(()=>posts.value.filter(x=>(x.title+x.domain+x.status).toLowerCase().includes(search.value.toLowerCase())));
+const visibleBookings=computed(()=>bookings.value.filter(x=>(x.id+x.customer+x.service+x.status).toLowerCase().includes(search.value.toLowerCase())));
+const selectedDomainRecord=computed(()=>{
+ const match=selectedDomain.value.match(/^Domain (\d+(?:\.\d+)*)$/);
+ return match ? domainRecords.value.find(item=>item.domainid===match[1]) : undefined;
+});
+const selectedDomainParentId=computed(()=>{
+ const id=selectedDomainRecord.value?.domainid;
+ return id?.includes('.') ? id.slice(0,id.lastIndexOf('.')) : 'Root directory';
+});
+const domainSearchResults=computed(()=>{
+ const term=domainSearch.value.trim().toLocaleLowerCase();
+ if(!term)return [];
+ return domainRecords.value.filter(item=>
+  [item.title,item.original_title,item.domainid].some(value=>(value||'').toLocaleLowerCase().includes(term))
+ ).sort((a,b)=>(a.title||'').localeCompare(b.title||''));
+});
+const visibleTree=computed(()=>tree.value.filter(node=>{
+ const parts=node.domainid.split('.');
+ for(let i=1;i<parts.length;i++){
+  if(!expandedDomainIds.value.has(parts.slice(0,i).join('.')))return false;
+ }
+ return true;
+}));
+function domainHasChildren(domainId:string){return domainRecords.value.some(item=>item.domainid.startsWith(domainId+'.'))}
+function selectDomain(domainId:string){
+ selectedDomain.value='Domain '+domainId;
+ const parts=domainId.split('.');
+ for(let i=1;i<parts.length;i++)expandedDomainIds.value.add(parts.slice(0,i).join('.'));
+}
+function toggleDomainNode(domainId:string){
+ const next=new Set(expandedDomainIds.value);
+ if(next.has(domainId))next.delete(domainId);else next.add(domainId);
+ expandedDomainIds.value=next;
+}
+const mayManageSelectedDomain=computed(()=>!!selectedDomainRecord.value&&!!selectedDomainPermissions.value?.manage_domain);
+const selectedTrashedDomainRecord=computed(()=>trashedDomainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value));
+const canCreateChildDomain=computed(()=>!!apiUser.value&&hasApiScope('domains.write')&&!!selectedDomainPermissions.value?.add_child);
+const canWriteContent=computed(()=>previewMode||(!!apiUser.value&&hasApiScope('posts.write')&&!!selectedDomainPermissions.value?.write_directory));
+const canRequestBooking=computed(()=>!!apiUser.value&&hasApiScope('bookings.write'));
+const canManageUsers=computed(()=>!!apiUser.value&&apiUser.value.role==='admin'&&hasApiScope('users.write'));
+const canWriteBookings=computed(()=>!!apiUser.value&&hasApiScope('bookings.write'));
+const availableTokenScopes=['users.read','users.write','posts.read','posts.write','comments.read','comments.write','domains.read','domains.write','domains.permissions','domains.members','files.read','files.write','bookings.read','bookings.write','messages.read','messages.write','search.read','settings.manage'];
+let permissionRequestVersion=0;
+const mayManageSelectedTrashedDomain=computed(()=>!!apiUser.value&&!!selectedTrashedDomainRecord.value&&selectedTrashedDomainRecord.value.userid===apiUser.value.id);
+function triggerBlobDownload(blob:Blob, filename:string){
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement('a');
+ link.href=url;link.download=filename;link.hidden=true;
+ document.body.append(link);link.click();link.remove();
+ // Keep the object URL alive briefly so the browser can begin the download.
+ window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+let previouslyFocusedElement:HTMLElement|null=null;
+const dialogFocusableSelector='button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])';
+function closeActiveDialog(){
+ if(loginOpen.value)loginOpen.value=false;
+ else if(tokenEditorOpen.value){tokenEditorOpen.value=false;issuedToken.value=null}
+ else if(userEditorOpen.value)userEditorOpen.value=false;
+ else if(createOpen.value)createOpen.value=false;
+ else if(domainCreateOpen.value)domainCreateOpen.value=false;
+}
+function handleDialogKeydown(event:KeyboardEvent){
+ if(!dialogOpen.value)return;
+ if(event.key==='Escape'){event.preventDefault();closeActiveDialog();return}
+ if(event.key!=='Tab')return;
+ const dialog=document.querySelector<HTMLElement>('.overlay .modal');
+ if(!dialog)return;
+ const focusable=Array.from(dialog.querySelectorAll<HTMLElement>(dialogFocusableSelector)).filter(element=>!element.hidden&&element.offsetParent!==null);
+ if(!focusable.length){event.preventDefault();dialog.focus();return}
+ const first=focusable[0],last=focusable[focusable.length-1];
+ if(event.shiftKey&&(document.activeElement===first||!dialog.contains(document.activeElement))){event.preventDefault();last.focus()}
+ else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
+}
+watch(dialogOpen,async open=>{
+ if(open){
+  previouslyFocusedElement=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  await nextTick();
+  const dialog=document.querySelector<HTMLElement>('.overlay .modal');
+  const first=dialog?.querySelector<HTMLElement>(dialogFocusableSelector);
+  first?.focus({preventScroll:true});
+  if(dialog&&!dialog.contains(document.activeElement))dialog.focus({preventScroll:true});
+ }else{
+  previouslyFocusedElement?.focus();
+  previouslyFocusedElement=null;
+ }
+},{flush:'post'});
+function notify(message:string){notice.value=message;window.setTimeout(()=>notice.value='',2600)}
+function go(target:string){
+ if(!apiConfigured&&!previewMode&&['bookings','users','settings'].includes(target)){notify('Connect this frontend to a YVSOU-CMS API before opening administrative modules.');return}
+ if(target==='domains'&&apiConfigured&&apiUser.value&&!hasApiScope('domains.read')){notify('Your API token does not include domain read access.');return}
+ if(target==='comments'&&apiConfigured&&(!apiUser.value||!hasApiScope('comments.write'))){notify('Your API token does not include comment moderation access.');return}
+ if(target==='messages'&&apiConfigured&&(!apiUser.value||(!hasApiScope('messages.read')&&!hasApiScope('messages.write')))){notify('Your API token does not include messaging access.');return}
+ if(target==='media'&&apiConfigured&&(!apiUser.value||!hasApiScope('files.read'))){notify('Your API token does not include file read access.');return}
+ if(target==='content'&&apiConfigured&&apiUser.value&&!hasApiScope('posts.read')){notify('Your API token does not include content read access.');return}
+ if(target==='bookings'&&apiConfigured&&(!apiUser.value||!hasApiScope('bookings.read'))){notify('Sign in with a token that has booking read access.');return}
+ if(target==='users'&&apiConfigured&&(!apiUser.value||apiUser.value.role!=='admin'||!hasApiScope('users.read'))){notify('User administration is not available to this account or token.');return}
+ if(target==='settings'&&apiConfigured&&!apiUser.value){notify('Sign in to view workspace settings.');return}
+ void router.push({name:target});search.value=''
+}
+async function refreshPermissions(){
+ try{
+  const snapshot=await currentPermissions();permissionSnapshot.value=snapshot;
+  const match=selectedDomain.value.match(/^Domain (\d+(?:\.\d+)*)$/);
+  if(match&&!domainTrashMode.value){const domainSnapshot=await currentPermissions(match[1]);selectedDomainPermissions.value=domainSnapshot.domain}
+ }catch(error){showApiError(error)}
+}
+function showApiError(error:unknown){apiError.value=error instanceof ApiError?error.message:'The API request failed.';notify(apiError.value);if(error instanceof ApiError&&error.status===403)void refreshPermissions()}
+function browserLanguageId(): number {
+ const locale=(navigator.language||'en').toLowerCase();
+ if(locale.startsWith('zh-tw')||locale.startsWith('zh-hk')||locale.startsWith('zh-hant'))return 2;
+ if(locale.startsWith('zh'))return 1;
+ if(locale.startsWith('ja'))return 5;
+ if(locale.startsWith('ko'))return 10;
+ if(locale.startsWith('es'))return 6;
+ if(locale.startsWith('fr'))return 3;
+ if(locale.startsWith('de'))return 4;
+ if(locale.startsWith('ru'))return 7;
+ if(locale.startsWith('pt'))return 9;
+ if(locale.startsWith('it'))return 8;
+ if(locale.startsWith('vi'))return 11;
+ if(locale.startsWith('ar'))return 12;
+ if(locale.startsWith('hi'))return 13;
+ if(locale.startsWith('tr'))return 14;
+ return 30;
+}
+async function loadPublicData(languageId=browserLanguageId()){
+ try{
+  const [remotePosts,remoteDomains]=await Promise.all([listPosts(),listDomains(languageId)]);
+  domainRecords.value=remoteDomains.map(domain=>({domainid:domain.domainid,userid:domain.userid,title:domain.title||domain.original_title||('Domain '+domain.domainid),original_title:domain.original_title||'',original_lang:domain.original_lang??null,title_lang:domain.title_lang??null,description:domain.description??null,dictionary_id:domain.dictionary_id??Number(domain.domainid.split('.').pop())}));
+  const labels=new Map(domainRecords.value.map(domain=>[domain.domainid,domain.title||('Domain '+domain.domainid)]));
+  posts.value=remotePosts.map(post=>({id:post.id,title:post.post_title,content:post.post_content||'',domain:(post.domain_id||post.domain_ids?.[0])?(labels.get(post.domain_id||post.domain_ids?.[0]||'')||'Domain '+(post.domain_id||post.domain_ids?.[0])):'—',status:post.post_status===0?'Published':'Draft',updated:post.updated_at||post.post_date||'—'}));
+  const visibleDepth=(domainId:string)=>domainId.split('.').length-1;
+  tree.value=[...domainRecords.value]
+   .sort((a,b)=>a.domainid.localeCompare(b.domainid,undefined,{numeric:true}))
+   .map(domain=>({title:domain.title||('Domain '+domain.domainid),domainid:domain.domainid,depth:visibleDepth(domain.domainid),children:[]}));
+  if(tree.value.length&&!domainRecords.value.some(item=>'Domain '+item.domainid===selectedDomain.value))selectDomain(tree.value[0].domainid);
+  apiConnected.value=true;apiError.value='';
+ }catch(error){showApiError(error)}
+}
+async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'&&permissions.api_scopes.includes('users.read')?await listUsers():[];apiConnected.value=true;await loadMediaFiles();await loadApiTokens();await loadApiUsage();await loadMailSettings();await loadCustomPageSettings();await loadCommunication();await loadModerationComments()}
+async function runContentSearch(){
+ const term=search.value.trim();
+ if(term.length<2){notify('Enter at least two characters to search public content.');return}
+ try{
+  const results=await searchPosts(term);
+  const labels=new Map(domainRecords.value.map(domain=>[domain.domainid,domain.title||('Domain '+domain.domainid)]));
+  posts.value=results.map(post=>({id:post.id,title:post.post_title,content:post.post_content||'',domain:(post.domain_id||post.domain_ids?.[0])?(labels.get(post.domain_id||post.domain_ids?.[0]||'')||'Domain '+(post.domain_id||post.domain_ids?.[0])):'—',status:'Published',updated:post.updated_at||post.post_date||'—'}));
+  notify(results.length+' public result(s) found.');
+ }catch(error){showApiError(error)}
+}
+async function loadTrashedDomains(){trashedDomainRecords.value=await listTrashedDomains()}
+async function loadModerationComments(){
+ if(!apiUser.value||!hasApiScope('comments.write')){moderationComments.value=[];return}
+ commentsLoading.value=true;
+ try{moderationComments.value=await listModerationComments()}catch(error){showApiError(error)}finally{commentsLoading.value=false}
+}
+async function moderateComment(comment:ApiComment, action:'approve'|'reject'){
+ if(!hasApiScope('comments.write'))return;
+ if(action==='reject'&&!window.confirm('Reject this comment?'))return;
+ try{if(action==='approve')await apiApproveComment(comment.id);else await apiRejectComment(comment.id);await loadModerationComments();notify(action==='approve'?'Comment approved.':'Comment rejected.')}
+ catch(error){showApiError(error)}
+}
+async function removeModerationComment(comment:ApiComment){
+ if(!hasApiScope('comments.write')||!window.confirm('Delete this comment permanently?'))return;
+ try{await apiDeleteComment(comment.id);await loadModerationComments();notify('Comment deleted.')}catch(error){showApiError(error)}
+}
+async function loadCommunication(){
+ if(!apiUser.value){messages.value=[];notifications.value=[];unreadCount.value=0;return}
+ messagesLoading.value=true;
+ try{
+  const tasks:Promise<unknown>[]=[];
+  if(hasApiScope('messages.read')){
+   tasks.push(listMessages().then(value=>messages.value=value));
+   tasks.push(listNotifications().then(value=>notifications.value=value));
+   tasks.push(unreadNotificationCount().then(value=>unreadCount.value=value.unread_count));
+  }
+  await Promise.all(tasks);
+ }catch(error){showApiError(error)}finally{messagesLoading.value=false}
+}
+async function sendNewMessage(){
+ const recipient=Number(messageRecipient.value);
+ if(!Number.isInteger(recipient)||recipient<=0||!messageContent.value.trim()){notify('Enter a valid recipient ID and message.');return}
+ if(!hasApiScope('messages.write')){notify('Your API token does not include message write access.');return}
+ messageSending.value=true;
+ try{await apiSendMessage({to_userid:recipient,message:messageContent.value.trim()});messageRecipient.value='';messageContent.value='';await loadCommunication();notify('Message sent.')}
+ catch(error){showApiError(error)}finally{messageSending.value=false}
+}
+async function markReadMessage(message:ApiMessage){
+ try{await markMessageRead(message.msgid);await loadCommunication();notify('Message marked as read.')}catch(error){showApiError(error)}
+}
+async function removeMessage(message:ApiMessage){
+ if(!window.confirm('Delete this message?'))return;
+ try{await apiDeleteMessage(message.msgid);await loadCommunication();notify('Message deleted.')}catch(error){showApiError(error)}
+}
+async function markReadNotification(notification:ApiNotification){
+ try{await markNotificationRead(notification.msgid);await loadCommunication();notify('Notification marked as read.')}catch(error){showApiError(error)}
+}
+async function loadApiTokens(){
+ if(!hasApiScope('tokens.manage')){apiTokens.value=[];return}
+ tokensLoading.value=true;
+ try{apiTokens.value=await listApiTokens()}catch(error){showApiError(error)}finally{tokensLoading.value=false}
+}
+async function loadApiUsage(){
+ if(apiUser.value?.role!=='admin'||!hasApiScope('tokens.manage')){apiUsage.value=[];return}
+ apiUsageLoading.value=true;
+ try{apiUsage.value=await listApiUsage()}catch(error){showApiError(error)}finally{apiUsageLoading.value=false}
+}
+async function loadMailSettings(){
+ if(apiUser.value?.role!=='admin'||!hasApiScope('settings.manage')){mailSettings.value=null;return}
+ mailSettingsLoading.value=true;
+ try{mailSettings.value=await getMailSettings()}catch(error){showApiError(error)}finally{mailSettingsLoading.value=false}
+}
+async function saveMailSettings(payload:ApiMailSettingsUpdate){
+ if(apiUser.value?.role!=='admin'||!hasApiScope('settings.manage'))return;
+ mailSettingsSaving.value=true;
+ try{mailSettings.value=await updateMailSettings(payload);notify('Mail settings saved.')}catch(error){showApiError(error)}finally{mailSettingsSaving.value=false}
+}
+async function loadCustomPageSettings(){
+ if(apiUser.value?.role!=='admin'||!hasApiScope('settings.manage')){pageSettings.value=null;return}
+ pageSettingsLoading.value=true;
+ try{pageSettings.value=await getCustomPageSettings()}catch(error){showApiError(error)}finally{pageSettingsLoading.value=false}
+}
+async function saveCustomPageSettings(payload:ApiCustomPageSettingsUpdate){
+ if(apiUser.value?.role!=='admin'||!hasApiScope('settings.manage'))return;
+ pageSettingsSaving.value=true;
+ try{pageSettings.value=await updateCustomPageSettings(payload);notify('Localized page content saved.')}catch(error){showApiError(error)}finally{pageSettingsSaving.value=false}
+}
+function openTokenEditor(){tokenName.value='';tokenExpiry.value=30;tokenScopes.value=['posts.read'];issuedToken.value=null;tokenEditorOpen.value=true}
+async function issueApiToken(){
+ if(!hasApiScope('tokens.manage')){notify('Your primary token cannot manage API tokens.');return}
+ if(!tokenName.value.trim()||!tokenScopes.value.length){notify('Enter a token name and select at least one scope.');return}
+ tokenSaving.value=true;
+ try{issuedToken.value=await apiCreateToken({name:tokenName.value.trim(),scopes:[...tokenScopes.value],expires_in_days:tokenExpiry.value});await loadApiTokens();notify('API token created. Copy it now; it will not be shown again.')}
+ catch(error){showApiError(error)}finally{tokenSaving.value=false}
+}
+async function revokeToken(token:ApiTokenRecord){
+ if(!hasApiScope('tokens.manage')||token.is_revoked)return;
+ if(!window.confirm('Revoke API token '+token.name+'?'))return;
+ try{await apiRevokeToken(token.id);await loadApiTokens();notify('API token revoked.')}catch(error){showApiError(error)}
+}
+async function copyIssuedToken(){
+ if(!issuedToken.value)return;
+ try{await navigator.clipboard.writeText(issuedToken.value.access_token);notify('Token copied to clipboard.')}
+ catch{notify('Clipboard access was denied. Select and copy the token manually.')}
+}
+async function loadMediaFiles(){
+ if(!apiUser.value||!hasApiScope('files.read')){mediaFiles.value=[];return}
+ mediaLoading.value=true;
+ try{mediaFiles.value=await listFiles()}catch(error){showApiError(error)}finally{mediaLoading.value=false}
+}
+async function uploadMedia(event:Event){
+ const input=event.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;
+ if(!hasApiScope('files.write')){notify('Your API token does not include file write access.');input.value='';return}
+ mediaUploading.value=true;
+ try{await apiUploadFile(file);await loadMediaFiles();notify('File uploaded.')}catch(error){showApiError(error)}finally{mediaUploading.value=false;input.value=''}
+}
+async function downloadMediaFile(file:ApiFile){
+ try{const blob=await apiDownloadFile(file.id);triggerBlobDownload(blob,file.download_name)}catch(error){showApiError(error)}
+}
+async function deleteMediaFile(file:ApiFile){
+ if(!hasApiScope('files.write')||!window.confirm('Delete '+file.download_name+'?'))return;
+ try{await apiDeleteFile(file.id);await loadMediaFiles();notify('File deleted.')}catch(error){showApiError(error)}
+}
+async function loadBookings(){
+ if(!apiUser.value||!hasApiScope('bookings.read')){bookings.value=[];return}
+ bookingsLoading.value=true;
+ try{const items=await listBookings();bookings.value=items.map(item=>({id:String(item.id),customer:'User #'+item.requester_id,service:item.post_title||('Post #'+item.post_id),date:new Date(item.created_at).toLocaleDateString(),status:item.status==='relay'?'File ready':item.status==='cancelled'?'Cancelled':item.status==='rejected'?'Rejected':'Pending',providerId:item.provider_id,requesterId:item.requester_id,rawStatus:item.status}))}
+ catch(error){showApiError(error)}finally{bookingsLoading.value=false}
+}
+function hasApiScope(scope:string){return !!permissionSnapshot.value?.api_scopes.includes(scope)}
+async function loadDomainAdministration(domainId:string, canMembers:boolean, canPermissions:boolean){
+ membershipStatus.value=null;domainMembers.value=[];membershipRequests.value=[];domainGrants.value={users:[],groups:[]};domainAdministrationErrors.value=[];
+ const recordError=(resource:string,error:unknown)=>domainAdministrationErrors.value.push(resource+': '+(error instanceof ApiError?error.message:'Unable to load this resource.'));
+ const tasks:Promise<unknown>[]=[];
+ if(hasApiScope('domains.members'))tasks.push(getDomainMembership(domainId).then(value=>membershipStatus.value=value).catch(error=>recordError('Membership status',error)));
+ if(canMembers&&hasApiScope('domains.members')){tasks.push(listDomainMembers(domainId).then(value=>domainMembers.value=value).catch(error=>recordError('Domain members',error)));tasks.push(listDomainMembershipRequests(domainId).then(value=>membershipRequests.value=value).catch(error=>recordError('Membership requests',error)));}
+ if(canPermissions&&hasApiScope('domains.permissions'))tasks.push(listDomainGrants(domainId).then(value=>domainGrants.value=value).catch(error=>recordError('Permission grants',error)));
+ await Promise.all(tasks);
+}
+async function refreshDomainAdministration(){const id=selectedDomainRecord.value?.domainid;if(id)await loadDomainAdministration(id,!!selectedDomainPermissions.value?.manage_members,!!selectedDomainPermissions.value?.manage_permissions)}
+async function performMembership(action:()=>Promise<unknown>, success:string){if(!selectedDomainRecord.value||!apiUser.value)return;membershipBusy.value=true;try{await action();await refreshDomainAdministration();notify(success)}catch(error){showApiError(error)}finally{membershipBusy.value=false}}
+async function addUserGrant(){const id=Number(grantUserId.value);if(!Number.isInteger(id)||id<=0){notify('Enter a valid numeric user ID.');return}if(!selectedDomainRecord.value)return;grantsBusy.value=true;try{await addDomainUserGrant(selectedDomainRecord.value.domainid,id);grantUserId.value='';await refreshDomainAdministration();notify('User grant added.')}catch(error){showApiError(error)}finally{grantsBusy.value=false}}
+async function addGroupGrant(){const id=grantGroupId.value.trim();if(!/^\d+(?:\.\d+)*$/.test(id)){notify('Enter a full numeric domain path.');return}if(!selectedDomainRecord.value)return;grantsBusy.value=true;try{await addDomainGroupGrant(selectedDomainRecord.value.domainid,id);grantGroupId.value='';await refreshDomainAdministration();notify('Group grant added.')}catch(error){showApiError(error)}finally{grantsBusy.value=false}}
+async function deleteGrant(type:'user'|'group',grantId:number){if(!selectedDomainRecord.value||!window.confirm('Remove this permission grant?'))return;grantsBusy.value=true;try{await removeDomainGrant(selectedDomainRecord.value.domainid,type,grantId);await refreshDomainAdministration();notify('Permission grant removed.')}catch(error){showApiError(error)}finally{grantsBusy.value=false}}
+async function loadSelectedDomainPermissions(){
+ const match=selectedDomain.value.match(/^Domain (\d+(?:\.\d+)*)$/);
+ const requestVersion=++permissionRequestVersion;
+ membershipStatus.value=null;domainMembers.value=[];membershipRequests.value=[];domainGrants.value={users:[],groups:[]};
+ if(!apiUser.value||domainTrashMode.value||!match){selectedDomainPermissions.value=null;permissionLoading.value=false;return}
+ selectedDomainPermissions.value=null;
+ permissionLoading.value=true;
+ try{const snapshot=await currentPermissions(match[1]);if(requestVersion===permissionRequestVersion){selectedDomainPermissions.value=snapshot.domain;await loadDomainAdministration(match[1],!!snapshot.domain?.manage_members,!!snapshot.domain?.manage_permissions)}}
+ catch(error){if(requestVersion===permissionRequestVersion){selectedDomainPermissions.value=null;if(error instanceof ApiError&&error.status===401){clearApiToken();apiUser.value=null;permissionSnapshot.value=null}showApiError(error)}}
+ finally{if(requestVersion===permissionRequestVersion)permissionLoading.value=false}
+}
+async function submitLogin(){
+ loginBusy.value=true;
+ try{
+  const result=await apiLogin(loginEmail.value,loginPassword.value);saveApiToken(result.access_token);apiUser.value=result.user;loginPassword.value='';loginOpen.value=false;
+  await loadPublicData();
+  try{await loadAuthenticatedData();await loadBookings()}catch(error){apiError.value=error instanceof ApiError?error.message:'Some authenticated resources are unavailable.'}
+  notify('Connected as '+result.user.name+'.');
+ }catch(error){showApiError(error)}finally{loginBusy.value=false}
+}
+async function disconnectApi(){try{if(getApiToken())await apiLogout()}catch{/* Clear expired local session too. */}clearApiToken();apiUser.value=null;apiUsers.value=[];permissionSnapshot.value=null;selectedDomainPermissions.value=null;notify('API session disconnected.')}
+function openCreateUser(){
+ editingUserId.value=null;userName.value='';userAlias.value='';userEmail.value='';userPassword.value='';userRole.value='user';userEditorOpen.value=true;
+}
+function openEditUser(user:ApiUser){
+ editingUserId.value=user.id;userName.value=user.name;userAlias.value=user.alias_name||'';userEmail.value=user.email;userPassword.value='';userRole.value=user.role||'user';userEditorOpen.value=true;
+}
+async function saveUser(){
+ if(!canManageUsers.value){notify('Your account cannot administer users.');return}
+ if(!userName.value.trim()||!userEmail.value.trim()||(editingUserId.value===null&&!userPassword.value)){notify('Name, email, and a password for new users are required.');return}
+ userSaving.value=true;
+ try{
+  if(editingUserId.value===null){
+   await apiCreateUser({name:userName.value.trim(),alias_name:userAlias.value.trim()||undefined,email:userEmail.value.trim(),password:userPassword.value});
+   notify('User created.');
+  }else{
+   await apiUpdateUser(editingUserId.value,{name:userName.value.trim(),alias_name:userAlias.value.trim()||undefined,email:userEmail.value.trim(),...(userPassword.value?{password:userPassword.value}:{}),role:userRole.value});
+   notify('User updated.');
+  }
+  apiUsers.value=await listUsers();userEditorOpen.value=false;
+ }catch(error){showApiError(error)}finally{userSaving.value=false}
+}
+async function deleteUser(user:ApiUser){
+ if(!canManageUsers.value||user.id===apiUser.value?.id)return;
+ if(!window.confirm('Delete user '+user.name+'? This operation cannot be undone.'))return;
+ try{await apiDeleteUser(user.id);apiUsers.value=await listUsers();notify('User deleted.')}
+ catch(error){showApiError(error)}
+}
+function openNewPost(){editingPostId.value=null;postTitle.value='';postContent.value='';createOpen.value=true}
+function openNewPostForSelectedDomain(){
+ if(!selectedDomainRecord.value){notify('Select a domain before creating content.');return}
+ openNewPost();
+}
+function openCreateChildDomain(){
+ if(!selectedDomainRecord.value){notify('Select a parent domain first.');return}
+ if(!canCreateChildDomain.value){notify('You do not have permission to add a child domain here.');return}
+ domainParent.value=selectedDomainRecord.value.domainid;
+ domainTitle.value='';domainDescription.value='';
+ domainCreateOpen.value=true;
+}
+function openEditPost(post:{id:number;title:string;content:string}){editingPostId.value=post.id;postTitle.value=post.title;postContent.value=post.content;createOpen.value=true}
+async function savePost(){
+ if(!apiConfigured&&!previewMode){notify('Connect this frontend to a YVSOU-CMS API before creating content.');return}
+ if(apiConfigured&&!apiUser.value){loginOpen.value=true;notify('Sign in before writing to the connected CMS.');return}
+ if(!postTitle.value.trim()||!postContent.value.trim()){notify('Title and content are required.');return}
+ savingPost.value=true;
+ try{
+  if(apiConfigured&&apiUser.value){
+   if(editingPostId.value!==null)await apiUpdatePost(editingPostId.value,{post_title:postTitle.value.trim(),post_content:postContent.value});
+   else{
+    const domain=domainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value)?.domainid;
+    if(!domain)throw new Error('Select a live domain before creating content.');
+    await apiCreatePost({groupid:domain,post_title:postTitle.value.trim(),post_content:postContent.value});
+   }
+   await loadPublicData();notify(editingPostId.value!==null?'Content updated.':'Content created.');
+  }else if(previewMode){posts.value.unshift({id:Date.now(),title:postTitle.value.trim(),content:postContent.value,domain:selectedDomain.value,status:'Draft',updated:'Just now'});notify('A local preview draft was created; it was not saved to a CMS server.')}else{throw new Error('No CMS API is connected.');}
+  createOpen.value=false;void router.push({name:'content'});
+ }catch(error){showApiError(error)}finally{savingPost.value=false}
+}
+async function trashSelectedDomain(){
+ const domain=selectedDomainRecord.value;
+ if(!domain){notify('Select a live domain first.');return}
+ if(!apiConfigured||!apiUser.value){loginOpen.value=true;notify('Sign in to manage a live domain.');return}
+ if(!mayManageSelectedDomain.value){notify('The core has not granted domain-management permission.');return}
+ if(!window.confirm('Move '+selectedDomain.value+' to trash? Its child domains will not be trashed.'))return;
+ try{await apiTrashDomain(domain.domainid);await loadPublicData();notify('Domain moved to trash. Child domains were left unchanged.')}catch(error){showApiError(error)}
+}
+
+async function showDomainTrash(){
+ if(!apiUser.value){loginOpen.value=true;notify('Sign in to view your trashed domains.');return}
+ try{await loadTrashedDomains();domainTrashMode.value=true;const first=trashedDomainRecords.value[0];if(first)selectedDomain.value='Domain '+first.domainid}catch(error){showApiError(error)}
+}
+async function showActiveDomains(){domainTrashMode.value=false;const first=domainRecords.value[0];if(first)selectDomain(first.domainid)}
+async function restoreSelectedDomain(){
+ const domain=selectedTrashedDomainRecord.value;
+ if(!domain){notify('Select a trashed domain first.');return}
+ if(!mayManageSelectedTrashedDomain.value){notify('Only the domain creator may restore this trashed domain.');return}
+ if(!window.confirm('Restore '+selectedDomain.value+'? Its children will remain in their current trash state.'))return;
+ try{await apiRestoreDomain(domain.domainid);await loadPublicData();await loadTrashedDomains();await showActiveDomains();notify('Domain restored. Children were not changed.')}catch(error){showApiError(error)}
+}
+async function permanentlyDeleteSelectedDomain(){
+ const domain=selectedTrashedDomainRecord.value;
+ if(!domain){notify('Select a trashed domain first.');return}
+ if(!mayManageSelectedTrashedDomain.value){notify('Only the domain creator may permanently delete this trashed domain.');return}
+ if(!window.confirm('Permanently delete '+selectedDomain.value+' and its descendants? Every descendant must already be trashed. This cannot be undone.'))return;
+ try{await apiPermanentlyDeleteDomain(domain.domainid);await loadTrashedDomains();const first=trashedDomainRecords.value[0];selectedDomain.value=first?'Domain '+first.domainid:'Company';notify('Domain subtree permanently deleted.')}catch(error){showApiError(error)}
+}
+
+async function saveNewDomain(){
+ if(!domainTitle.value.trim()||!domainParent.value){notify('Parent domain and title are required.');return}
+ savingDomain.value=true;
+ try{
+  if(!apiConfigured||!apiUser.value)throw new Error('Sign in to create a domain.');
+  const created=await apiCreateDomain({parent_domainid:domainParent.value,title:domainTitle.value.trim(),lang:domainLanguage.value,description:domainDescription.value.trim()||undefined});
+  await loadPublicData();
+  domainCreateOpen.value=false;domainTitle.value='';domainDescription.value='';
+  if(created.domainid)selectDomain(created.domainid);
+  domainViewMode.value='search';domainSearch.value='';
+  notify('Subdirectory created.');
+ }catch(error){showApiError(error)}finally{savingDomain.value=false}
+}
+
+async function requestFile(postId:number){
+ if(!apiConfigured){notify('File requests require a connected CMS API.');return}
+ if(!apiUser.value){loginOpen.value=true;notify('Sign in to request a file.');return}
+ try{await apiRequestBooking(postId);await loadBookings();go('bookings');notify('File request sent to the post owner.')}catch(error){showApiError(error)}
+}
+async function cancelBookingRequest(bookingId:string){
+ if(!window.confirm('Cancel this pending booking request?'))return;
+ try{await apiCancelBooking(Number(bookingId));await loadBookings();notify('Booking request cancelled.')}catch(error){showApiError(error)}
+}
+async function rejectBookingRequest(bookingId:string){
+ if(!window.confirm('Reject this pending booking request? The requester may submit a new request after 7 days.'))return;
+ try{await apiRejectBooking(Number(bookingId));await loadBookings();notify('Booking request rejected.')}catch(error){showApiError(error)}
+}
+async function uploadBooking(event:Event,bookingId:string){
+ const input=event.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;
+ try{await uploadBookingFile(Number(bookingId),file);await loadBookings();notify('File uploaded for the requester.')}catch(error){showApiError(error)}finally{input.value=''}
+}
+async function downloadBooking(bookingId:string){
+ try{const blob=await downloadBookingFile(Number(bookingId));triggerBlobDownload(blob,'booking-'+bookingId+'-file')}catch(error){showApiError(error)}
+}
+function toggleBooking(id:string){if(apiConfigured){loginOpen.value=!apiUser.value;notify(apiUser.value?'Booking changes are handled through the live upload/download workflow.':'Sign in to access live bookings.');return}if(!previewMode){notify('Connect this frontend to a YVSOU-CMS API to manage bookings.');return}const item=bookings.value.find(x=>x.id===id);if(item)item.status=item.status==='Pending'?'Confirmed':'Pending'}
+watch([selectedDomain,domainTrashMode,apiUser],()=>{void loadSelectedDomainPermissions()});
+onMounted(async()=>{document.addEventListener('keydown',handleDialogKeydown);if(!apiConfigured){if(previewMode){posts.value=[...samplePosts];bookings.value=[...sampleBookings];domainRecords.value=sampleDomains;tree.value=[...sampleTree];selectDomain('1');}else{posts.value=[];bookings.value=[];domainRecords.value=[];tree.value=[];apiError.value='API URL is not configured. Set VITE_API_BASE_URL to connect to a CMS server.';}return;}posts.value=[];bookings.value=[];domainRecords.value=[];tree.value=[];await loadPublicData();if(getApiToken()){try{await loadAuthenticatedData();await loadBookings()}catch(error){clearApiToken();apiUser.value=null;permissionSnapshot.value=null;showApiError(error)}}});
+onBeforeUnmount(()=>document.removeEventListener('keydown',handleDialogKeydown));
+</script>
+
+<template>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" @click.prevent="go('overview')"><span class="brand-mark">Y</span><span><b>YVSOU</b><small>CONTENT PLATFORM</small></span></a>
+      <div class="workspace"><span class="workspace-icon">H</span><span><b>Hangzhou Workspace</b><small>Administration</small></span><span class="chevron">⌄</span></div>
+      <nav v-for="group in visibleNav" :key="group.group" class="nav-group">
+        <p>{{ group.group }}</p>
+        <button v-for="item in group.items" :key="item.id" class="nav-item" :class="{active:page===item.id}" @click="go(item.id)"><span>{{ item.icon }}</span>{{ item.label }}<i v-if="item.id==='bookings'">3</i></button>
+      </nav>
+      <div class="sidebar-foot">
+        <button class="nav-item" :class="{active:page==='website'}" @click="go('website')"><span>↗</span>View website</button>
+        <div class="profile"><span class="avatar">{{ apiUser ? apiUser.name.slice(0,2).toUpperCase() : 'G' }}</span><span><b>{{ apiUser?.name || 'Public visitor' }}</b><small>{{ apiUser ? (apiUser.role==='admin'?'Administrator':'Authenticated user') : 'Read-only access' }}</small></span><i v-if="apiUser">···</i></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar"><div class="crumb">Workspace <span>/</span> <b>{{ heading[page] }}</b></div><div class="top-actions"><span v-if="apiConfigured && !apiUser" class="visitor-pill">Public visitor · read-only</span><span class="demo"><i></i> {{ apiConnected ? 'API CONNECTED' : (previewMode ? 'LOCAL PREVIEW' : (apiError ? 'API CONNECTION ERROR' : (apiConfigured ? 'API READY · SIGN IN' : 'API NOT CONFIGURED'))) }}</span><button v-if="apiConfigured && !apiUser" class="secondary api-connect" @click="loginOpen=true">Sign in</button><button v-if="apiUser" class="secondary api-connect" @click="disconnectApi">Sign out</button><button class="round" disabled title="Help center is not implemented" aria-label="Help unavailable">?</button><button class="round" @click="go('messages')" aria-label="Open messages and notifications">♧<span v-if="unreadCount" class="notification-count">{{ unreadCount }}</span></button><button class="lang" disabled title="Interface localization is not implemented">Language unavailable</button></div></header>
+      <div class="content">
+        <template v-if="page==='overview'">
+          <div class="page-head"><div><p class="eyebrow">{{ apiConfigured && !apiUser ? 'PUBLIC WORKSPACE' : 'CONTENT PLATFORM' }}</p><h1>{{ apiConfigured && !apiUser ? 'Welcome to YVSOU-CMS' : 'Workspace overview' }} <em>✦</em></h1><p class="muted">{{ apiConfigured && !apiUser ? 'Explore public domains and published content. Sign in to access your workspace.' : 'Here’s what’s happening across your content platform.' }}</p></div><button v-if="canWriteContent" class="primary" @click="openNewPost()">＋ Create content</button></div>
+          <section v-if="apiConfigured && !apiUser" class="public-welcome"><div><p class="eyebrow">OPEN KNOWLEDGE · PUBLIC ACCESS</p><h2>Discover content.<br><em>Explore domains.</em></h2><p>Browse published material and publicly visible domains without creating an account. Sign in only when you need private resources or editing tools.</p><div class="welcome-actions"><button class="primary" @click="go('content')">Explore content <span>→</span></button><button class="secondary" @click="go('domains')">Browse domains</button></div></div><div class="welcome-stat"><span class="welcome-orbit">Y</span><strong>{{ domainRecords.length }}</strong><b>public domains</b><small>Available to browse now</small></div></section>
+          <div v-else-if="previewMode" class="metrics">
+            <article class="metric"><div>Total domains <span class="metric-icon violet">⌘</span></div><strong>24</strong><small><b class="up">↑ 12%</b> from last month</small><div class="bars purple"><i v-for="n in 8" :key="n" :style="{height:(12+(n*13)%25)+'px'}"></i></div></article>
+            <article class="metric"><div>Published content <span class="metric-icon blue">▤</span></div><strong>186</strong><small><b class="up">↑ 8.4%</b> from last month</small><div class="bars sky"><i v-for="n in 8" :key="n" :style="{height:(12+(n*17)%27)+'px'}"></i></div></article>
+            <article class="metric"><div>Pending bookings <span class="metric-icon orange">▣</span></div><strong>8</strong><small><b class="warn">3 need attention</b></small><div class="bars amber"><i v-for="n in 8" :key="n" :style="{height:(12+(n*11)%25)+'px'}"></i></div></article>
+            <article class="metric"><div>Active users <span class="metric-icon green">♙</span></div><strong>1,284</strong><small><b class="up">↑ 16%</b> from last month</small><div class="bars mint"><i v-for="n in 8" :key="n" :style="{height:(12+(n*15)%27)+'px'}"></i></div></article>
+          </div>
+          <p v-if="!apiConfigured && !previewMode" class="empty api-setup">Connect this frontend to a YVSOU-CMS server by setting <code>VITE_API_BASE_URL</code>. Local fixture mode is disabled by default.</p>
+          <div class="columns">
+            <section class="panel"><div class="panel-head"><div><h2>Recent content</h2><p>Your latest content updates</p></div><button class="link-button" @click="go('content')">View all →</button></div><div class="table-scroll"><table><thead><tr><th>CONTENT TITLE</th><th>DOMAIN</th><th>STATUS</th><th>UPDATED</th></tr></thead><tbody><tr v-for="post in posts" :key="post.id"><td><span class="doc">▤</span><b>{{ post.title }}</b></td><td>{{ post.domain }}</td><td><span class="status" :class="post.status.toLowerCase()">{{ post.status }}</span></td><td>{{ post.updated }}</td></tr></tbody></table></div></section>
+            <section class="panel"><div class="panel-head"><div><h2>Quick actions</h2><p>Common workspace tasks</p></div></div><button class="quick" @click="go('domains')"><span class="qicon violet">⌘</span><span><b>Manage domains</b><small>Organize your content structure</small></span><i>→</i></button><button class="quick" @click="go('bookings')"><span class="qicon orange">▣</span><span><b>Review bookings</b><small>Check pending requests</small></span><i>→</i></button><button class="quick" @click="go('users')"><span class="qicon green">♙</span><span><b>Manage permissions</b><small>Users, groups and access rights</small></span><i>→</i></button></section>
+          </div>
+          <div class="system"><span><i></i><b>{{ apiConnected ? 'Connected to YVSOU-CMS API v1' : (previewMode ? 'Local fixture environment' : (apiError ? 'API connection error' : (apiConfigured ? 'API configured · sign in' : 'API not configured'))) }}</b> · {{ apiConfigured ? (apiError || 'API base URL configured') : (previewMode ? 'Explicit local fixture mode; changes are not persisted.' : (apiError || 'API URL not configured')) }}</span><small>YVSOU-CMS · Vue administration frontend</small></div>
+        </template>
+
+        <DomainManagement
+          v-else-if="page==='domains'"
+          :domain-trash-mode="domainTrashMode"
+          :domain-records="domainRecords"
+          :trashed-domain-records="trashedDomainRecords"
+          :selected-domain="selectedDomain"
+          :selected-domain-record="selectedDomainRecord"
+          :selected-trashed-domain-record="selectedTrashedDomainRecord"
+          :selected-domain-parent-id="selectedDomainParentId"
+          :selected-domain-permissions="selectedDomainPermissions"
+          :permission-loading="permissionLoading"
+          :api-user="apiUser"
+          :domain-administration-errors="domainAdministrationErrors"
+          :membership-status="membershipStatus"
+          :domain-members="domainMembers"
+          :membership-requests="membershipRequests"
+          :domain-grants="domainGrants"
+          :domain-search="domainSearch"
+          :domain-search-results="domainSearchResults"
+          :domain-view-mode="domainViewMode"
+          :tree="tree"
+          :visible-tree="visibleTree"
+          :expanded-domain-ids="expandedDomainIds"
+          :can-create-child-domain="canCreateChildDomain"
+          :can-write-content="canWriteContent"
+          :may-manage-selected-domain="mayManageSelectedDomain"
+          :may-manage-selected-trashed-domain="mayManageSelectedTrashedDomain"
+          :can-read-membership="hasApiScope('domains.members')"
+          :can-manage-members="!!selectedDomainPermissions?.manage_members"
+          :can-manage-permissions="!!selectedDomainPermissions?.manage_permissions && hasApiScope('domains.permissions')"
+          :membership-busy="membershipBusy"
+          :grants-busy="grantsBusy"
+          :grant-user-id="grantUserId"
+          :grant-group-id="grantGroupId"
+          :has-children="domainHasChildren"
+          @update:domain-search="domainSearch=$event"
+          @update:domain-view-mode="domainViewMode=$event"
+          @update:grant-user-id="grantUserId=$event"
+          @update:grant-group-id="grantGroupId=$event"
+          @select-domain="selectDomain"
+          @select-trashed-domain="selectedDomain='Domain '+$event"
+          @toggle-domain-node="toggleDomainNode"
+          @show-active-domains="showActiveDomains"
+          @show-trash="showDomainTrash"
+          @create-child-domain="openCreateChildDomain"
+          @create-post="openNewPostForSelectedDomain"
+          @trash-domain="trashSelectedDomain"
+          @restore-domain="restoreSelectedDomain"
+          @permanently-delete-domain="permanentlyDeleteSelectedDomain"
+          @join-domain="performMembership(()=>joinDomain(selectedDomainRecord!.domainid),'Membership request submitted.')"
+          @leave-domain="performMembership(()=>leaveDomain(selectedDomainRecord!.domainid),'You left the domain.')"
+          @remove-member="performMembership(()=>removeDomainMember(selectedDomainRecord!.domainid,$event),'Member removed.')"
+          @approve-member="performMembership(()=>approveDomainMembership(selectedDomainRecord!.domainid,$event),'Membership approved.')"
+          @add-user-grant="addUserGrant"
+          @add-group-grant="addGroupGrant"
+          @delete-grant="deleteGrant($event.type,$event.grantId)"
+        />
+
+        <MediaLibrary
+          v-else-if="page==='media'"
+          :files="mediaFiles"
+          :loading="mediaLoading"
+          :uploading="mediaUploading"
+          :can-upload="hasApiScope('files.write')"
+          :can-delete="hasApiScope('files.write')"
+          @refresh="loadMediaFiles"
+          @upload="uploadMedia"
+          @download="downloadMediaFile"
+          @delete="deleteMediaFile"
+        />
+
+        <ContentManagement
+          v-else-if="page==='content'"
+          :visible-posts="visiblePosts"
+          :search="search"
+          :api-configured="apiConfigured"
+          :can-write="canWriteContent"
+          :can-request-booking="canRequestBooking"
+          @update:search="search=$event"
+          @search="runContentSearch"
+          @create="createOpen=true"
+          @edit="openEditPost"
+          @request-file="requestFile"
+        />
+
+        <MessagesCenter
+          v-else-if="page==='messages'"
+          :messages="messages"
+          :notifications="notifications"
+          :unread-count="unreadCount"
+          :loading="messagesLoading"
+          :view="messageView"
+          :user="apiUser"
+          :can-write="hasApiScope('messages.write')"
+          :sending="messageSending"
+          :recipient="messageRecipient"
+          :content="messageContent"
+          @update:view="messageView=$event"
+          @update:recipient="messageRecipient=$event"
+          @update:content="messageContent=$event"
+          @send="sendNewMessage"
+          @mark-message-read="markReadMessage"
+          @delete-message="removeMessage"
+          @mark-notification-read="markReadNotification"
+        />
+
+        <CommentsModeration
+          v-else-if="page==='comments'"
+          :comments="moderationComments"
+          :loading="commentsLoading"
+          @refresh="loadModerationComments"
+          @approve="moderateComment($event, 'approve')"
+          @reject="moderateComment($event, 'reject')"
+          @delete="removeModerationComment"
+        />
+
+        <BookingManagement
+          v-else-if="page==='bookings'"
+          :bookings="bookings"
+          :visible-bookings="visibleBookings"
+          :search="search"
+          :loading="bookingsLoading"
+          :api-configured="apiConfigured"
+          :preview-mode="previewMode"
+          :user="apiUser"
+          :can-write="canWriteBookings"
+          @update:search="search=$event"
+          @download="downloadBooking"
+          @upload="uploadBooking"
+          @cancel="cancelBookingRequest"
+          @reject="rejectBookingRequest"
+          @preview-toggle="toggleBooking"
+        />
+
+        <UserManagement
+          v-else-if="page==='users'"
+          :users="apiUsers"
+          :current-user="apiUser"
+          :permissions="permissionSnapshot"
+          :selected-domain-permissions="selectedDomainPermissions"
+          :can-manage-users="canManageUsers"
+          :preview-mode="previewMode"
+          @create="openCreateUser"
+          @edit="openEditUser"
+          @delete="deleteUser"
+        />
+
+        <SettingsManagement
+          v-else-if="page==='settings'"
+          :permissions="permissionSnapshot"
+          :tokens="apiTokens"
+          :tokens-loading="tokensLoading"
+          :usage="apiUsage"
+          :usage-loading="apiUsageLoading"
+          :can-manage-tokens="hasApiScope('tokens.manage')"
+          :is-admin="apiUser?.role==='admin'"
+          :preview-mode="previewMode"
+          :mail-settings="mailSettings"
+          :mail-settings-loading="mailSettingsLoading"
+          :mail-settings-saving="mailSettingsSaving"
+          :can-manage-settings="apiUser?.role==='admin' && hasApiScope('settings.manage')"
+          :page-settings="pageSettings"
+          :page-settings-loading="pageSettingsLoading"
+          :page-settings-saving="pageSettingsSaving"
+          @save-mail-settings="saveMailSettings"
+          @save-page-settings="saveCustomPageSettings"
+          @create-token="openTokenEditor"
+          @revoke-token="revokeToken"
+          @refresh-usage="loadApiUsage"
+        />
+
+        <template v-else>
+          <div class="page-head"><div><p class="eyebrow">PUBLIC EXPERIENCE</p><h1>Website preview</h1><p class="muted">A first look at the public-facing YVSOU-CMS experience.</p></div><span class="demo">PREVIEW</span></div>
+          <section class="website"><div class="web-nav"><span class="brand-mark">Y</span><b>YVSOU</b><nav><a>Home</a><a>About</a><a>Knowledge</a><a>Contact</a></nav><button class="primary" disabled title="Public website publishing is not implemented in this preview">Explore unavailable</button></div><div class="hero"><p class="eyebrow">A FLEXIBLE CONTENT PLATFORM</p><h2>Build your digital<br/><em>experience.</em></h2><p>Organize knowledge, publish content and connect people through a flexible domain-based platform.</p><button class="primary" disabled title="This is a static preview, not a published website">Explore domains unavailable</button></div><div class="web-cards"><article><small>01 / STRUCTURE</small><h3>Organized knowledge</h3><p>Build a clear hierarchy for content and resources.</p></article><article><small>02 / ACCESS</small><h3>Rights that make sense</h3><p>Give people the access they need, at the right level.</p></article><article><small>03 / LANGUAGES</small><h3>Ready for the world</h3><p>Present content in the language your audience prefers.</p></article></div></section>
+        </template>
+      </div>
+    </main>
+
+    <div v-if="loginOpen" class="overlay" @click.self="loginOpen=false"><div class="modal" role="dialog" aria-modal="true" aria-label="Connect your workspace" tabindex="-1"><button class="close" @click="loginOpen=false">×</button><p class="eyebrow">YVSOU-CMS API V1</p><h2>Connect your workspace</h2><p class="muted">Sign in with an existing CMS account. The bearer token is limited to this browser session, but script execution (XSS) could still expose it; a server-managed HttpOnly session is the production security target.</p><label>Email<input v-model="loginEmail" type="email" autocomplete="username" placeholder="you@example.com" /></label><label>Password<input v-model="loginPassword" type="password" autocomplete="current-password" @keyup.enter="submitLogin" /></label><p v-if="apiError" class="muted">{{ apiError }}</p><div class="modal-actions"><button class="secondary" @click="loginOpen=false">Cancel</button><button class="primary" :disabled="loginBusy || !loginEmail || !loginPassword" @click="submitLogin">{{ loginBusy ? 'Connecting…' : 'Sign in' }}</button></div></div></div>
+    <div v-if="tokenEditorOpen" class="overlay" @click.self="tokenEditorOpen=false;issuedToken=null"><div class="modal" role="dialog" aria-modal="true" aria-label="API token management" tabindex="-1"><button class="close" @click="tokenEditorOpen=false;issuedToken=null">×</button><p class="eyebrow">API ACCESS</p><h2>{{ issuedToken?'Token created':'Create API token' }}</h2><template v-if="issuedToken"><p class="muted">Copy this token now. It will not be returned again.</p><textarea readonly rows="3" :value="issuedToken.access_token"></textarea><button class="secondary" @click="copyIssuedToken">Copy token</button><p class="muted">Name: {{ issuedToken.name }} · Expires in {{ issuedToken.expires_in_days }} days</p><div class="modal-actions"><button class="primary" @click="tokenEditorOpen=false;issuedToken=null">I have copied it</button></div></template><template v-else><label>Token name<input v-model="tokenName" placeholder="Integration name" /></label><label>Expiry<select v-model.number="tokenExpiry"><option :value="7">7 days</option><option :value="30">30 days</option><option :value="90">90 days</option><option :value="365">365 days</option></select></label><fieldset><legend>Allowed scopes</legend><label v-for="scope in availableTokenScopes.filter(item => item !== 'settings.manage' || apiUser?.role === 'admin')" :key="scope" class="scope-option"><input v-model="tokenScopes" type="checkbox" :value="scope" />{{ scope }}</label></fieldset><div class="modal-actions"><button class="secondary" @click="tokenEditorOpen=false">Cancel</button><button class="primary" :disabled="tokenSaving" @click="issueApiToken">{{ tokenSaving?'Creating…':'Create token' }}</button></div></template></div></div>
+    <div v-if="userEditorOpen" class="overlay" @click.self="userEditorOpen=false"><div class="modal" role="dialog" aria-modal="true" aria-label="User editor" tabindex="-1"><button class="close" @click="userEditorOpen=false">×</button><p class="eyebrow">USER ADMINISTRATION</p><h2>{{ editingUserId===null?'Create user':'Edit user' }}</h2><label>Name<input v-model="userName" autocomplete="name" /></label><label>Alias<input v-model="userAlias" /></label><label>Email<input v-model="userEmail" type="email" autocomplete="email" /></label><label>Password<input v-model="userPassword" type="password" :autocomplete="editingUserId===null?'new-password':'new-password'" :placeholder="editingUserId===null?'Required for new user':'Leave blank to keep current password'" /></label><label v-if="editingUserId!==null">Role<select v-model="userRole"><option value="user">User</option><option value="admin">Administrator</option></select></label><div class="modal-actions"><button class="secondary" @click="userEditorOpen=false">Cancel</button><button class="primary" :disabled="userSaving" @click="saveUser">{{ userSaving?'Saving…':'Save user' }}</button></div></div></div>
+    <div v-if="createOpen" class="overlay" @click.self="createOpen=false"><div class="modal" role="dialog" aria-modal="true" aria-label="Content editor" tabindex="-1"><button class="close" @click="createOpen=false">×</button><p class="eyebrow">NEW CONTENT</p><h2>Create a page</h2><p class="muted">Start a new draft in your workspace.</p><label>Page title<input v-model="postTitle" autofocus placeholder="Enter a page title"/></label><label>Content<textarea v-model="postContent" rows="6" placeholder="Write your content..."></textarea></label><label>Domain<select v-model="selectedDomain"><option v-for="node in tree" :key="node.domainid" :value="'Domain '+node.domainid">{{ node.title }} · {{ node.domainid }}</option></select></label><div class="modal-actions"><button class="secondary" @click="createOpen=false">Cancel</button><button class="primary" :disabled="savingPost" @click="savePost">{{ savingPost?'Saving…':(editingPostId===null?'Create':'Save changes') }}</button></div></div></div>
+    <div v-if="domainCreateOpen" class="overlay" @click.self="domainCreateOpen=false"><div class="modal" role="dialog" aria-modal="true" aria-label="Create domain" tabindex="-1"><button class="close" @click="domainCreateOpen=false">×</button><p class="eyebrow">DOMAIN MANAGEMENT</p><h2>Create a domain</h2><label>Parent domain<select v-model="domainParent"><option value="">Select parent</option><option v-for="item in domainRecords" :key="item.domainid" :value="item.domainid">{{ (item.title || item.original_title || 'Domain')+' · '+item.domainid }}</option></select></label><label>Original title<input v-model="domainTitle" placeholder="Domain title" /></label><label>Language<select v-model.number="domainLanguage"><option :value="30">English</option><option :value="1">简体中文</option><option :value="2">繁體中文</option><option :value="5">日本語</option><option :value="10">한국어</option></select></label><label>Description<textarea v-model="domainDescription" rows="3"></textarea></label><div class="modal-actions"><button class="secondary" @click="domainCreateOpen=false">Cancel</button><button class="primary" :disabled="savingDomain" @click="saveNewDomain">{{ savingDomain?'Creating…':'Create domain' }}</button></div></div></div>
+    <div v-if="notice" class="toast">✓ {{ notice }}</div>
+  </div>
+</template>

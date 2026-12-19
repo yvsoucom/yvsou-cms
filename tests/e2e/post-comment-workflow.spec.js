@@ -33,7 +33,7 @@ test('owner creates, edits, comments, restores, copies, and moves posts through 
   await page.locator('form[action$="/post/update"] button[type="submit"]').click();
   await expect(page.locator('body')).toContainText('Updated through the browser editor.');
 
-  await page.getByRole('button', { name: /Reply/i }).click();
+  await page.getByRole('button', { name: 'Reply', exact: true }).click();
   const commentForm = page.locator('.comment-reply-form');
   await expect(commentForm).toBeVisible();
   await commentForm.locator('textarea[name="comment_content"]').fill('A browser-submitted comment.');
@@ -53,7 +53,7 @@ test('owner creates, edits, comments, restores, copies, and moves posts through 
   await expect(page.locator('body')).toContainText('A browser-submitted comment.');
 
   // A second pending comment can be rejected and must remain hidden publicly.
-  await page.getByRole('button', { name: /Reply/i }).first().click();
+  await page.getByRole('button', { name: 'Reply', exact: true }).first().click();
   const rejectedForm = page.locator('.comment-reply-form').first();
   await rejectedForm.locator('textarea[name="comment_content"]').fill('A browser-rejected comment.');
   await rejectedForm.getByRole('button', { name: /submit/i }).click();
@@ -115,4 +115,31 @@ test('owner creates, edits, comments, restores, copies, and moves posts through 
   await page.goto('/post/postview/' + destinationGroup);
   await expect(page.getByRole('link', { name: 'Browser-created post' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'E2E movable post' })).toBeVisible();
+});
+
+
+test('ALIST preference toggles and persists across page reloads', async ({ page }) => {
+  await page.goto('/login');
+  await page.locator('#email').fill('e2e-owner@example.test');
+  await page.locator('#password').fill('SecureE2EBrowserPass!2026');
+  await page.locator('form[method="POST"] button[type="submit"]').click();
+  await expect(page).toHaveURL(/dashboard$/);
+
+  await page.goto('/post/postview/root.987654321');
+  const toggle = page.locator('form[action$="/toggle/alist"] button[type="submit"]');
+  await expect(toggle).toBeVisible();
+
+  const initialLabel = (await toggle.innerText()).trim();
+  const nextLabel = initialLabel.includes('ON') ? 'ALIST: OFF' : 'ALIST: ON';
+
+  await toggle.click();
+  await expect(page.locator('form[action$="/toggle/alist"] button[type="submit"]')).toContainText(nextLabel);
+
+  // Navigate to the same list route again to verify the cookie-backed state on a fresh request.
+  await page.goto('/post/postview/root.987654321');
+  await expect(page.locator('form[action$="/toggle/alist"] button[type="submit"]')).toContainText(nextLabel);
+
+  await page.locator('form[action$="/toggle/alist"] button[type="submit"]').click();
+  await page.goto('/post/postview/root.987654321');
+  await expect(page.locator('form[action$="/toggle/alist"] button[type="submit"]')).toContainText(initialLabel);
 });

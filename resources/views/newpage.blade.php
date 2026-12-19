@@ -1,6 +1,5 @@
 <?php
 // SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileCopyrightText: 2025  
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
@@ -10,24 +9,18 @@
  * For commercial use, contact: yvsoucom@gmail.com
  */
 ?>
- 
+
 @php
     $items = app(\App\Services\PagelineService::class)->showNewPosts();
 @endphp
- 
- 
-<div class="bg-white dark:bg-gray-800">
-    <h2 class="text-xl font-semibold mb-3 dark:text-gray-100">
-        {{ __('headline.newposts')}}
-    </h2>
 
-    <!-- Scrollable container -->
-    <div class="max-h-64 overflow-y-auto border border-gray-200 dark:border-gray-600 rounded-lg p-3 bg-white dark:bg-gray-800 shadow-sm dark:shadow-gray-700/50">
+<div>
+    <h2 class="ui-panel-title mb-3">{{ __('headline.newposts') }}</h2>
+    <div class="max-h-64 overflow-y-auto rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-muted)] p-3">
         <ul class="space-y-2">
             @foreach ($items as $item)
                 <li>
-                    <a href="{{ $item['url'] }}" 
-                       class="text-blue-600 dark:text-blue-400 hover:underline transition-colors">
+                    <a href="{{ $item['url'] }}" class="text-sm font-medium text-blue-700 transition-colors hover:underline dark:text-blue-300">
                         {{ $item['title'] }}
                     </a>
                 </li>

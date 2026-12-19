@@ -23,7 +23,7 @@
 * Contact: yvsoucom@gmail.com
 * GPL License: https://www.gnu.org/licenses/gpl-3.0.html
 */
- 
+
 declare(strict_types=1);
 
 namespace App\Services\Auth;
@@ -34,6 +34,38 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthService
 {
+    /**
+     * One login token supports the first-party interactive application
+     * across all resources. Resource-level permissions remain enforced by
+     * the relevant controllers and domain/content authorization services.
+     *
+     * Keep tokens.manage exclusive to this primary credential; secondary
+     * integration tokens remain explicitly scoped and cannot delegate it.
+     *
+     * @var array<int, string>
+     */
+    private const LOGIN_TOKEN_SCOPES = [
+        'users.read',
+        'users.write',
+        'posts.read',
+        'posts.write',
+        'comments.read',
+        'comments.write',
+        'domains.read',
+        'domains.write',
+        'domains.permissions',
+        'domains.members',
+        'files.read',
+        'files.write',
+        'bookings.read',
+        'bookings.write',
+        'messages.read',
+        'messages.write',
+        'search.read',
+        'settings.manage',
+        'tokens.manage',
+    ];
+
     public function __construct(
         private readonly ApiTokenService $tokenService
     ) {}
@@ -49,7 +81,7 @@ class AuthService
         $token = $this->tokenService->issue(
             $user,
             'user',
-            ['users.read', 'tokens.manage'],
+            self::LOGIN_TOKEN_SCOPES,
             'login'
         );
 

@@ -32,9 +32,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Services\PagelineService;
 use App\Services\PostService;
-use App\Services\RightsService;
 use App\Services\UserService;
 use App\Services\DomainService;
+use App\Services\DomainMembershipService;
 use App\Models\DomainPostId;
 use App\Models\DomainManager;
 use App\Models\DomainMsgCenter;
@@ -48,13 +48,17 @@ class GroupController extends Controller
 
     public function joingroup($groupid)
     {
-        if (!DomainName::joinGroup((string) $groupid)) {
+        $actor = auth()->user();
+        abort_unless($actor instanceof User, 401);
+
+        $result = app(DomainMembershipService::class)->join($actor, (string) $groupid);
+        if ($result['outcome'] !== 'created') {
             return back()->withErrors([
                 'group' => 'You already have a membership or join request, or this group is unavailable.',
             ]);
         }
 
-        $status = DomainName::getJoinStatus((string) $groupid);
+        $status = (int) $result['status'];
         $message = $status === 2
             ? 'Your request to join the group has been submitted.'
             : 'You have joined the group.';
@@ -64,7 +68,10 @@ class GroupController extends Controller
 
     public function quitgroup($groupid)
     {
-        if (!DomainName::quitGroup($groupid)) {
+        $actor = auth()->user();
+        abort_unless($actor instanceof User, 401);
+
+        if (app(DomainMembershipService::class)->leave($actor, (string) $groupid) !== 'left') {
             return back()->withErrors([
                 'group' => 'You cannot leave a group while your membership is blocked or does not exist.',
             ]);
@@ -88,17 +95,19 @@ class GroupController extends Controller
     public function storeapprove(Request $request)
     {
         $validated = $request->validate([
-            'groupid' => 'required',
-            'selected_users' => 'required',
+            'groupid' => ['required', 'string', 'max:255'],
+            'selected_users' => ['required', 'array', 'min:1', 'max:100'],
+            'selected_users.*' => ['required', 'integer', 'distinct', 'exists:users,id'],
         ]);
-        $groupid = $request->groupid;
-        $seleuserids = $request->selected_users;
 
-        foreach ($seleuserids as $userid) {
+        $groupid = $validated['groupid'];
+        $userids = array_map('intval', $validated['selected_users']);
+        $actor = auth()->user();
+        abort_unless($actor instanceof User, 401);
 
-            DomainName::approveGroup($groupid, $userid);
-
-        }
+        // The service rechecks owner/admin authority after locking the active
+        // domain path, so middleware authorization cannot become stale.
+        app(DomainMembershipService::class)->approvePending($actor, $groupid, $userids);
 
         return redirect()->route('domainview.index', $groupid);
     }

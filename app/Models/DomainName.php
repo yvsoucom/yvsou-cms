@@ -126,59 +126,22 @@ class DomainName extends Model
 	public static function joinGroup(string $groupid): bool
 	{
 		$user = auth()->user();
-		if (!$user) {
-			return false;
-		}
-
-		$bHide = DomainManager::query()->where('domainid', $groupid)->value('bHide');
-		if ($bHide === null) {
-			return false;
-		}
-
-		$membership = self::query()->firstOrCreate(
-			['domainid' => $groupid, 'userid' => $user->id],
-			[
-				'checked' => (int) $bHide === 1 ? 2 : 0,
-				'name4group' => $user->alias_name ?: $user->name,
-			]
-		);
-
-		return $membership->wasRecentlyCreated;
+		return $user instanceof User
+			&& app(\App\Services\DomainMembershipService::class)->join($user, $groupid)['outcome'] === 'created';
 	}
 
 	public static function quitGroup(string $groupid): bool
 	{
-		$userid = auth()->id();
-		if (!$userid) {
-			return false; // Not logged in
-		}
-		// A blocked membership is an owner-imposed restriction. Letting the
-		// member delete it would allow them to clear the block and rejoin.
-		$membership = self::where('domainid', $groupid)
-			->where('userid', $userid)
-			->first();
-
-		if (!$membership || (int) $membership->checked === 1) {
-			return false;
-		}
-
-		$membership->delete();
-
-		return true;
+		$user = auth()->user();
+		return $user instanceof User
+			&& app(\App\Services\DomainMembershipService::class)->leave($user, $groupid) === 'left';
 	}
 
 
 	public static function approveGroup(string $groupid, int $userid): bool
 	{
-		$update = [
-			'checked' => 0,
-
-		];
-
-		return self::where('domainid', $groupid)
-			->where('userid', $userid)
-			->where('checked', 2)
-			->update($update) > 0;
+		return app(\App\Services\DomainMembershipService::class)
+			->approvePending($groupid, [$userid]) > 0;
 	}
 
 

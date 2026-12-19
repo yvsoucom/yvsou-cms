@@ -1,284 +1,291 @@
 <?php
-// SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileCopyrightText: 2025  
+// SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
-
-/**
- * This program is dual-licensed under GPLv3 or a commercial license.
- * See the GPLv3 license at: https://www.gnu.org/licenses/gpl-3.0.html
- * For commercial use, contact: yvsoucom@gmail.com
- */
 ?>
-
-
 @extends('layouts.app')
 
 @section('content')
-    <main class="min-h-screen py-6 mt-6 dark:bg-gray-900 dark:text-gray-200">
-
-        <h1 class="text-2xl font-bold dark:text-gray-100 break-words max-w-full overflow-hidden">
-            {{ $domaintitle }} ({{ $groupid }})
-        </h1>
-
-
-        <p class="dark:text-gray-300">{{ $domaindescription }}</p>
-
-        @if (session('message'))
-            <div class="bg-green-100 dark:bg-green-900 dark:text-green-200 text-green-800 p-2 rounded mt-2">
-                {{ session('message') }}
-            </div>
-        @endif
-
-        <div class="flex flex-wrap gap-4 mt-6">
-            @if(isset($viewdomainposts))
-                <form id="view-post-form" action="{{ $viewdomainposts->url }}" method="GET">
-                    @csrf
-                    <button type="submit"
-                        class="inline-flex items-center gap-2 px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-medium rounded-xl shadow transition duration-200">
-                        📄 {{ __('domain.viewpost') ?? 'View Domain Posts' }}
-                    </button>
-                </form>
-            @endif
-
-            @if(isset($createpost))
-                <form id="create-post-form" action="{{ route('post.create', compact('groupid')) }}" method="GET">
-                    @csrf
-                    <input type="hidden" name="groupid" value="{{ $groupid }}">
-                    <button type="submit"
-                        class="inline-flex items-center gap-2 px-5 py-3 bg-green-600 hover:bg-green-700 text-white text-lg font-medium rounded-xl shadow transition duration-200">
-                        ✍️ {{ __('domain.createpost') ?? 'Create New Post' }}
-                    </button>
-                </form>
-            @endif
-
-            @if(isset($createlocalpost))
-                <form id="create-local-post-form" action="{{ route('post.localcreate', compact('groupid')) }}" method="GET">
-                    @csrf
-                    <input type="hidden" name="groupid" value="{{ $groupid }}">
-                    <button type="submit"
-                        class="inline-flex items-center gap-2 px-5 py-3 bg-green-600 hover:bg-green-700 text-white text-lg font-medium rounded-xl shadow transition duration-200">
-                        ✍️ {{ __('domain.createlocalpost') ?? 'Create New Local Post' }}
-                    </button>
-                </form>
-            @endif
-
-
-        </div>
-
-        {{-- Domain Directory Manage --}}
-        <div class="border-b dark:border-gray-700 px-4 py-2 text-right">
-            <div x-data="{ open: false }" class="relative inline-block text-left">
-                <button @click="open = !open" @click.away="open = false"
-                    class="inline-flex justify-center w-full px-3 py-1 font-medium bg-gray-100 dark:bg-gray-700 rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                    <span class="text-lg font-medium dark:text-gray-100">📁 {{ __('domain.manage') }}</span>
-                    <svg class="w-4 h-4 ml-1" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd"
-                            d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 011.08 1.04l-4.25 4.25a.75.75 0 01-1.08 0L5.25 8.27a.75.75 0 01-.02-1.06z"
-                            clip-rule="evenodd" />
-                    </svg>
-                </button>
-                <div x-show="open" x-transition x-cloak
-                    class="absolute right-0 z-50 mt-2 w-48 origin-top-right bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700 rounded-md shadow-lg dark:shadow-gray-900/50">
-                    <a href="{{ route('domainview.createsub', ['groupid' => $groupid]) }}"
-                        class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">✏️
-                        {{ __('domain.createsub') }}</a>
-                    <!-- Other menu items with same dark mode classes -->
-                    <a href="{{ route('domainview.editdomain', ['groupid' => $groupid]) }}"
-                        class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">✏️
-                        {{ __('domain.editdomain') }}</a>
-
-
-                    <form method="GET" action="{{ route('domainview.rights.show', compact('groupid')) }}">
-                        @csrf
-                        <input type="hidden" name="groupid" value="{{ $groupid }}">
-                        <button type="submit"
-                            class="w-full text-left px-4 py-2 text-sm text-yellow-600 hover:bg-yellow-100">🛡️{{ __('domain.editrights') }}</button>
-                    </form>
-                    {{--
-                    <form method="POST" action="{{ route('domainview.auditcheck', compact('groupid')) }}">
-                        @csrf @method('PATCH')
-                        <button type="submit"
-                            class="w-full text-left px-4 py-2 text-sm text-yellow-600 hover:bg-yellow-100">✔️
-                            {{ __('domain.auditcheck') }} </button>
-                    </form>
-                    <form method="POST" action="{{ route('domainview.audituncheck', compact('groupid')) }}">
-                        @csrf @method('PATCH')
-                        <button type="submit"
-                            class="w-full text-left px-4 py-2 text-sm text-yellow-600 hover:bg-yellow-100">❌
-                            {{ __('domain.audituncheck') }} </button>
-                    </form>
-                    <form method="POST" action="{{ route('domainview.trash', compact('groupid')) }}"
-                        onsubmit="return confirm({{ __('domain.comfirmtrash') }});">
-                        @csrf @method('PATCH')
-                        <button type="submit" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-100">🗑️
-                            {{ __('domain.trashdomain') }} </button>
-                    </form>
-                    <form method="POST" action="{{ route('domainview.untrash', compact('groupid')) }}">
-                        @csrf @method('PATCH')
-                        <button type="submit"
-                            class="w-full text-left px-4 py-2 text-sm text-green-600 hover:bg-green-100">♻️
-                            {{ __('domain.restoredomain') }} </button>
-                    </form>
-                    <form method="POST" action="{{ route('domainview.destroy', compact('groupid')) }}"
-                        onsubmit="return confirm({{ __('domain.permanetdelete') }}  );">
-                        @csrf @method('DELETE')
-                        <button type="submit" class="w-full text-left px-4 py-2 text-sm text-red-700 hover:bg-red-200">❌
-                            {{ __('domain.deletedomain') }} </button>
-                    </form>
-                    --}}
-
+    <main class="domain-workspace">
+        <header class="domain-page-header">
+            <div class="domain-title-block">
+                <p class="domain-eyebrow">{{ __('Domain workspace') }}</p>
+                <h1 class="domain-title">{{ filled($domaintitle) ? $domaintitle : $groupid }}</h1>
+                @if (!empty($domaindescription))
+                    <p class="domain-description">{{ $domaindescription }}</p>
+                @endif
+                <div class="domain-id-row">
+                    <span>{{ __('Domain ID') }}</span>
+                    <code>{{ $groupid }}</code>
                 </div>
             </div>
-        </div>
 
-        {{-- Group Manage --}}
-        <div class="border-b dark:border-gray-700 px-4 py-2 text-right">
-            <div x-data="{ open: false }" class="relative inline-block text-left">
-                <button @click="open = !open" @click.away="open = false"
-                    class="inline-flex justify-center w-full px-3 py-2   text-lg font-medium bg-gray-100 dark:bg-gray-700 rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                    <span class="dark:text-gray-100">👥 {{ __('domain.group') }}</span>
-                    <svg class="w-5 h-5 ml-2" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd"
-                            d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 011.08 1.04l-4.25 4.25a.75.75 0 01-1.08 0L5.25 8.27a.75.75 0 01-.02-1.06z"
-                            clip-rule="evenodd" />
+            <div class="domain-primary-actions">
+                @if (isset($viewdomainposts))
+                    <form id="view-post-form" action="{{ $viewdomainposts->url }}" method="GET">
+                        @csrf
+                        <x-secondary-button type="submit">
+                            <span aria-hidden="true">📄</span>{{ __('domain.viewpost') ?? 'View Domain Posts' }}
+                        </x-secondary-button>
+                    </form>
+                @endif
+
+                @if ($createpost !== null)
+                    <form id="create-post-form" action="{{ route('post.create', compact('groupid')) }}" method="GET">
+                        @csrf
+                        <input type="hidden" name="groupid" value="{{ $groupid }}">
+                        <x-primary-button>
+                            <span aria-hidden="true">✍️</span>{{ __('domain.createpost') ?? 'Create New Post' }}
+                        </x-primary-button>
+                    </form>
+                @endif
+
+                @if ($createlocalpost !== null)
+                    <form id="create-local-post-form" action="{{ route('post.localcreate', compact('groupid')) }}" method="GET">
+                        @csrf
+                        <input type="hidden" name="groupid" value="{{ $groupid }}">
+                        <x-primary-button>
+                            <span aria-hidden="true">✍️</span>{{ __('domain.createlocalpost') ?? 'Create New Local Post' }}
+                        </x-primary-button>
+                    </form>
+                @endif
+            </div>
+        </header>
+
+        @if (session('message'))
+            <x-alert type="info">{{ session('message') }}</x-alert>
+        @endif
+        @if (session('success'))
+            <x-alert type="success">{{ session('success') }}</x-alert>
+        @endif
+
+        <section class="domain-toolbar" aria-label="{{ __('Domain actions') }}">
+            @if ($canCreateChild || $canManageDomain)
+            <div x-data="{ open: false }" class="domain-menu">
+                <button type="button" @click="open = !open" @click.outside="open = false"
+                    :aria-expanded="open.toString()" aria-haspopup="true"
+                    class="domain-menu-trigger">
+                    <span aria-hidden="true">📁</span>{{ __('domain.manage') }}
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 011.08 1.04l-4.25 4.25a.75.75 0 01-1.08 0L5.25 8.27a.75.75 0 01-.02-1.06z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+                <div x-show="open" x-transition x-cloak class="domain-menu-panel">
+                    @if ($canCreateChild)
+                        <a href="{{ route('domainview.createsub', ['groupid' => $groupid]) }}" class="domain-menu-link">
+                            ✏️ {{ __('domain.createsub') }}
+                        </a>
+                    @endif
+                    @if ($canManageDomain)
+                        <a href="{{ route('domainview.editdomain', ['groupid' => $groupid]) }}" class="domain-menu-link">
+                            ✏️ {{ __('domain.editdomain') }}
+                        </a>
+                        <form method="GET" action="{{ route('domainview.rights.show', compact('groupid')) }}">
+                            @csrf
+                            <input type="hidden" name="groupid" value="{{ $groupid }}">
+                            <button type="submit" class="domain-menu-link domain-menu-button">
+                                🛡️ {{ __('domain.editrights') }}
+                            </button>
+                        </form>
+                    @endif
+                </div>
+            </div>
+            @endif
+
+            @if ($canManageDomain)
+            <div x-data="{ open: false }" class="domain-menu">
+                <button type="button" @click="open = !open" @click.outside="open = false"
+                    :aria-expanded="open.toString()" aria-haspopup="true"
+                    class="domain-menu-trigger">
+                    <span aria-hidden="true">👥</span>{{ __('domain.group') }}
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 011.08 1.04l-4.25 4.25a.75.75 0 01-1.08 0L5.25 8.27a.75.75 0 01-.02-1.06z" clip-rule="evenodd" />
                     </svg>
                 </button>
                 @php
                     $groupActions = [
                         ['route' => 'groupmessage', 'label' => __('domain.broadcastmsg')],
                         ['route' => 'sendMessage2Users', 'label' => __('domain.sendMessage2Users')],
-                        ['route' => 'approvegroup', 'label' => __("domain.approvegroup")],
-                        /*
-                        ['route' => 'invitegroup', 'label' => __("domain.invitegroup")],
-                        ['route' => 'auditcheckgroup', 'label' => __("domain.auditcheckgroup")],
-                        ['route' => 'unauditcheckgroup', 'label' => __("domain.audituncheckgroup")],
-                        */
+                        ['route' => 'approvegroup', 'label' => __('domain.approvegroup')],
                     ];
-
                 @endphp
-                <div x-show="open" x-transition x-cloak
-                    class="absolute right-0 z-50 mt-2 w-48 origin-top-right bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700 rounded-md shadow-lg dark:shadow-gray-900/50">
+                <div x-show="open" x-transition x-cloak class="domain-menu-panel">
                     @foreach ($groupActions as $action)
                         <form method="GET" action="{{ route('group.' . $action['route']) }}">
                             @csrf
-                            <input type="hidden" name="groupid" value="{{$groupid}}">
-                            <button type="submit"
-                                class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">
+                            <input type="hidden" name="groupid" value="{{ $groupid }}">
+                            <button type="submit" class="domain-menu-link domain-menu-button">
                                 {{ $action['label'] }}
                             </button>
                         </form>
                     @endforeach
                 </div>
             </div>
-        </div>
-
-        <h1 class="text-xl font-bold mt-6 dark:text-gray-100">{{ __('domain.groupstatus') }}</h1>
-
-        <p class="text-sm text-gray-700 dark:text-gray-400 mt-2 flex flex-wrap gap-x-4 gap-y-1">
-            <span class="flex items-center">👤 {{ __('domain.joined') }}: {{ $joincounts['joinnumbers'] ?? 0 }}</span>
-            <span class="flex items-center">⏳ {{ __('domain.pending') }}: {{ $joincounts['pendingUsers'] ?? 0 }}</span>
-            <span class="flex items-center">🚫 {{ __('domain.blocked') }}: {{ $joincounts['blockedUsers'] ?? 0 }}</span>
-        </p>
-
-        {{-- Join/Leave Group --}}
-        @if(auth()->check())
-            @if(!auth()->user()->hasApplyJoinGroup($groupid))
-                <form method="POST" action="{{ route('group.joingroup', $groupid) }}" class="mt-2">
-                    @csrf
-                    @method('PATCH')
-                    <button type="submit" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded transition-colors">
-                        {{ __("domain.joingroup") }}
-                    </button>
-                </form>
-            @else
-                <form method="POST" action="{{ route('group.quitgroup', $groupid) }}" class="mt-2">
-                    @csrf
-                    @method('PATCH')
-                    <button type="submit" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded transition-colors">
-                        {{ __("domain.quitgroup") }}
-                    </button>
-                </form>
             @endif
-        @endif
+        </section>
 
-        {{-- set pub/set private Group --}}
-        @if(auth()->check())
-            @if(!auth()->user()->withDomainPublicStatus($groupid))
-                <form method="POST" action="{{ route('group.setprivate') }}" class="mt-2">
-                    @csrf
-                    <input type="hidden" name="groupid" value="{{ $groupid }}">
-                    <button type="submit" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded transition-colors">
-                        {{ __("domain.setprivate") }}
-                    </button>
-                </form>
-            @else
-                <form method="POST" action="{{ route('group.setpublic')}}" class="mt-2">
-                    @csrf
-                    <input type="hidden" name="groupid" value="{{ $groupid }}">
-                    <button type="submit" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded transition-colors">
-                        {{ __("domain.setpublic") }}
-                    </button>
-                </form>
-            @endif
-        @endif
+        <div class="domain-overview-grid">
+            <section class="domain-card" aria-labelledby="domain-membership-heading">
+                <div class="domain-card-heading">
+                    <div>
+                        <h2 id="domain-membership-heading">{{ __('domain.groupstatus') }}</h2>
+                        <p>{{ __('Membership and participation status for this domain.') }}</p>
+                    </div>
+                </div>
 
-        <h1 class="text-xl font-bold mt-6 dark:text-gray-100">{{ __('domain.applications') }}</h1>
-        @php
-            $locale = app()->getLocale(); // 'en', 'zh', 'ja', etc.
-        @endphp
+                <div class="domain-stat-grid">
+                    <div class="domain-stat-card">
+                        <span class="domain-stat-label">👤 {{ __('domain.joined') }}</span>
+                        <strong class="domain-stat-value">{{ $joincounts['joinnumbers'] ?? 0 }}</strong>
+                    </div>
+                    <div class="domain-stat-card">
+                        <span class="domain-stat-label">⏳ {{ __('domain.pending') }}</span>
+                        <strong class="domain-stat-value">{{ $joincounts['pendingUsers'] ?? 0 }}</strong>
+                    </div>
+                    <div class="domain-stat-card">
+                        <span class="domain-stat-label">🚫 {{ __('domain.blocked') }}</span>
+                        <strong class="domain-stat-value">{{ $joincounts['blockedUsers'] ?? 0 }}</strong>
+                    </div>
+                </div>
 
-        @foreach (get_all_plugins() as $plugin)
-            <div class="card p-4 rounded shadow">
-
-                @if (!empty($plugin['menus']))
+                @if (auth()->check())
                     @php
-                        $menu = $plugin['menus'];
-
-                        $icon = $menu['icon'] ?? '🧩';
-                        // $name = $menu['name'] ?? '🧩';
-
-                        $name = __($plugin['slug'] . '::menu.' . $menu['name']);
-
-                        $route = "plugins." . $plugin['slug'] . ".index";
-                        $url = route($route);
-                        echo "<li>$icon <a href='{$url}'><strong>" . htmlspecialchars($name) . "</strong></a> — <code>/</code></li>";
+                        $joinStatus = $membershipStatus ?? -1;
                     @endphp
+
+                    <div class="domain-membership-actions">
+                        @if ($joinStatus === -1)
+                            <form method="POST" action="{{ route('group.joingroup', $groupid) }}">
+                                @csrf
+                                @method('PATCH')
+                                <x-primary-button>{{ __('domain.joingroup') }}</x-primary-button>
+                            </form>
+                        @elseif ($joinStatus === 2)
+                            <div class="domain-status-message domain-status-pending">{{ __('domain.join_pending') }}</div>
+                            <form method="POST" action="{{ route('group.quitgroup', $groupid) }}">
+                                @csrf
+                                @method('PATCH')
+                                <x-secondary-button type="submit">{{ __('domain.cancel_join_request') }}</x-secondary-button>
+                            </form>
+                        @elseif ($joinStatus === 1)
+                            <div class="domain-status-message domain-status-blocked">{{ __('domain.join_blocked') }}</div>
+                        @elseif ($joinStatus === 0)
+                            <x-confirm-dialog
+                                name="leave-domain"
+                                :action="route('group.quitgroup', $groupid)"
+                                method="PATCH"
+                                :title="__('Leave this domain?')"
+                                :message="__('You will leave this domain and may need to request access again.')"
+                                :trigger-label="__('domain.quitgroup')"
+                                :confirm-label="__('domain.quitgroup')"
+                            />
+                        @endif
+                    </div>
                 @endif
+            </section>
 
-            </div>
-        @endforeach
+            <section class="domain-card" aria-labelledby="domain-visibility-heading">
+                <div class="domain-card-heading">
+                    <div>
+                        <h2 id="domain-visibility-heading">{{ __('Domain visibility') }}</h2>
+                        <p>{{ __('Choose whether this group is public or private.') }}</p>
+                    </div>
+                </div>
 
-
-
-        <!-- Wrapping breadcrumb layout -->
-
-        <div class="mt-4 dark:text-gray-300 w-full">
-            <div class="flex flex-wrap gap-x-1 gap-y-1 break-all">
-                {!! $domainlinks !!}
-                <span>||{{ $groupid }}</span>
-            </div>
+                @if ($canManageDomain)
+                    @if (!auth()->user()->withDomainPublicStatus($groupid))
+                        <form method="POST" action="{{ route('group.setprivate') }}">
+                            @csrf
+                            <input type="hidden" name="groupid" value="{{ $groupid }}">
+                            <x-primary-button>{{ __('domain.setprivate') }}</x-primary-button>
+                        </form>
+                    @else
+                        <x-confirm-dialog
+                            name="make-domain-public"
+                            :action="route('group.setpublic')"
+                            :title="__('Make this domain public?')"
+                            :message="__('This change will make the domain visible to everyone.')"
+                            :trigger-label="__('domain.setpublic')"
+                            :confirm-label="__('domain.setpublic')"
+                        >
+                            <x-slot:fields>
+                                <input type="hidden" name="groupid" value="{{ $groupid }}">
+                            </x-slot:fields>
+                        </x-confirm-dialog>
+                    @endif
+                @else
+                    <p class="domain-muted-text">{{ __('Only the domain owner or an administrator can change visibility.') }}</p>
+                @endif
+            </section>
         </div>
 
+        <section class="domain-card" aria-labelledby="domain-applications-heading">
+            <div class="domain-card-heading">
+                <div>
+                    <h2 id="domain-applications-heading">{{ __('domain.applications') }}</h2>
+                    <p>{{ __('Tools and applications available in this domain.') }}</p>
+                </div>
+            </div>
 
+            <div class="domain-application-grid">
+                @forelse (get_all_plugins() as $plugin)
+                    @if (!empty($plugin['menus']))
+                        @php
+                            $menu = $plugin['menus'];
+                            $icon = $menu['icon'] ?? '🧩';
+                            $name = __($plugin['slug'] . '::menu.' . $menu['name']);
+                            $routeName = 'plugins.' . $plugin['slug'] . '.index';
+                        @endphp
+                        <a href="{{ route($routeName) }}" class="domain-application-link">
+                            <span class="domain-application-icon" aria-hidden="true">{{ $icon }}</span>
+                            <span>{{ $name }}</span>
+                            <span class="domain-application-arrow" aria-hidden="true">→</span>
+                        </a>
+                    @endif
+                @empty
+                    <p class="domain-muted-text">{{ __('No applications are currently available.') }}</p>
+                @endforelse
+            </div>
+        </section>
 
+        <section class="domain-card" aria-labelledby="domain-location-heading">
+            <div class="domain-card-heading">
+                <div>
+                    <h2 id="domain-location-heading">{{ __('Domain location') }}</h2>
+                    <p>{{ __('Current position in the domain hierarchy.') }}</p>
+                </div>
+            </div>
+            <nav class="domain-breadcrumb" aria-label="{{ __('Domain breadcrumb') }}">
+                {!! $domainlinks !!}
+                <span class="domain-breadcrumb-current">{{ $groupid }}</span>
+            </nav>
+        </section>
 
-        {{-- Subdomains --}}
-        <h3 class="text-xl font-bold mt-6 dark:text-gray-100">{{ __("domain.subdomains") }} ({{ count($subdomain) }})</h3>
-        <ul class="list-disc ml-6 mt-2 dark:text-gray-300">
-            @foreach ($subdomain as $sub)
-                <li class="dark:text-gray-300">
-                    <a href="{{ $sub['domainViewUrl'] }}" class="text-blue-600 dark:text-blue-400 hover:underline">
-                        {{ $sub['title'] }} by {{ $sub['owner'] }}
-                    </a> |
-                    <a href="{{ $sub['subPostViewUrl'] }}" class="text-gray-600 dark:text-gray-400 hover:underline">View
-                        SubGroup Posts</a>
-                </li>
-            @endforeach
-        </ul>
+        <section class="domain-card" aria-labelledby="domain-subdomains-heading">
+            <div class="domain-card-heading">
+                <div>
+                    <h2 id="domain-subdomains-heading">{{ __('domain.subdomains') }}</h2>
+                    <p>{{ count($subdomain) }} {{ __('subdomains') }}</p>
+                </div>
+            </div>
 
+            @if (count($subdomain) > 0)
+                <ul class="domain-subdomain-list">
+                    @foreach ($subdomain as $sub)
+                        <li class="domain-subdomain-item">
+                            <div class="domain-subdomain-main">
+                                <a href="{{ $sub['domainViewUrl'] }}" class="domain-subdomain-title">{{ $sub['title'] }}</a>
+                                <span class="domain-subdomain-owner">{{ __('Owned by') }} {{ $sub['owner'] }}</span>
+                            </div>
+                            <a href="{{ $sub['subPostViewUrl'] }}" class="domain-subdomain-post-link">
+                                {{ __('View Subdomain Posts') }} <span aria-hidden="true">→</span>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="domain-muted-text">{{ __('No subdomains are available in this domain yet.') }}</p>
+            @endif
+        </section>
     </main>
-
-    <!-- #endregion -->
-
 @endsection

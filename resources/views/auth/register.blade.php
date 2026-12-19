@@ -12,8 +12,8 @@
 ?>
 
 <x-guest-layout>
-    <div class="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-900">
-        <div class="w-full max-w-md p-6 bg-white dark:bg-gray-800 rounded shadow">
+    <div class="auth-shell">
+        <div class="auth-card">
             <form method="POST" action="{{ route('register') }}">
                 @csrf
 

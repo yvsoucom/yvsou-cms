@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Models\DomainManager;
+use App\Services\DomainAdministrationService;
+use App\Services\DomainService;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -23,17 +25,18 @@ final class EnsureGroupManager
             abort(404);
         }
 
+        $groupId = trim($groupId);
         $domain = DomainManager::query()
-            ->where('domainid', trim($groupId))
+            ->where('domainid', $groupId)
             ->where('m_type', 'c')
+            ->where('bTrash', false)
             ->first();
 
-        if ($domain === null) {
+        if ($domain === null || !app(DomainService::class)->isActiveDomainPath($groupId)) {
             abort(404);
         }
 
-        $user = $request->user();
-        if ($user === null || !$user->canUpdateDomainRights(trim($groupId))) {
+        if (!app(DomainAdministrationService::class)->canManage($request->user(), $domain)) {
             abort(403);
         }
 

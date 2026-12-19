@@ -20,11 +20,20 @@ class OpenApiDocumentTest extends TestCase
 
         $contracts = [
             '/auth/register' => ['requestBody:', 'format: email', 'minLength: 8', 'server-controlled'],
-            '/comments' => ['requestBody:', 'comment_content:', 'maxLength: 60000'],
-            '/domains' => ['requestBody:', 'domainid:', 'maxLength: 600'],
+            '/comments' => ['requestBody:', 'comment_content:', 'maxLength: 10000'],
+            '/domains' => ['requestBody:', 'parent_domainid:', 'title:', 'lang:', 'maxLength: 200'],
+            '/domains/{id}' => ['Move an owned domain to trash', 'descendants are unchanged', "'409'"],
+            '/comments/{id}' => ['maxLength: 60000', 'comment author or post owner'],
+            '/domains/trash' => ['trashed domains owned by the caller', 'admins can list all'],
+            '/domains/{id}/restore' => ['Restore only the selected trashed domain', 'descendants remain unchanged'],
+            '/domains/{id}/permanent' => ['Every descendant must already be trashed', 'Missing or active descendants block deletion', "'409'"],
             '/users' => ['requestBody:', 'password:', 'minLength: 8', 'role is assigned by the server'],
             '/messages' => ['requestBody:', 'to_userid:', 'message:', 'maxLength: 60000', 'self-delivery is rejected', "'422'"],
             '/files' => ['requestBody:', 'multipart/form-data', 'format: binary'],
+            '/bookings' => ['bookings.read', 'post_title', 'storage paths are excluded'],
+            '/posts/{post}/bookings' => ['bookings.write', 'Pending booking created', 'Authors cannot request'],
+            '/bookings/{booking}/upload' => ['bookings.write', 'multipart/form-data', '20 MiB'],
+            '/bookings/{booking}/download' => ['bookings.read', 'application/octet-stream', 'requester or post owner'],
         ];
 
         foreach ($contracts as $path => $expectedFragments) {

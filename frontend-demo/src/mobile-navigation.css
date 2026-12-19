@@ -1,0 +1,31 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: MIT
+ */
+/* Keep every workspace destination reachable on narrow screens. */
+@media (max-width: 720px) {
+  .nav-group .nav-item:not(.active) {
+    display: flex;
+  }
+
+  .nav-group .nav-item {
+    width: 48px;
+    min-height: 44px;
+    justify-content: center;
+    margin: 3px auto;
+    padding: 10px 0;
+  }
+
+  .nav-group .nav-item > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    font-size: 17px;
+  }
+
+  .nav-group .nav-item i {
+    display: none;
+  }
+}

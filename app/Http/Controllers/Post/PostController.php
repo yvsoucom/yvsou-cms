@@ -31,7 +31,8 @@ use Illuminate\Http\Request;
 use App\Services\PagelineService;
 use App\Services\PostService;
 use App\Services\PostDomainAssociationService;
-use App\Services\RightsService;
+use App\Services\PostAccessService;
+use App\Services\AttachmentAccessService;
 use App\Services\UserService;
 use App\Services\DomainService;
 use App\Models\DomainPostId;
@@ -233,17 +234,14 @@ class PostController extends Controller
 
     public function isAtatchSamewithPost($pid, $filename)
     {
-        $post = DomainPost::find($pid);
-        $postuserid = $post ? $post->post_author : null;
-        $attachedfileownerid = (new RightsService())->getUploadOwnerId($filename);
-        if ($postuserid === null)
-            return false;
-        if ($attachedfileownerid === null)
-            return true;   // for before version
-        if ($attachedfileownerid === $postuserid)
-            return true;
-        return false;
+        $post = DomainPost::query()->find($pid);
 
+        // Keep the legacy rendering hook aligned with the shared protected-file
+        // policy: a file must be registered and its exact path must occur in
+        // this post. Ownership and active-domain access are checked by the
+        // protected-file endpoint, not inferred from a URL supplied by a client.
+        return $post !== null
+            && app(AttachmentAccessService::class)->isReferencedByPost($post, (string) $filename);
     }
 
     public function index($groupid, $pid)
@@ -253,7 +251,7 @@ class PostController extends Controller
             return response()->json(['error' => 'Post not found'], 404);
         }
         if ($post->post_status === 0) {
-            $accessResponse = (new RightsService())->fileAccess($groupid, $pid);
+            $accessResponse = $this->postReadAccessResponse($post, (string) $groupid);
             if ($accessResponse !== true) {
                 return $accessResponse;
             }
@@ -296,7 +294,7 @@ class PostController extends Controller
             $comments = $this->showComments($pid);
 
         } elseif ($post->post_status === 1) {
-            $accessResponse = (new RightsService())->fileAccess($groupid, $pid);
+            $accessResponse = $this->postReadAccessResponse($post, (string) $groupid);
             if ($accessResponse !== true) {
                 return $accessResponse;
             }
@@ -311,7 +309,7 @@ class PostController extends Controller
             $domain_links = (new DomainService())->get_joinGroupLink_by_uniqid($groupid);
             $comments = $this->showComments($pid);
         } elseif ($post->post_status === 2) {
-            $accessResponse = (new RightsService())->fileAccess($groupid, $pid);
+            $accessResponse = $this->postReadAccessResponse($post, (string) $groupid);
             if ($accessResponse !== true) {
                 return $accessResponse;
             }
@@ -337,6 +335,7 @@ class PostController extends Controller
     public function postview($groupid, $srec = 0)
     {
         $groupid = urldecode($groupid);
+        abort_unless((new DomainService())->isActiveDomainPath((string) $groupid), 404, 'Domain not found.');
         $domain_links = (new DomainService())->get_joinGroupLink_by_uniqid($groupid);
         $posts = (new PostService())->getPosts($groupid, $srec);
 
@@ -370,82 +369,53 @@ class PostController extends Controller
 
     public function commentstore(Request $request)
     {
-
-        //    logger('Logging comment submission', ['request_data' => $request->all()]);
-
-
-        $request->validate([
-            'groupid' => 'required|string',
-            'comment_content' => 'required|string|max:10000',
-            'comment_postid' => 'required|integer|exists:domain_posts,id', // ✅ fixed here
-            'comment_parent' => 'nullable|integer|exists:domain_comments,id',
+        $validated = $request->validate([
+            'groupid' => ['required', 'string'],
+            'comment_content' => ['required', 'string', 'max:10000'],
+            'comment_postid' => ['required', 'integer', 'exists:domain_posts,id'],
+            'comment_parent' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        $pid = (int) $request->comment_postid;
-        $groupid = $request->groupid;
+        $user = Auth::user();
+        abort_unless($user !== null, 403);
 
-        // Bind the comment operation to a real post/domain association. Otherwise
-        // permissive rights in an unrelated domain could be used to comment on it.
-        abort_unless(
-            DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(),
-            404
-        );
-
-        if ($request->filled('comment_parent')) {
-            abort_unless(
-                DomainComment::query()
-                    ->where('id', (int) $request->comment_parent)
-                    ->where('postid', $pid)
-                    ->exists(),
-                404
+        $pid = (int) $validated['comment_postid'];
+        $groupid = $validated['groupid'];
+        try {
+            $comment = app(\App\Services\PostCommentService::class)->create(
+                $user,
+                $pid,
+                $validated['comment_content'],
+                isset($validated['comment_parent']) ? (int) $validated['comment_parent'] : null,
+                $groupid,
+                $request->ip(),
             );
-        }
-
-        if ((new RightsService())->checkCommentRightPermission($pid, $groupid, 'WRITE')) {
-
-            $user = Auth::user();
-            $ip = $request->ip();
-            $lastVersion = PostReversion::where('postid', $pid)->max('version') ?? 0;
-
-            $comment = DomainComment::create([
-                'postid' => $request->comment_postid,
-                'comment_ip' => $ip,
-                'comment_date' => now(),
-                'comment_content' => $request->comment_content,
-                'comment_parent' => $request->comment_parent ?? 0,
-                'userid' => $user->id,
-                'post_version' => $lastVersion,
-                'comment_approved' => DomainComment::STATUS_PENDING,
-            ]);
-
-
-            // Notify actual User models so notifications have a stable recipient identity.
-            // The commenter is told that the comment is pending, not yet published.
-            $route = route('post.index', compact('groupid', 'pid'));
-            $user->notify(new CommentPublished($user, $comment, $route));
-
-            $post = DomainPost::query()->findOrFail($pid);
-            $postOwner = User::query()->find($post->post_author);
-            if ($postOwner !== null && (int) $postOwner->id !== (int) $user->id) {
-                $postOwner->notify(new PostCommented($user, $comment, $route));
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            if ($e->getStatusCode() === 403) {
+                return redirect('/')->with('message', 'No right to create new post in this domain.');
             }
 
-            $parentComment = $comment->comment_parent
-                ? DomainComment::query()->find($comment->comment_parent)
-                : null;
-            $parentAuthor = $parentComment?->user;
-            if ($parentAuthor !== null && (int) $parentAuthor->id !== (int) $user->id) {
-                $parentAuthor->notify(new CommentReplied($user, $comment, $route));
-            }
-
-
-            return redirect()->route('post.index', compact('groupid', 'pid'));
-
+            throw $e;
         }
 
-        return redirect('/')->with('message', 'No right to create new post in this domain.');
+        // Dispatch notifications only after the shared comment transaction commits.
+        $route = route('post.index', compact('groupid', 'pid'));
+        $user->notify(new CommentPublished($user, $comment, $route));
 
+        $postOwnerId = DomainPost::query()->whereKey($pid)->value('post_author');
+        $postOwner = $postOwnerId === null ? null : User::query()->find((int) $postOwnerId);
+        if ($postOwner !== null && (int) $postOwner->id !== (int) $user->id) {
+            $postOwner->notify(new PostCommented($user, $comment, $route));
+        }
 
+        $parentAuthor = $comment->comment_parent
+            ? DomainComment::query()->find($comment->comment_parent)?->user
+            : null;
+        if ($parentAuthor !== null && (int) $parentAuthor->id !== (int) $user->id) {
+            $parentAuthor->notify(new CommentReplied($user, $comment, $route));
+        }
+
+        return redirect()->route('post.index', compact('groupid', 'pid'));
     }
 
 
@@ -467,7 +437,7 @@ class PostController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'title' => 'required|string|max:255',
+            'title' => 'required|string|max:220',
             'content' => 'required|string',
             'groupid' => 'required|string',
             'local_file' => 'nullable|string|max:2048',
@@ -475,67 +445,34 @@ class PostController extends Controller
 
         $groupid = $validated['groupid'];
         $user = Auth::user();
-        abort_unless($user && $user->canDomainRights($groupid, 'WRITEDIR'), 403);
-        $ip = $request->ip();
-        $pubstatus = 0;  //'publish' 
+        abort_unless($user !== null, 403);
 
-        $config = HTMLPurifier_Config::createDefault();
-        $purifier = new HTMLPurifier($config);
+        // Preserve the Web editor's relative-URL normalization. Shared
+        // sanitization and persistence are performed by PostCreationService.
+        $title = $validated['title'];
+        $content = $this->replaceWithRelativeUrls($validated['content']);
 
-        $title = $purifier->purify($request->title);
-        $content = $purifier->purify($request->input('content'));
-        $content = $this->replaceWithRelativeUrls($content);
-        $md5code = md5($content);
-
-        $langid = (new LocaleService())->getcurlang();
-        $pid = 0;
-        DB::beginTransaction();
         try {
-            $curtime = now();
-            logger("create post store before");
-            $post = DomainPost::create([
-                'post_title' => $title,
-                'post_content' => $content,
-                'post_author' => $user->id,
-                'ip' => $ip,
-                'post_date' => $curtime,
-                'post_status' => $pubstatus,
-                'md5code' => $md5code,
-                'local_file' => $validated['local_file'] ?? null,
-            ]);
-            logger("create post store after");
-            $pid = $post->id;
-            logger($pid);
-            $insertSuccess = DB::table('domain_post_ids')->insert([
-                'postid' => $pid,
-                'groupid' => $groupid,
-                'lang' => $langid,
-                'guserid' => $user->id,
-                'gDate' => $curtime,
-                'isTrash' => 0,
-            ]);
-
-
-
-            //   $this->log('publish', $data['user'], "{$post->ID}_{$post->post_title}"); // log
-
-            // Deduct balance and save to logs
-            //   $this->handleSemTransaction('publishpaper', $data['user'], 20, $pid);
-
-            // Send notification
-            //   $this->sendPublishedNotification($post);
-
-            DB::commit();
+            $post = app(\App\Services\PostCreationService::class)->create(
+                $user,
+                $groupid,
+                $title,
+                $content,
+                ['local_file' => $validated['local_file'] ?? null],
+                $request->ip(),
+            );
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Throwable $e) {
-            DB::rollBack();
-            //      return back()->withErrors(['msg' => 'Insert to domain_postIds failed. Possibly duplicate or constraint violation.']);
+            Log::error('Post create error: '.$e->getMessage());
             $errorno = '1';
-            Log::error('Post create error: ' . $e->getMessage());
-            return redirect()->route('error.attachedfile', compact(['errorno']));
 
+            return redirect()->route('error.attachedfile', compact('errorno'));
         }
 
-        return redirect()->route('post.index', compact(['groupid', 'pid']));
+        $pid = (int) $post->id;
+
+        return redirect()->route('post.index', compact('groupid', 'pid'));
     }
 
     public function localstore(Request $request)
@@ -548,6 +485,11 @@ class PostController extends Controller
 
         $post = DomainPost::findOrFail($postid);
         $this->authorizePostManagement($post);
+        abort_if(
+            DomainPostId::isTrashedFor((int) $postid, (string) $groupid),
+            409,
+            'A trashed post association cannot be edited.'
+        );
         $post_content = $this->convertToMigrateRelative($post->post_content);
         $post_content = $this->addProtectedUrls($post_content);
 
@@ -559,6 +501,11 @@ class PostController extends Controller
 
         $post = DomainPost::findOrFail($postid);
         $this->authorizePostManagement($post);
+        abort_if(
+            DomainPostId::isTrashedFor((int) $postid, (string) $groupid),
+            409,
+            'A trashed post association cannot be edited.'
+        );
         $post_content = $this->convertToMigrateRelative($post->post_content);
         $post_content = $this->addProtectedUrls($post_content);
 
@@ -572,111 +519,45 @@ class PostController extends Controller
             'groupid' => ['required', 'string'],
             'postid' => ['required', 'integer', 'exists:domain_posts,id'],
             'local_file' => ['nullable', 'string', 'max:2048'],
+            'expected_updated_at' => ['sometimes', 'date'],
         ]);
-        $post = DomainPost::findOrFail($validated['postid']);
-        $this->authorizePostManagement($post);
-        $groupid = $request->groupid;
-        $user = Auth::user();
-        $ip = $request->ip();
 
-        $config = HTMLPurifier_Config::createDefault();
-        $purifier = new HTMLPurifier($config);
-        $title = $purifier->purify($request->title);
-        $content = $purifier->purify($request->input('content'));
-        $content = $this->replaceWithRelativeUrls($content);
-        $md5code = md5($content);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
 
-        $curtime = now();
+        $content = $this->replaceWithRelativeUrls($validated['content']);
+        $attributes = [
+            'post_title' => $validated['title'],
+            'post_content' => $content,
+        ];
+        if (array_key_exists('local_file', $validated)) {
+            $attributes['local_file'] = $validated['local_file'];
+        }
 
-        $oldContent = $post->post_content;
-        $oldTitle = $post->post_title;
-        $localFile = array_key_exists('local_file', $validated)
-            ? $validated['local_file']
-            : $post->local_file;
+        try {
+            $updateResult = app(\App\Services\PostUpdateService::class)->update(
+                $actor,
+                (int) $validated['postid'],
+                $attributes,
+                $validated['expected_updated_at'] ?? null,
+                $request->ip(),
+                (string) $validated['groupid'],
+            );
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            Log::error('Post update error: '.$exception->getMessage());
+            return redirect()->route('error.attachedfile', ['errorno' => '2']);
+        }
 
-        if ($oldContent === $content && $oldTitle === $title && $post->local_file === $localFile) {
+        $groupid = (string) $validated['groupid'];
+        $pid = (int) $validated['postid'];
+
+        if (!$updateResult['changed']) {
             return back()->with('info', 'No changes detected.');
         }
 
-        // Save version 0 as the immutable base snapshot, then record either a
-        // content diff or a content snapshot for title-only revisions.
-        DB::beginTransaction();
-        try {
-            $diff = null;
-            $lastVersion = PostReversion::where('postid', $post->id)->max('version') ?? 0;
-            if ($lastVersion === 0) {
-                PostReversion::create([
-                    'postid' => $post->id,
-                    'post_title' => $post->post_title,
-                    'userid' => $post->post_author,
-                    'version' => 0,
-                    'base_content' => $post->post_content,
-                    'md5code' => $post->md5code,
-                    'diff' => null,
-                    'ip' => $post->ip,
-                ]);
-            }
-
-            if ($oldContent !== $content) {
-
-                logger("old and new Content:", [$oldContent, $content]);
-
-                $diff = (new ReversionService())->generateCompareJson(
-                    $oldContent,
-                    $content,
-                );
-                logger($diff);
-
-                $reconstruct = (new ReversionService())->reconstructFromDiffRanges($oldContent, $diff);
-                if ($reconstruct != $content) {
-                    //  DB::rollBack();
-                    //  $errorno = '5';
-                    logger("new Content:", [$content]);
-
-                    logger('Post reconstruct error: ', [$reconstruct]);
-                    //   return redirect()->route('error.attachedfile', compact(['errorno']));
-
-                }
-            }
-
-
-            $lastVersion = PostReversion::where('postid', $post->id)->max('version') ?? 0;
-
-            PostReversion::create([
-                'postid' => $post->id,
-                'userid' => auth()->id(),
-                'post_title' => $title,
-                'version' => $lastVersion + 1,
-                // A title-only revision stores a full content snapshot because
-                // there is no content diff to apply during reconstruction.
-                'base_content' => $diff === null ? $oldContent : null,
-                'diff' => $diff,
-                'ip' => $ip,
-                'updated_at' => $curtime,
-                'md5code' => $md5code,
-            ]);
-            //    logger("here", [$diff]);
-
-            $post->update([
-                'post_title' => $title,
-                'post_content' => $content,
-                'revised_author' => auth()->id(),
-                'ip' => $ip,
-                'updated_at' => $curtime,
-                'md5code' => $md5code,
-                'local_file' => $localFile,
-            ]);
-            DB::commit();
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            $errorno = '2';
-            Log::error('Post create error: ' . $e->getMessage());
-
-            return redirect()->route('error.attachedfile', compact(['errorno']));
-
-        }
-        $pid = $post->id;
-        return redirect()->route('post.index', parameters: compact(['groupid', 'pid']));
+        return redirect()->route('post.index', compact('groupid', 'pid'));
     }
 
     public function reversionsJson(Request $request, int $pid)
@@ -707,98 +588,42 @@ class PostController extends Controller
 
 
 
-    public function restoreUpdate($post, $reversion)
-    {
-
-        $user = Auth::user();
-        $this->authorizePostManagement($post);
-        $curtime = now();
-
-        DB::beginTransaction();
-        try {
-
-            $oldContent = $post->post_content;
-            $oldTitle = $post->post_title;
-
-            $content = (new ReversionService())->reconstructHtmlPostVersion($reversion->postid, $reversion->version);
-            $lastVersion = PostReversion::where('postid', $post->id)->max('version') ?? 0;
-
-            $restoreDiff = $oldContent === $content
-                ? null
-                : (new ReversionService())->generateCompareJson($oldContent, $content);
-
-            PostReversion::create([
-                'postid' => $post->id,
-                'userid' => auth()->id(),
-                'post_title' => $post->post_title,
-                'version' => $lastVersion + 1,
-                'base_content' => $restoreDiff === null ? $oldContent : null,
-                'diff' => $restoreDiff,
-                'ip' => $post->ip,
-                'updated_at' => $curtime,
-                'md5code' => $post->md5code,
-            ]);
-
-            // Update main post
-            $post->update([
-                'post_title' => $reversion->post_title,
-                'post_content' => $content,
-                'revised_author' => auth()->id(),
-                'ip' => $reversion->ip,
-                'updated_at' => $curtime,
-                'md5code' => $reversion->md5code,
-            ]);
-            DB::commit();
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            $errorno = '2';
-            Log::error('Post create error: ' . $e->getMessage());
-
-            return redirect()->route('error.attachedfile', compact(['errorno']));
-
-        }
-        return true;
-
-    }
-
-
     public function restorereversion(int $reversionID)
     {
-
         $reversion = PostReversion::findOrFail($reversionID);
         $post = DomainPost::findOrFail($reversion->postid);
         $this->authorizePostManagement($post);
 
-        $result = $this->restoreUpdate($post, $reversion);
-        if ($result !== true) {
-            return $result;
+        try {
+            app(\App\Services\PostRevisionService::class)->restore(
+                Auth::user(),
+                (int) $post->id,
+                (int) $reversion->id,
+            );
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            Log::error('Post revision restore error: ' . $exception->getMessage());
+            return redirect()->route('error.attachedfile', ['errorno' => '2']);
         }
 
         return response()->json(['success' => true]);
     }
 
 
+
+
+
     public function trash($groupid, $pid)
     {
-        $post = DomainPost::findOrFail($pid);
-        $this->authorizePostManagement($post);
-        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
 
-        DB::table('domain_post_ids')
-            ->where('postid', $pid)
-            ->where('groupid', $groupid)
-            ->update(['isTrash' => 1]);
-
-        $hasActiveMapping = DB::table('domain_post_ids')
-            ->where('postid', $pid)
-            ->where('isTrash', 0)
-            ->exists();
-
-        if (!$hasActiveMapping) {
-            DB::table('domain_posts')
-                ->where('id', $pid)
-                ->update(['post_status' => 2]);
-        }
+        app(\App\Services\PostLifecycleService::class)->trash(
+            $actor,
+            (int) $pid,
+            (string) $groupid,
+        );
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
     }
@@ -806,26 +631,14 @@ class PostController extends Controller
 
     public function untrash($groupid, $pid)
     {
-        $post = DomainPost::findOrFail($pid);
-        $this->authorizePostManagement($post);
-        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
 
-        DB::table('domain_post_ids')
-            ->where('postid', $pid)
-            ->where('groupid', $groupid)
-            ->update(['isTrash' => 0]);
-
-        $hasActiveMapping = DB::table('domain_post_ids')
-            ->where('postid', $pid)
-            ->where('isTrash', 0)
-            ->exists();
-
-        if ($hasActiveMapping) {
-            DB::table('domain_posts')
-                ->where('id', $pid)
-                ->where('post_status', 2)
-                ->update(['post_status' => 0]);
-        }
+        app(\App\Services\PostLifecycleService::class)->restore(
+            $actor,
+            (int) $pid,
+            (string) $groupid,
+        );
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
     }
@@ -833,43 +646,30 @@ class PostController extends Controller
 
     public function destroy($groupid, $pid)
     {
-        $post = DomainPost::findOrFail($pid);
-        $this->authorizePostManagement($post);
-        $mapping = DomainPostId::query()
-            ->where('postid', $pid)
-            ->where('groupid', $groupid)
-            ->firstOrFail();
-        abort_if(!$mapping->isTrash, 409, 'A post must be trashed before permanent deletion.');
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
 
-        $hasActiveMapping = DB::table('domain_post_ids')
-            ->where('postid', $pid)
-            ->where('isTrash', 0)
-            ->exists();
-
-        if (!$hasActiveMapping) {
-            // Delete the post only after every group association has been trashed.
-            DB::transaction(function () use ($pid) {
-                DB::table('domain_posts')->where('id', $pid)->delete();
-                DB::table('domain_post_ids')->where('postid', $pid)->delete();
-                DB::table('post_reversions')->where('postid', $pid)->delete();
-            });
-        }
-
+        app(\App\Services\PostLifecycleService::class)->removeTrashedAssociation(
+            $actor,
+            (int) $pid,
+            (string) $groupid,
+        );
 
         return redirect()->route('home');
     }
 
 
-
     public function auditcheck($groupid, $pid)
     {
-        $post = DomainPost::findOrFail($pid);
-        $this->authorizePostManagement($post);
-        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
 
-        DB::table('domain_posts')
-            ->where('id', $pid)
-            ->update(['post_status' => 1]);
+        app(\App\Services\PostModerationService::class)->setAuditStatus(
+            $actor,
+            (int) $pid,
+            (string) $groupid,
+            true,
+        );
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
     }
@@ -877,13 +677,15 @@ class PostController extends Controller
 
     public function audituncheck($groupid, $pid)
     {
-        $post = DomainPost::findOrFail($pid);
-        $this->authorizePostManagement($post);
-        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
 
-        DB::table('domain_posts')
-            ->where('id', $pid)
-            ->update(['post_status' => 0]);
+        app(\App\Services\PostModerationService::class)->setAuditStatus(
+            $actor,
+            (int) $pid,
+            (string) $groupid,
+            false,
+        );
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
     }
@@ -927,6 +729,7 @@ class PostController extends Controller
             (int) $validated['pid'],
             $validated['groupid'],
             $validated['desgroupid'],
+            Auth::user(),
         );
 
         $groupid = $validated['desgroupid'];
@@ -947,14 +750,15 @@ class PostController extends Controller
         $this->authorizePostManagement($post);
         $this->authorizeDomainWrite($validated['desgroupid']);
 
-        $userId = (int) Auth::id();
+        $actor = Auth::user();
+        abort_unless($actor !== null, 403);
         $language = (new LocaleService())->getcurlang();
 
         app(PostDomainAssociationService::class)->copy(
             (int) $validated['pid'],
             $validated['groupid'],
             $validated['desgroupid'],
-            $userId,
+            $actor,
             (int) $language,
         );
 
@@ -976,31 +780,72 @@ class PostController extends Controller
         $groupid = $validated['groupid'];
         $pid = (int) $validated['pid'];
         $lang = (int) $validated['language'];
-        $post = DomainPost::findOrFail($pid);
-        $this->authorizePostManagement($post);
-        abort_unless(DomainPostId::query()->where('postid', $pid)->where('groupid', $groupid)->exists(), 404);
-        $allowedLanguageIds = array_column((new LocaleService())->getlangIdSet(), 'langid');
+        $allowedLanguageIds = array_map('intval', array_column((new LocaleService())->getlangIdSet(), 'langid'));
         abort_unless(in_array($lang, $allowedLanguageIds, true), 422, 'Unsupported post language.');
-        logger("pid", [$pid]);
-        logger("lang", [$lang]);
-        // move  to target language in the groupid
-        DomainPostId::where('postid', $pid)
-            ->where('groupid', $groupid)
-            ->update(['lang' => $lang]);
+
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
+        app(PostDomainAssociationService::class)->changeLanguage($pid, $groupid, $lang, $actor);
 
         return redirect()->route('post.index', compact('groupid', 'pid'));
 
 
     }
 
+    /**
+     * Preserve the Web post-view response contract while keeping the access
+     * decision in the transport-neutral authorization service.
+     */
+    private function postReadAccessResponse(DomainPost $post, string $groupId)
+    {
+        // Owners/managers must still be able to open a trashed association
+        // to restore it or remove it permanently. Ordinary readers remain
+        // denied by the association-level trash flag.
+        $trashedAssociation = DomainPostId::query()
+            ->where('postid', $post->id)
+            ->where('groupid', $groupId)
+            ->where('isTrash', true)
+            ->exists();
+
+        if (
+            $trashedAssociation
+            && app(PostAccessService::class)->canManagePost(Auth::user(), $post)
+        ) {
+            return true;
+        }
+
+        if (app(PostAccessService::class)->canReadInDomain(Auth::user(), $post, $groupId)) {
+            return true;
+        }
+
+        if (!Auth::check()) {
+            return redirect()->guest(route('login', ['redirect' => request()->fullUrl()]));
+        }
+
+        $joinUrl = route('group.joingroup', [
+            'groupid' => $groupId,
+            'redirect' => request()->fullUrl(),
+        ]);
+
+        return response("Access denied. <a href=\"{$joinUrl}\">Join group</a>", 403);
+    }
+
     private function authorizePostManagement(DomainPost $post): void
     {
-        abort_unless(Auth::user() && Auth::user()->canManagePaper($post->id), 403);
+        abort_unless(
+            app(PostAccessService::class)->canManagePost(Auth::user(), $post),
+            403
+        );
     }
 
     private function authorizeDomainWrite(string $groupid): void
     {
-        abort_unless(Auth::user() && Auth::user()->canDomainRights($groupid, 'WRITEDIR'), 403);
+        abort_unless((new DomainService())->isActiveDomainPath($groupid), 404, 'The domain is not active.');
+        abort_unless(
+            app(PostAccessService::class)->canWriteToDomain(Auth::user(), $groupid),
+            403,
+            'You do not have permission to write in this domain.'
+        );
     }
 
 }

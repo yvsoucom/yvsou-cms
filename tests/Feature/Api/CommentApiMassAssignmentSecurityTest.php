@@ -10,8 +10,9 @@ declare(strict_types=1);
 namespace Tests\Feature\Api;
 
 use App\Models\DomainComment;
+use App\Models\DomainManager;
+use App\Models\DomainPostId;
 use App\Models\User;
-use App\Services\ApiPostAccessService;
 use App\Services\ApiTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -32,8 +33,31 @@ final class CommentApiMassAssignmentSecurityTest extends TestCase
             'post_author' => 1,
             'post_content' => 'Post content',
             'post_date' => now(),
+            'post_status' => 0,
+            'rights' => '44444',
+            'comment_rights' => '66666',
             'ip' => '127.0.0.1',
             'md5code' => md5('post-content'),
+        ]);
+
+        DomainManager::query()->create([
+            'userid' => 99999,
+            'domainid' => 'comment-security.example',
+            'm_type' => 'c',
+            'any_user_rights' => 12,
+            'bHide' => false,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => 1,
+            'groupid' => 'comment-security.example',
+            'lang' => 1,
+            'guserid' => 1,
+            'gDate' => now(),
+            'isTrash' => false,
         ]);
     }
 
@@ -41,11 +65,6 @@ final class CommentApiMassAssignmentSecurityTest extends TestCase
     {
         $actor = $this->makeUser('comment-actor');
         $attacker = $this->makeUser('comment-attacker');
-
-        $this->mock(ApiPostAccessService::class)
-            ->shouldReceive('canComment')
-            ->once()
-            ->andReturn(true);
 
         $response = $this->withToken($this->token($actor))
             ->postJson('/api/v1/comments', [
@@ -144,11 +163,6 @@ final class CommentApiMassAssignmentSecurityTest extends TestCase
             'comment_ip' => '127.0.0.1',
         ]);
 
-        $this->mock(ApiPostAccessService::class)
-            ->shouldReceive('canRead')
-            ->twice()
-            ->andReturn(true);
-
         $this->getJson('/api/v1/comments')
             ->assertOk()
             ->assertJsonFragment(['id' => $approved->id])
@@ -160,6 +174,99 @@ final class CommentApiMassAssignmentSecurityTest extends TestCase
         $this->getJson('/api/v1/comments/'.$approved->id)
             ->assertOk()
             ->assertJsonFragment(['id' => $approved->id]);
+    }
+
+
+    public function test_public_comment_collection_excludes_comments_on_private_posts(): void
+    {
+        DB::table('domain_posts')->insert([
+            'id' => 2,
+            'post_title' => 'Private comment parent',
+            'post_author' => 1,
+            'post_content' => 'Private post content',
+            'post_date' => now(),
+            'post_status' => 0,
+            'rights' => '44444',
+            'comment_rights' => '66666',
+            'ip' => '127.0.0.1',
+            'md5code' => md5('private-post-content'),
+        ]);
+
+        DomainManager::query()->create([
+            'userid' => 99999,
+            'domainid' => 'comment-private.example',
+            'm_type' => 'c',
+            'any_user_rights' => 0,
+            'bHide' => true,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => 2,
+            'groupid' => 'comment-private.example',
+            'lang' => 1,
+            'guserid' => 1,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        $author = $this->makeUser('comment-collection-visibility');
+        $publicComment = DomainComment::query()->create([
+            'postid' => 1,
+            'userid' => $author->id,
+            'comment_content' => 'Visible public comment',
+            'comment_date' => now(),
+            'comment_approved' => DomainComment::STATUS_APPROVED,
+            'comment_parent' => 0,
+            'comment_ip' => '127.0.0.1',
+        ]);
+        $privateComment = DomainComment::query()->create([
+            'postid' => 2,
+            'userid' => $author->id,
+            'comment_content' => 'Must not expose private activity',
+            'comment_date' => now()->addSecond(),
+            'comment_approved' => DomainComment::STATUS_APPROVED,
+            'comment_parent' => 0,
+            'comment_ip' => '127.0.0.1',
+        ]);
+
+        $this->getJson('/api/v1/comments')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $publicComment->id])
+            ->assertJsonMissing(['id' => $privateComment->id]);
+    }
+
+    public function test_comment_moderation_queue_returns_only_pending_comments_on_posts_the_actor_owns(): void
+    {
+        $owner = $this->makeUser('comment-moderation-owner');
+        $outsider = $this->makeUser('comment-moderation-outsider');
+        DB::table('domain_posts')->where('id', 1)->update(['post_author' => $owner->id]);
+
+        $pending = DomainComment::query()->create([
+            'postid' => 1,
+            'userid' => $outsider->id,
+            'comment_content' => 'Pending comment for the owner',
+            'comment_date' => now(),
+            'comment_approved' => DomainComment::STATUS_PENDING,
+            'comment_parent' => 0,
+            'comment_ip' => '127.0.0.1',
+        ]);
+
+        $this->withToken($this->token($owner))
+            ->getJson('/api/v1/comments/moderation')
+            ->assertOk()
+            ->assertJsonFragment([
+                'id' => $pending->id,
+                'post_title' => 'Comment security post',
+                'comment_approved' => DomainComment::STATUS_PENDING,
+            ]);
+
+        $this->withToken($this->token($outsider))
+            ->getJson('/api/v1/comments/moderation')
+            ->assertOk()
+            ->assertJsonMissing(['id' => $pending->id]);
     }
 
     private function makeUser(string $prefix): User

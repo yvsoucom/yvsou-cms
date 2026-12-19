@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Http\Controllers\Post;
 
 use App\Models\DomainPost;
+use App\Models\DomainManager;
+use App\Models\DomainPostId;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -81,9 +83,66 @@ final class FileRightsControllerTest extends TestCase
         self::assertSame('00000', $post->fresh()->rights);
     }
 
+    public function test_owner_cannot_manage_file_rights_through_a_trashed_domain(): void
+    {
+        $owner = User::factory()->create();
+        $post = $this->makePost($owner);
+        DomainManager::query()->where('domainid', 'root.1')->update(['bTrash' => true]);
+
+        $this->actingAs($owner)
+            ->get(route('post.file-rights.show', [
+                'groupid' => 'root.1',
+                'pid' => $post->id,
+            ]))
+            ->assertNotFound();
+
+        $this->actingAs($owner)
+            ->post(route('post.file-rights.update', ['id' => $post->id]), [
+                'groupid' => 'root.1',
+                'charorder' => 4,
+                'mwrite' => 1,
+            ])
+            ->assertNotFound();
+
+        self::assertSame('00000', $post->fresh()->rights);
+    }
+
+    public function test_owner_cannot_manage_file_rights_through_an_unrelated_domain(): void
+    {
+        $owner = User::factory()->create();
+        $post = $this->makePost($owner);
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.2',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('post.file-rights.show', [
+                'groupid' => 'root.2',
+                'pid' => $post->id,
+            ]))
+            ->assertNotFound();
+
+        $this->actingAs($owner)
+            ->post(route('post.file-rights.update', ['id' => $post->id]), [
+                'groupid' => 'root.2',
+                'charorder' => 4,
+                'mwrite' => 1,
+            ])
+            ->assertNotFound();
+
+        self::assertSame('00000', $post->fresh()->rights);
+    }
+
     private function makePost(User $owner): DomainPost
     {
-        return DomainPost::query()->create([
+        $post = DomainPost::query()->create([
             'post_title' => 'Rights controller test',
             'post_author' => $owner->id,
             'revised_author' => $owner->id,
@@ -94,5 +153,26 @@ final class FileRightsControllerTest extends TestCase
             'rights' => '00000',
             'comment_rights' => '00000',
         ]);
+
+        DomainManager::query()->create([
+            'userid' => $owner->id,
+            'domainid' => 'root.1',
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => $post->id,
+            'groupid' => 'root.1',
+            'lang' => 1,
+            'guserid' => $owner->id,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        return $post;
     }
 }

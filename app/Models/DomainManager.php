@@ -93,7 +93,10 @@ class DomainManager extends Model
 
 	public static function getFirstGroupid(): string|null
 	{
-		return self::query()->value('domainid');
+		return self::query()
+			->where('m_type', 'c')
+			->where('bTrash', false)
+			->value('domainid');
 	}
 
 	public static function setPublic(string $groupid): bool

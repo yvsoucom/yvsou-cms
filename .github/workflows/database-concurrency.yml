@@ -5,11 +5,41 @@
 name: Database concurrency integration
 
 on:
+  # Run real MySQL/PostgreSQL contention checks whenever concurrency-sensitive
+  # backend code changes on the active development branch.
   push:
     branches: [dev-4]
-  pull_request:
-    branches: [dev-4]
+    paths:
+      - app/Http/Controllers/Api/V1/PostController.php
+      - app/Http/Controllers/Api/V1/CommentController.php
+      - app/Http/Controllers/Api/V1/DomainController.php
+      - app/Http/Controllers/DomainViewController.php
+      - app/Http/Controllers/Post/CommentModerationController.php
+      - app/Http/Controllers/Post/PostController.php
+      - app/Services/DomainService.php
+      - app/Services/DomainLifecycleService.php
+      - app/Services/PostCommentService.php
+      - app/Services/PostMutationService.php
+      - app/Services/PostCreationService.php
+      - app/Services/PostAccessService.php
+      - app/Services/DomainMembershipService.php
+      - app/Services/DomainGrantService.php
+      - app/Services/PostDomainAssociationService.php
+      - app/Services/BookingService.php
+      - routes/api_v1.php
+      - tests/Unit/Services/DomainServiceTest.php
+      - tests/Feature/Api/ApiAuthorizationBoundaryTest.php
+      - tests/Feature/PostWorkflowAuthorizationTest.php
+      - scripts/test-db-concurrency.php
+      - .github/workflows/database-concurrency.yml
+      - .github/workflows/php-tests.yml
   workflow_dispatch:
+    inputs:
+      run_deferred_checks:
+        description: "Run the deferred MySQL and PostgreSQL concurrency checks"
+        required: true
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,6 +50,7 @@ permissions:
 
 jobs:
   database-concurrency:
+    if: ${{ github.event_name == 'push' || inputs.run_deferred_checks }}
     name: Parallel API contention on ${{ matrix.database }}
     runs-on: ubuntu-latest
     container:

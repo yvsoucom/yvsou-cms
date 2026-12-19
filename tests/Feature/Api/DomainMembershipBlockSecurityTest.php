@@ -26,7 +26,7 @@ final class DomainMembershipBlockSecurityTest extends TestCase
         $blocked = User::factory()->create(['role' => 'user']);
 
         DomainManager::query()->create([
-            'domainid' => 'blocked-public.example',
+            'domainid' => '300',
             'userid' => $owner->id,
             'm_type' => 'c',
             'bHide' => false,
@@ -37,7 +37,7 @@ final class DomainMembershipBlockSecurityTest extends TestCase
 
         DomainName::query()->create([
             'userid' => $blocked->id,
-            'domainid' => 'blocked-public.example',
+            'domainid' => '300',
             'checked' => 1,
             'rights' => false,
             'name4group' => 'Blocked member',
@@ -51,17 +51,17 @@ final class DomainMembershipBlockSecurityTest extends TestCase
         );
 
         $this->withHeader('Authorization', 'Bearer ' . $token)
-            ->deleteJson('/api/v1/domains/blocked-public.example/membership')
+            ->deleteJson('/api/v1/domains/300/membership')
             ->assertForbidden();
 
         $this->assertDatabaseHas('domain_names', [
             'userid' => $blocked->id,
-            'domainid' => 'blocked-public.example',
+            'domainid' => '300',
             'checked' => 1,
         ]);
 
         $this->withHeader('Authorization', 'Bearer ' . $token)
-            ->postJson('/api/v1/domains/blocked-public.example/membership')
+            ->postJson('/api/v1/domains/300/membership')
             ->assertForbidden();
     }
 }

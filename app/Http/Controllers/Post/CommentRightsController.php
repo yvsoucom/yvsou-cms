@@ -30,6 +30,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\DomainPost;
+use App\Models\DomainPostId;
+use App\Services\DomainService;
 
 class CommentRightsController extends Controller
 {
@@ -37,6 +39,7 @@ class CommentRightsController extends Controller
     {
         $user = Auth::user();
         $post = DomainPost::findOrFail($pid);
+        $this->authorizeActivePostDomain((string) $groupid, (string) $pid);
 
         if (!$user->isPaperOwner($pid)) {
             abort(403, 'Unauthorized');
@@ -89,15 +92,8 @@ class CommentRightsController extends Controller
 
     public function update(Request $request, $pid)
     {
-        $user = Auth::user();
-        $post = DomainPost::findOrFail($pid);
-        $groupid = $request->groupid;
-        if (!$user->isPaperOwner($pid)) {
-            abort(403, 'Unauthorized');
-        }
-
         $validated = $request->validate([
-            'groupid' => ['required', 'string'],
+            'groupid' => ['required', 'string', 'max:600'],
             'charorder' => ['required', 'integer', 'between:0,4'],
             'mwrite' => ['sometimes', 'boolean'],
             'mread' => ['sometimes', 'boolean'],
@@ -105,11 +101,20 @@ class CommentRightsController extends Controller
             'maudit' => ['sometimes', 'boolean'],
         ]);
 
+        $groupid = $validated['groupid'];
+        $this->authorizeActivePostDomain((string) $groupid, (string) $pid);
+
+        $user = Auth::user();
+        if (!$user || !$user->isPaperOwner($pid)) {
+            abort(403, 'Unauthorized');
+        }
+
+        $post = DomainPost::findOrFail($pid);
         $charorder = (int) $validated['charorder'];
-        $mwrite = $request->input('mwrite', 0);
-        $mread = $request->input('mread', 0);
-        $mexecute = $request->input('mexecute', 0);
-        $maudit = $request->input('maudit', 0);
+        $mwrite = $validated['mwrite'] ?? false;
+        $mread = $validated['mread'] ?? false;
+        $mexecute = $validated['mexecute'] ?? false;
+        $maudit = $validated['maudit'] ?? false;
 
         $value = 0;
         $value += $mexecute ? 1 : 0;
@@ -124,5 +129,19 @@ class CommentRightsController extends Controller
 
         return redirect()->route('post.comment-rights.show', compact('groupid', 'pid'))
             ->with('success', 'Rights updated.');
+    }
+
+    private function authorizeActivePostDomain(string $groupId, string $postId): void
+    {
+        abort_unless(
+            ctype_digit($postId)
+                && DomainPostId::query()
+                    ->where('postid', (int) $postId)
+                    ->where('groupid', $groupId)
+                    ->where('isTrash', false)
+                    ->exists()
+                && app(DomainService::class)->isActiveDomainPath($groupId),
+            404
+        );
     }
 }

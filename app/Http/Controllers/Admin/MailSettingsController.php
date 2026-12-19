@@ -1,33 +1,26 @@
 <?php
-// SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
 // SPDX-FileContributor: Lican Huang
-//
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
-/**
- * This program is dual-licensed under GPLv3 or a commercial license.
- * See the GPLv3 license at: https://www.gnu.org/licenses/gpl-3.0.html
- * For commercial use, contact: yvsoucom@gmail.com
- */
+declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\MailSettingsService;
 use Illuminate\Http\Request;
-// app/Http/Controllers/Admin/MailSettingsController.php
-use App\Models\MailSetting;
 
-class MailSettingsController extends Controller
+final class MailSettingsController extends Controller
 {
-    public function edit()
+    public function edit(MailSettingsService $settings)
     {
-        $settings = MailSetting::getSettings();
-        unset($settings['password']);
-
-        return view('admin.mail.mail-settings', compact('settings'));
+        return view('admin.mail.mail-settings', [
+            'settings' => $settings->read(),
+        ]);
     }
 
-    public function update(Request $request)
+    public function update(Request $request, MailSettingsService $settings)
     {
         $validated = $request->validate([
             'host' => ['nullable', 'string', 'max:255'],
@@ -39,18 +32,7 @@ class MailSettingsController extends Controller
             'from_name' => ['nullable', 'string', 'max:255'],
         ]);
 
-        MailSetting::updateSettings($validated);
-        $settings = MailSetting::getSettings();
-
-        config([
-            'mail.mailers.smtp.host' => $settings['host'] ?? null,
-            'mail.mailers.smtp.port' => $settings['port'] ?? null,
-            'mail.mailers.smtp.encryption' => $settings['encryption'] ?? null,
-            'mail.mailers.smtp.username' => $settings['username'] ?? null,
-            'mail.mailers.smtp.password' => $settings['password'] ?? null,
-            'mail.from.address' => $settings['from_address'] ?? null,
-            'mail.from.name' => $settings['from_name'] ?? null,
-        ]);
+        $settings->update($validated);
 
         return redirect()->back()->with('success', 'Mail settings updated.');
     }

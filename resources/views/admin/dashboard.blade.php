@@ -1,50 +1,65 @@
 <?php
-// SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileCopyrightText: 2025  
+// SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
-
-/**
- * This program is dual-licensed under GPLv3 or a commercial license.
- * See the GPLv3 license at: https://www.gnu.org/licenses/gpl-3.0.html
- * For commercial use, contact: yvsoucom@gmail.com
- */
 ?>
-@extends('layouts.app')
+@extends('layouts.admin')
 
-@section('content')
+@section('admin-breadcrumb', __('dashboard.dashboard'))
+
+@section('admin-content')
+    <x-ui.page>
     @can('admin')
         @include('version.version-banner')
     @endcan
-    <div class="min-h-screen flex bg-gray-50 dark:bg-gray-900 transition-colors duration-200">
 
-        <div class="w-64 p-6 bg-white dark:bg-gray-800 shadow rounded-lg text-center transition-colors duration-200">
-            <h2 class="text-xl font-bold mb-4 text-gray-800 dark:text-gray-200">{{ __('dashboard.dashboard') }}</h2>
-            <nav class="space-y-3">
-                @can('admin')
-                    <a href="{{ route('admin.usercenter.index') }}"
-                        class="block text-gray-800 dark:text-gray-300 hover:font-semibold hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-150">
-                        {{ __('dashboard.usercenter') }}
-                    </a>
-                     
-                    <a href="{{ route('admin.plugins.index') }}"
-                        class="block text-gray-800 dark:text-gray-300 hover:font-semibold hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-150">
-                        {{ __('dashboard.plugins') }}
-                    </a>
-                    <a href="{{ route('admin.setmail.edit') }}"
-                        class="block text-gray-800 dark:text-gray-300 hover:font-semibold hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-150">
-                        {{ __('dashboard.mailsettings') }}
-                    </a>
-                    <a href="{{ route('admin.setcustomconfig.edit') }}"
-                        class="block text-gray-800 dark:text-gray-300 hover:font-semibold hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-150">
-                        {{ __('dashboard.custompagesettings') }}
-                    </a>
-                    <a href="{{ route('admin.castmsg.edit') }}"
-                        class="block text-gray-800 dark:text-gray-300 hover:font-semibold hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-150">
-                        {{ __('dashboard.castmsg') }}
-                    </a>
-                @endcan
-            </nav>
-        </div>
-    </div>
+    <x-admin.page-heading
+        :title="__('dashboard.dashboard')"
+        :description="__('Manage your workspace and site settings.')"
+        :eyebrow="config('app.name', 'yvsou-cms')"
+    />
+
+    <section class="admin-card-grid" aria-label="{{ __('Quick access') }}">
+        <a href="{{ route('domainview.index', ['groupid' => '0']) }}" class="admin-feature-card">
+            <span class="admin-feature-icon" aria-hidden="true">▦</span>
+            <span class="admin-feature-title">{{ __('header.rootdomaintool') }}</span>
+            <span class="admin-feature-description">{{ __('Browse domains, manage content, and open domain tools.') }}</span>
+            <span class="admin-feature-action">{{ __('Open') }} <span aria-hidden="true">→</span></span>
+        </a>
+
+        <a href="{{ route('admin.profile.edit') }}" class="admin-feature-card">
+            <span class="admin-feature-icon" aria-hidden="true">♙</span>
+            <span class="admin-feature-title">{{ __('profile.title') }}</span>
+            <span class="admin-feature-description">{{ __('View and update your account profile.') }}</span>
+            <span class="admin-feature-action">{{ __('Open') }} <span aria-hidden="true">→</span></span>
+        </a>
+
+        @can('admin')
+            <a href="{{ route('admin.usercenter.index') }}" class="admin-feature-card">
+                <span class="admin-feature-icon" aria-hidden="true">♧</span>
+                <span class="admin-feature-title">{{ __('dashboard.usercenter') }}</span>
+                <span class="admin-feature-description">{{ __('Manage user accounts and access.') }}</span>
+                <span class="admin-feature-action">{{ __('Open') }} <span aria-hidden="true">→</span></span>
+            </a>
+            <a href="{{ route('admin.plugins.index') }}" class="admin-feature-card">
+                <span class="admin-feature-icon" aria-hidden="true">◇</span>
+                <span class="admin-feature-title">{{ __('dashboard.plugins') }}</span>
+                <span class="admin-feature-description">{{ __('Review and manage installed plugins.') }}</span>
+                <span class="admin-feature-action">{{ __('Open') }} <span aria-hidden="true">→</span></span>
+            </a>
+            <a href="{{ route('admin.setmail.edit') }}" class="admin-feature-card">
+                <span class="admin-feature-icon" aria-hidden="true">✉</span>
+                <span class="admin-feature-title">{{ __('dashboard.mailsettings') }}</span>
+                <span class="admin-feature-description">{{ __('Configure outgoing mail settings.') }}</span>
+                <span class="admin-feature-action">{{ __('Open') }} <span aria-hidden="true">→</span></span>
+            </a>
+            <a href="{{ route('admin.setcustomconfig.edit') }}" class="admin-feature-card">
+                <span class="admin-feature-icon" aria-hidden="true">⚙</span>
+                <span class="admin-feature-title">{{ __('dashboard.custompagesettings') }}</span>
+                <span class="admin-feature-description">{{ __('Configure custom pages and site options.') }}</span>
+                <span class="admin-feature-action">{{ __('Open') }} <span aria-hidden="true">→</span></span>
+            </a>
+        @endcan
+    </section>
+    </x-ui.page>
 @endsection

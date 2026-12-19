@@ -18,28 +18,26 @@ final class DomainDictTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_dictionary_resolves_all_language_entries_through_its_relationship(): void
+    public function test_dictionary_stores_its_original_title_and_resolves_only_optional_translation_entries(): void
     {
-        $dictionary = DomainDict::query()->create();
+        $dictionary = DomainDict::query()->create([
+            'title' => 'Original English title',
+            'lang' => 30,
+            'description' => 'Original description',
+        ]);
 
         DB::table('domain_trees')->insert([
-            [
-                'id' => $dictionary->id,
-                'domain_dict_name' => 'English title',
-                'lang' => 30,
-                'description' => 'English description',
-            ],
-            [
-                'id' => $dictionary->id,
-                'domain_dict_name' => '中文标题',
-                'lang' => 1,
-                'description' => '中文描述',
-            ],
+            'id' => $dictionary->id,
+            'domain_dict_name' => '中文标题',
+            'lang' => 1,
+            'description' => '中文描述',
         ]);
 
         $entries = $dictionary->entries()->orderBy('lang')->get();
 
-        self::assertCount(2, $entries);
-        self::assertSame(['中文标题', 'English title'], $entries->pluck('domain_dict_name')->all());
+        self::assertSame('Original English title', $dictionary->title);
+        self::assertSame(30, (int) $dictionary->lang);
+        self::assertCount(1, $entries);
+        self::assertSame(['中文标题'], $entries->pluck('domain_dict_name')->all());
     }
 }

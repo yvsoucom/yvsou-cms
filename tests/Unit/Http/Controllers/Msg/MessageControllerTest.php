@@ -11,6 +11,7 @@ namespace Tests\Unit\Http\Controllers\Msg;
 
 use App\Models\DomainMsgCast;
 use App\Models\DomainMsgCenter;
+use App\Models\DomainManager;
 use App\Models\DomainName;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -66,6 +67,15 @@ final class MessageControllerTest extends TestCase
             'lang' => 30,
             'dtime' => now(),
         ]);
+        DomainManager::query()->create([
+            'domainid' => 'root.1',
+            'userid' => $sender->id,
+            'm_type' => 'c',
+            'bHide' => false,
+            'bTrash' => false,
+            'cDate' => now(),
+        ]);
+
         DomainMsgCenter::query()->create([
             'msg_content' => 'Group message',
             'from_userid' => $sender->id,
