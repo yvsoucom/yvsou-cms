@@ -56,7 +56,8 @@ final class PluginCatalogService
                 'name' => $metadata['name'] ?? ['en' => $slug],
                 'shortcodes' => is_array($metadata['shortcodes'] ?? null) ? $metadata['shortcodes'] : [],
                 'menus' => is_array($metadata['menus'] ?? null) ? $metadata['menus'] : [],
-                'enabled' => is_file($directory . DIRECTORY_SEPARATOR . 'enabled.flag')
+                'enabled' => false,
+                'legacy_enabled_flag' => is_file($directory . DIRECTORY_SEPARATOR . 'enabled.flag')
                     && !is_link($directory . DIRECTORY_SEPARATOR . 'enabled.flag'),
                 'version' => $metadata['version'] ?? '1.0.0',
             ];
