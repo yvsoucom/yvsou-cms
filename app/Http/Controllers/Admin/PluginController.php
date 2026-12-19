@@ -57,9 +57,7 @@ class PluginController extends Controller
         // retained records instead of silently hiding them from the manager.
         $installedNames = $plugins->pluck('name')->all();
         $orphanedDatabasePlugins = array_values(array_diff($allDatabasePlugins, $installedNames));
-        $databaseReconfirmationPlugins = array_values(array_diff($allDatabasePlugins, $configuredPlugins));
-
-        return view('admin.plugins.index', compact('plugins', 'orphanedDatabasePlugins', 'databaseReconfirmationPlugins'));
+        return view('admin.plugins.index', compact('plugins', 'orphanedDatabasePlugins'));
     }
 
     public function configureDatabase(
