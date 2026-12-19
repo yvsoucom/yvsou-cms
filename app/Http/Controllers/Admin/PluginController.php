@@ -241,23 +241,9 @@ class PluginController extends Controller
                 throw new \RuntimeException('The plugin metadata file is invalid.');
             }
 
-            $this->replaceMigrationPrefix($pluginName);
-
-            if (File::isDirectory($destination . '/database/migrations')) {
-                $migrationExitCode = Artisan::call('migrate', [
-                    '--path' => "plugins/{$pluginName}/database/migrations",
-                    '--force' => true,
-                ]);
-
-                if ($migrationExitCode !== 0) {
-                    Log::error('Plugin migrations failed.', [
-                        'plugin' => $pluginName,
-                        'output' => Artisan::output(),
-                    ]);
-
-                    throw new \RuntimeException('Plugin database migrations failed.');
-                }
-            }
+            // Upload only stages and validates plugin files. Never run plugin migrations
+            // against the Core connection during upload; plugin database provisioning and
+            // migrations require an explicit, isolated lifecycle.
 
             $this->clearPluginCaches();
 
