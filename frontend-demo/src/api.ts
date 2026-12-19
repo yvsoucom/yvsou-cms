@@ -409,3 +409,180 @@ export function addDomainGroupGrant(domainId: string, groupId: string): Promise<
 export function removeDomainGrant(domainId: string, type: 'user' | 'group', grantId: number): Promise<unknown> {
   return request(`/domains/${encodeURIComponent(domainId)}/grants/${type}/${grantId}`, { method: 'DELETE' });
 }
+
+// -----------------------------------------------------------------------------
+// Additional first-party API resources. These functions mirror routes/api_v1.php;
+// authorization and business rules remain enforced by Laravel.
+export type ApiFile = {
+  id: number;
+  download_name: string;
+  extension: string;
+  size?: number;
+};
+
+export type ApiNotification = {
+  msgid: number;
+  msg_content?: string;
+  msg_handled?: number;
+  dtime?: string;
+  [key: string]: unknown;
+};
+
+export type ApiMessage = {
+  msgid: number;
+  msg_content?: string;
+  from_userid?: number;
+  to_userid?: number;
+  msg_handled?: number;
+  dtime?: string;
+  [key: string]: unknown;
+};
+
+export type ApiComment = {
+  id: number;
+  postid: number;
+  comment_content: string;
+  comment_date?: string;
+  comment_parent?: number | null;
+};
+
+export type ApiTokenRecord = {
+  id: number;
+  name: string;
+  type?: string;
+  scopes: string[];
+  ip?: string | null;
+  last_used_at?: string | null;
+  expires_at?: string | null;
+  is_revoked: boolean;
+  created_at?: string;
+};
+
+export type ApiIssuedToken = {
+  id: number;
+  token_type: 'Bearer';
+  access_token: string;
+  name: string;
+  scopes: string[];
+  expires_in_days: number;
+};
+
+export function createUser(payload: { name: string; alias_name?: string; email: string; password: string }): Promise<ApiUser> {
+  return request<ApiUser>('/users', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export function updateUser(id: number, payload: { name?: string; alias_name?: string; email?: string; password?: string; role?: string }): Promise<ApiUser> {
+  return request<ApiUser>(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+}
+
+export function deleteUser(id: number): Promise<{ id: number }> {
+  return request<{ id: number }>(`/users/${id}`, { method: 'DELETE' });
+}
+
+export function listApiTokens(): Promise<ApiTokenRecord[]> {
+  return listPaginated<ApiTokenRecord>('/tokens');
+}
+
+export function createApiToken(payload: { name: string; scopes: string[]; expires_in_days?: number }): Promise<ApiIssuedToken> {
+  return request<ApiIssuedToken>('/tokens', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export function revokeApiToken(id: number): Promise<{ id: number }> {
+  return request<{ id: number }>(`/tokens/${id}`, { method: 'DELETE' });
+}
+
+export function listFiles(): Promise<ApiFile[]> {
+  return listPaginated<ApiFile>('/files');
+}
+
+export function uploadFile(file: File): Promise<ApiFile> {
+  const form = new FormData();
+  form.append('file', file);
+  return request<ApiFile>('/files', { method: 'POST', body: form });
+}
+
+export async function downloadFile(id: number): Promise<Blob> {
+  return downloadAuthenticatedBlob(`/files/${id}`, 'File download failed');
+}
+
+export function deleteFile(id: number): Promise<{ id: number }> {
+  return request<{ id: number }>(`/files/${id}`, { method: 'DELETE' });
+}
+
+export function listNotifications(): Promise<ApiNotification[]> {
+  return listPaginated<ApiNotification>('/notifications');
+}
+
+export function unreadNotificationCount(): Promise<{ unread_count: number }> {
+  return request<{ unread_count: number }>('/notifications/unread-count');
+}
+
+export function markNotificationRead(id: number): Promise<{ id: number }> {
+  return request<{ id: number }>(`/notifications/${id}/read`, { method: 'PATCH' });
+}
+
+export function listMessages(): Promise<ApiMessage[]> {
+  return listPaginated<ApiMessage>('/messages');
+}
+
+export function sendMessage(payload: { to_userid: number; message: string; lang?: number }): Promise<ApiMessage> {
+  return request<ApiMessage>('/messages', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export function markMessageRead(id: number): Promise<ApiMessage> {
+  return request<ApiMessage>(`/messages/${id}/read`, { method: 'PATCH' });
+}
+
+export function deleteMessage(id: number): Promise<{ id: number }> {
+  return request<{ id: number }>(`/messages/${id}`, { method: 'DELETE' });
+}
+
+export function listComments(): Promise<ApiComment[]> {
+  return listPaginated<ApiComment>('/comments');
+}
+
+export function createComment(payload: { postid: number; comment_content: string; comment_parent?: number }): Promise<ApiComment> {
+  return request<ApiComment>('/comments', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export function updateComment(id: number, payload: { comment_content?: string; comment_parent?: number }): Promise<ApiComment> {
+  return request<ApiComment>(`/comments/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+}
+
+export function deleteComment(id: number): Promise<{ id: number }> {
+  return request<{ id: number }>(`/comments/${id}`, { method: 'DELETE' });
+}
+
+export function approveComment(id: number): Promise<ApiComment> {
+  return request<ApiComment>(`/comments/${id}/approve`, { method: 'PATCH' });
+}
+
+export function rejectComment(id: number): Promise<ApiComment> {
+  return request<ApiComment>(`/comments/${id}/reject`, { method: 'PATCH' });
+}
+
+async function downloadAuthenticatedBlob(path: string, failureLabel: string): Promise<Blob> {
+  if (!isApiConfigured()) throw new ApiError('API is not configured.', 0);
+  const token = getApiToken();
+  if (!token) throw new ApiError('Sign in to download files.', 401);
+
+  let response: Response;
+  try {
+    response = await fetch(`${configuredBase}${path}`, {
+      headers: { Accept: 'application/octet-stream', Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new ApiError('Cannot reach the API server.', 0);
+  }
+
+  if (!response.ok) {
+    const contentType = response.headers.get('content-type') ?? '';
+    const payload = contentType.includes('application/json')
+      ? await response.json().catch(() => null) as ApiEnvelope<unknown> | null
+      : null;
+    throw new ApiError(payload?.message || `${failureLabel} (HTTP ${response.status}).`, response.status, payload?.error);
+  }
+
+  return response.blob();
+}
+
