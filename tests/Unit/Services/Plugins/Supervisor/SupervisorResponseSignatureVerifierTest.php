@@ -130,6 +130,7 @@ final class SupervisorResponseSignatureVerifierTest extends TestCase
         $verifier = app(SupervisorResponseSignatureVerifier::class);
 
         $sign = static function (array $payload) use ($secretKey): array {
+            ksort($payload, SORT_STRING);
             $json = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             $signature = rtrim(strtr(base64_encode(sodium_crypto_sign_detached($json, $secretKey)), '+/', '-_'), '=');
 
