@@ -134,6 +134,29 @@ final class PostAccessService
             && $this->domainRight($actor, $domain, $groupId, $permission);
     }
 
+    /**
+     * Confirm that a post is attached to at least one active domain path.
+     * When a group ID is supplied, validate that exact association.
+     */
+    public function hasActiveDomainAssociation(DomainPost $post, ?string $groupId = null): bool
+    {
+        $query = DomainPostId::query()
+            ->where('postid', $post->id)
+            ->where('isTrash', false);
+
+        if ($groupId !== null) {
+            $query->where('groupid', $groupId);
+        }
+
+        foreach ($query->pluck('groupid') as $associatedGroupId) {
+            if ($this->domains->isActiveDomainPath((string) $associatedGroupId)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function canRead(?User $actor, DomainPost $post): bool
     {
         $associations = DomainPostId::query()
