@@ -234,17 +234,14 @@ class PostController extends Controller
 
     public function isAtatchSamewithPost($pid, $filename)
     {
-        $post = DomainPost::find($pid);
-        $postuserid = $post ? $post->post_author : null;
-        $attachedfileownerid = app(AttachmentAccessService::class)->getUploadOwnerId($filename);
-        if ($postuserid === null)
-            return false;
-        if ($attachedfileownerid === null)
-            return true;   // for before version
-        if ($attachedfileownerid === $postuserid)
-            return true;
-        return false;
+        $post = DomainPost::query()->find($pid);
 
+        // Keep the legacy rendering hook aligned with the shared protected-file
+        // policy: a file must be registered and its exact path must occur in
+        // this post. Ownership and active-domain access are checked by the
+        // protected-file endpoint, not inferred from a URL supplied by a client.
+        return $post !== null
+            && app(AttachmentAccessService::class)->isReferencedByPost($post, (string) $filename);
     }
 
     public function index($groupid, $pid)
