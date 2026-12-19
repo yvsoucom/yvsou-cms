@@ -33,11 +33,11 @@ Database provisioning must use credentials supplied by the administrator/install
 
 Core now provides an administrator-only database setup form for each application plugin:
 
-- SQLite reserves a path under `storage/app/private/plugin-databases/` and validates its private parent directory and symlink boundaries. Core does not create, open, chmod, or migrate the file; the isolated runtime must create and own it.
+- SQLite reserves a path beneath the administrator-provisioned `PLUGIN_RUNTIME_SQLITE_ROOT` outside the Core application tree. The supervisor creates and owns the per-plugin directory and database under that plugin's OS identity. Core does not create, open, chmod, chown, or migrate these files.
 - MySQL/MariaDB requires a pre-created database and restricted plugin-specific database user. Core validates the submitted configuration and stores it encrypted, but deliberately does not connect to the plugin database. The isolated plugin runtime must verify connectivity from its own execution boundary before activation.
 - Connection details are stored in the Core registry table `plugin_database_connections`; the complete connection payload, including the password, is encrypted with the Laravel application encryption key. `credential_version` increments atomically on every configuration change, and `verified_at` is cleared. It remains null until a future isolated runtime verifies the connection. Core never loads these details into a Laravel database connection.
-- The public manifest contains no database settings. Passwords are never returned to the plugin manager view.
-- The registry is connection metadata only; plugin business data remains in the plugin-owned database.
+- The public manifest contains no database settings. Passwords are never returned to the plugin manager view. Core currently has no credential read/decrypt/export API; credential delivery is not implemented.
+- The registry is connection metadata only; plugin business data remains in the plugin-owned database. MySQL hostnames and IP literals are configuration values, not permission to reach arbitrary networks: the isolated runtime must apply an administrator-managed outbound network policy, block cloud metadata and host control-plane endpoints, and restrict each plugin to its approved database destinations.
 - Disabling or deleting plugin code does not delete the plugin database or its registry record.
 
 This is database provisioning/configuration, not runtime isolation. Core does not yet launch plugin services or safely execute plugin migrations. Do not run uploaded plugin migration PHP inside the Core process: a migration is executable code and could explicitly open the Core connection. Plugin migrations must be applied by the plugin's isolated runtime/deployment process. Plugin activation remains blocked even after database configuration until a separately deployed and verified runtime exists.
