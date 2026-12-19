@@ -200,7 +200,7 @@ test('anonymous visitor can browse public domains and published posts without a 
   await expect(page.getByRole('button', { name: '＋ New domain' })).toHaveCount(0);
   expect(calls.filter(call => call.method === 'GET' && ['/posts', '/domains'].includes(call.path)).every(call => call.authorization === undefined)).toBeTruthy();
   await page.locator('.nav-item').filter({ hasText: 'Content' }).click();
-  await page.getByPlaceholder('Search published content...').fill('welcome');
+  await page.getByPlaceholder('Search content...').fill('welcome');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByText('1 public result(s) found.')).toBeVisible();
   expect(calls.some(call => call.method === 'GET' && call.path === '/search' && call.authorization === undefined)).toBeTruthy();
