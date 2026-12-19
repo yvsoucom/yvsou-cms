@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace App\\Services\\Plugins;
+namespace App\Services\Plugins;
 
-use Illuminate\\Support\\Facades\\Crypt;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\File;
-use Illuminate\\Support\\Str;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
@@ -73,9 +73,9 @@ final class PluginDatabaseManager
         if (
             $host === '' || strlen($host) > 255
             || filter_var($host, FILTER_VALIDATE_IP) === false
-                && preg_match('/\\A(?=.{1,253}\\z)[A-Za-z0-9.-]+\\z/D', $host) !== 1
+                && preg_match('/\A(?=.{1,253}\z)[A-Za-z0-9.-]+\z/D', $host) !== 1
             || $port < 1 || $port > 65535
-            || preg_match('/\\A[A-Za-z0-9_]{1,64}\\z/D', $database) !== 1
+            || preg_match('/\A[A-Za-z0-9_]{1,64}\z/D', $database) !== 1
             || $username === '' || strlen($username) > 128
             || strlen($password) > 4096
         ) {
@@ -184,7 +184,7 @@ final class PluginDatabaseManager
 
     private function assertPluginName(string $plugin): void
     {
-        if (preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) !== 1) {
+        if (preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) !== 1) {
             throw new InvalidArgumentException('The plugin name is invalid.');
         }
     }
