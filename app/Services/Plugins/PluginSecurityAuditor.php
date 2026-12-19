@@ -75,8 +75,21 @@ final class PluginSecurityAuditor
             }
 
             if ($isMigration) {
-                if (preg_match('/\bSchema\s*::\s*(?:table|drop|dropIfExists|rename)\s*\(/i', $source)) {
+                if (preg_match('/\bSchema\s*::\s*(?:table|drop|rename)\s*\(/i', $source)) {
                     $findings[] = $this->relative($pluginPath, $path) . ': plugin migrations may not alter, drop, or rename existing tables.';
+                }
+
+                if (preg_match_all('/\\bSchema\\s*::\\s*dropIfExists\\s*\\(\\s*[\'\"]([^\'\"]+)[\'\"]/i', $source, $dropMatches)) {
+                    foreach ($dropMatches[1] as $table) {
+                        if (!str_starts_with(strtolower($table), $prefix)) {
+                            $findings[] = $this->relative($pluginPath, $path) . ': migration drops non-owned table [' . $table . '].';
+                        }
+                    }
+                }
+
+                if (preg_match('/\\bSchema\\s*::\\s*dropIfExists\\s*\\(/i', $source)
+                    && !preg_match('/\\bSchema\\s*::\\s*dropIfExists\\s*\\(\\s*[\'\"][^\'\"]+[\'\"]/i', $source)) {
+                    $findings[] = $this->relative($pluginPath, $path) . ': dynamic table drops are not allowed in plugin migrations.';
                 }
 
                 if (preg_match_all('/\bSchema\s*::\s*create\s*\(\s*[\'"]([^\'"]+)[\'"]/i', $source, $matches)) {
