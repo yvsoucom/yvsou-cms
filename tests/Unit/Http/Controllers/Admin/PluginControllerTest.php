@@ -434,4 +434,81 @@ final class PluginControllerTest extends TestCase
         }
     }
 
+
+    public function test_plugin_upload_accepts_an_explicit_root_directory_entry(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $temporaryDirectory = sys_get_temp_dir() . '/yvsou-plugin-upload-' . bin2hex(random_bytes(6));
+        File::ensureDirectoryExists($temporaryDirectory);
+        $archivePath = $temporaryDirectory . '/root-entry.zip';
+        $plugin = 'RootEntryTest' . bin2hex(random_bytes(3));
+
+        $zip = new ZipArchive();
+        self::assertSame(true, $zip->open($archivePath, ZipArchive::CREATE));
+        $zip->addEmptyDir($plugin);
+        $zip->addFromString($plugin . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+        $zip->close();
+
+        Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
+        Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
+        Artisan::shouldReceive('call')->once()->with('view:clear')->andReturn(0);
+
+        try {
+            $this->actingAs($admin)
+                ->from(route('admin.plugins.index'))
+                ->post(route('admin.plugins.upload'), [
+                    'plugin_zip' => new UploadedFile($archivePath, 'root-entry.zip', 'application/zip', null, true),
+                ])
+                ->assertRedirect(route('admin.plugins.index'))
+                ->assertSessionHas('success');
+
+            self::assertFileExists(base_path('plugins/' . $plugin . '/plugin.json'));
+            self::assertDatabaseHas('plugin_runtime_deployments', [
+                'plugin_name' => $plugin,
+                'desired_state' => 'disabled',
+            ]);
+        } finally {
+            File::deleteDirectory(base_path('plugins/' . $plugin));
+            File::deleteDirectory($temporaryDirectory);
+        }
+    }
+
+    public function test_plugin_upload_rejects_manifest_identity_mismatch(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $temporaryDirectory = sys_get_temp_dir() . '/yvsou-plugin-upload-' . bin2hex(random_bytes(6));
+        File::ensureDirectoryExists($temporaryDirectory);
+        $archivePath = $temporaryDirectory . '/mismatched-plugin.zip';
+        $plugin = 'ManifestMismatchTest' . bin2hex(random_bytes(3));
+
+        $zip = new ZipArchive();
+        self::assertSame(true, $zip->open($archivePath, ZipArchive::CREATE));
+        $zip->addFromString($plugin . '/plugin.json', json_encode([
+            'name' => 'DifferentPlugin',
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+        $zip->close();
+
+        try {
+            $this->actingAs($admin)
+                ->from(route('admin.plugins.index'))
+                ->post(route('admin.plugins.upload'), [
+                    'plugin_zip' => new UploadedFile($archivePath, 'mismatched-plugin.zip', 'application/zip', null, true),
+                ])
+                ->assertRedirect(route('admin.plugins.index'))
+                ->assertSessionHasErrors('plugin_zip');
+
+            self::assertDirectoryDoesNotExist(base_path('plugins/' . $plugin));
+            self::assertDatabaseMissing('plugin_runtime_deployments', ['plugin_name' => $plugin]);
+        } finally {
+            File::deleteDirectory(base_path('plugins/' . $plugin));
+            File::deleteDirectory($temporaryDirectory);
+        }
+    }
+
 }
