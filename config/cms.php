@@ -15,9 +15,9 @@ return [
     | CMS Deployment Mode
     |--------------------------------------------------------------------------
     |
-    | web:      Laravel-rendered CMS interface only.
-    | headless: REST API only; installer and health endpoints remain available.
-    | both:     Laravel-rendered interface and REST API.
+    | web:      Complete Laravel Blade/Alpine administration interface.
+    | headless: REST API plus the packaged Vue administration app in public/admin-vue/.
+    | both:     Both complete administration frontends over the same Laravel backend.
     |
     */
     'deployment_mode' => $deploymentMode,
