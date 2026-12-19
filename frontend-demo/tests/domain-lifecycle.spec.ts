@@ -19,6 +19,10 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
     { id: 30, post_id: 12, post_title: 'Provider request', provider_id: 1, requester_id: 2, status: 'pending', created_at: '2026-12-18T10:00:00Z', updated_at: '2026-12-18T10:00:00Z' },
     { id: 31, post_id: 13, post_title: 'Requester request', provider_id: 2, requester_id: 1, status: 'pending', created_at: '2026-12-18T11:00:00Z', updated_at: '2026-12-18T11:00:00Z' },
   ];
+  const mailSettings: Record<string, unknown> = {
+    host: 'smtp.example.test', port: 587, encryption: 'tls', username: 'mailer',
+    from_address: 'noreply@example.test', from_name: 'YVSOU CMS', has_password: true,
+  };
   await page.route('**/api/v1/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -28,7 +32,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       method,
       path,
       authorization: request.headers()['authorization'],
-      body: request.method() === 'POST' && path === '/domains' ? request.postDataJSON() : undefined,
+      body: (request.method() === 'POST' && path === '/domains') || (method === 'PUT' && path === '/admin/settings/mail') ? request.postDataJSON() : undefined,
     });
 
     const respond = (data: unknown, status = 200, message = 'OK') =>
@@ -65,7 +69,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       const isOwner = options.domainOwnerId !== undefined ? options.domainOwnerId === 1 : true;
       return respond({
         user: { id: 1, role: options.admin ? 'admin' : 'user', is_admin: !!options.admin },
-        api_scopes: options.scopes ?? ['domains.read', 'domains.write', 'domains.members', 'domains.permissions', 'posts.read', 'posts.write', 'bookings.read', 'bookings.write', 'tokens.manage'],
+        api_scopes: options.scopes ?? ['domains.read', 'domains.write', 'domains.members', 'domains.permissions', 'posts.read', 'posts.write', 'bookings.read', 'bookings.write', 'settings.manage', 'tokens.manage'],
         domain: domainId ? {
           id: domainId,
           is_owner: isOwner,
@@ -133,6 +137,14 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       const index = files.findIndex(file => file.id === id);
       if (index >= 0) files.splice(index, 1);
       return respond({ id }, 200, 'File deleted');
+    }
+    if (path === '/admin/settings/mail' && method === 'GET') return respond(mailSettings);
+    if (path === '/admin/settings/mail' && method === 'PUT') {
+      const payload = request.postDataJSON() as Record<string, unknown>;
+      Object.assign(mailSettings, payload);
+      if (payload.password) mailSettings.has_password = true;
+      delete mailSettings.password;
+      return respond(mailSettings, 200, 'Mail settings updated');
     }
     if (path === '/admin/api-usage' && method === 'GET') return respond({ data: [], next_page_url: null });
     if (path === '/tokens' && method === 'GET') return respond([{ id: 9, name: 'Vue frontend demo', is_revoked: false, scopes: ['posts.write'] }]);
@@ -235,6 +247,27 @@ test('authentication dialog traps keyboard focus and closes with Escape', async 
   await expect(closeButton).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+});
+
+test('administrator can update SMTP settings from the Vue administration frontend', async ({ page }) => {
+  const calls = await mockCmsApi(page, { admin: true });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('Email').fill('owner@example.test');
+  await page.getByLabel('Password').fill('test-password');
+  await page.locator('.modal-actions button.primary').click();
+  await expect(page.getByText('Connected as Domain Owner.')).toBeVisible();
+
+  await page.locator('.nav-item').filter({ hasText: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mail delivery (SMTP)' })).toBeVisible();
+  await page.getByLabel('SMTP host').fill('smtp.updated.example.test');
+  await page.getByLabel('Password').fill('new-smtp-secret');
+  await page.getByRole('button', { name: 'Save mail settings' }).click();
+  await expect(page.getByText('Mail settings saved.')).toBeVisible();
+
+  const update = calls.find(call => call.method === 'PUT' && call.path === '/admin/settings/mail');
+  expect(update?.body).toMatchObject({ host: 'smtp.updated.example.test', password: 'new-smtp-secret' });
 });
 
 test('direct links to private Vue modules require an authenticated session', async ({ page }) => {
