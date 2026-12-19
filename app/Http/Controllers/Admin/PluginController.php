@@ -22,25 +22,69 @@ use Illuminate\Support\Facades\Log;
 
 class PluginController extends Controller
 {
-    public function index()
+    public function index(PluginDatabaseManager $pluginDatabases)
     {
         $activeTheme = config('theme.active');
 
         $plugins = collect(File::directories(base_path('plugins')))
-            ->map(function ($dir) use ($activeTheme) { // pass activeTheme into closure
+            ->map(function ($dir) use ($activeTheme, $pluginDatabases) {
+                $name = basename($dir);
                 $meta = @json_decode(@file_get_contents($dir . '/plugin.json'), true);
 
                 return [
-                    'name' => basename($dir),
+                    'name' => $name,
                     'enabled' => file_exists($dir . '/enabled.flag'),
-                    'activated' => ($activeTheme == basename($dir)),
+                    'activated' => ($activeTheme == $name),
                     'version' => $meta['version'] ?? 'unknown',
                     'type' => $meta['type'] ?? 'unknown',
                     'dependencies' => $meta['require'] ?? [],
+                    'database_configured' => ($meta['type'] ?? null) === 'plugin'
+                        ? $pluginDatabases->isConfigured($name)
+                        : false,
                 ];
             });
 
         return view('admin.plugins.index', compact('plugins'));
+    }
+
+    public function configureDatabase(
+        Request $request,
+        string $plugin,
+        PluginDatabaseManager $pluginDatabases
+    ) {
+        abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
+
+        $payload = $request->validate([
+            'driver' => ['required', 'in:sqlite,mysql'],
+            'host' => ['required_if:driver,mysql', 'nullable', 'string', 'max:255'],
+            'port' => ['required_if:driver,mysql', 'nullable', 'integer', 'between:1,65535'],
+            'database' => ['required_if:driver,mysql', 'nullable', 'string', 'regex:/\\A[A-Za-z0-9_]{1,64}\\z/D'],
+            'username' => ['required_if:driver,mysql', 'nullable', 'string', 'max:128'],
+            'password' => ['required_if:driver,mysql', 'nullable', 'string', 'max:4096'],
+        ]);
+
+        try {
+            if ($payload['driver'] === 'sqlite') {
+                $pluginDatabases->configureSqlite($plugin);
+            } else {
+                $pluginDatabases->configureMysql(
+                    $plugin,
+                    $payload['host'],
+                    (int) $payload['port'],
+                    $payload['database'],
+                    $payload['username'],
+                    $payload['password'],
+                );
+            }
+        } catch (\\InvalidArgumentException $exception) {
+            return back()->withErrors(['database' => $exception->getMessage()]);
+        } catch (\\Throwable $exception) {
+            report($exception);
+
+            return back()->withErrors(['database' => 'The plugin database could not be configured. Check the database settings and server logs.']);
+        }
+
+        return back()->with('success', 'The dedicated plugin database connection was verified and saved.');
     }
 
 
