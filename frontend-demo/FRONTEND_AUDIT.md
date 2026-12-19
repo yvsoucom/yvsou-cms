@@ -2,7 +2,7 @@
 SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
 SPDX-FileContributor: Lican Huang
 SPDX-License-Identifier: MIT
---->
+-->
 
 # Vue frontend audit
 
