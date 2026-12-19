@@ -72,8 +72,8 @@ class PluginController extends Controller
             'host' => ['required_if:driver,mysql', 'nullable', 'string', 'max:255'],
             'port' => ['required_if:driver,mysql', 'nullable', 'integer', 'between:1,65535'],
             'database' => ['required_if:driver,mysql', 'nullable', 'string', 'regex:/\A[A-Za-z0-9_]{1,64}\z/D'],
-            'username' => ['required_if:driver,mysql', 'nullable', 'string', 'max:128'],
-            'password' => ['required_if:driver,mysql', 'nullable', 'string', 'max:4096'],
+            'username' => ['required_if:driver,mysql', 'nullable', 'regex:/\A[A-Za-z0-9_.@%-]{1,128}\z/D'],
+            'password' => ['required_if:driver,mysql', 'string', 'min:1', 'max:4096'],
         ]);
 
         try {
