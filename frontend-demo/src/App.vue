@@ -10,6 +10,7 @@ import MediaLibrary from './components/MediaLibrary.vue';
 import MessagesCenter from './components/MessagesCenter.vue';
 import UserManagement from './components/UserManagement.vue';
 import CommentsModeration from './components/CommentsModeration.vue';
+import BookingManagement, { type BookingViewItem } from './components/BookingManagement.vue';
 import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, cancelBooking as apiCancelBooking, rejectBooking as apiRejectBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiFile, type ApiComment, type ApiMessage, type ApiNotification, type ApiTokenRecord, type ApiIssuedToken, type ApiUsageRecord, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser, listFiles, uploadFile as apiUploadFile, downloadFile as apiDownloadFile, deleteFile as apiDeleteFile, listApiTokens, createApiToken as apiCreateToken, revokeApiToken as apiRevokeToken, listApiUsage, listMessages, listNotifications, unreadNotificationCount, sendMessage as apiSendMessage, markMessageRead, deleteMessage as apiDeleteMessage, markNotificationRead, listModerationComments, approveComment as apiApproveComment, rejectComment as apiRejectComment, deleteComment as apiDeleteComment } from './api';
 type Page='overview'|'domains'|'media'|'content'|'bookings'|'messages'|'comments'|'users'|'settings'|'website';
 const route=useRoute(), router=useRouter();
@@ -35,14 +36,13 @@ const domainGrants=ref<{users:ApiDomainGrant[];groups:ApiDomainGrant[]}>({users:
 const domainAdministrationErrors=ref<string[]>([]);
 const grantUserId=ref(''), grantGroupId=ref(''), membershipBusy=ref(false), grantsBusy=ref(false);
 type UiPost={id:number;title:string;content:string;domain:string;status:string;updated:string};
-type UiBooking={id:string;customer:string;service:string;date:string;status:string;providerId?:number;requesterId?:number;rawStatus?:string};
 type UiDomainTreeNode={title:string;domainid:string;depth:number;children:string[]};
 const samplePosts:UiPost[]=[{id:1,title:'Welcome to the new website',content:'Welcome to YVSOU-CMS.',domain:'Company',status:'Published',updated:'Dec 15, 2026'},{id:2,title:'Getting started with YVSOU-CMS',content:'A quick introduction.',domain:'Knowledge base',status:'Published',updated:'Dec 14, 2026'}];
-const sampleBookings:UiBooking[]=[{id:'BK-2026-0184',customer:'Olivia Chen',service:'Consultation',date:'Dec 18, 2026',status:'Confirmed'},{id:'BK-2026-0183',customer:'Noah Williams',service:'Demo session',date:'Dec 19, 2026',status:'Pending'}];
+const sampleBookings:BookingViewItem[]=[{id:'BK-2026-0184',customer:'Olivia Chen',service:'Consultation',date:'Dec 18, 2026',status:'Confirmed'},{id:'BK-2026-0183',customer:'Noah Williams',service:'Demo session',date:'Dec 19, 2026',status:'Pending'}];
 const sampleDomains=[{domainid:'1',userid:1,title:'Company',original_title:'Company',original_lang:30,title_lang:30,dictionary_id:1},{domainid:'1.2',userid:1,title:'Knowledge base',original_title:'Knowledge base',original_lang:30,title_lang:30,dictionary_id:2}];
 const sampleTree:UiDomainTreeNode[]=[{title:'Company',domainid:'1',depth:0,children:[]},{title:'Knowledge base',domainid:'1.2',depth:1,children:[]}];
 const posts=ref<UiPost[]>([]);
-const bookings=ref<UiBooking[]>([]);
+const bookings=ref<BookingViewItem[]>([]), bookingsLoading=ref(false);
 const tree=ref<UiDomainTreeNode[]>([]);
 const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'},{id:'domains',label:'Domains',icon:'⌘'},{id:'media',label:'Media library',icon:'▧'},{id:'content',label:'Content',icon:'▤'},{id:'bookings',label:'Bookings',icon:'▣'}]},{group:'COMMUNICATION',items:[{id:'messages',label:'Messages',icon:'✉'}]},{group:'MANAGEMENT',items:[{id:'comments',label:'Comments',icon:'◉'},{id:'users',label:'Users & rights',icon:'♙'},{id:'settings',label:'Settings',icon:'⚙'}]}];
 const visibleNav=computed(()=>nav.map(group=>({...group,items:group.items.filter(item=>{
@@ -97,6 +97,7 @@ const selectedTrashedDomainRecord=computed(()=>trashedDomainRecords.value.find(i
 const canCreateChildDomain=computed(()=>!!apiUser.value&&hasApiScope('domains.write')&&!!selectedDomainPermissions.value?.add_child);
 const canWriteContent=computed(()=>previewMode||(!!apiUser.value&&hasApiScope('posts.write')&&!!selectedDomainPermissions.value?.write_directory));
 const canManageUsers=computed(()=>!!apiUser.value&&apiUser.value.role==='admin'&&hasApiScope('users.write'));
+const canWriteBookings=computed(()=>!!apiUser.value&&hasApiScope('bookings.write'));
 const availableTokenScopes=['users.read','users.write','posts.read','posts.write','comments.read','comments.write','domains.read','domains.write','domains.permissions','domains.members','files.read','files.write','bookings.read','bookings.write','messages.read','messages.write','search.read'];
 let permissionRequestVersion=0;
 const mayManageSelectedTrashedDomain=computed(()=>!!apiUser.value&&!!selectedTrashedDomainRecord.value&&selectedTrashedDomainRecord.value.userid===apiUser.value.id);
@@ -257,7 +258,12 @@ async function deleteMediaFile(file:ApiFile){
  if(!hasApiScope('files.write')||!window.confirm('Delete '+file.download_name+'?'))return;
  try{await apiDeleteFile(file.id);await loadMediaFiles();notify('File deleted.')}catch(error){showApiError(error)}
 }
-async function loadBookings(){const items=await listBookings();bookings.value=items.map(item=>({id:String(item.id),customer:'User #'+item.requester_id,service:item.post_title||('Post #'+item.post_id),date:new Date(item.created_at).toLocaleDateString(),status:item.status==='relay'?'File ready':item.status==='cancelled'?'Cancelled':item.status==='rejected'?'Rejected':'Pending',providerId:item.provider_id,requesterId:item.requester_id,rawStatus:item.status}))}
+async function loadBookings(){
+ if(!apiUser.value||!hasApiScope('bookings.read')){bookings.value=[];return}
+ bookingsLoading.value=true;
+ try{const items=await listBookings();bookings.value=items.map(item=>({id:String(item.id),customer:'User #'+item.requester_id,service:item.post_title||('Post #'+item.post_id),date:new Date(item.created_at).toLocaleDateString(),status:item.status==='relay'?'File ready':item.status==='cancelled'?'Cancelled':item.status==='rejected'?'Rejected':'Pending',providerId:item.provider_id,requesterId:item.requester_id,rawStatus:item.status}))}
+ catch(error){showApiError(error)}finally{bookingsLoading.value=false}
+}
 function hasApiScope(scope:string){return !!permissionSnapshot.value?.api_scopes.includes(scope)}
 async function loadDomainAdministration(domainId:string, canMembers:boolean, canPermissions:boolean){
  membershipStatus.value=null;domainMembers.value=[];membershipRequests.value=[];domainGrants.value={users:[],groups:[]};domainAdministrationErrors.value=[];
@@ -547,11 +553,23 @@ onMounted(async()=>{if(!apiConfigured){if(previewMode){posts.value=[...samplePos
           @delete="removeModerationComment"
         />
 
-        <template v-else-if="page==='bookings'">
-          <div class="page-head"><div><p class="eyebrow">MANAGEMENT / OPERATIONS</p><h1>Bookings</h1><p class="muted">Review requests and manage booking status.</p></div><button class="secondary" disabled title="Booking export is not implemented yet">↓ Export unavailable</button></div>
-          <div class="metrics three"><article class="metric"><div>Total requests</div><strong>{{ bookings.length }}</strong><small>All accessible booking requests</small></article><article class="metric"><div>Pending review</div><strong>{{ bookings.filter(item=>item.rawStatus==='pending').length }}</strong><small>Awaiting provider action</small></article><article class="metric"><div>Files relayed</div><strong>{{ bookings.filter(item=>item.rawStatus==='relay').length }}</strong><small>Ready for participant download</small></article></div>
-          <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search bookings..." /></label><button class="secondary" disabled title="Booking date filters are not implemented yet">▦ Date range unavailable</button></div><div class="table-scroll"><table><thead><tr><th>BOOKING ID</th><th>CUSTOMER</th><th>SERVICE</th><th>DATE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody><tr v-for="item in visibleBookings" :key="item.id"><td><b>{{ item.id }}</b></td><td>{{ item.customer }}</td><td>{{ item.service }}</td><td>{{ item.date }}</td><td><span class="status" :class="item.status.toLowerCase()">{{ item.status }}</span></td><td><template v-if="apiConfigured && apiUser"><button v-if="item.rawStatus==='relay'" class="link-button" @click="downloadBooking(item.id)">Download file</button><template v-else-if="item.rawStatus==='pending' && item.providerId===apiUser.id"><label class="link-button upload-action">Upload file<input type="file" accept=".pdf,.doc,.docx,.txt,.rtf,.png,.jpg,.jpeg" @change="uploadBooking($event,item.id)" /></label><button class="link-button danger" @click="rejectBookingRequest(item.id)">Reject</button></template><button v-else-if="item.rawStatus==='pending' && item.requesterId===apiUser.id" class="link-button danger" @click="cancelBookingRequest(item.id)">Cancel request</button><span v-else>—</span></template><button v-else class="link-button" @click="toggleBooking(item.id)">{{ item.status==='Pending'?'Confirm':'Reopen' }}</button></td></tr><tr v-if="!visibleBookings.length"><td colspan="6" class="empty">No bookings match your search.</td></tr></tbody></table></div></section>
-        </template>
+        <BookingManagement
+          v-else-if="page==='bookings'"
+          :bookings="bookings"
+          :visible-bookings="visibleBookings"
+          :search="search"
+          :loading="bookingsLoading"
+          :api-configured="apiConfigured"
+          :preview-mode="previewMode"
+          :user="apiUser"
+          :can-write="canWriteBookings"
+          @update:search="search=$event"
+          @download="downloadBooking"
+          @upload="uploadBooking"
+          @cancel="cancelBookingRequest"
+          @reject="rejectBookingRequest"
+          @preview-toggle="toggleBooking"
+        />
 
         <UserManagement
           v-else-if="page==='users'"
