@@ -10,3 +10,9 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+interface Window {
+  YVSOU_CMS_CONFIG?: {
+    apiBaseUrl?: string | null;
+  };
+}
