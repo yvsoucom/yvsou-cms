@@ -4,7 +4,7 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
 # YVSOU-CMS
 
-**YVSOU-CMS** is a Laravel-based content management system developed by Hangzhou Domain Zones Technology Co., Ltd. It provides fine-grained permission control, a dynamic hierarchical directory system, extensible plugins and themes, shortcodes, filters, REST APIs, and optional WebSocket services.
+**YVSOU-CMS** is a Laravel-based content management system developed by Hangzhou Domain Zones Technology Co., Ltd. It provides fine-grained permission control, a dynamic hierarchical directory system, a REST API, Core-owned presentation, constrained extension points, and optional WebSocket services.
 
 The CMS is designed for extensibility and commercial readiness. It is a redevelopment of core capabilities from the DSCloud platform, originally launched in 2011.
 
@@ -13,7 +13,7 @@ The CMS is designed for extensibility and commercial readiness. It is a redevelo
 - Dynamic and hierarchical directory system
 - Group and file-based access control (GFAC)
 - Laravel-based application architecture
-- Optional plugins and dynamically switchable themes
+- Optional application plugins through an isolated runtime contract (runtime deployment is not yet available)
 - Shortcodes and filters
 - REST API with scoped bearer-token permissions
 - MySQL, PostgreSQL, and SQLite database support
@@ -93,12 +93,14 @@ npm run dev
 
 See [frontend-demo/README.md](./frontend-demo/README.md), [frontend-demo/FRONTEND_AUDIT.md](./frontend-demo/FRONTEND_AUDIT.md), and [INSTALL.MD](./INSTALL.MD) for implementation status, API boundaries, and installation details.
 
-## Plugins and themes
+## Application plugins
 
-Plugins and third-party themes are optional extensions and are installed separately by the site administrator. They are not bundled as Git submodules in the core CMS release. The core application must remain usable when optional extensions are not installed.
+Application plugins are optional packages installed separately from Core. Plugin PHP must never execute inside the Core process. The isolated runtime supervisor, gateway, secret broker, and migration runner are not yet available, so application-plugin activation remains disabled. Existing legacy activation markers are treated as inactive and can be cleared from the plugin manager.
 
-- [MoneyPlugin](https://github.com/yvsoucom/MoneyPlugin)
-- [PurityTheme](https://github.com/yvsoucom/PurityTheme)
+The `web`, `headless`, and `both` installation modes select frontend/API behavior; they do not provide process isolation. Hosts without a separately deployed and verified runtime can use Core normally but cannot activate application-plugin backends.
+
+See [the plugin runtime deployment contract](./docs/plugins/PLUGIN_RUNTIME_DEPLOYMENT.md) and [the REST API plugin contract](./docs/plugins/REST_API_PLUGIN_CONTRACT.md).
+
 
 ## License
 
