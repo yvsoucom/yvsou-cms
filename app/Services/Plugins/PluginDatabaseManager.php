@@ -12,7 +12,6 @@ namespace App\Services\Plugins;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
@@ -29,11 +28,28 @@ final class PluginDatabaseManager
     {
         $this->assertApplicationPlugin($plugin);
 
-        $directory = storage_path('app/private/plugin-databases');
+        $privateRoot = storage_path('app/private');
+        $directory = $privateRoot . DIRECTORY_SEPARATOR . 'plugin-databases';
+
+        if (is_link(storage_path('app')) || is_link($privateRoot) || is_link($directory)) {
+            throw new RuntimeException('Plugin database storage must not use symbolic links.');
+        }
+
         File::ensureDirectoryExists($directory, 0700, true);
+        @chmod($privateRoot, 0700);
         @chmod($directory, 0700);
 
-        $path = $directory . DIRECTORY_SEPARATOR . $plugin . '.sqlite';
+        $realPrivateRoot = realpath($privateRoot);
+        $realDirectory = realpath($directory);
+        if (
+            $realPrivateRoot === false
+            || $realDirectory === false
+            || !str_starts_with($realDirectory, $realPrivateRoot . DIRECTORY_SEPARATOR)
+        ) {
+            throw new RuntimeException('Plugin database storage is outside the private application directory.');
+        }
+
+        $path = $realDirectory . DIRECTORY_SEPARATOR . $plugin . '.sqlite';
         if (is_link($path)) {
             throw new RuntimeException('Plugin database path must not be a symbolic link.');
         }
@@ -125,8 +141,18 @@ final class PluginDatabaseManager
 
         $name = $this->connectionNameFor($plugin);
         config(['database.connections.' . $name => $connection]);
+        DB::purge($name);
 
         return $name;
+    }
+
+    /** @return array<int, string> */
+    public function configuredPlugins(): array
+    {
+        return DB::table(self::REGISTRY_TABLE)
+            ->orderBy('plugin_name')
+            ->pluck('plugin_name')
+            ->all();
     }
 
     public function isConfigured(string $plugin): bool
