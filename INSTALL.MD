@@ -92,8 +92,20 @@ If the installer reports a database connection or migration error, review the La
 - In `web` mode, use the Laravel Blade/Alpine administration interface.
 - Configure mail delivery and other site settings in the administration area.
 - Configure HTTPS and production server settings.
-- Install only the plugins and themes you need. Plugins and third-party themes are separate extensions and are not included in the core package.
+- Application-plugin packages may be uploaded for inspection, but plugin activation is currently disabled until a separately deployed and verified isolated runtime is available. Do not treat an old `enabled.flag` as an active runtime.
+- The `web`, `headless`, and `both` modes select frontend/API behavior only; none installs a plugin process supervisor or provides process isolation. Shared PHP hosting and ordinary PHP-FPM deployments can run Core but cannot activate application-plugin backends.
+- Core-owned presentation is not a separately switchable theme. Do not install legacy theme packages as a way to change Core views.
 - Remove any temporary installation access if the deployment instructions for your release require it. The installation lock should prevent a second installation.
+
+## Application plugin runtime requirements
+
+YVSOU-CMS Core does not execute application-plugin PHP, Laravel providers, routes, commands, views, or migrations. Saving a plugin database configuration does not launch a plugin service or verify database connectivity.
+
+A plugin backend can become eligible only after the host administrator separately deploys and verifies the plugin runtime supervisor, per-plugin OS/container isolation, protected credential delivery, trusted Core gateway, and isolated migration runner. The Core installer does not install Docker/Podman, create OS accounts, modify systemd, or grant host-administration privileges.
+
+SQLite plugin database files are created and owned by the isolated plugin runtime. Core only reserves the private path and stores encrypted configuration. If the host cannot provide the required process and filesystem boundary, keep the plugin disabled.
+
+See [docs/plugins/PLUGIN_RUNTIME_DEPLOYMENT.md](./docs/plugins/PLUGIN_RUNTIME_DEPLOYMENT.md) for supported host profiles and deployment order. EduPlugin and MoneyPlugin are legacy in-process plugins and must remain disabled until migrated.
 
 ## 6. Updating an existing site
 
