@@ -53,3 +53,4 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .settings-form>p,.settings-form>div{grid-column:1/-1}
 .settings-form>div{display:flex;justify-content:flex-end}
 @media(max-width:720px){.settings-form{grid-template-columns:1fr}}
+.settings-form-single{grid-template-columns:1fr}.settings-form textarea{display:block;width:100%;margin-top:6px;border:1px solid #e6e8ef;border-radius:6px;padding:10px;font:inherit;font-size:11px;color:#4c5164;resize:vertical;min-height:90px}
