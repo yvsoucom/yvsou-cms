@@ -34,6 +34,30 @@ final class BookingService
         // trash/unpublish operation. Serialize on the post row and re-read all
         // mutable preconditions before creating the booking.
         return DB::transaction(function () use ($requester, $post): Booking {
+            // Match subtree deletion and association writers: lock active
+            // domain paths root-to-leaf before locking the post. Otherwise a
+            // concurrent domain trash/delete could pass the eligibility
+            // snapshot while this request is being created.
+            $groupIds = DomainPostId::query()
+                ->where('postid', $post->getKey())
+                ->where('isTrash', false)
+                ->orderBy('groupid')
+                ->pluck('groupid')
+                ->map(static fn ($groupId): string => (string) $groupId)
+                ->all();
+
+            $lockedGroupIds = [];
+            foreach ($groupIds as $groupId) {
+                try {
+                    $this->domains->lockActiveDomainPathForMutation($groupId);
+                    $lockedGroupIds[] = $groupId;
+                } catch (NotFoundHttpException) {
+                    // A stale or concurrently removed path is not eligible.
+                }
+            }
+
+            abort_unless($lockedGroupIds !== [], 404, 'The post has no active domain association.');
+
             $lockedPost = app(PostMutationService::class)->lockPost((int) $post->getKey());
 
             abort_unless((int) $lockedPost->post_status === 0, 404);
