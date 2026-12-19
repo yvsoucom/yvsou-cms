@@ -268,7 +268,9 @@ final class PostAccessService
 
             foreach ($posts as $post) {
                 $row = $rows->get($post->getKey());
-                if ($row === null) continue;
+                if ($row === null) {
+                    continue;
+                }
                 foreach (['rights', 'post_status'] as $attribute) {
                     if (!array_key_exists($attribute, $post->getAttributes())) {
                         $post->setAttribute($attribute, $row->getAttribute($attribute));
@@ -292,11 +294,15 @@ final class PostAccessService
             $attributes,
             fn (string $attribute): bool => !array_key_exists($attribute, $post->getAttributes())
         ));
-        if ($missing === []) return;
+        if ($missing === []) {
+            return;
+        }
 
         $row = DomainPost::query()->select(array_merge(['id'], $missing))
             ->whereKey($post->getKey())->first();
-        if ($row === null) return;
+        if ($row === null) {
+            return;
+        }
 
         foreach ($missing as $attribute) {
             $post->setAttribute($attribute, $row->getAttribute($attribute));
@@ -309,7 +315,9 @@ final class PostAccessService
     private function hasLoadedAttributes(DomainPost $post, array $attributes): bool
     {
         foreach ($attributes as $attribute) {
-            if (!array_key_exists($attribute, $post->getAttributes())) return false;
+            if (!array_key_exists($attribute, $post->getAttributes())) {
+                return false;
+            }
         }
         return true;
     }

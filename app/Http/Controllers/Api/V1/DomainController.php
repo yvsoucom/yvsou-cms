@@ -42,7 +42,7 @@ class DomainController extends Controller
 
         try {
             $query = DomainManager::query()
-                ->select(['domainid', 'userid', 'm_type', 'cDate', 'sem'])
+                ->select(['domainid', 'userid', 'm_type', 'cDate', 'sem', 'bHide'])
                 ->where('bTrash', false);
 
             if (!(ConstantService::$adminHasAllRights && auth()->user()?->isAdmin())) {
@@ -88,7 +88,9 @@ class DomainController extends Controller
             $translations = DomainTree::query()->whereIn('id', $dictionaryIds)->where('lang', $lang)->get()->keyBy('id');
             $visibleDomains = $visibleDomains->map(function (DomainManager $domain) use ($dictionaries, $translations, $lang): DomainManager {
                 $dictionaryId = (int) basename(str_replace('.', '/', (string) $domain->domainid));
-                return $this->appendDictionaryMetadata($domain, $dictionaryId, $lang, $dictionaries->get($dictionaryId), $translations->get($dictionaryId));
+                $this->appendDictionaryMetadata($domain, $dictionaryId, $lang, $dictionaries->get($dictionaryId), $translations->get($dictionaryId));
+                $domain->makeHidden(['bHide']);
+                return $domain;
             });
 
             $perPage = 20;
