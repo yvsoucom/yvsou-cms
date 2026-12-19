@@ -70,7 +70,7 @@ final class PluginSecurityAuditor
                 }
             }
 
-            if (preg_match('/\\bAuth::user\\s*\\(\\s*\\)|\\bauth\\s*\\(\\s*\\)\\s*->\\s*user\\s*\\(\\s*\\)/i', $source)) {
+            if (preg_match('/\\bAuth::(?:user|id)\\s*\\(\\s*\\)|\\bauth\\s*\\(\\s*\\)->(?:user|id)\\s*\\(\\s*\\)|\\brequest\\s*\\(\\s*\\)->user\\s*\\(\\s*\\)|\\$request\\s*->\\s*user\\s*\\(/i', $source)) {
                 $findings[] = $this->relative($pluginPath, $path) . ': direct Core actor access is prohibited; use CorePluginApi::currentUser().';
             }
 
