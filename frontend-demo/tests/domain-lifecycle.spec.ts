@@ -10,6 +10,7 @@ type MockOptions = { domainOwnerId?: number; trashed?: string[]; trashedOwnerId?
 async function mockCmsApi(page: Page, options: MockOptions = {}) {
   const calls: Array<{ method: string; path: string; authorization: string | undefined; body?: unknown }> = [];
   const users = [{ id: 1, name: 'Domain Owner', alias_name: 'Owner', email: 'owner@example.test', role: options.admin ? 'admin' : 'user' }];
+  const files = [{ id: 1, download_name: 'manual.pdf', extension: 'pdf' }];
   await page.route('**/api/v1/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -102,6 +103,21 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       const index = users.findIndex(item => item.id === 2);
       if (index >= 0) users.splice(index, 1);
       return respond({ id: 2 }, 200, 'User deleted');
+    }
+    if (path === '/files' && method === 'GET') return respond({ data: files });
+    if (path === '/files' && method === 'POST') {
+      const file = { id: 2, download_name: 'uploaded.txt', extension: 'txt' };
+      files.push(file);
+      return respond(file, 201, 'File uploaded');
+    }
+    if (path === '/files/1' && method === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: 'test file content' });
+    }
+    if (path.startsWith('/files/') && method === 'DELETE') {
+      const id = Number(path.split('/').pop());
+      const index = files.findIndex(file => file.id === id);
+      if (index >= 0) files.splice(index, 1);
+      return respond({ id }, 200, 'File deleted');
     }
     if (path === '/tokens' && method === 'GET') return respond([{ id: 9, name: 'Vue frontend demo', is_revoked: false, scopes: ['posts.write'] }]);
     if (path === '/tokens/9' && method === 'DELETE') return respond(null);
@@ -365,4 +381,32 @@ test('administrator can create, edit, and delete users through the user API', as
   await page.locator('tr').filter({ hasText: 'editor@example.test' }).getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('User deleted.')).toBeVisible();
   await expect(page.getByText('editor@example.test')).toHaveCount(0);
+});
+
+test('user can upload, download, and delete private media files through the file API', async ({ page }) => {
+  await mockCmsApi(page, {
+    scopes: ['domains.read', 'domains.write', 'domains.members', 'domains.permissions', 'posts.read', 'posts.write', 'bookings.read', 'bookings.write', 'files.read', 'files.write', 'tokens.manage'],
+  });
+  await signIn(page);
+
+  await page.locator('.nav-item').filter({ hasText: 'Media library' }).click();
+  await expect(page.getByRole('heading', { name: 'Media library' })).toBeVisible();
+  await expect(page.getByText('manual.pdf')).toBeVisible();
+
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'uploaded.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('CMS media test'),
+  });
+  await expect(page.getByText('File uploaded.')).toBeVisible();
+  await expect(page.getByText('uploaded.txt')).toBeVisible();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download' }).first().click();
+  await downloadPromise;
+
+  page.once('dialog', dialog => void dialog.accept());
+  await page.locator('tr').filter({ hasText: 'manual.pdf' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('File deleted.')).toBeVisible();
+  await expect(page.getByText('manual.pdf')).toHaveCount(0);
 });
