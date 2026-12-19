@@ -17,7 +17,7 @@ A plugin's own backend must run as a separate process/service if it contains exe
 
 Each plugin backend must use a dedicated database and dedicated credentials:
 
-- SQLite: one private database file per plugin, outside public web roots.
+- SQLite: one private database file per plugin, outside public web roots. Core reserves the path only; the isolated runtime must create and own the file under its plugin OS identity.
 - MySQL/MariaDB: a separate database/schema and a distinct restricted database user for each plugin.
 - A plugin may read and write only its own database.
 - Core-owned data is accessed through Core REST APIs, never direct SQL, Eloquent models, or Core internal services.
@@ -31,7 +31,7 @@ Database provisioning must use credentials supplied by the administrator/install
 
 Core now provides an administrator-only database setup form for each application plugin:
 
-- SQLite creates one file under `storage/app/private/plugin-databases/`, with restrictive directory/file permissions and symlink checks.
+- SQLite reserves a path under `storage/app/private/plugin-databases/` and validates its private parent directory and symlink boundaries. Core does not create, open, chmod, or migrate the file; the isolated runtime must create and own it.
 - MySQL/MariaDB requires a pre-created database and restricted plugin-specific database user. Core validates the submitted configuration and stores it encrypted, but deliberately does not connect to the plugin database. The isolated plugin runtime must verify connectivity from its own execution boundary before activation.
 - Connection details are stored in the Core registry table `plugin_database_connections`; the complete connection payload, including the password, is encrypted with the Laravel application encryption key. `credential_version` increments atomically on every configuration change, and `verified_at` is cleared. It remains null until a future isolated runtime verifies the connection. Core never loads these details into a Laravel database connection.
 - The public manifest contains no database settings. Passwords are never returned to the plugin manager view.
