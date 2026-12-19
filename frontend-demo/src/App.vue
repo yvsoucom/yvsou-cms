@@ -520,7 +520,6 @@ onMounted(async()=>{if(!apiConfigured){if(previewMode){posts.value=[...samplePos
 
         <ContentManagement
           v-else-if="page==='content'"
-          :posts="posts"
           :visible-posts="visiblePosts"
           :search="search"
           :api-configured="apiConfigured"
