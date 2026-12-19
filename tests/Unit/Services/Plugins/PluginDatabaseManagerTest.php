@@ -18,7 +18,7 @@ final class PluginDatabaseManagerTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_sqlite_database_is_created_outside_public_and_registered(): void
+    public function test_sqlite_database_path_is_reserved_without_core_file_creation(): void
     {
         $plugin = 'PluginDbTest' . bin2hex(random_bytes(3));
         $directory = base_path('plugins/' . $plugin);
@@ -35,7 +35,7 @@ final class PluginDatabaseManagerTest extends TestCase
         try {
             $manager->configureSqlite($plugin);
 
-            self::assertFileExists($path);
+            self::assertFileDoesNotExist($path, 'Core must not create the runtime-owned SQLite database file.');
             self::assertFalse(str_starts_with($path, public_path()));
             self::assertTrue($manager->isConfigured($plugin));
             $stored = DB::table('plugin_database_connections')->where('plugin_name', $plugin)->first();
