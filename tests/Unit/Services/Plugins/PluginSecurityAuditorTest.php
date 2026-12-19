@@ -1,0 +1,77 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Services\Plugins;
+
+use App\Services\Plugins\PluginSecurityAuditor;
+use Illuminate\Filesystem\Filesystem;
+use PHPUnit\Framework\TestCase;
+
+final class PluginSecurityAuditorTest extends TestCase
+{
+    private string $pluginPath;
+    private Filesystem $files;
+    private PluginSecurityAuditor $auditor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->files = new Filesystem();
+        $this->pluginPath = sys_get_temp_dir() . '/plugin-audit-' . bin2hex(random_bytes(6));
+        $this->files->ensureDirectoryExists($this->pluginPath);
+        $this->auditor = new PluginSecurityAuditor($this->files);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->files->deleteDirectory($this->pluginPath);
+        parent::tearDown();
+    }
+
+    public function test_plugin_owned_table_access_is_allowed(): void
+    {
+        $this->write('src/Repository.php', "<?php DB::table('moneyplugin_entries')->get();");
+
+        self::assertSame([], $this->auditor->audit($this->pluginPath, 'MoneyPlugin'));
+    }
+
+    public function test_core_table_access_is_rejected(): void
+    {
+        $this->write('src/Repository.php', "<?php DB::table('users')->get();");
+
+        self::assertNotSame([], $this->auditor->audit($this->pluginPath, 'MoneyPlugin'));
+    }
+
+    public function test_migration_cannot_create_a_core_owned_table(): void
+    {
+        $this->write(
+            'database/migrations/2026_01_01_000000_create_users.php',
+            "<?php Schema::create('users', function (Blueprint \$table): void {});"
+        );
+
+        self::assertNotSame([], $this->auditor->audit($this->pluginPath, 'MoneyPlugin'));
+    }
+
+    public function test_migration_cannot_alter_an_existing_table(): void
+    {
+        $this->write(
+            'database/migrations/2026_01_01_000000_alter_users.php',
+            "<?php Schema::table('moneyplugin_entries', function (Blueprint \$table): void {});"
+        );
+
+        self::assertNotSame([], $this->auditor->audit($this->pluginPath, 'MoneyPlugin'));
+    }
+
+    private function write(string $relativePath, string $contents): void
+    {
+        $path = $this->pluginPath . DIRECTORY_SEPARATOR . $relativePath;
+        $this->files->ensureDirectoryExists(dirname($path));
+        $this->files->put($path, $contents);
+    }
+}
