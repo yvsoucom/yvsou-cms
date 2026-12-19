@@ -19,6 +19,7 @@ use App\Models\DomainComment;
 use App\Services\PostAccessService;
 use App\Services\ConstantService;
 use Illuminate\Http\JsonResponse;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 class CommentController extends Controller
@@ -113,7 +114,7 @@ class CommentController extends Controller
                 ]);
 
             return ApiResponse::success($comments, 'Comment moderation queue fetched');
-        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface $e) {
+        } catch (HttpExceptionInterface $e) {
             return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
