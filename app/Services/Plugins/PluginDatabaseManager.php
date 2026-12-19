@@ -43,7 +43,7 @@ final class PluginDatabaseManager
         $applicationRoot = realpath(base_path());
         $realRoot = realpath($configuredRoot);
         if (
-            is_link($configuredRoot)
+            self::pathContainsSymbolicLink($configuredRoot)
             || $realRoot === false
             || !is_dir($realRoot)
             || $applicationRoot === false
@@ -330,6 +330,33 @@ final class PluginDatabaseManager
             || ($manifest['type'] ?? null) !== 'plugin') {
             throw new InvalidArgumentException('Dedicated application databases require a matching application plugin manifest.');
         }
+    }
+
+    /**
+     * Reject symlinks in every existing component of an absolute host path.
+     * This avoids trusting a canonical target reached through an administrator-
+     * supplied symlink alias (including aliases with a trailing slash).
+     */
+    private static function pathContainsSymbolicLink(string $path): bool
+    {
+        $path = rtrim($path, DIRECTORY_SEPARATOR);
+        if ($path === '') {
+            $path = DIRECTORY_SEPARATOR;
+        }
+
+        $cursor = DIRECTORY_SEPARATOR;
+        foreach (array_filter(explode(DIRECTORY_SEPARATOR, ltrim($path, DIRECTORY_SEPARATOR)), 'strlen') as $segment) {
+            if ($segment === '.' || $segment === '..') {
+                return true;
+            }
+
+            $cursor = rtrim($cursor, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $segment;
+            if (is_link($cursor)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function assertPluginName(string $plugin): void
