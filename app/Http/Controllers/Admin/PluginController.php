@@ -54,7 +54,14 @@ class PluginController extends Controller
         abort_unless(File::isDirectory($pluginPath), 404);
 
         $flag = $pluginPath . '/enabled.flag';
-        $changed = file_exists($flag) ? @unlink($flag) : @touch($flag);
+        $currentlyEnabled = file_exists($flag);
+
+        if (!$currentlyEnabled) {
+            $findings = app(PluginSecurityAuditor::class)->audit($pluginPath, $plugin);
+            abort_if($findings !== [], 422, 'Plugin failed the Core data access security audit.');
+        }
+
+        $changed = $currentlyEnabled ? @unlink($flag) : @touch($flag);
         abort_unless($changed, 500, 'The plugin enabled state could not be changed.');
 
         $this->clearPluginCaches();
