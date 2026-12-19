@@ -31,7 +31,7 @@ use function App\Helpers\add_plugin_shortcode;
 $pluginName = 'DefaultTheme';
 // usage example [DefaultTheme:greeting name="Alice"]
 // Register shortcode [myplugin_hello] scoped to DefaultTheme
-add_plugin_shortcode($pluginName, 'greeting', function ($attrs) use ($pluginName) {
+app(PluginShortcodeManager::class)->getManager($pluginName)->register('greeting', function ($attrs) use ($pluginName) {
     $name = $attrs['name'] ?? 'Visitor';
     return "Welcome, {$name}, {$pluginName}!";
 });
