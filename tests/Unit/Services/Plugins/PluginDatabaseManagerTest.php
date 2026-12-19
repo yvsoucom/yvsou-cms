@@ -37,7 +37,7 @@ final class PluginDatabaseManagerTest extends TestCase
 
             self::assertStringStartsWith('plugin_', $connectionName);
             self::assertFileExists($path);
-            self::assertStringStartsNotWith(public_path(), $path);
+            self::assertFalse(str_starts_with($path, public_path()));
             self::assertTrue($manager->isConfigured($plugin));
             self::assertSame(1, (int) DB::connection($connectionName)->selectOne('select 1 as result')->result);
 
@@ -47,8 +47,10 @@ final class PluginDatabaseManagerTest extends TestCase
         } finally {
             DB::purge('plugin_' . substr(hash('sha256', $plugin), 0, 24));
             File::deleteDirectory($directory);
-            if (File::exists($path)) {
-                File::delete($path);
+            foreach ([$path, $path . '-wal', $path . '-shm'] as $file) {
+                if (File::exists($file)) {
+                    File::delete($file);
+                }
             }
         }
     }
