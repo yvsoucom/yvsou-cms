@@ -117,13 +117,13 @@ final class PluginDatabaseManager
         $this->assertApplicationPlugin($plugin);
 
         if (
-            $host === '' || strlen($host) > 255
-            || filter_var($host, FILTER_VALIDATE_IP) === false
-                && preg_match('/\A(?=.{1,253}\z)[A-Za-z0-9.-]+\z/D', $host) !== 1
+            !self::isValidDatabaseHost($host)
             || $port < 1 || $port > 65535
             || preg_match('/\A[A-Za-z0-9_]{1,64}\z/D', $database) !== 1
-            || $username === '' || strlen($username) > 128
+            || preg_match('/\A[A-Za-z0-9_.@%-]{1,128}\z/D', $username) !== 1
+            || $password === ''
             || strlen($password) > 4096
+            || str_contains($password, "\0")
         ) {
             throw new InvalidArgumentException('The plugin MySQL connection details are invalid.');
         }
@@ -202,6 +202,34 @@ final class PluginDatabaseManager
      * runtime credential broker must verify connectivity from the plugin's
      * isolated execution boundary and report that verification separately.
      */
+    /**
+     * Accept an IP literal or a conventional DNS hostname only. Network
+     * reachability and destination policy are enforced by the isolated runtime,
+     * never by opening a connection from Core.
+     */
+    private static function isValidDatabaseHost(string $host): bool
+    {
+        if ($host === '' || strlen($host) > 255 || trim($host) !== $host) {
+            return false;
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return true;
+        }
+
+        if (strtolower($host) === 'localhost') {
+            return true;
+        }
+
+        if (preg_match('/\A(?=.{1,253}\z)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\.(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*\z/D', $host) !== 1) {
+            return false;
+        }
+
+        // Reject malformed dotted-quad strings rather than treating them as DNS.
+        return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
+            || preg_match('/\A[0-9.]+\z/D', $host) !== 1;
+    }
+
     private function storeConfiguration(string $plugin, string $driver, array $connection): void
     {
         $now = now();
