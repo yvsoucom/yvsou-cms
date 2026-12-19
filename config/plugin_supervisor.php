@@ -18,4 +18,6 @@ return [
     |
     */
     'signing_keys_file' => env('PLUGIN_SUPERVISOR_SIGNING_KEYS_FILE'),
+    // Must match the administrator-owned key file and its parent directory.
+    'trusted_owner_uid' => env('PLUGIN_SUPERVISOR_TRUSTED_OWNER_UID'),
 ];
