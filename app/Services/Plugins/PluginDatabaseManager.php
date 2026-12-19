@@ -144,20 +144,41 @@ final class PluginDatabaseManager
      */
     private function storeConfiguration(string $plugin, string $driver, array $connection): void
     {
-        $createdAt = DB::table(self::REGISTRY_TABLE)
-            ->where('plugin_name', $plugin)
-            ->value('created_at') ?? now();
+        $now = now();
+        $encryptedConfig = Crypt::encryptString(json_encode($connection, JSON_THROW_ON_ERROR));
 
-        DB::table(self::REGISTRY_TABLE)->updateOrInsert(
-            ['plugin_name' => $plugin],
-            [
+        DB::transaction(function () use ($plugin, $driver, $encryptedConfig, $now): void {
+            // Insert a placeholder first so concurrent first-time configuration
+            // attempts serialize on the unique plugin_name row.
+            DB::table(self::REGISTRY_TABLE)->insertOrIgnore([
+                'plugin_name' => $plugin,
                 'driver' => $driver,
-                'encrypted_config' => Crypt::encryptString(json_encode($connection, JSON_THROW_ON_ERROR)),
+                'credential_version' => 0,
+                'encrypted_config' => $encryptedConfig,
                 'verified_at' => null,
-                'updated_at' => now(),
-                'created_at' => $createdAt,
-            ]
-        );
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $record = DB::table(self::REGISTRY_TABLE)
+                ->where('plugin_name', $plugin)
+                ->lockForUpdate()
+                ->first();
+
+            if ($record === null) {
+                throw new RuntimeException('Unable to reserve the plugin database registry record.');
+            }
+
+            DB::table(self::REGISTRY_TABLE)
+                ->where('plugin_name', $plugin)
+                ->update([
+                    'driver' => $driver,
+                    'credential_version' => ((int) $record->credential_version) + 1,
+                    'encrypted_config' => $encryptedConfig,
+                    'verified_at' => null,
+                    'updated_at' => $now,
+                ]);
+        });
     }
 
     private function assertApplicationPlugin(string $plugin): void
