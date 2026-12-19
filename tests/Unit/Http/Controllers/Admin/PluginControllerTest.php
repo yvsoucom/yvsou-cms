@@ -532,6 +532,22 @@ final class PluginControllerTest extends TestCase
                 ->delete(route('admin.plugins.destroy', $plugin))
                 ->assertRedirect();
 
+            $firstGeneration = (int) \Illuminate\Support\Facades\DB::table('plugin_runtime_deployments')
+                ->where('plugin_name', $plugin)
+                ->value('generation');
+
+            // Retrying after the package directory is already gone must reconcile
+            // state successfully rather than strand an interrupted uninstall.
+            $this->actingAs($admin)
+                ->delete(route('admin.plugins.destroy', $plugin))
+                ->assertRedirect();
+
+            self::assertSame(
+                $firstGeneration + 1,
+                (int) \Illuminate\Support\Facades\DB::table('plugin_runtime_deployments')
+                    ->where('plugin_name', $plugin)
+                    ->value('generation')
+            );
             self::assertFalse(app(\App\Services\Plugins\PluginDatabaseManager::class)->isConfigured($plugin));
 
             $this->actingAs($admin)
