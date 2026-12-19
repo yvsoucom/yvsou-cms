@@ -41,6 +41,15 @@ class PostVisibilityIntegrationTest extends TestCase
         $this->getJson('/api/v1/posts/'.$post->id)->assertNotFound();
     }
 
+    public function test_public_post_with_read_permission_is_included_in_the_api_post_list(): void
+    {
+        [, $post] = $this->makePostFixture('public-list.example', false);
+
+        $this->getJson('/api/v1/posts')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $post->id, 'post_title' => 'Visibility fixture']);
+    }
+
     public function test_shared_access_service_uses_an_explicit_actor_without_auth_guard_state(): void
     {
         [, $post] = $this->makePostFixture('explicit-actor.example', true);
