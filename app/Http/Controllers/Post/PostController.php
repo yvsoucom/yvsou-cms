@@ -282,7 +282,7 @@ class PostController extends Controller
 
             if ($lastauthorby) {
                 //  apply_filters('author_by', $author_by, $post->post_date, $authorby);
-                $author_by = apply_filters(
+                $author_by = FilterManager::applyFilters(
                     'modify_author_by',
                     $author_by,          // base value
                     $lastauthorby,       // dynamic arg 1
