@@ -43,12 +43,26 @@ final class PluginDatabaseManagerTest extends TestCase
             self::assertStringNotContainsString($path, $stored->encrypted_config);
             self::assertNull($stored->verified_at, 'Core must not claim that plugin database connectivity was verified.');
             self::assertSame(1, (int) $stored->credential_version);
+            $runtime = DB::table('plugin_runtime_deployments')->where('plugin_name', $plugin)->first();
+            self::assertNotNull($runtime);
+            self::assertSame('disabled', $runtime->desired_state);
+            self::assertSame(1, (int) $runtime->generation);
+            self::assertSame(1, (int) $runtime->credential_version);
+            self::assertNull($runtime->verified_at);
 
             // Reconfiguration rotates the credential version and invalidates verification.
             $manager->configureSqlite($plugin);
             $rotated = DB::table('plugin_database_connections')->where('plugin_name', $plugin)->first();
             self::assertSame(2, (int) $rotated->credential_version);
             self::assertNull($rotated->verified_at);
+            $invalidated = DB::table('plugin_runtime_deployments')->where('plugin_name', $plugin)->first();
+            self::assertSame(2, (int) $invalidated->generation);
+            self::assertSame(2, (int) $invalidated->credential_version);
+            self::assertSame('disabled', $invalidated->desired_state);
+            self::assertSame('unknown', $invalidated->observed_state);
+            self::assertNull($invalidated->supervisor_instance_id);
+            self::assertNull($invalidated->verified_at);
+            self::assertNull($invalidated->verification_expires_at);
         } finally {
             File::deleteDirectory($directory);
             foreach ([$path, $path . '-wal', $path . '-shm'] as $file) {
