@@ -272,7 +272,7 @@ export type ApiBooking = {
   post_title: string | null;
   provider_id: number;
   requester_id: number;
-  status: 'pending' | 'relay';
+  status: 'pending' | 'relay' | 'cancelled' | 'rejected';
   created_at: string;
   updated_at: string;
 };
@@ -304,6 +304,14 @@ export async function listBookings(): Promise<ApiBooking[]> {
   }
 
   return bookings;
+}
+
+export function cancelBooking(bookingId: number): Promise<ApiBooking> {
+  return request<ApiBooking>(`/bookings/${bookingId}/cancel`, { method: 'PATCH' });
+}
+
+export function rejectBooking(bookingId: number): Promise<ApiBooking> {
+  return request<ApiBooking>(`/bookings/${bookingId}/reject`, { method: 'PATCH' });
 }
 
 export function requestBooking(postId: number): Promise<ApiBooking> {
