@@ -140,12 +140,15 @@ watch(dialogOpen,async open=>{
  if(open){
   previouslyFocusedElement=document.activeElement instanceof HTMLElement?document.activeElement:null;
   await nextTick();
-  document.querySelector<HTMLElement>('.overlay .modal '+dialogFocusableSelector)?.focus();
+  const dialog=document.querySelector<HTMLElement>('.overlay .modal');
+  const first=dialog?.querySelector<HTMLElement>(dialogFocusableSelector);
+  first?.focus({preventScroll:true});
+  if(dialog&&!dialog.contains(document.activeElement))dialog.focus({preventScroll:true});
  }else{
   previouslyFocusedElement?.focus();
   previouslyFocusedElement=null;
  }
-});
+},{flush:'post'});
 function notify(message:string){notice.value=message;window.setTimeout(()=>notice.value='',2600)}
 function go(target:string){
  if(!apiConfigured&&!previewMode&&['bookings','users','settings'].includes(target)){notify('Connect this frontend to a YVSOU-CMS API before opening administrative modules.');return}
