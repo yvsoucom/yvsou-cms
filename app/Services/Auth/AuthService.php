@@ -62,6 +62,7 @@ class AuthService
         'messages.read',
         'messages.write',
         'search.read',
+        'settings.manage',
         'tokens.manage',
     ];
 
