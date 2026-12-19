@@ -405,6 +405,50 @@ final class PluginControllerTest extends TestCase
         }
     }
 
+    public function test_plugin_upload_recovers_old_owned_staging_directories(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $temporaryDirectory = sys_get_temp_dir() . '/yvsou-plugin-upload-' . bin2hex(random_bytes(6));
+        File::ensureDirectoryExists($temporaryDirectory);
+        $archivePath = $temporaryDirectory . '/recovery-plugin.zip';
+        $plugin = 'StagingRecoveryTest' . bin2hex(random_bytes(3));
+        $staleStage = base_path('plugins/.install-' . bin2hex(random_bytes(16)));
+
+        File::ensureDirectoryExists($staleStage . '/partial/nested');
+        File::put($staleStage . '/partial/nested/unfinished.txt', 'interrupted extraction');
+        touch($staleStage, time() - 172800);
+
+        $zip = new ZipArchive();
+        self::assertSame(true, $zip->open($archivePath, ZipArchive::CREATE));
+        $zip->addFromString($plugin . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+        $zip->close();
+
+        Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
+        Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
+        Artisan::shouldReceive('call')->once()->with('view:clear')->andReturn(0);
+
+        try {
+            $this->actingAs($admin)
+                ->from(route('admin.plugins.index'))
+                ->post(route('admin.plugins.upload'), [
+                    'plugin_zip' => new UploadedFile($archivePath, 'recovery-plugin.zip', 'application/zip', null, true),
+                ])
+                ->assertRedirect(route('admin.plugins.index'))
+                ->assertSessionHas('success');
+
+            self::assertDirectoryDoesNotExist($staleStage);
+            self::assertFileExists(base_path('plugins/' . $plugin . '/plugin.json'));
+        } finally {
+            File::deleteDirectory($staleStage);
+            File::deleteDirectory(base_path('plugins/' . $plugin));
+            File::deleteDirectory($temporaryDirectory);
+        }
+    }
+
     public function test_plugin_upload_rejects_zip_slip_entries(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
