@@ -4,8 +4,6 @@ SPDX-FileContributor: Lican Huang
 SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
-import type { ApiPost } from '../api';
-
 export type ContentViewItem = {
   id: number;
   title: string;
