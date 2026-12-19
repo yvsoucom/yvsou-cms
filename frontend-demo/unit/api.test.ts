@@ -87,6 +87,28 @@ describe('Vue API client', () => {
     await expect(api.logout()).resolves.toBeNull();
   });
 
+  it('keeps privileged API usage pagination authenticated', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({
+        data: [{ id: 1, request_id: 'req-1', user_id: 7, method: 'GET', route: '/api/v1/posts', status_code: 200, ip: '127.0.0.1', duration_ms: 12, created_at: '2026-12-19T00:00:00Z' }],
+        next_page_url: 'http://cms.test/api/v1/admin/api-usage?page=2',
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        data: [],
+        next_page_url: null,
+      }));
+
+    const api = await import('../src/api');
+    api.saveApiToken('primary-test-token');
+    const result = await api.listApiUsage();
+
+    expect(result).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/admin/api-usage?page=1');
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get('Authorization')).toBe('Bearer primary-test-token');
+  });
+
   it('reports non-JSON HTTP errors without trying to parse them as success envelopes', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response('Forbidden', {
       status: 403,
