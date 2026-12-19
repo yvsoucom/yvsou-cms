@@ -103,6 +103,8 @@ A visible control must either complete a real backend operation or be explicitly
 - The top-bar notification shortcut opens the Messages/Notifications view. Unimplemented help and UI-language controls are disabled rather than presented as working.
 - Public website preview actions are explicitly disabled; the preview is not represented as a published website.
 - Reusable view extraction now also covers `BookingManagement` and `ContentManagement`, in addition to media, messages, users, and comment moderation.
+- The Settings/API access panel has been extracted into `src/components/SettingsManagement.vue`; API-token issuance/revocation and usage refresh remain parent-owned actions, while the component is presentation-only.
+- The domain hierarchy, lifecycle, membership, and grant interface has been extracted into `src/components/DomainManagement.vue`; all mutations remain parent-owned and call the existing Laravel-backed API/service actions. This preserves the domain permission boundary while reducing the main workspace component.
 - The package and GitHub Actions workflow now expose/run separate unit, typecheck/build, and browser-test stages.
 
 ### Directory naming
