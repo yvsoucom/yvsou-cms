@@ -410,3 +410,16 @@ test('user can upload, download, and delete private media files through the file
   await expect(page.getByText('File deleted.')).toBeVisible();
   await expect(page.getByText('manual.pdf')).toHaveCount(0);
 });
+
+test('workspace pages support direct links and browser back and forward navigation', async ({ page }) => {
+  await mockCmsApi(page);
+  await page.goto('/domains');
+  await expect(page.getByRole('heading', { name: 'Domain management' })).toBeVisible();
+
+  await page.locator('.nav-item').filter({ hasText: 'Content' }).click();
+  await expect(page.getByRole('heading', { name: 'Content' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Domain management' })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: 'Content' })).toBeVisible();
+});
