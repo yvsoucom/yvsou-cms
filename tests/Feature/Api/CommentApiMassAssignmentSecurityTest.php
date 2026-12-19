@@ -238,6 +238,37 @@ final class CommentApiMassAssignmentSecurityTest extends TestCase
             ->assertJsonMissing(['id' => $privateComment->id]);
     }
 
+    public function test_comment_moderation_queue_returns_only_pending_comments_on_posts_the_actor_owns(): void
+    {
+        $owner = $this->makeUser('comment-moderation-owner');
+        $outsider = $this->makeUser('comment-moderation-outsider');
+        DB::table('domain_posts')->where('id', 1)->update(['post_author' => $owner->id]);
+
+        $pending = DomainComment::query()->create([
+            'postid' => 1,
+            'userid' => $outsider->id,
+            'comment_content' => 'Pending comment for the owner',
+            'comment_date' => now(),
+            'comment_approved' => DomainComment::STATUS_PENDING,
+            'comment_parent' => 0,
+            'comment_ip' => '127.0.0.1',
+        ]);
+
+        $this->withToken($this->token($owner))
+            ->getJson('/api/v1/comments/moderation')
+            ->assertOk()
+            ->assertJsonFragment([
+                'id' => $pending->id,
+                'post_title' => 'Comment security post',
+                'comment_approved' => DomainComment::STATUS_PENDING,
+            ]);
+
+        $this->withToken($this->token($outsider))
+            ->getJson('/api/v1/comments/moderation')
+            ->assertOk()
+            ->assertJsonMissing(['id' => $pending->id]);
+    }
+
     private function makeUser(string $prefix): User
     {
         return User::query()->create([
