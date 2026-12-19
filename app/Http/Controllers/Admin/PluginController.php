@@ -14,6 +14,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\Plugins\PluginDatabaseManager;
+use App\Services\Plugins\PluginRuntimeRegistry;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use ZipArchive;
