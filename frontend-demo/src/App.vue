@@ -5,8 +5,8 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser } from './api';
-type Page='overview'|'domains'|'content'|'bookings'|'users'|'settings'|'website';
+import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiFile, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser, listFiles, uploadFile as apiUploadFile, downloadFile as apiDownloadFile, deleteFile as apiDeleteFile } from './api';
+type Page='overview'|'domains'|'media'|'content'|'bookings'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('AUTO');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
 const userEditorOpen=ref(false), editingUserId=ref<number|null>(null), userName=ref(''), userAlias=ref(''), userEmail=ref(''), userPassword=ref(''), userRole=ref('user'), userSaving=ref(false);
@@ -15,6 +15,7 @@ const domainCreateOpen=ref(false), domainTitle=ref(''), domainDescription=ref(''
 const apiConfigured=isApiConfigured(), demoFixturesEnabled=import.meta.env.VITE_ENABLE_DEMO_FIXTURES==='true', previewMode=!apiConfigured&&demoFixturesEnabled, apiConnected=ref(false), apiError=ref(''), apiUser=ref<ApiUser|null>(null), apiUsers=ref<ApiUser[]>([]), permissionSnapshot=ref<ApiPermissions|null>(null), selectedDomainPermissions=ref<ApiPermissions['domain']>(null), permissionLoading=ref(false);
 const domainRecords=ref<{domainid:string;userid?:number;title?:string;original_title?:string;original_lang?:number|null;title_lang?:number|null;description?:string|null;dictionary_id?:number}[]>([]);
 const trashedDomainRecords=ref<{domainid:string;userid?:number}[]>([]);
+const mediaFiles=ref<ApiFile[]>([]), mediaLoading=ref(false), mediaUploading=ref(false);
 const domainTrashMode=ref(false);
 const domainSearch=ref(''), domainViewMode=ref<'search'|'tree'>('search');
 const expandedDomainIds=ref(new Set<string>());
@@ -25,16 +26,17 @@ const grantUserId=ref(''), grantGroupId=ref(''), membershipBusy=ref(false), gran
 const posts=ref([{id:1,title:'Welcome to the new website',content:'Welcome to YVSOU-CMS.',domain:'Newsroom',status:'Published',updated:'Dec 15, 2026'},{id:2,title:'Getting started with YVSOU-CMS',content:'A quick introduction.',domain:'Getting started',status:'Published',updated:'Dec 14, 2026'},{id:3,title:'Editorial guidelines',content:'Editorial guidelines.',domain:'Documentation',status:'Draft',updated:'Dec 12, 2026'},{id:4,title:'Product roadmap',content:'Product roadmap.',domain:'Newsroom',status:'Review',updated:'Dec 10, 2026'}]);
 const bookings=ref<{id:string;customer:string;service:string;date:string;status:string;providerId?:number;requesterId?:number;rawStatus?:string}[]>([{id:'BK-2026-0184',customer:'Olivia Chen',service:'Consultation',date:'Dec 18, 2026',status:'Confirmed'},{id:'BK-2026-0183',customer:'Noah Williams',service:'Demo session',date:'Dec 19, 2026',status:'Pending'},{id:'BK-2026-0182',customer:'Ava Patel',service:'Consultation',date:'Dec 20, 2026',status:'Confirmed'}]);
 const tree=ref<{title:string;domainid:string;depth:number;children:string[]}[]>([{title:'Company',domainid:'',depth:0,children:['About us','Newsroom','Contact']},{title:'Knowledge base',domainid:'',depth:0,children:['Getting started','Documentation']},{title:'Resources',domainid:'',depth:0,children:['Downloads']}]);
-const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'},{id:'domains',label:'Domains',icon:'⌘'},{id:'content',label:'Content',icon:'▤'},{id:'bookings',label:'Bookings',icon:'▣'}]},{group:'MANAGEMENT',items:[{id:'users',label:'Users & rights',icon:'♙'},{id:'settings',label:'Settings',icon:'⚙'}]}];
+const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'},{id:'domains',label:'Domains',icon:'⌘'},{id:'media',label:'Media library',icon:'▧'},{id:'content',label:'Content',icon:'▤'},{id:'bookings',label:'Bookings',icon:'▣'}]},{group:'MANAGEMENT',items:[{id:'users',label:'Users & rights',icon:'♙'},{id:'settings',label:'Settings',icon:'⚙'}]}];
 const visibleNav=computed(()=>nav.map(group=>({...group,items:group.items.filter(item=>{
  if(!apiUser.value)return ['overview','domains','content'].includes(item.id);
  if(item.id==='domains')return hasApiScope('domains.read');
  if(item.id==='content')return hasApiScope('posts.read');
+ if(item.id==='media')return hasApiScope('files.read');
  if(item.id==='bookings')return hasApiScope('bookings.read');
  if(item.id==='users')return apiUser.value.role==='admin'&&hasApiScope('users.read');
  return true;
 })})).filter(group=>group.items.length>0));
-const heading:Record<Page,string>={overview:'Overview',domains:'Domain management',content:'Content',bookings:'Bookings',users:'Users & rights',settings:'Settings',website:'Website preview'};
+const heading:Record<Page,string>={overview:'Overview',domains:'Domain management',media:'Media library',content:'Content',bookings:'Bookings',users:'Users & rights',settings:'Settings',website:'Website preview'};
 const visiblePosts=computed(()=>posts.value.filter(x=>(x.title+x.domain+x.status).toLowerCase().includes(search.value.toLowerCase())));
 const visibleBookings=computed(()=>bookings.value.filter(x=>(x.id+x.customer+x.service+x.status).toLowerCase().includes(search.value.toLowerCase())));
 const selectedDomainRecord=computed(()=>{
@@ -81,6 +83,7 @@ function notify(message:string){notice.value=message;window.setTimeout(()=>notic
 function go(target:string){
  if(!apiConfigured&&!previewMode&&['bookings','users','settings'].includes(target)){notify('Connect this frontend to a YVSOU-CMS API before opening administrative modules.');return}
  if(target==='domains'&&apiConfigured&&apiUser.value&&!hasApiScope('domains.read')){notify('Your API token does not include domain read access.');return}
+ if(target==='media'&&apiConfigured&&(!apiUser.value||!hasApiScope('files.read'))){notify('Your API token does not include file read access.');return}
  if(target==='content'&&apiConfigured&&apiUser.value&&!hasApiScope('posts.read')){notify('Your API token does not include content read access.');return}
  if(target==='bookings'&&apiConfigured&&(!apiUser.value||!hasApiScope('bookings.read'))){notify('Sign in with a token that has booking read access.');return}
  if(target==='users'&&apiConfigured&&(!apiUser.value||apiUser.value.role!=='admin'||!hasApiScope('users.read'))){notify('User administration is not available to this account or token.');return}
@@ -132,7 +135,7 @@ function toggleLanguage(){
  if(language.value==='EN'){language.value='简体中文';void loadPublicData(1);return}
  language.value='AUTO';void loadPublicData();
 }
-async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'&&permissions.api_scopes.includes('users.read')?await listUsers():[];apiConnected.value=true}
+async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'&&permissions.api_scopes.includes('users.read')?await listUsers():[];apiConnected.value=true;await loadMediaFiles()}
 async function runContentSearch(){
  const term=search.value.trim();
  if(term.length<2){notify('Enter at least two characters to search public content.');return}
@@ -144,6 +147,24 @@ async function runContentSearch(){
  }catch(error){showApiError(error)}
 }
 async function loadTrashedDomains(){trashedDomainRecords.value=await listTrashedDomains()}
+async function loadMediaFiles(){
+ if(!apiUser.value||!hasApiScope('files.read')){mediaFiles.value=[];return}
+ mediaLoading.value=true;
+ try{mediaFiles.value=await listFiles()}catch(error){showApiError(error)}finally{mediaLoading.value=false}
+}
+async function uploadMedia(event:Event){
+ const input=event.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;
+ if(!hasApiScope('files.write')){notify('Your API token does not include file write access.');input.value='';return}
+ mediaUploading.value=true;
+ try{await apiUploadFile(file);await loadMediaFiles();notify('File uploaded.')}catch(error){showApiError(error)}finally{mediaUploading.value=false;input.value=''}
+}
+async function downloadMediaFile(file:ApiFile){
+ try{const blob=await apiDownloadFile(file.id);const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=file.download_name;link.click();URL.revokeObjectURL(url)}catch(error){showApiError(error)}
+}
+async function deleteMediaFile(file:ApiFile){
+ if(!hasApiScope('files.write')||!window.confirm('Delete '+file.download_name+'?'))return;
+ try{await apiDeleteFile(file.id);await loadMediaFiles();notify('File deleted.')}catch(error){showApiError(error)}
+}
 async function loadBookings(){const items=await listBookings();bookings.value=items.map(item=>({id:String(item.id),customer:'User #'+item.requester_id,service:item.post_title||('Post #'+item.post_id),date:new Date(item.created_at).toLocaleDateString(),status:item.status==='relay'?'Confirmed':'Pending',providerId:item.provider_id,requesterId:item.requester_id,rawStatus:item.status}))}
 function hasApiScope(scope:string){return !!permissionSnapshot.value?.api_scopes.includes(scope)}
 async function loadDomainAdministration(domainId:string, canMembers:boolean, canPermissions:boolean){
@@ -375,6 +396,11 @@ onMounted(async()=>{if(!apiConfigured){if(!previewMode){posts.value=[];bookings.
               <div class="domain-actions" v-else-if="domainTrashMode"><button v-if="mayManageSelectedTrashedDomain" class="secondary" @click="restoreSelectedDomain">Restore domain</button><button v-if="mayManageSelectedTrashedDomain" class="secondary danger-outline" @click="permanentlyDeleteSelectedDomain">Permanently delete</button><span v-else class="muted">The core has not granted domain-management permission.</span></div>
               <template v-if="apiUser && !domainTrashMode && selectedDomainRecord"><p v-if="domainAdministrationErrors.length" class="error" role="alert">{{ domainAdministrationErrors.join(' · ') }}</p><section v-if="hasApiScope('domains.members')" class="admin-subsection"><div class="panel-head"><div><h3>Membership</h3><p>Membership and requests for this domain.</p></div></div><p v-if="membershipStatus" class="muted">Your status: <b>{{ membershipStatus.state }}</b></p><div class="domain-actions" v-if="membershipStatus?.state==='not_a_member'"><button class="secondary" :disabled="membershipBusy" @click="performMembership(()=>joinDomain(selectedDomainRecord!.domainid),'Membership request submitted.')">Join domain</button></div><div class="domain-actions" v-else-if="membershipStatus?.state==='member'"><button class="secondary" :disabled="membershipBusy" @click="performMembership(()=>leaveDomain(selectedDomainRecord!.domainid),'You left the domain.')">Leave domain</button></div><template v-if="selectedDomainPermissions?.manage_members"><h4>Members</h4><div v-for="member in domainMembers" :key="member.id" class="grant-row"><span>{{ member.alias_name || member.name }} <small>#{{ member.id }}</small></span><button class="link-button" :disabled="membershipBusy" @click="performMembership(()=>removeDomainMember(selectedDomainRecord!.domainid,member.id),'Member removed.')">Remove</button></div><h4>Pending requests</h4><div v-for="member in membershipRequests" :key="member.id" class="grant-row"><span>{{ member.alias_name || member.name }} <small>#{{ member.id }}</small></span><button class="link-button" :disabled="membershipBusy" @click="performMembership(()=>approveDomainMembership(selectedDomainRecord!.domainid,member.id),'Membership approved.')">Approve</button></div><p v-if="!domainMembers.length && !membershipRequests.length" class="muted">No members or pending requests were returned.</p></template></section><section v-if="selectedDomainPermissions?.manage_permissions && hasApiScope('domains.permissions')" class="admin-subsection"><div class="panel-head"><div><h3>Permission grants</h3><p>Direct user and domain-group grants.</p></div></div><label>User ID<input v-model="grantUserId" inputmode="numeric" placeholder="Numeric user ID" /></label><button class="secondary" :disabled="grantsBusy" @click="addUserGrant">＋ Add user grant</button><label>Group domain path<input v-model="grantGroupId" placeholder="e.g. 12.34" /></label><button class="secondary" :disabled="grantsBusy" @click="addGroupGrant">＋ Add group grant</button><h4>User grants</h4><div v-for="grant in domainGrants.users" :key="grant.id" class="grant-row"><span>User #{{ grant.userid }}</span><button class="link-button" :disabled="grantsBusy" @click="deleteGrant('user',grant.id)">Remove</button></div><h4>Group grants</h4><div v-for="grant in domainGrants.groups" :key="grant.id" class="grant-row"><span>Domain {{ grant.grant_domain }}</span><button class="link-button" :disabled="grantsBusy" @click="deleteGrant('group',grant.id)">Remove</button></div><p v-if="!domainGrants.users.length && !domainGrants.groups.length" class="muted">No direct grants configured.</p></section></template>
             </section></div>
+        </template>
+
+        <template v-else-if="page==='media'">
+          <div class="page-head"><div><p class="eyebrow">WORKSPACE / ASSETS</p><h1>Media library</h1><p class="muted">Manage files uploaded to your CMS account.</p></div><label v-if="hasApiScope('files.write')" class="primary upload-action">{{ mediaUploading?'Uploading…':'＋ Upload file' }}<input type="file" :disabled="mediaUploading" @change="uploadMedia" /></label></div>
+          <section class="panel"><div class="panel-head"><div><h2>Your files</h2><p>Private uploads associated with your account.</p></div><button class="secondary" :disabled="mediaLoading" @click="loadMediaFiles">Refresh</button></div><p v-if="mediaLoading" class="muted">Loading files…</p><p v-else-if="!mediaFiles.length" class="empty">No files have been uploaded yet.</p><div v-else class="table-scroll"><table><thead><tr><th>FILE NAME</th><th>TYPE</th><th>ACTIONS</th></tr></thead><tbody><tr v-for="file in mediaFiles" :key="file.id"><td><b>{{ file.download_name }}</b><small>#{{ file.id }}</small></td><td>{{ file.extension.toUpperCase() }}</td><td><button class="link-button" @click="downloadMediaFile(file)">Download</button><button v-if="hasApiScope('files.write')" class="link-button danger" @click="deleteMediaFile(file)">Delete</button></td></tr></tbody></table></div></section>
         </template>
 
         <template v-else-if="page==='content'">
