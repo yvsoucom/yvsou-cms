@@ -246,7 +246,6 @@ final class PluginControllerTest extends TestCase
                 ->assertSee('Dedicated database')
                 ->assertSee('Configured');
         } finally {
-            \Illuminate\Support\Facades\DB::purge($connectionName);
             File::deleteDirectory($directory);
             foreach ([$databasePath, $databasePath . '-wal', $databasePath . '-shm'] as $file) {
                 if (File::exists($file)) {
