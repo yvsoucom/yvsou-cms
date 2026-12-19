@@ -1,8 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+# SPDX-FileContributor: Lican Huang
+# SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
 name: Vue frontend
 
 on:
   push:
-    branches: [dev-4]
+    branches: [dev-4, main]
     paths:
       - "frontend-demo/**"
       - ".github/workflows/frontend-demo.yml"
