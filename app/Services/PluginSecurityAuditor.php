@@ -88,7 +88,7 @@ class PluginSecurityAuditor
 
                         if ($node instanceof StaticCall && $node->class instanceof Name) {
                             $class = strtolower(ltrim($node->class->toString(), '\\'));
-                            if (in_array($class, $forbidden, true) || in_array($class, ['db', 'schema'], true) || str_starts_with($class, 'app\\models\\')) {
+                            if (in_array($class, $forbidden, true) || in_array($class, ['db', 'schema'], true) || str_ends_with($class, '\\db') || str_ends_with($class, '\\schema') || str_starts_with($class, 'app\\models\\')) {
                                 $this->findings[] = [
                                     'file' => $this->path, 'line' => $node->getStartLine(),
                                     'rule' => 'core.database.direct-access',
@@ -98,7 +98,8 @@ class PluginSecurityAuditor
                         }
 
                         if ($node instanceof FuncCall && $node->name instanceof Name
-                            && in_array(strtolower($node->name->toString()), PluginSecurityAuditor::forbiddenFunctions(), true)) {
+                            && (in_array(strtolower($node->name->toString()), PluginSecurityAuditor::forbiddenFunctions(), true)
+                                || str_ends_with(strtolower($node->name->toString()), '\\db'))) {
                             $this->findings[] = [
                                 'file' => $this->path, 'line' => $node->getStartLine(),
                                 'rule' => 'database.connection-helper',
