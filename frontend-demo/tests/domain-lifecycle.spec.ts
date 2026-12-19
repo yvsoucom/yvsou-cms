@@ -134,6 +134,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       if (index >= 0) files.splice(index, 1);
       return respond({ id }, 200, 'File deleted');
     }
+    if (path === '/admin/api-usage' && method === 'GET') return respond({ data: [], next_page_url: null });
     if (path === '/tokens' && method === 'GET') return respond([{ id: 9, name: 'Vue frontend demo', is_revoked: false, scopes: ['posts.write'] }]);
     if (path === '/tokens/9' && method === 'DELETE') return respond(null);
     if (path === '/comments/moderation' && method === 'GET') return respond({ data: comments.filter(item => item.comment_approved === 0 || item.comment_approved === 2) });
