@@ -63,7 +63,6 @@ use HTMLPurifier_Config;
 use Illuminate\Support\Str;
 use App\Services\ReversionService;
 use Illuminate\Support\Facades\Log;
-use function app\Helpers\apply_filters;
 
 //use Jfcherng\Diff\Factory\ParserFactory;
 
@@ -265,16 +264,7 @@ class PostController extends Controller
             if ($content === "-1")
                 return redirect()->route('error.attachedfile', compact('errorno'));
             $content = do_shortcode($content);
-            $content = do_plugin_shortcode($content);
-            $lastVersion = PostReversion::where('postid', $post->id)->max('version') ?? 0;
-            $post_title = $post->post_title ;
-          
-            $post_title = apply_plugin_filters(
-                'DefaultTheme',
-                'post_version',
-                $post_title,          // base value
-                $lastVersion    // dynamic arg  
-            );
+            $post_title = $post->post_title;
             $authorby = (new User())->getAliasNameByID($post->post_author);
             $lastauthorby = (new User())->getAliasNameByID($post->revised_author);
 
