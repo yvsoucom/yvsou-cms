@@ -63,6 +63,18 @@ final class PluginDatabaseManagerTest extends TestCase
             self::assertNull($invalidated->supervisor_instance_id);
             self::assertNull($invalidated->verified_at);
             self::assertNull($invalidated->verification_expires_at);
+
+            // Code removal preserves the encrypted record but blocks automatic
+            // credential reuse until an administrator explicitly reconfigures it.
+            $manager->markCredentialsForReconfirmation($plugin);
+            self::assertFalse($manager->isConfigured($plugin));
+            self::assertContains($plugin, $manager->allConfiguredPlugins());
+
+            $manager->configureSqlite($plugin);
+            self::assertTrue($manager->isConfigured($plugin));
+            $reconfirmed = DB::table('plugin_database_connections')->where('plugin_name', $plugin)->first();
+            self::assertSame(3, (int) $reconfirmed->credential_version);
+            self::assertFalse((bool) $reconfirmed->requires_reconfirmation);
         } finally {
             File::deleteDirectory($directory);
             foreach ([$path, $path . '-wal', $path . '-shm'] as $file) {
