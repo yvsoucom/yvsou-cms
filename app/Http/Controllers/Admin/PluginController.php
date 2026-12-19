@@ -123,7 +123,7 @@ class PluginController extends Controller
         return back();
     }
 
-    public function destroy(string $plugin)
+    public function destroy(string $plugin, PluginRuntimeRegistry $runtimeRegistry)
     {
         abort_unless(preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) === 1, 404);
         abort_if($plugin === 'DefaultTheme', 403);
@@ -132,6 +132,11 @@ class PluginController extends Controller
         abort_unless(File::isDirectory($pluginPath) && !is_link($pluginPath), 404);
         abort_if(is_link($pluginPath . '/enabled.flag'), 403);
         abort_if(file_exists($pluginPath . '/enabled.flag'), 403);
+
+        // Revoke all prior runtime verification before removing code. If deletion
+        // subsequently fails, the plugin remains safely disabled. Plugin-owned
+        // database configuration and data are intentionally preserved.
+        $runtimeRegistry->invalidateForCodeRemoval($plugin);
 
         abort_unless(File::deleteDirectory($pluginPath), 500, 'The plugin directory could not be removed.');
         $this->clearPluginCaches();
