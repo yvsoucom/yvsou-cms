@@ -38,10 +38,14 @@ use App\Models\DomainName;
 use App\Models\DomainTree;
 use App\Models\DomainDict;
 use App\Services\LocaleService;
+use App\Services\RightsService;
 use Illuminate\Support\Facades\Auth;
 class DomainViewController extends Controller
 {
-    public function __construct(private readonly DomainService $domains)
+    public function __construct(
+        private readonly DomainService $domains,
+        private readonly RightsService $rights
+    )
     {
     }
 
@@ -457,7 +461,7 @@ class DomainViewController extends Controller
             'showdir' => 'required|in:0,1',
         ]);
 
-        $rights = app(\App\Services\RightsService::class)->encodePermissions($validated);
+        $rights = $this->rights->encodePermissions($validated);
 
         $updated = DomainManager::whereRaw('TRIM(domainid) = ?', [(string) $groupid])
             ->where('m_type', 'c')
