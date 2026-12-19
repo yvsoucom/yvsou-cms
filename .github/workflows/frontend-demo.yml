@@ -36,6 +36,8 @@ jobs:
         run: npm run test:unit
       - name: Typecheck and build
         run: npm run build
+      - name: Verify Laravel-served Vue bundle
+        run: test -s ../public/admin-vue/index.html
 
   browser-tests:
     name: Vue browser workflow tests
