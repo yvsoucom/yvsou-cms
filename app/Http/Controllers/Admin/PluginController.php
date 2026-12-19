@@ -181,11 +181,14 @@ class PluginController extends Controller
     {
         $privateApp = storage_path('app/private');
         $lockDir = $privateApp . DIRECTORY_SEPARATOR . 'plugin-install-locks';
-        abort_if(is_link(storage_path('app')) || is_link($privateApp) || is_link($lockDir), 500, 'Plugin lifecycle lock storage is unsafe.');
+        abort_if(is_link(base_path('storage')) || is_link(storage_path('app')) || is_link($privateApp) || is_link($lockDir), 500, 'Plugin lifecycle lock storage is unsafe.');
         File::ensureDirectoryExists($lockDir, 0700, true);
         @chmod($lockDir, 0700);
 
-        $lockPath = $lockDir . DIRECTORY_SEPARATOR . 'install.lock';
+        $realPrivateApp = realpath($privateApp);
+        $realLockDir = realpath($lockDir);
+        abort_if($realPrivateApp === false || $realLockDir === false || dirname($realLockDir) !== $realPrivateApp, 500, 'Plugin lifecycle lock storage escaped its private directory.');
+        $lockPath = $realLockDir . DIRECTORY_SEPARATOR . 'install.lock';
         abort_if(is_link($lockPath), 500, 'Plugin lifecycle lock file is unsafe.');
         $handle = @fopen($lockPath, 'c');
         abort_if($handle === false, 500, 'Plugin lifecycle lock is unavailable.');
@@ -239,10 +242,13 @@ class PluginController extends Controller
         abort_if($realPluginsDir === false || !is_dir($realPluginsDir), 500, 'The plugin directory is unavailable.');
 
         $lockDir = storage_path('app/private/plugin-install-locks');
-        abort_if(is_link(storage_path('app')) || is_link(storage_path('app/private')) || is_link($lockDir), 500, 'Plugin installation lock storage is unsafe.');
+        abort_if(is_link(base_path('storage')) || is_link(storage_path('app')) || is_link(storage_path('app/private')) || is_link($lockDir), 500, 'Plugin installation lock storage is unsafe.');
         File::ensureDirectoryExists($lockDir, 0700, true);
         @chmod($lockDir, 0700);
-        $lockPath = $lockDir . DIRECTORY_SEPARATOR . 'install.lock';
+        $realPrivateApp = realpath(storage_path('app/private'));
+        $realLockDir = realpath($lockDir);
+        abort_if($realPrivateApp === false || $realLockDir === false || dirname($realLockDir) !== $realPrivateApp, 500, 'Plugin installation lock storage escaped its private directory.');
+        $lockPath = $realLockDir . DIRECTORY_SEPARATOR . 'install.lock';
         abort_if(is_link($lockPath), 500, 'Plugin installation lock file is unsafe.');
         $lock = @fopen($lockPath, 'c');
         abort_if($lock === false, 500, 'Plugin installation lock is unavailable.');
