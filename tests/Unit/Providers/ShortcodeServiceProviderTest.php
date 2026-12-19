@@ -23,33 +23,34 @@ final class ShortcodeServiceProviderTest extends TestCase
         $manager = $this->app->make(ShortcodeManager::class);
         self::assertSame($manager, $this->app->make(ShortcodeManager::class));
     }
-    public function test_enabled_application_plugin_shortcode_php_is_not_executed_in_core(): void
+    public function test_plugin_and_theme_shortcode_php_are_not_executed_in_core(): void
     {
-        $pluginName = '__test_api_shortcode_' . bin2hex(random_bytes(4));
-        $pluginRoot = base_path('plugins/' . $pluginName);
-        $marker = storage_path('framework/testing/' . $pluginName . '.executed');
+        foreach (['plugin', 'theme'] as $type) {
+            $pluginName = '__test_' . $type . '_shortcode_' . bin2hex(random_bytes(4));
+            $pluginRoot = base_path('plugins/' . $pluginName);
+            $marker = storage_path('framework/testing/' . $pluginName . '.executed');
 
-        File::ensureDirectoryExists($pluginRoot . '/Shortcodes');
-        File::ensureDirectoryExists(dirname($marker));
-        File::put($pluginRoot . '/enabled.flag', 'enabled');
-        File::put($pluginRoot . '/plugin.json', json_encode([
-            'name' => $pluginName,
-            'type' => 'plugin',
-        ]));
-        File::put(
-            $pluginRoot . '/Shortcodes/execute.php',
-            '<?php file_put_contents(' . var_export($marker, true) . ', "executed");'
-        );
+            File::ensureDirectoryExists($pluginRoot . '/Shortcodes');
+            File::ensureDirectoryExists(dirname($marker));
+            File::put($pluginRoot . '/enabled.flag', 'enabled');
+            File::put($pluginRoot . '/plugin.json', json_encode([
+                'name' => $pluginName,
+                'type' => $type,
+            ]));
+            File::put(
+                $pluginRoot . '/Shortcodes/execute.php',
+                '<?php file_put_contents(' . var_export($marker, true) . ', "executed");'
+            );
 
-        try {
-            (new ShortcodeServiceProvider($this->app))->boot();
+            try {
+                (new ShortcodeServiceProvider($this->app))->boot();
 
-            self::assertFileDoesNotExist($marker);
-        } finally {
-            File::deleteDirectory($pluginRoot);
-            File::delete($marker);
+                self::assertFileDoesNotExist($marker);
+            } finally {
+                File::deleteDirectory($pluginRoot);
+                File::delete($marker);
+            }
         }
     }
-
 }
 
