@@ -141,6 +141,10 @@ These are backend parity tasks, not reasons to duplicate business logic in Vue. 
 - Source inspection: partial; current Vue app, API client, stylesheet, package configuration, and selected Laravel API controllers/routes have been inspected.
 - Responsive navigation fix: committed on `dev-4`.
 - API response handling and booking pagination: committed on `dev-4`.
+- API pagination now handles both Laravel length-aware (`last_page`) and simple (`next_page_url`) paginator envelopes for domains, trashed domains, users, memberships, and grants. Regression tests cover the additional formats.
+- Media and booking downloads now share the authenticated binary-download path, and the UI delays object-URL revocation briefly so browser download startup is not interrupted.
+- Bearer tokens are now held in `sessionStorage` rather than persistent `localStorage`, and legacy persistent token keys are cleared on logout. This reduces persistence but does **not** prevent XSS access; a server-managed HttpOnly session/BFF remains a production security requirement.
+- Additional Vitest coverage checks session-only token storage, simple-paginator domain retrieval, and multi-page user/trash retrieval.
 - Production build, Vitest API unit tests, and the expanded Playwright suite passed in GitHub Actions on commit `a56ade1` (before the latest comment moderation additions).
 - The Vue build, unit tests, and expanded browser suite passed on commit `7b8aa8c`; that run includes the packaged Vue output verification and user/media/booking/comment workflows. Subsequent content-view extraction and API usage refinements are undergoing a fresh run. The Laravel PHPUnit suite for the new comment moderation API is still pending a completed run.
 - Browser tests currently mock API responses; they do not yet prove operation against a real installed CMS or full Headless/ Both installation workflows.
