@@ -529,6 +529,24 @@ export type ApiMailSettingsUpdate = {
   from_name?: string | null;
 };
 
+export type ApiCustomPageSettings = {
+  locale: string;
+  pages: { about: string; contact: string; terms: string; privacy: string };
+};
+
+export type ApiCustomPageSettingsUpdate = ApiCustomPageSettings['pages'];
+
+export function getCustomPageSettings(): Promise<ApiCustomPageSettings> {
+  return request<ApiCustomPageSettings>('/admin/settings/pages');
+}
+
+export function updateCustomPageSettings(payload: ApiCustomPageSettingsUpdate): Promise<ApiCustomPageSettings> {
+  return request<ApiCustomPageSettings>('/admin/settings/pages', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function getMailSettings(): Promise<ApiMailSettings> {
   return request<ApiMailSettings>('/admin/settings/mail');
 }
