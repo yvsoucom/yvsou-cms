@@ -41,6 +41,6 @@ use function app\Helpers\add_filter;
 */
 
 // Register filter with 3 args
-FilterManager::addFilter('modify_author_by', function ($author_by, $lastauthorby, $updated_at) {
+$filterManager->addFilter('modify_author_by', function ($author_by, $lastauthorby, $updated_at) {
     return $author_by . " last modified by {$lastauthorby} {$updated_at}";
 }, 10, 3);
