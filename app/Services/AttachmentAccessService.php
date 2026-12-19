@@ -117,7 +117,7 @@ final class AttachmentAccessService
 
         $previousErrorMode = libxml_use_internal_errors(true);
         try {
-            $document = new \\DOMDocument();
+            $document = new \DOMDocument();
             $loaded = @$document->loadHTML(
                 '<!doctype html><html><body>' . (string) $post->post_content . '</body></html>',
                 LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING
@@ -165,7 +165,7 @@ final class AttachmentAccessService
         }
 
         $path = rawurldecode((string) ($parts['path'] ?? ''));
-        if ($path === '' || str_contains($path, '\\\\')) {
+        if ($path === '' || str_contains($path, '\\')) {
             return null;
         }
 
