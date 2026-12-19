@@ -107,6 +107,25 @@ final class PluginDatabaseManagerTest extends TestCase
         }
     }
 
+    public function test_database_configuration_rejects_manifest_name_mismatch(): void
+    {
+        $plugin = 'ManifestMismatch' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => 'AnotherPlugin',
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+
+        try {
+            $this->expectException(\\InvalidArgumentException::class);
+            app(PluginDatabaseManager::class)->configureSqlite($plugin);
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
     public function test_database_configuration_rejects_theme_plugins(): void
     {
         $plugin = 'ThemeDbTest' . bin2hex(random_bytes(3));
