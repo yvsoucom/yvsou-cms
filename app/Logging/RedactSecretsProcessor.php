@@ -19,7 +19,7 @@ use Monolog\LogRecord;
  */
 final class RedactSecretsProcessor
 {
-    private const SENSITIVE_KEY = '/(?:^|[_-])(password|passwd|secret|token|authorization|api[_-]?key|app[_-]?key|private[_-]?key|client[_-]?secret|credential)(?:$|[_-])/i';
+    private const SENSITIVE_KEY = '/(?:^|[_-])(password|passwd|secret|token|authorization|api[_-]?key|app[_-]?key|app[_-]?previous[_-]?keys|previous[_-]?keys|private[_-]?key|client[_-]?secret|credential)(?:$|[_-])/i';
 
     public function __invoke(LogRecord $record): LogRecord
     {
