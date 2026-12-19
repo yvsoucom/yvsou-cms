@@ -57,6 +57,14 @@ final class PluginSecurityAuditor
                 || preg_match('/\bnew\s+\\\\?PDO\b/i', $source)) {
                 $findings[] = $this->relative($pluginPath, $path) . ': direct database connection access is prohibited.';
             }
+            if (preg_match_all('/(?:protected|public)\\s+\\$table\\s*=\\s*[\'\"]([^\'\"]+)[\'\"]/i', $source, $modelTables)) {
+                foreach ($modelTables[1] as $table) {
+                    if (!str_starts_with(strtolower($table), $prefix)) {
+                        $findings[] = $this->relative($pluginPath, $path) . ': plugin model maps to non-plugin table [' . $table . '].';
+                    }
+                }
+            }
+
 
             if (preg_match('/\buse\s+App\\\\Models\\\\|\\\\App\\\\Models\\\\/i', $source)) {
                 $findings[] = $this->relative($pluginPath, $path) . ': direct Core model access is prohibited; use CorePluginApi.';
