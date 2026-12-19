@@ -48,7 +48,8 @@ final class PostUpdateService
             $ip,
             $requiredGroupId,
         ): array {
-            $post = $this->mutations->lockPost($postId);
+            $post = $this->mutations->lockPostOrNull($postId);
+            abort_if($post === null, 404, 'Post not found.');
             abort_unless($this->access->canManagePost($actor, $post), 403, 'Forbidden.');
 
             if ($requiredGroupId !== null) {
