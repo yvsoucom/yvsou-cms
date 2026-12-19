@@ -168,7 +168,7 @@ final class DomainServiceTest extends TestCase
         $this->assertDatabaseMissing('domain_comments', ['id' => $comment->id]);
     }
 
-    public function test_permanent_subtree_deletion_cleans_private_booking_files_for_orphaned_posts(): void
+    public function test_permanent_subtree_deletion_preserves_booking_history_and_private_files(): void
     {
         Storage::fake('local');
         $owner = User::factory()->create();
@@ -184,10 +184,14 @@ final class DomainServiceTest extends TestCase
         $booking->update(['tmp_file' => $path]);
         Storage::disk('local')->put($path, 'private booking document');
 
-        self::assertTrue((new DomainService())->permanentlyDeleteDomain('500'));
+        // Booking rows are durable request history. Deleting the final post
+        // association must be refused rather than cascading away that history.
+        self::assertFalse((new DomainService())->permanentlyDeleteDomain('500'));
 
-        $this->assertDatabaseMissing('bookings', ['id' => $booking->id]);
-        Storage::disk('local')->assertMissing($path);
+        $this->assertDatabaseHas('bookings', ['id' => $booking->id, 'post_id' => $post->id]);
+        $this->assertDatabaseHas('domain_posts', ['id' => $post->id]);
+        $this->assertDatabaseHas('domain_post_ids', ['postid' => $post->id, 'groupid' => '500.501']);
+        Storage::disk('local')->assertExists($path);
     }
 
     public function test_permanent_subtree_deletion_refuses_a_live_descendant(): void
