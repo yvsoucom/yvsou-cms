@@ -9,6 +9,7 @@ type MockOptions = { domainOwnerId?: number; trashed?: string[]; trashedOwnerId?
 
 async function mockCmsApi(page: Page, options: MockOptions = {}) {
   const calls: Array<{ method: string; path: string; authorization: string | undefined; body?: unknown }> = [];
+  const users = [{ id: 1, name: 'Domain Owner', alias_name: 'Owner', email: 'owner@example.test', role: options.admin ? 'admin' : 'user' }];
   await page.route('**/api/v1/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -84,6 +85,24 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
     if (path === '/domains/101/grants' && method === 'POST') return respond({ domain_id: '101' });
     if (path === '/domains/101/grants/user/11' && method === 'DELETE') return respond({ id: 11 });
     if (path === '/domains/101/grants/group/12' && method === 'DELETE') return respond({ id: 12 });
+    if (path === '/users' && method === 'GET') return respond({ data: users });
+    if (path === '/users' && method === 'POST') {
+      const payload = request.postDataJSON() as { name: string; alias_name?: string; email: string };
+      const user = { id: 2, ...payload, role: 'user' };
+      users.push(user);
+      return respond(user, 201, 'User created');
+    }
+    if (path === '/users/2' && method === 'PATCH') {
+      const payload = request.postDataJSON() as { name?: string; alias_name?: string; email?: string; role?: string };
+      const user = users.find(item => item.id === 2)!;
+      Object.assign(user, payload);
+      return respond(user, 200, 'User updated');
+    }
+    if (path === '/users/2' && method === 'DELETE') {
+      const index = users.findIndex(item => item.id === 2);
+      if (index >= 0) users.splice(index, 1);
+      return respond({ id: 2 }, 200, 'User deleted');
+    }
     if (path === '/tokens' && method === 'GET') return respond([{ id: 9, name: 'Vue frontend demo', is_revoked: false, scopes: ['posts.write'] }]);
     if (path === '/tokens/9' && method === 'DELETE') return respond(null);
     if (path === '/bookings' && method === 'GET') return respond([]);
@@ -312,4 +331,38 @@ test('domain explorer searches titles and creates a child under the selected num
   await expect(page.getByText('Subdirectory created.')).toBeVisible();
   const createCall = calls.find(call => call.method === 'POST' && call.path === '/domains');
   expect(createCall?.body).toMatchObject({ parent_domainid: '101.102', title: 'Grandchild domain' });
+});
+
+test('administrator can create, edit, and delete users through the user API', async ({ page }) => {
+  await mockCmsApi(page, {
+    admin: true,
+    scopes: ['domains.read', 'domains.write', 'domains.members', 'domains.permissions', 'posts.read', 'posts.write', 'bookings.read', 'bookings.write', 'tokens.manage', 'users.read', 'users.write'],
+  });
+  await signIn(page);
+
+  await page.locator('.nav-item').filter({ hasText: 'Users & rights' }).click();
+  await expect(page.getByRole('heading', { name: 'Users & rights' })).toBeVisible();
+  await expect(page.getByText('owner@example.test')).toBeVisible();
+
+  await page.getByRole('button', { name: /Add user/ }).click();
+  await page.getByLabel('Name').fill('New Editor');
+  await page.getByLabel('Alias').fill('Editor');
+  await page.getByLabel('Email').fill('editor@example.test');
+  await page.getByLabel('Password').fill('secure-test-password');
+  await page.getByRole('button', { name: 'Save user' }).click();
+  await expect(page.getByText('User created.')).toBeVisible();
+  await expect(page.getByText('editor@example.test')).toBeVisible();
+
+  const editorRow = page.locator('tr').filter({ hasText: 'editor@example.test' });
+  await editorRow.getByRole('button', { name: 'Edit' }).click();
+  await page.getByLabel('Name').fill('Senior Editor');
+  await page.getByLabel('Role').selectOption('admin');
+  await page.getByRole('button', { name: 'Save user' }).click();
+  await expect(page.getByText('User updated.')).toBeVisible();
+  await expect(page.getByText('Senior Editor')).toBeVisible();
+
+  page.once('dialog', dialog => void dialog.accept());
+  await page.locator('tr').filter({ hasText: 'editor@example.test' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('User deleted.')).toBeVisible();
+  await expect(page.getByText('editor@example.test')).toHaveCount(0);
 });
