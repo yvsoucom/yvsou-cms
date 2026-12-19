@@ -52,7 +52,6 @@ final class PluginSecurityAuditor
                 || preg_match('/\\b(?:DB|\\\\Illuminate\\\\Support\\\\Facades\\\\DB)::table\\s*\\(\\s*(?![\'\"])/i', $source)) {
                 $findings[] = $this->relative($pluginPath, $path) . ': dynamic or raw database access is prohibited; use plugin-owned repositories and CorePluginApi.';
             }
-            }
 
             if (preg_match('/\b(?:app|resolve)\s*\(\s*[\'"]db[\'"]/i', $source)
                 || preg_match('/\bnew\s+\\\\?PDO\b/i', $source)) {
