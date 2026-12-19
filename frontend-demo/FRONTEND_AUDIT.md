@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 Target branch: `dev-4`
 Current source location: `frontend-demo/` (legacy directory name; rename only after all build, deployment, installer, CI, and documentation references have been audited)
 Product target: a complete, production-capable Vue administration frontend.
-Status: architecture and source audit in progress; production build, automated tests, and browser verification remain pending.
+Status: architecture and source audit in progress; existing Playwright domain-lifecycle coverage is present. Unit/component coverage, broad browser workflows, and production verification remain pending.
 
 ## Product requirement and operating modes
 
@@ -104,5 +104,5 @@ The current folder name `frontend-demo/` is legacy naming and does not describe 
 - API response handling and booking pagination: committed on `dev-4`.
 - Production build: not run in this GitHub source-editing session.
 - Unit/component tests: not yet configured or run.
-- Browser-level tests: not run.
+- Browser-level tests: configured in GitHub Actions; current execution status must be read from the workflow run, not inferred from the presence of the test file.
 - Full module parity and headless-mode independence: not yet achieved or verified.
