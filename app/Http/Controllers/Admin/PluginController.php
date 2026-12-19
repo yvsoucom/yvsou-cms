@@ -53,7 +53,25 @@ class PluginController extends Controller
         abort_unless(File::isDirectory($pluginPath), 404);
 
         $flag = $pluginPath . '/enabled.flag';
-        $changed = file_exists($flag) ? @unlink($flag) : @touch($flag);
+        $isEnabled = file_exists($flag);
+
+        // Disabling is always allowed. Application plugins remain blocked until
+        // their isolated runtime and dedicated database lifecycle are implemented.
+        if (!$isEnabled) {
+            $metadataPath = $pluginPath . '/plugin.json';
+            $metadata = is_file($metadataPath)
+                ? json_decode((string) file_get_contents($metadataPath), true)
+                : null;
+
+            abort_unless(is_array($metadata), 422, 'The plugin manifest is invalid.');
+            abort_unless(
+                ($metadata['type'] ?? null) === 'theme',
+                409,
+                'Application plugins cannot be enabled until their isolated runtime and dedicated database are configured and audited.'
+            );
+        }
+
+        $changed = $isEnabled ? @unlink($flag) : @touch($flag);
         abort_unless($changed, 500, 'The plugin enabled state could not be changed.');
 
         $this->clearPluginCaches();
