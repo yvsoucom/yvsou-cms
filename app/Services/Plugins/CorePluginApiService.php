@@ -38,7 +38,6 @@ final class CorePluginApiService implements CorePluginApi
         return [
             'id' => (int) $actor->id,
             'display_name' => $this->displayName($actor),
-            'email' => (string) $actor->email,
         ];
     }
 
