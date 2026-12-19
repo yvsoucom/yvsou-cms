@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use InvalidArgumentException;
+use JsonException;
 use RuntimeException;
 
 final class PluginDatabaseManager
@@ -211,7 +212,7 @@ final class PluginDatabaseManager
 
         try {
             $manifest = json_decode((string) file_get_contents($realManifest), true, 32, JSON_THROW_ON_ERROR);
-        } catch (\\JsonException) {
+        } catch (JsonException) {
             throw new InvalidArgumentException('The plugin manifest is invalid.');
         }
 
