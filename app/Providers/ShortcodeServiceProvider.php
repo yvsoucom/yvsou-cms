@@ -31,9 +31,6 @@ namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use App\Services\ShortcodeManager;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use App\Services\PluginShortcodeManager;
 
 class ShortcodeServiceProvider extends ServiceProvider
 {
@@ -43,9 +40,6 @@ class ShortcodeServiceProvider extends ServiceProvider
             return new ShortcodeManager();
         });
 
-        $this->app->singleton(PluginShortcodeManager::class, function ($app) {
-        return new PluginShortcodeManager();
-    });
     }
     public function boot(): void
     {
