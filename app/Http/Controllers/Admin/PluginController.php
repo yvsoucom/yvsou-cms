@@ -54,13 +54,13 @@ class PluginController extends Controller
         string $plugin,
         PluginDatabaseManager $pluginDatabases
     ) {
-        abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
+        abort_unless(preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) === 1, 404);
 
         $payload = $request->validate([
             'driver' => ['required', 'in:sqlite,mysql'],
             'host' => ['required_if:driver,mysql', 'nullable', 'string', 'max:255'],
             'port' => ['required_if:driver,mysql', 'nullable', 'integer', 'between:1,65535'],
-            'database' => ['required_if:driver,mysql', 'nullable', 'string', 'regex:/\\A[A-Za-z0-9_]{1,64}\\z/D'],
+            'database' => ['required_if:driver,mysql', 'nullable', 'string', 'regex:/\A[A-Za-z0-9_]{1,64}\z/D'],
             'username' => ['required_if:driver,mysql', 'nullable', 'string', 'max:128'],
             'password' => ['required_if:driver,mysql', 'nullable', 'string', 'max:4096'],
         ]);
@@ -78,9 +78,9 @@ class PluginController extends Controller
                     $payload['password'],
                 );
             }
-        } catch (\\InvalidArgumentException $exception) {
+        } catch (\InvalidArgumentException $exception) {
             return back()->withErrors(['database' => $exception->getMessage()]);
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             report($exception);
 
             return back()->withErrors(['database' => 'The plugin database could not be configured. Check the database settings and server logs.']);
@@ -92,7 +92,7 @@ class PluginController extends Controller
 
     public function toggle(string $plugin)
     {
-        abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
+        abort_unless(preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) === 1, 404);
         abort_if($plugin === 'DefaultTheme', 403);
 
         $pluginPath = base_path("plugins/{$plugin}");
@@ -150,7 +150,7 @@ class PluginController extends Controller
 
     public function destroy(string $plugin)
     {
-        abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
+        abort_unless(preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) === 1, 404);
         abort_if($plugin === 'DefaultTheme' || $plugin === (string) config('theme.active'), 403);
 
         $pluginPath = base_path("plugins/{$plugin}");
@@ -198,17 +198,17 @@ class PluginController extends Controller
 
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $entryName = $zip->getNameIndex($i);
-            if (!is_string($entryName) || $entryName === '' || str_contains($entryName, "\\0")) {
+            if (!is_string($entryName) || $entryName === '' || str_contains($entryName, "\0")) {
                 $zip->close();
                 return back()->withErrors(['plugin_zip' => 'The archive contains an invalid entry name.']);
             }
 
-            $normalized = str_replace('\\', '/', $entryName);
+            $normalized = str_replace('\', '/', $entryName);
             $trimmed = rtrim($normalized, '/');
             $segments = explode('/', $trimmed);
             if (
                 str_starts_with($normalized, '/')
-                || preg_match('/\\A[A-Za-z]:/', $normalized) === 1
+                || preg_match('/\A[A-Za-z]:/', $normalized) === 1
                 || in_array('..', $segments, true)
                 || in_array('.', $segments, true)
             ) {
@@ -255,7 +255,7 @@ class PluginController extends Controller
             ? $rootName
             : pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
 
-        if (!is_string($pluginName) || preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $pluginName) !== 1 || $pluginName === 'DefaultTheme') {
+        if (!is_string($pluginName) || preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $pluginName) !== 1 || $pluginName === 'DefaultTheme') {
             $zip->close();
             return back()->withErrors(['plugin_zip' => 'The plugin name must contain only letters, numbers, underscores, or hyphens.']);
         }
