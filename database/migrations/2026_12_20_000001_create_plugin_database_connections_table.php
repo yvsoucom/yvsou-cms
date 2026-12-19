@@ -18,6 +18,8 @@ return new class extends Migration {
             $table->id();
             $table->string('plugin_name', 64)->unique();
             $table->string('driver', 16);
+            // Incremented whenever credentials or database endpoint settings change.
+            $table->unsignedInteger('credential_version')->default(0);
             // The full connection payload, including any password, is encrypted
             // with the application's encryption key before it reaches this column.
             $table->longText('encrypted_config');
