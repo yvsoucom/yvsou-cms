@@ -1259,3 +1259,21 @@ del {
 @media (prefers-reduced-motion: reduce) {
   .auth-card * { scroll-behavior: auto; }
 }
+
+/* Default public-content presentation styles formerly bundled by DefaultTheme. */
+ins {
+  background-color: #d4fcbc;
+  color: green;
+  text-decoration: none;
+}
+
+del {
+  background-color: #ffecec;
+  color: red;
+  text-decoration: line-through;
+}
+
+.dark .prose img {
+  opacity: 0.9;
+  filter: brightness(0.9) contrast(1.1);
+}
