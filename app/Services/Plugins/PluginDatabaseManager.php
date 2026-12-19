@@ -183,8 +183,4 @@ final class PluginDatabaseManager
         }
     }
 
-    private function connectionNameFor(string $plugin): string
-    {
-        return 'plugin_' . substr(hash('sha256', $plugin), 0, 24);
-    }
 }
