@@ -58,7 +58,7 @@ class FilterManager
             }
 
             if (strpos($class, $this->allowedNamespace) !== 0) {
-                throw new InvalidArgumentException("Class method callback must be inside namespace '" . self::$allowedNamespace . "'. Got '{$class}'.");
+                throw new InvalidArgumentException("Class method callback must be inside namespace '" . $this->allowedNamespace . "'. Got '{$class}'.");
             }
         } elseif (is_string($callback)) {
             // Global function callback
@@ -80,7 +80,7 @@ class FilterManager
 
     public function applyFilters(string $tag, $value, ...$args)
     {
-        if (!isset(self::$filters[$tag])) {
+        if (!isset($this->filters[$tag])) {
             return $value;
         }
 
