@@ -143,7 +143,6 @@ final class PluginControllerTest extends TestCase
         $plugin = 'AdminPluginDbTest' . bin2hex(random_bytes(3));
         $directory = base_path('plugins/' . $plugin);
         $databasePath = storage_path('app/private/plugin-databases/' . $plugin . '.sqlite');
-        $connectionName = 'plugin_' . substr(hash('sha256', $plugin), 0, 24);
 
         File::ensureDirectoryExists($directory);
         File::put($directory . '/plugin.json', json_encode([
@@ -162,6 +161,7 @@ final class PluginControllerTest extends TestCase
             $this->assertDatabaseHas('plugin_database_connections', [
                 'plugin_name' => $plugin,
                 'driver' => 'sqlite',
+                'verified_at' => null,
             ]);
 
             $this->actingAs($admin)
