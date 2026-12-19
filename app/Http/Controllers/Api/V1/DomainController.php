@@ -30,12 +30,11 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 class DomainController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, DomainService $domainService, DomainAccessService $domainAccess): JsonResponse
     {
         $lang = $this->resolveDisplayLanguage($request);
 
@@ -69,8 +68,6 @@ class DomainController extends Controller
 
             // Filter explicit child paths before pagination to avoid exposing children
             // whose parent has been moved to trash.
-            $domainService = new DomainService();
-            $domainAccess = app(DomainAccessService::class);
             $actor = $request->user();
             $visibleDomains = $query->get()
                 ->filter(fn (DomainManager $domain): bool =>
@@ -109,7 +106,7 @@ class DomainController extends Controller
         }
     }
 
-    public function show(Request $request, string $id): JsonResponse
+    public function show(Request $request, string $id, DomainAccessService $access): JsonResponse
     {
         $lang = $this->resolveDisplayLanguage($request);
 
@@ -123,7 +120,6 @@ class DomainController extends Controller
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
             }
 
-            $access = app(DomainAccessService::class);
             if (!$access->canView(auth()->user(), $domain)
                 || !$access->findActiveDomain($id)) {
                 return ApiResponse::error('Domain not found', ['id' => $id], 404);
@@ -141,7 +137,7 @@ class DomainController extends Controller
         }
     }
 
-    public function store(StoreDomainRequest $request): JsonResponse
+    public function store(StoreDomainRequest $request, DomainService $domains): JsonResponse
     {
         try {
             $payload = $request->validated();
@@ -161,7 +157,7 @@ class DomainController extends Controller
                 'bHide',
             ]));
 
-            $domainId = (new DomainService())->insertApiDomain(
+            $domainId = $domains->insertApiDomain(
                 $parentDomainId,
                 $payload['title'],
                 (int) $payload['lang'],
