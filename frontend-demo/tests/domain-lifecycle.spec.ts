@@ -79,13 +79,13 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
         } : null,
       });
     }
-    if (/^\/domains\/[0-9.]+\/membership$/.test(path) && method === 'GET') {
+    if (/^\/domains\/(?!101(?:\/|$))[0-9.]+\/membership$/.test(path) && method === 'GET') {
       const domainId = path.split('/')[2];
       return respond({ domain_id: domainId, status: -1, state: 'not_a_member' });
     }
-    if (/^\/domains\/[0-9.]+\/members$/.test(path) && method === 'GET') return respond({ data: [] });
-    if (/^\/domains\/[0-9.]+\/membership-requests$/.test(path) && method === 'GET') return respond({ data: [] });
-    if (/^\/domains\/[0-9.]+\/grants$/.test(path) && method === 'GET') return respond({ users: [], groups: [] });
+    if (/^\/domains\/(?!101(?:\/|$))[0-9.]+\/members$/.test(path) && method === 'GET') return respond({ data: [] });
+    if (/^\/domains\/(?!101(?:\/|$))[0-9.]+\/membership-requests$/.test(path) && method === 'GET') return respond({ data: [] });
+    if (/^\/domains\/(?!101(?:\/|$))[0-9.]+\/grants$/.test(path) && method === 'GET') return respond({ users: [], groups: [] });
     if (path === '/domains/101/membership' && method === 'GET') return respond({ domain_id: '101', status: -1, state: 'not_a_member' });
     if (path === '/domains/101/membership' && method === 'POST') return respond({ domain_id: '101', status: 0, state: 'member' });
     if (path === '/domains/101/membership' && method === 'DELETE') return respond({ domain_id: '101' });
