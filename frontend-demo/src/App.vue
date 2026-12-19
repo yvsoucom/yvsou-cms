@@ -11,6 +11,7 @@ import MessagesCenter from './components/MessagesCenter.vue';
 import UserManagement from './components/UserManagement.vue';
 import CommentsModeration from './components/CommentsModeration.vue';
 import BookingManagement, { type BookingViewItem } from './components/BookingManagement.vue';
+import ContentManagement, { type ContentViewItem } from './components/ContentManagement.vue';
 import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, cancelBooking as apiCancelBooking, rejectBooking as apiRejectBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiFile, type ApiComment, type ApiMessage, type ApiNotification, type ApiTokenRecord, type ApiIssuedToken, type ApiUsageRecord, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser, listFiles, uploadFile as apiUploadFile, downloadFile as apiDownloadFile, deleteFile as apiDeleteFile, listApiTokens, createApiToken as apiCreateToken, revokeApiToken as apiRevokeToken, listApiUsage, listMessages, listNotifications, unreadNotificationCount, sendMessage as apiSendMessage, markMessageRead, deleteMessage as apiDeleteMessage, markNotificationRead, listModerationComments, approveComment as apiApproveComment, rejectComment as apiRejectComment, deleteComment as apiDeleteComment } from './api';
 type Page='overview'|'domains'|'media'|'content'|'bookings'|'messages'|'comments'|'users'|'settings'|'website';
 const route=useRoute(), router=useRouter();
@@ -35,13 +36,12 @@ const membershipStatus=ref<ApiMembershipStatus|null>(null), domainMembers=ref<Ap
 const domainGrants=ref<{users:ApiDomainGrant[];groups:ApiDomainGrant[]}>({users:[],groups:[]});
 const domainAdministrationErrors=ref<string[]>([]);
 const grantUserId=ref(''), grantGroupId=ref(''), membershipBusy=ref(false), grantsBusy=ref(false);
-type UiPost={id:number;title:string;content:string;domain:string;status:string;updated:string};
 type UiDomainTreeNode={title:string;domainid:string;depth:number;children:string[]};
-const samplePosts:UiPost[]=[{id:1,title:'Welcome to the new website',content:'Welcome to YVSOU-CMS.',domain:'Company',status:'Published',updated:'Dec 15, 2026'},{id:2,title:'Getting started with YVSOU-CMS',content:'A quick introduction.',domain:'Knowledge base',status:'Published',updated:'Dec 14, 2026'}];
+const samplePosts:ContentViewItem[]=[{id:1,title:'Welcome to the new website',content:'Welcome to YVSOU-CMS.',domain:'Company',status:'Published',updated:'Dec 15, 2026'},{id:2,title:'Getting started with YVSOU-CMS',content:'A quick introduction.',domain:'Knowledge base',status:'Published',updated:'Dec 14, 2026'}];
 const sampleBookings:BookingViewItem[]=[{id:'BK-2026-0184',customer:'Olivia Chen',service:'Consultation',date:'Dec 18, 2026',status:'Confirmed'},{id:'BK-2026-0183',customer:'Noah Williams',service:'Demo session',date:'Dec 19, 2026',status:'Pending'}];
 const sampleDomains=[{domainid:'1',userid:1,title:'Company',original_title:'Company',original_lang:30,title_lang:30,dictionary_id:1},{domainid:'1.2',userid:1,title:'Knowledge base',original_title:'Knowledge base',original_lang:30,title_lang:30,dictionary_id:2}];
 const sampleTree:UiDomainTreeNode[]=[{title:'Company',domainid:'1',depth:0,children:[]},{title:'Knowledge base',domainid:'1.2',depth:1,children:[]}];
-const posts=ref<UiPost[]>([]);
+const posts=ref<ContentViewItem[]>([]);
 const bookings=ref<BookingViewItem[]>([]), bookingsLoading=ref(false);
 const tree=ref<UiDomainTreeNode[]>([]);
 const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'},{id:'domains',label:'Domains',icon:'⌘'},{id:'media',label:'Media library',icon:'▧'},{id:'content',label:'Content',icon:'▤'},{id:'bookings',label:'Bookings',icon:'▣'}]},{group:'COMMUNICATION',items:[{id:'messages',label:'Messages',icon:'✉'}]},{group:'MANAGEMENT',items:[{id:'comments',label:'Comments',icon:'◉'},{id:'users',label:'Users & rights',icon:'♙'},{id:'settings',label:'Settings',icon:'⚙'}]}];
@@ -96,6 +96,7 @@ const mayManageSelectedDomain=computed(()=>!!selectedDomainRecord.value&&!!selec
 const selectedTrashedDomainRecord=computed(()=>trashedDomainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value));
 const canCreateChildDomain=computed(()=>!!apiUser.value&&hasApiScope('domains.write')&&!!selectedDomainPermissions.value?.add_child);
 const canWriteContent=computed(()=>previewMode||(!!apiUser.value&&hasApiScope('posts.write')&&!!selectedDomainPermissions.value?.write_directory));
+const canRequestBooking=computed(()=>!!apiUser.value&&hasApiScope('bookings.write'));
 const canManageUsers=computed(()=>!!apiUser.value&&apiUser.value.role==='admin'&&hasApiScope('users.write'));
 const canWriteBookings=computed(()=>!!apiUser.value&&hasApiScope('bookings.write'));
 const availableTokenScopes=['users.read','users.write','posts.read','posts.write','comments.read','comments.write','domains.read','domains.write','domains.permissions','domains.members','files.read','files.write','bookings.read','bookings.write','messages.read','messages.write','search.read'];
@@ -517,10 +518,20 @@ onMounted(async()=>{if(!apiConfigured){if(previewMode){posts.value=[...samplePos
           @delete="deleteMediaFile"
         />
 
-        <template v-else-if="page==='content'">
-          <div class="page-head"><div><p class="eyebrow">WORKSPACE / PUBLISHING</p><h1>Content</h1><p class="muted">Create, organize and publish pages across your domains.</p></div><button v-if="canWriteContent" class="primary" @click="createOpen=true">＋ Create content</button></div>
-          <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search published content..." @keyup.enter="runContentSearch" /></label><button v-if="apiConfigured" class="secondary" @click="runContentSearch">Search</button><button v-else class="secondary" @click="notify('Additional filters are planned.')">☷ Filters</button></div><div class="table-scroll"><table><thead><tr><th>TITLE</th><th>DOMAIN</th><th>STATUS</th><th>LAST UPDATED</th><th></th></tr></thead><tbody><tr v-for="post in visiblePosts" :key="post.id"><td><span class="doc">▤</span><b>{{ post.title }}</b></td><td>{{ post.domain }}</td><td><span class="status" :class="post.status.toLowerCase()">{{ post.status }}</span></td><td>{{ post.updated }}</td><td><button v-if="canWriteContent" class="link-button" @click="openEditPost(post)">Edit</button><button v-if="!apiConfigured || (apiUser && hasApiScope('bookings.write'))" class="link-button" @click="requestFile(post.id)">Request file</button></td></tr><tr v-if="!visiblePosts.length"><td colspan="5" class="empty">No content matches your search.</td></tr></tbody></table></div></section>
-        </template>
+        <ContentManagement
+          v-else-if="page==='content'"
+          :posts="posts"
+          :visible-posts="visiblePosts"
+          :search="search"
+          :api-configured="apiConfigured"
+          :can-write="canWriteContent"
+          :can-request-booking="canRequestBooking"
+          @update:search="search=$event"
+          @search="runContentSearch"
+          @create="createOpen=true"
+          @edit="openEditPost"
+          @request-file="requestFile"
+        />
 
         <MessagesCenter
           v-else-if="page==='messages'"
