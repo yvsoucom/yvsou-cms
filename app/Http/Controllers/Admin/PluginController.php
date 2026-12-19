@@ -25,9 +25,11 @@ class PluginController extends Controller
 {
     public function index(PluginDatabaseManager $pluginDatabases)
     {
+        $pluginsRoot = base_path('plugins');
+        abort_if(is_link($pluginsRoot), 500, 'The plugin directory must not be a symbolic link.');
         $configuredPlugins = $pluginDatabases->configuredPlugins();
 
-        $plugins = collect(File::directories(base_path('plugins')))
+        $plugins = collect(File::directories($pluginsRoot))
             ->filter(fn (string $dir): bool => !is_link($dir) && is_file($dir . '/plugin.json') && !is_link($dir . '/plugin.json'))
             ->map(function ($dir) use ($configuredPlugins) {
                 $name = basename($dir);
@@ -95,8 +97,20 @@ class PluginController extends Controller
         abort_unless(preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) === 1, 404);
         abort_if($plugin === 'DefaultTheme', 403);
 
-        $pluginPath = base_path("plugins/{$plugin}");
-        abort_unless(File::isDirectory($pluginPath) && !is_link($pluginPath), 404);
+        $pluginsRoot = base_path('plugins');
+        abort_if(is_link($pluginsRoot) || !is_dir($pluginsRoot), 500, 'The plugin directory is unsafe or unavailable.');
+        $realPluginsRoot = realpath($pluginsRoot);
+        $pluginPath = $pluginsRoot . DIRECTORY_SEPARATOR . $plugin;
+        $realPluginPath = realpath($pluginPath);
+        abort_unless(
+            $realPluginsRoot !== false
+            && !is_link($pluginPath)
+            && is_dir($pluginPath)
+            && $realPluginPath !== false
+            && dirname($realPluginPath) === $realPluginsRoot,
+            404
+        );
+        $pluginPath = $realPluginPath;
 
         $flag = $pluginPath . '/enabled.flag';
         abort_if(is_link($flag), 403, 'A symbolic-link activation marker is not allowed.');
@@ -131,8 +145,20 @@ class PluginController extends Controller
 
         $lock = $this->acquirePluginLifecycleLock();
         try {
-            $pluginPath = base_path("plugins/{$plugin}");
-            abort_unless(File::isDirectory($pluginPath) && !is_link($pluginPath), 404);
+            $pluginsRoot = base_path('plugins');
+            abort_if(is_link($pluginsRoot) || !is_dir($pluginsRoot), 500, 'The plugin directory is unsafe or unavailable.');
+            $realPluginsRoot = realpath($pluginsRoot);
+            $pluginPath = $pluginsRoot . DIRECTORY_SEPARATOR . $plugin;
+            $realPluginPath = realpath($pluginPath);
+            abort_unless(
+                $realPluginsRoot !== false
+                && !is_link($pluginPath)
+                && is_dir($pluginPath)
+                && $realPluginPath !== false
+                && dirname($realPluginPath) === $realPluginsRoot,
+                404
+            );
+            $pluginPath = $realPluginPath;
             abort_if(is_link($pluginPath . '/enabled.flag'), 403);
             abort_if(file_exists($pluginPath . '/enabled.flag'), 403);
 
