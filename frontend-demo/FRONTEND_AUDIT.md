@@ -89,6 +89,12 @@ A visible control must either complete a real backend operation or be explicitly
 - API token management now supports listing, issuing narrowly scoped tokens, one-time token display/copy, and revocation through `tokens.manage`.
 - Vitest API unit tests cover multi-page booking retrieval, HTTP 204 responses, and non-JSON HTTP errors.
 - Existing Playwright domain lifecycle tests remain; user CRUD and media workflows have additional browser coverage.
+- Vue Router now provides direct workspace URLs and browser back/forward navigation; Playwright coverage was added.
+- The monolithic workspace is beginning to be decomposed into reusable `MediaLibrary`, `MessagesCenter`, `UserManagement`, and `CommentsModeration` view components.
+- Booking API actions now include requester cancellation and provider rejection, and the UI displays pending, relayed, cancelled, and rejected states distinctly.
+- Post and search API responses now include active `domain_id` / `domain_ids` metadata; Vue post/search clients follow Laravel simple-paginator pages.
+- A shared `PostApiResourceService` attaches active domain associations without per-post queries.
+- A scoped comment moderation endpoint and Vue moderation queue have been added; OpenAPI documentation was updated.
 - The package and GitHub Actions workflow now expose/run separate unit, typecheck/build, and browser-test stages.
 
 ### Directory naming
@@ -101,7 +107,7 @@ The Vue client must not call Blade routes as a substitute for a versioned headle
 
 1. **Groups:** group operations currently appear in the authenticated web route file (`routes/group.php`); no equivalent group-management resources are registered in `routes/api_v1.php`. Define API contracts for group discovery, membership, invitations, moderation, manager operations, and group messaging, reusing the existing domain/group services and enforcing per-operation authorization.
 2. **System settings:** mail and custom-configuration settings are exposed through admin web routes, not versioned API endpoints. Extract/reuse settings services and add explicitly scoped API endpoints so Headless mode can configure the same settings without Blade.
-3. **Comment moderation queue:** `CommentController@index` currently returns only approved comments. Approve/reject API actions exist, but the list endpoint does not expose pending comments to authorized post managers. Add a paginated moderation queue that filters to posts the actor can manage; do not expose pending comments merely because a token has `comments.read`.
+3. **Comment moderation queue:** addressed in the current branch implementation. A new `GET /comments/moderation` endpoint is scoped to `comments.write` and returns pending/rejected comments only for posts the actor can manage. The public `GET /comments` endpoint remains approved-only. The Vue moderation page uses this dedicated queue; backend authorization tests and the new browser workflow are awaiting the current CI run.
 4. **Audit/operations:** the current API route inventory does not expose a read interface for administrative audit history or a complete operational diagnostics surface. Identify the existing audit persistence and define least-privilege read endpoints where the CMS requires them.
 5. **Taxonomy/content organization:** the current Vue client has no complete categories/tags/taxonomy workflow. Verify whether the core has reusable taxonomy models/services and expose those through API v1 before implementing the Vue screens.
 6. **Plugin and updater administration:** plugin upload/toggle/delete and updater operations currently appear under admin web routes. Decide whether these operations are in the supported Headless administration scope; if so, expose tightly authorized API operations through shared services. Do not expose arbitrary filesystem operations.
@@ -127,7 +133,7 @@ These are backend parity tasks, not reasons to duplicate business logic in Vue. 
 - Source inspection: partial; current Vue app, API client, stylesheet, package configuration, and selected Laravel API controllers/routes have been inspected.
 - Responsive navigation fix: committed on `dev-4`.
 - API response handling and booking pagination: committed on `dev-4`.
-- Production build and API unit tests: passed in GitHub Actions on commit `3390602`; later commits require fresh verification.
-- Playwright browser tests: passed on earlier workflow runs; the expanded user/media suite and subsequent token-management changes require fresh verification.
+- Production build, Vitest API unit tests, and the expanded Playwright suite passed in GitHub Actions on commit `a56ade1` (before the latest comment moderation additions).
+- The latest comment moderation frontend and backend changes have separate GitHub Actions runs in progress; do not treat them as verified until those runs complete.
 - Browser tests currently mock API responses; they do not yet prove operation against a real installed CMS or full Headless/ Both installation workflows.
 - Full module parity and headless-mode independence: not yet achieved or verified.
