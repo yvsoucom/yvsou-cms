@@ -6,14 +6,14 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Services\\Plugins\\Supervisor;
+namespace Tests\Unit\Services\Plugins\Supervisor;
 
-use App\\Services\\Plugins\\Supervisor\\PluginSupervisorClient;
-use App\\Services\\Plugins\\Supervisor\\SupervisorOutcome;
-use App\\Services\\Plugins\\Supervisor\\SupervisorRequest;
-use App\\Services\\Plugins\\Supervisor\\UnavailablePluginSupervisorClient;
+use App\Services\Plugins\Supervisor\PluginSupervisorClient;
+use App\Services\Plugins\Supervisor\SupervisorOutcome;
+use App\Services\Plugins\Supervisor\SupervisorRequest;
+use App\Services\Plugins\Supervisor\UnavailablePluginSupervisorClient;
 use InvalidArgumentException;
-use Tests\\TestCase;
+use Tests\TestCase;
 
 final class PluginSupervisorClientTest extends TestCase
 {
