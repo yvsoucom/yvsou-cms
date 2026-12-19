@@ -65,8 +65,8 @@ final class PluginSecurityAuditor
                 }
             }
 
-            if (preg_match('/\\bAuth::user\\s*\\(\\s*\\)\\s*->|\\bauth\\s*\\(\\s*\\)\\s*->\\s*user\\s*\\(\\s*\\)\\s*->/i', $source)) {
-                $findings[] = $this->relative($pluginPath, $path) . ': direct access to Core actor properties is prohibited; use CorePluginApi::currentUser().';
+            if (preg_match('/\\bAuth::user\\s*\\(\\s*\\)|\\bauth\\s*\\(\\s*\\)\\s*->\\s*user\\s*\\(\\s*\\)/i', $source)) {
+                $findings[] = $this->relative($pluginPath, $path) . ': direct Core actor access is prohibited; use CorePluginApi::currentUser().';
             }
 
 
