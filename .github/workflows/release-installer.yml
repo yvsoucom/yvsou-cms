@@ -2,8 +2,12 @@ name: Build & Upload Installer Packages
 
 on:
   push:
+    branches:
+      - dev-4
     tags:
       - 'v*'
+    paths:
+      - '.github/workflows/release-installer.yml'
   workflow_dispatch:
 
 permissions:
