@@ -233,7 +233,7 @@ final class PluginControllerTest extends TestCase
                 ->assertRedirect()
                 ->assertSessionHas('success');
 
-            self::assertFileExists($databasePath);
+            self::assertFileDoesNotExist($databasePath, 'The isolated runtime, not Core, must create the SQLite database file.');
             $this->assertDatabaseHas('plugin_database_connections', [
                 'plugin_name' => $plugin,
                 'driver' => 'sqlite',
