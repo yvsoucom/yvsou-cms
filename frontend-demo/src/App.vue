@@ -9,6 +9,7 @@ import { useRoute, useRouter } from 'vue-router';
 import MediaLibrary from './components/MediaLibrary.vue';
 import MessagesCenter from './components/MessagesCenter.vue';
 import UserManagement from './components/UserManagement.vue';
+import SettingsManagement from './components/SettingsManagement.vue';
 import CommentsModeration from './components/CommentsModeration.vue';
 import BookingManagement, { type BookingViewItem } from './components/BookingManagement.vue';
 import ContentManagement, { type ContentViewItem } from './components/ContentManagement.vue';
@@ -602,14 +603,20 @@ onMounted(async()=>{if(!apiConfigured){if(previewMode){posts.value=[...samplePos
           @delete="deleteUser"
         />
 
-        <template v-else-if="page==='settings'">
-          <div class="page-head"><div><p class="eyebrow">MANAGEMENT / CONFIGURATION</p><h1>Settings</h1><p class="muted">Workspace configuration and platform preferences.</p></div></div>
-          <section v-if="permissionSnapshot" class="panel"><div class="panel-head"><div><h2>Current API token scopes</h2><p>These are the endpoint scopes attached to your single login token.</p></div></div><div class="domain-actions"><span v-for="scope in permissionSnapshot.api_scopes" :key="scope" class="status review">{{ scope }}</span><span v-if="!permissionSnapshot.api_scopes.length" class="muted">No API scopes are assigned to this token.</span></div><p class="muted">Domain permissions are loaded separately when you select a domain. API scopes do not grant access to every domain.</p></section>
-          <section v-if="hasApiScope('tokens.manage')" class="panel"><div class="panel-head"><div><h2>API tokens</h2><p>Create narrowly scoped tokens for integrations. A newly issued token is shown only once.</p></div><button class="primary" @click="openTokenEditor">＋ Create token</button></div><p v-if="tokensLoading" class="muted">Loading API tokens…</p><p v-else-if="!apiTokens.length" class="empty">No API tokens found.</p><div v-else class="table-scroll"><table><thead><tr><th>NAME</th><th>SCOPES</th><th>EXPIRES</th><th>STATUS</th><th></th></tr></thead><tbody><tr v-for="token in apiTokens" :key="token.id"><td><b>{{ token.name }}</b><small>#{{ token.id }}</small></td><td>{{ token.scopes.join(', ') }}</td><td>{{ token.expires_at || 'No expiry reported' }}</td><td><span class="status" :class="token.is_revoked?'draft':'published'">{{ token.is_revoked?'Revoked':'Active' }}</span></td><td><button v-if="!token.is_revoked" class="link-button danger" @click="revokeToken(token)">Revoke</button></td></tr></tbody></table></div></section>
-          <section v-if="apiUser?.role==='admin' && hasApiScope('tokens.manage')" class="panel"><div class="panel-head"><div><h2>API usage audit</h2><p>Recent API requests recorded by the Laravel audit middleware.</p></div><button class="secondary" :disabled="apiUsageLoading" @click="loadApiUsage">Refresh</button></div><p v-if="apiUsageLoading" class="muted">Loading API usage…</p><p v-else-if="!apiUsage.length" class="empty">No API usage records found.</p><div v-else class="table-scroll"><table><thead><tr><th>TIME</th><th>USER</th><th>REQUEST</th><th>STATUS</th><th>DURATION</th><th>IP</th></tr></thead><tbody><tr v-for="entry in apiUsage" :key="entry.id"><td>{{ entry.created_at }}</td><td>{{ entry.user_id ?? 'Guest' }}</td><td><b>{{ entry.method }}</b> {{ entry.route }}</td><td><span class="status" :class="entry.status_code>=400?'draft':'published'">{{ entry.status_code }}</span></td><td>{{ entry.duration_ms ?? '—' }} ms</td><td>{{ entry.ip || '—' }}</td></tr></tbody></table></div></section>
-          <section class="panel"><div class="panel-head"><div><h2>Platform settings</h2><p>System-wide settings are not yet exposed through the versioned headless API.</p></div></div><p class="muted">The fields below are read-only placeholders until the same settings services are available to both Blade and Vue.</p></section>
-          <section class="panel settings"><div><span><b>Workspace name</b><small>Displayed in the administration sidebar.</small></span><input value="Hangzhou Workspace" disabled /></div><div><span><b>Default language</b><small>Initial browser interface language.</small></span><select disabled><option>English</option><option>简体中文</option></select></div><div><span><b>Public registration</b><small>Allow visitors to request an account.</small></span><input type="checkbox" checked disabled /></div><div><span><b>Local fixtures</b><small>Development-only sample records; never persisted.</small></span><span class="status" :class="previewMode?'pending':'published'">{{ previewMode?'Enabled':'Disabled' }}</span></div></section>
-        </template>
+        <SettingsManagement
+          v-else-if="page==='settings'"
+          :permissions="permissionSnapshot"
+          :tokens="apiTokens"
+          :tokens-loading="tokensLoading"
+          :usage="apiUsage"
+          :usage-loading="apiUsageLoading"
+          :can-manage-tokens="hasApiScope('tokens.manage')"
+          :is-admin="apiUser?.role==='admin'"
+          :preview-mode="previewMode"
+          @create-token="openTokenEditor"
+          @revoke-token="revokeToken"
+          @refresh-usage="loadApiUsage"
+        />
 
         <template v-else>
           <div class="page-head"><div><p class="eyebrow">PUBLIC EXPERIENCE</p><h1>Website preview</h1><p class="muted">A first look at the public-facing YVSOU-CMS experience.</p></div><span class="demo">PREVIEW</span></div>
