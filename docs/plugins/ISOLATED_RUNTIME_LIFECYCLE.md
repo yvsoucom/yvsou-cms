@@ -47,6 +47,14 @@ Core computes routing eligibility from authoritative persisted state. A plugin i
 
 A filesystem enabled flag, manifest field, database record, or plugin-supplied HTTP health response alone must never authorize routing.
 
+## Core-side runtime registry (implemented, not a supervisor)
+
+Core persists a separate `plugin_runtime_deployments` row per plugin. It records desired and observed state, a monotonically increasing deployment generation, package digest, supervisor instance identity, protocol version, runtime identity, database credential version, and verification timestamps/expiry. New rows default to disabled/absent with no package or runtime proof.
+
+A database credential update atomically increments the deployment generation, binds the new credential version, forces desired state to disabled, marks observed state unknown, and clears supervisor/runtime identity and all verification timestamps. This prevents an old runtime proof from surviving credential rotation.
+
+The Core registry currently exposes only invalidation and a read-only verification predicate. It has no API or service method that can mark a runtime healthy, populate supervisor identity, or activate a plugin. Those fields must only be populated by a future authenticated supervisor adapter after protocol and challenge verification. The registry is therefore lifecycle bookkeeping, not proof that a supervisor or runtime exists. Plugin activation remains blocked.
+
 ## Runtime deployment boundary
 
 The runtime supervisor is a Core-host control-plane component, not plugin code. It must:
