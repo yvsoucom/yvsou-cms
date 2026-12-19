@@ -31,6 +31,8 @@ namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use App\Services\ShortcodeManager;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 
 class ShortcodeServiceProvider extends ServiceProvider
 {
