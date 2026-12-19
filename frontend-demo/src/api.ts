@@ -494,6 +494,19 @@ export type ApiTokenRecord = {
   created_at?: string;
 };
 
+export type ApiUsageRecord = {
+  id: number;
+  request_id: string;
+  user_id: number | null;
+  method: string;
+  route: string;
+  status_code: number;
+  ip: string | null;
+  user_agent?: string | null;
+  duration_ms: number | null;
+  created_at: string;
+};
+
 export type ApiIssuedToken = {
   id: number;
   token_type: 'Bearer';
@@ -513,6 +526,10 @@ export function updateUser(id: number, payload: { name?: string; alias_name?: st
 
 export function deleteUser(id: number): Promise<{ id: number }> {
   return request<{ id: number }>(`/users/${id}`, { method: 'DELETE' });
+}
+
+export function listApiUsage(): Promise<ApiUsageRecord[]> {
+  return listSimplePaginated<ApiUsageRecord>('/admin/api-usage', new URLSearchParams({ per_page: '100' }));
 }
 
 export function listApiTokens(): Promise<ApiTokenRecord[]> {
