@@ -26,4 +26,33 @@ final class ShortcodeServiceProviderTest extends TestCase
         self::assertSame($manager, $this->app->make(ShortcodeManager::class));
         self::assertSame($pluginManager, $this->app->make(PluginShortcodeManager::class));
     }
+    public function test_enabled_application_plugin_shortcode_php_is_not_executed_in_core(): void
+    {
+        $pluginName = '__test_api_shortcode_' . bin2hex(random_bytes(4));
+        $pluginRoot = base_path('plugins/' . $pluginName);
+        $marker = storage_path('framework/testing/' . $pluginName . '.executed');
+
+        \\Illuminate\\Support\\Facades\\File::ensureDirectoryExists($pluginRoot . '/Shortcodes');
+        \\Illuminate\\Support\\Facades\\File::ensureDirectoryExists(dirname($marker));
+        \\Illuminate\\Support\\Facades\\File::put($pluginRoot . '/enabled.flag', 'enabled');
+        \\Illuminate\\Support\\Facades\\File::put($pluginRoot . '/plugin.json', json_encode([
+            'name' => $pluginName,
+            'type' => 'plugin',
+        ]));
+        \\Illuminate\\Support\\Facades\\File::put(
+            $pluginRoot . '/Shortcodes/execute.php',
+            '<?php file_put_contents(' . var_export($marker, true) . ', "executed");'
+        );
+
+        try {
+            (new ShortcodeServiceProvider($this->app))->boot();
+
+            self::assertFileDoesNotExist($marker);
+        } finally {
+            \\Illuminate\\Support\\Facades\\File::deleteDirectory($pluginRoot);
+            \\Illuminate\\Support\\Facades\\File::delete($marker);
+        }
+    }
+
 }
+
