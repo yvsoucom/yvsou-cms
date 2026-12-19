@@ -556,6 +556,10 @@ class PostController extends Controller
         $groupid = (string) $validated['groupid'];
         $pid = (int) $validated['postid'];
 
+        if (!$updateResult['changed']) {
+            return back()->with('info', 'No changes detected.');
+        }
+
         return redirect()->route('post.index', compact('groupid', 'pid'));
     }
 
