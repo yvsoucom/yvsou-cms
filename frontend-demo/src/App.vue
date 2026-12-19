@@ -14,7 +14,7 @@ import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, 
 type Page='overview'|'domains'|'media'|'content'|'bookings'|'messages'|'comments'|'users'|'settings'|'website';
 const route=useRoute(), router=useRouter();
 const page=computed<Page>(()=>typeof route.name==='string'?(route.name as Page):'overview');
-const search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('AUTO');
+const search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false);
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
 const userEditorOpen=ref(false), editingUserId=ref<number|null>(null), userName=ref(''), userAlias=ref(''), userEmail=ref(''), userPassword=ref(''), userRole=ref('user'), userSaving=ref(false);
 const postTitle=ref(''), postContent=ref(''), editingPostId=ref<number|null>(null), savingPost=ref(false);
@@ -153,7 +153,6 @@ async function loadPublicData(languageId=browserLanguageId()){
   apiConnected.value=true;apiError.value='';
  }catch(error){showApiError(error)}
 }
-function toggleLanguage(){
  if(language.value==='AUTO'){language.value='EN';void loadPublicData(30);return}
  if(language.value==='EN'){language.value='简体中文';void loadPublicData(1);return}
  language.value='AUTO';void loadPublicData();
@@ -441,7 +440,7 @@ onMounted(async()=>{if(!apiConfigured){if(previewMode){posts.value=[...samplePos
     </aside>
 
     <main class="main">
-      <header class="topbar"><div class="crumb">Workspace <span>/</span> <b>{{ heading[page] }}</b></div><div class="top-actions"><span v-if="apiConfigured && !apiUser" class="visitor-pill">Public visitor · read-only</span><span class="demo"><i></i> {{ apiConnected ? 'API CONNECTED' : (previewMode ? 'LOCAL PREVIEW' : 'API NOT CONFIGURED') }}</span><button v-if="apiConfigured && !apiUser" class="secondary api-connect" @click="loginOpen=true">Sign in</button><button v-if="apiUser" class="secondary api-connect" @click="disconnectApi">Sign out</button><button class="round" @click="notify('Help documentation is not configured yet.')">?</button><button class="round" @click="notify('Notification center is not connected yet.')">♧</button><button class="lang" @click="toggleLanguage">{{ language }}⌄</button></div></header>
+      <header class="topbar"><div class="crumb">Workspace <span>/</span> <b>{{ heading[page] }}</b></div><div class="top-actions"><span v-if="apiConfigured && !apiUser" class="visitor-pill">Public visitor · read-only</span><span class="demo"><i></i> {{ apiConnected ? 'API CONNECTED' : (previewMode ? 'LOCAL PREVIEW' : 'API NOT CONFIGURED') }}</span><button v-if="apiConfigured && !apiUser" class="secondary api-connect" @click="loginOpen=true">Sign in</button><button v-if="apiUser" class="secondary api-connect" @click="disconnectApi">Sign out</button><button class="round" disabled title="Help center is not implemented" aria-label="Help unavailable">?</button><button class="round" @click="go('messages')" aria-label="Open messages and notifications">♧<span v-if="unreadCount" class="notification-count">{{ unreadCount }}</span></button><button class="lang" disabled title="Interface localization is not implemented">Language unavailable</button></div></header>
       <div class="content">
         <template v-if="page==='overview'">
           <div class="page-head"><div><p class="eyebrow">{{ apiConfigured && !apiUser ? 'PUBLIC WORKSPACE' : 'CONTENT PLATFORM' }}</p><h1>{{ apiConfigured && !apiUser ? 'Welcome to YVSOU-CMS' : 'Workspace overview' }} <em>✦</em></h1><p class="muted">{{ apiConfigured && !apiUser ? 'Explore public domains and published content. Sign in to access your workspace.' : 'Here’s what’s happening across your content platform.' }}</p></div><button v-if="canWriteContent" class="primary" @click="openNewPost()">＋ Create content</button></div>
