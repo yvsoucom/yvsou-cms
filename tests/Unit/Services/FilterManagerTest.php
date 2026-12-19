@@ -30,7 +30,7 @@ final class FilterManagerTest extends TestCase
 
     public function test_unknown_filter_returns_the_original_value(): void
     {
-        self::assertSame(['id' => 7], FilterManager::applyFilters('missing', ['id' => 7]));
+        self::assertSame(['id' => 7], (new FilterManager())->applyFilters('missing', ['id' => 7]));
     }
 
     public function test_filter_callbacks_are_isolated_between_manager_instances(): void
