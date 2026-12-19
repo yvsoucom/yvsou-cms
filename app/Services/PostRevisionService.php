@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\DomainPostId;
-use App\\Models\\PostReversion;
-use App\\Models\\User;
-use Illuminate\\Support\\Facades\\DB;
+use App\Models\DomainPostId;
+use App\Models\PostReversion;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Shared, transaction-safe post revision restoration.
