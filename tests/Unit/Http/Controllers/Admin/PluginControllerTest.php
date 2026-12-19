@@ -115,6 +115,45 @@ final class PluginControllerTest extends TestCase
             ->assertForbidden();
     }
 
+
+    public function test_plugin_lifecycle_rejects_a_symlinked_plugin_directory(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plugin = 'SymlinkPluginTest' . bin2hex(random_bytes(3));
+        $link = base_path('plugins/' . $plugin);
+        $target = storage_path('app/testing/' . $plugin);
+
+        File::ensureDirectoryExists($target);
+        File::put($target . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+
+        if (!@symlink($target, $link)) {
+            File::deleteDirectory($target);
+            $this->markTestSkipped('Symbolic links are not available in this test environment.');
+        }
+
+        try {
+            $this->actingAs($admin)
+                ->post(route('admin.plugins.toggle', $plugin))
+                ->assertNotFound();
+
+            $this->actingAs($admin)
+                ->delete(route('admin.plugins.destroy', $plugin))
+                ->assertNotFound();
+
+            self::assertFileDoesNotExist($target . '/enabled.flag');
+            self::assertFileExists($target . '/plugin.json');
+        } finally {
+            if (is_link($link)) {
+                unlink($link);
+            }
+            File::deleteDirectory($target);
+        }
+    }
+
     public function test_enabled_plugin_cannot_be_deleted(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
