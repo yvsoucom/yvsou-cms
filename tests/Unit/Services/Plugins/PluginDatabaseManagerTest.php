@@ -42,6 +42,13 @@ final class PluginDatabaseManagerTest extends TestCase
             self::assertNotNull($stored);
             self::assertStringNotContainsString($path, $stored->encrypted_config);
             self::assertNull($stored->verified_at, 'Core must not claim that plugin database connectivity was verified.');
+            self::assertSame(1, (int) $stored->credential_version);
+
+            // Reconfiguration rotates the credential version and invalidates verification.
+            $manager->configureSqlite($plugin);
+            $rotated = DB::table('plugin_database_connections')->where('plugin_name', $plugin)->first();
+            self::assertSame(2, (int) $rotated->credential_version);
+            self::assertNull($rotated->verified_at);
         } finally {
             File::deleteDirectory($directory);
             foreach ([$path, $path . '-wal', $path . '-shm'] as $file) {
@@ -77,6 +84,7 @@ final class PluginDatabaseManagerTest extends TestCase
             $stored = DB::table('plugin_database_connections')->where('plugin_name', $plugin)->first();
             self::assertNotNull($stored);
             self::assertSame('mysql', $stored->driver);
+            self::assertSame(1, (int) $stored->credential_version);
             self::assertNull($stored->verified_at);
             self::assertStringNotContainsString('test-password', $stored->encrypted_config);
         } finally {
