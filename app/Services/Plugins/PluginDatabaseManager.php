@@ -21,8 +21,8 @@ final class PluginDatabaseManager
     private const REGISTRY_TABLE = 'plugin_database_connections';
 
     /**
-     * Reserve a private SQLite database path for an application plugin.
-     * The isolated runtime creates and owns the actual database file.
+     * Reserve a SQLite database path in the administrator-managed runtime root.
+     * The isolated runtime creates, owns, and accesses the directory and file.
      */
     public function configureSqlite(string $plugin): void
     {
@@ -33,28 +33,38 @@ final class PluginDatabaseManager
     {
         $this->assertApplicationPlugin($plugin);
 
-        $privateRoot = storage_path('app/private');
-        $directory = $privateRoot . DIRECTORY_SEPARATOR . 'plugin-databases';
-
-        if (is_link(storage_path('app')) || is_link($privateRoot) || is_link($directory)) {
-            throw new RuntimeException('Plugin database storage must not use symbolic links.');
+        // This directory is provisioned and owned by the external runtime
+        // administrator. Core must never create it, chmod it, or own plugin DBs.
+        $configuredRoot = config('plugin_supervisor.sqlite_root');
+        if (!is_string($configuredRoot) || $configuredRoot === '' || !str_starts_with($configuredRoot, DIRECTORY_SEPARATOR)) {
+            throw new RuntimeException('An absolute administrator-managed plugin runtime SQLite root is required.');
         }
 
-        File::ensureDirectoryExists($directory, 0700, true);
-        @chmod($privateRoot, 0700);
-        @chmod($directory, 0700);
-
-        $realPrivateRoot = realpath($privateRoot);
-        $realDirectory = realpath($directory);
+        $applicationRoot = realpath(base_path());
+        $realRoot = realpath($configuredRoot);
         if (
-            $realPrivateRoot === false
-            || $realDirectory === false
-            || !str_starts_with($realDirectory, $realPrivateRoot . DIRECTORY_SEPARATOR)
+            is_link($configuredRoot)
+            || $realRoot === false
+            || !is_dir($realRoot)
+            || $applicationRoot === false
+            || $realRoot === $applicationRoot
+            || str_starts_with($realRoot, rtrim($applicationRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)
         ) {
-            throw new RuntimeException('Plugin database storage is outside the private application directory.');
+            throw new RuntimeException('The plugin runtime SQLite root must be an existing real directory outside the Core application tree.');
         }
 
-        $path = $realDirectory . DIRECTORY_SEPARATOR . $plugin . '.sqlite';
+        $pluginDirectory = $realRoot . DIRECTORY_SEPARATOR . $plugin;
+        if (is_link($pluginDirectory)) {
+            throw new RuntimeException('The runtime-owned plugin database directory must not be a symbolic link.');
+        }
+        if (file_exists($pluginDirectory)) {
+            $realPluginDirectory = realpath($pluginDirectory);
+            if ($realPluginDirectory === false || dirname($realPluginDirectory) !== $realRoot || !is_dir($realPluginDirectory)) {
+                throw new RuntimeException('The runtime-owned plugin database directory is unsafe.');
+            }
+        }
+
+        $path = $pluginDirectory . DIRECTORY_SEPARATOR . 'database.sqlite';
         // Core never creates or opens this file. Reconfiguration may occur after
         // the runtime has provisioned it, but symlinks and multiply-linked files
         // are rejected so a path cannot alias another plugin or host-owned file.
