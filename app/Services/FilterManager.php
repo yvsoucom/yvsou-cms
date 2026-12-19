@@ -84,9 +84,9 @@ class FilterManager
             return $value;
         }
 
-        ksort(self::$filters[$tag]);
+        ksort($this->filters[$tag]);
 
-        foreach (self::$filters[$tag] as $priority => $callbacks) {
+        foreach ($this->filters[$tag] as $priority => $callbacks) {
             foreach ($callbacks as $item) {
                 $callback = $item['callback'];
                 $accepted = array_slice(array_merge([$value], $args), 0, $item['accepted_args']);
