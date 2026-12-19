@@ -48,7 +48,7 @@
                             <td class="px-4 py-4">
                                 <div class="flex flex-wrap gap-1.5">
                                     <span @class(['inline-flex rounded-full px-2 py-1 text-xs font-semibold', 'bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300' => $plugin['enabled'], 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' => !$plugin['enabled']])>
-                                        {{ $plugin['enabled'] ? __('Enabled') : __('Disabled') }}
+                                        {{ !empty($plugin['legacy_enabled_flag']) ? __('Legacy activation marker — inactive') : __('Disabled') }}
                                     </span>
                                 </div>
                             </td>
@@ -57,16 +57,18 @@
                             </td>
                             <td class="px-4 py-4">
                                 <div class="flex min-w-28 flex-col items-start gap-2">
-                                    @if ($plugin['name'] !== 'DefaultTheme')
+                                    @if ($plugin['name'] !== 'DefaultTheme' && !empty($plugin['legacy_enabled_flag']))
                                         <form action="{{ route('admin.plugins.toggle', $plugin['name']) }}" method="POST">
                                             @csrf
-                                            <button type="submit" class="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">
-                                                {{ $plugin['enabled'] ? __('Disable') : __('Enable') }}
+                                            <button type="submit" class="text-sm font-semibold text-amber-700 hover:underline dark:text-amber-300">
+                                                {{ __('Clear legacy activation marker') }}
                                             </button>
                                         </form>
+                                    @elseif ($plugin['name'] !== 'DefaultTheme')
+                                        <span class="text-xs text-slate-500 dark:text-slate-400">{{ __('Activation unavailable until isolated runtime support is installed.') }}</span>
                                     @endif
 
-                                    @if ($plugin['name'] !== 'DefaultTheme' && !$plugin['enabled'])
+                                    @if ($plugin['name'] !== 'DefaultTheme' && !$plugin['enabled'] && empty($plugin['legacy_enabled_flag']))
                                         <x-confirm-dialog
                                             :name="'plugin-delete-' . md5($plugin['name'])"
                                             :action="route('admin.plugins.destroy', $plugin['name'])"
