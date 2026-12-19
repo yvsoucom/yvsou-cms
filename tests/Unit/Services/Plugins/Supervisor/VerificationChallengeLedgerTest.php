@@ -22,6 +22,7 @@ final class VerificationChallengeLedgerTest extends TestCase
     {
         $ledger = app(VerificationChallengeLedger::class);
         $digest = str_repeat('a', 64);
+        $this->registerDeployment('LedgerPlugin', 3, $digest, 8);
         $challenge = $ledger->issue('LedgerPlugin', 3, $digest, 8);
 
         self::assertSame(43, strlen($challenge));
@@ -44,6 +45,7 @@ final class VerificationChallengeLedgerTest extends TestCase
     {
         $ledger = app(VerificationChallengeLedger::class);
         $digest = str_repeat('c', 64);
+        $this->registerDeployment('ExpiredPlugin', 1, $digest, 1);
         $challenge = $ledger->issue('ExpiredPlugin', 1, $digest, 1, 1);
 
         DB::table('plugin_runtime_challenges')->update([
@@ -56,6 +58,8 @@ final class VerificationChallengeLedgerTest extends TestCase
     public function test_challenge_ttl_cannot_exceed_sixty_seconds(): void
     {
         $this->expectException(InvalidArgumentException::class);
+
+        $this->registerDeployment('LongChallengePlugin', 1, str_repeat('d', 64), 1);
 
         app(VerificationChallengeLedger::class)->issue(
             'LongChallengePlugin',
@@ -80,6 +84,8 @@ final class VerificationChallengeLedgerTest extends TestCase
 
     public function test_noncanonical_challenge_cannot_be_consumed(): void
     {
+        $this->registerDeployment('CanonicalPlugin', 1, str_repeat('f', 64), 1);
+
         self::assertFalse(
             app(VerificationChallengeLedger::class)->consume(
                 'not-a-challenge',
@@ -89,5 +95,36 @@ final class VerificationChallengeLedgerTest extends TestCase
                 1,
             )
         );
+    }
+    public function test_challenge_from_old_generation_is_invalidated_by_deployment_change(): void
+    {
+        $ledger = app(VerificationChallengeLedger::class);
+        $digest = str_repeat('9', 64);
+        $this->registerDeployment('RotatedPlugin', 5, $digest, 2);
+        $challenge = $ledger->issue('RotatedPlugin', 5, $digest, 2);
+
+        DB::table('plugin_runtime_deployments')
+            ->where('plugin_name', 'RotatedPlugin')
+            ->update([
+                'generation' => 6,
+                'credential_version' => 3,
+                'updated_at' => now(),
+            ]);
+
+        self::assertFalse($ledger->consume($challenge, 'RotatedPlugin', 5, $digest, 2));
+    }
+
+    private function registerDeployment(string $plugin, int $generation, string $digest, int $credentialVersion): void
+    {
+        DB::table('plugin_runtime_deployments')->insert([
+            'plugin_name' => $plugin,
+            'desired_state' => 'disabled',
+            'observed_state' => 'unknown',
+            'generation' => $generation,
+            'package_digest' => $digest,
+            'credential_version' => $credentialVersion,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 }
