@@ -218,6 +218,25 @@ test('expired stored token falls back to anonymous public browsing', async ({ pa
   expect(calls.some(call => call.path === '/domains' && call.authorization === undefined)).toBeTruthy();
 });
 
+test('authentication dialog traps keyboard focus and closes with Escape', async ({ page }) => {
+  await mockCmsApi(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Connect your workspace' });
+  await expect(dialog).toBeVisible();
+  const closeButton = dialog.locator('.close');
+  const submitButton = dialog.locator('.modal-actions button.primary');
+
+  await expect(closeButton).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(submitButton).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(closeButton).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});
+
 test('direct links to private Vue modules require an authenticated session', async ({ page }) => {
   const calls = await mockCmsApi(page);
   await page.goto('/#/bookings');
