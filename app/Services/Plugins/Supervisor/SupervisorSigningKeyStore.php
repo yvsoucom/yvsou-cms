@@ -8,8 +8,6 @@ declare(strict_types=1);
 
 namespace App\Services\Plugins\Supervisor;
 
-use RuntimeException;
-
 final class SupervisorSigningKeyStore
 {
     /**
@@ -18,7 +16,7 @@ final class SupervisorSigningKeyStore
      */
     public function find(string $keyId): ?string
     {
-        if (preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}\z/D', $keyId) !== 1) {
+        if (!extension_loaded('sodium') || preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}\z/D', $keyId) !== 1) {
             return null;
         }
 
