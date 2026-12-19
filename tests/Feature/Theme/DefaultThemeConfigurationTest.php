@@ -14,10 +14,11 @@ use Tests\TestCase;
 
 final class DefaultThemeConfigurationTest extends TestCase
 {
-    public function test_fresh_install_uses_the_packaged_default_theme(): void
+    public function test_default_presentation_is_owned_by_core_resources(): void
     {
-        self::assertSame('DefaultTheme', config('theme.active'));
-        self::assertTrue(File::isDirectory(base_path('plugins/DefaultTheme/views')));
-        self::assertTrue(File::exists(base_path('plugins/DefaultTheme/enabled.flag')));
+        self::assertTrue(File::exists(resource_path('views/layouts/app.blade.php')));
+        self::assertTrue(File::exists(resource_path('views/home.blade.php')));
+        self::assertFalse(class_exists(\App\Theme\ThemeServiceProvider::class));
+        self::assertNull(config('theme.active'));
     }
 }
