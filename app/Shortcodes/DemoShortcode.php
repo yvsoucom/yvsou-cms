@@ -25,10 +25,10 @@
 */
 
 
-use function app\Helpers\add_shortcode;
+
 // usage example [greeting name="Alice"]
 // Register a global shortcode [hello]
-app(ShortcodeManager::class)->register('greeting', function ($attrs) {
+$shortcodeManager->register('greeting', function ($attrs) {
     $name = $attrs['name'] ?? 'World';
     return "Welcome, {$name}!";
 });
