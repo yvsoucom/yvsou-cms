@@ -18,7 +18,6 @@ use App\Http\Controllers\Admin\CastMsgController;
 use App\Http\Controllers\Admin\CustomConfigSettingsController;
 use App\Http\Controllers\Admin\UserCenterController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\Theme\ThemeController;
 
 // Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(function () {
 Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
@@ -57,7 +56,6 @@ Route::middleware(['auth',  'role:admin'])->prefix('admin')->name('admin.')->gro
         Route::post('/database/{plugin}', [PluginController::class, 'configureDatabase'])->where('plugin', '[A-Za-z0-9][A-Za-z0-9_-]{0,63}')->name('database');
         Route::post('/toggle/{plugin}', [PluginController::class, 'toggle'])->where('plugin', '[A-Za-z0-9][A-Za-z0-9_-]{0,63}')->name('toggle');
         Route::delete('/delete/{plugin}', [PluginController::class, 'destroy'])->where('plugin', '[A-Za-z0-9][A-Za-z0-9_-]{0,63}')->name('destroy');
-        Route::post('/switch', [PluginController::class, 'switch'])->name('switch');
 
     });
 
