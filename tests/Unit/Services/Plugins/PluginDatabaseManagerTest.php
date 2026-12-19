@@ -6,13 +6,13 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Services\\Plugins;
+namespace Tests\Unit\Services\Plugins;
 
-use App\\Services\\Plugins\\PluginDatabaseManager;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\File;
-use Tests\\TestCase;
+use App\Services\Plugins\PluginDatabaseManager;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Tests\TestCase;
 
 final class PluginDatabaseManagerTest extends TestCase
 {
@@ -65,7 +65,7 @@ final class PluginDatabaseManagerTest extends TestCase
         ]));
 
         try {
-            $this->expectException(\\InvalidArgumentException::class);
+            $this->expectException(\InvalidArgumentException::class);
             app(PluginDatabaseManager::class)->configureSqlite($plugin);
         } finally {
             File::deleteDirectory($directory);
@@ -87,7 +87,7 @@ final class PluginDatabaseManagerTest extends TestCase
             try {
                 app(PluginDatabaseManager::class)->configureMysql($plugin, 'db.example.com', 3306, 'core; DROP TABLE users', 'plugin_user', 'secret');
                 self::fail('Invalid database name should be rejected.');
-            } catch (\\InvalidArgumentException) {
+            } catch (\InvalidArgumentException) {
                 self::assertFalse(app(PluginDatabaseManager::class)->isConfigured($plugin));
             }
         } finally {
