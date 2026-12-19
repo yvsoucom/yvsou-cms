@@ -101,6 +101,26 @@ final class PluginDatabaseManagerTest extends TestCase
             self::assertSame(1, (int) $stored->credential_version);
             self::assertNull($stored->verified_at);
             self::assertStringNotContainsString('test-password', $stored->encrypted_config);
+
+            app(PluginDatabaseManager::class)->configureMysql(
+                $plugin,
+                '127.0.0.1',
+                1,
+                'isolated_plugin_db',
+                'isolated_plugin_user',
+                'rotated-password'
+            );
+
+            $rotated = DB::table('plugin_database_connections')->where('plugin_name', $plugin)->first();
+            $runtime = DB::table('plugin_runtime_deployments')->where('plugin_name', $plugin)->first();
+            self::assertSame(2, (int) $rotated->credential_version);
+            self::assertNull($rotated->verified_at);
+            self::assertSame(2, (int) $runtime->credential_version);
+            self::assertSame(2, (int) $runtime->generation);
+            self::assertSame('disabled', $runtime->desired_state);
+            self::assertNull($runtime->verified_at);
+
+            self::assertFileExists(storage_path('app/private/plugin-install-locks/install.lock'));
         } finally {
             DB::table('plugin_database_connections')->where('plugin_name', $plugin)->delete();
             File::deleteDirectory($directory);
