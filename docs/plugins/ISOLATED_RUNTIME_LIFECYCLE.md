@@ -109,6 +109,16 @@ For user-initiated calls, Core authenticates the existing bearer token and appli
 
 Public plugin routes, if supported, must be explicitly declared, independently rate-limited, and must not inherit authenticated user context. A plugin cannot make a route public merely by declaring it in its own manifest.
 
+## Core package upload and removal safeguards
+
+The Core upload endpoint accepts a ZIP package only as inert data; it does not execute plugin PHP or run plugin migrations. Before extraction it validates a single top-level plugin directory, a matching `plugin.json` name and `type: plugin`, normalized relative paths, duplicate/case-colliding paths, Unix special-file and symlink modes, entry count, per-file and aggregate expanded size, and a compression-ratio ceiling.
+
+Validated packages are extracted into a private, randomly named staging directory under the canonical plugins filesystem. The completed package is published with a same-filesystem atomic rename only after its manifest has been validated. Failed extraction or validation removes the staging directory. Existing plugin directories are not overwritten; remove the old package first and upload the new package as a separate operation.
+
+Upload and code removal share an exclusive process lock so those two lifecycle operations cannot interleave. Before publishing a package or deleting installed code, Core increments the deployment generation and clears prior runtime identity/verification. This is a deny-first safeguard, not a substitute for stopping an external runtime: the supervisor is not implemented, so all plugins remain disabled. Operators must prevent out-of-band filesystem modifications while lifecycle operations are running.
+
+The ZIP validator deliberately rejects archives with multiple top-level roots or root-level files. Package producers should create archives in the form `PluginName/plugin.json`, `PluginName/...`. ZIP uploads are limited to 2,000 entries, 50 MiB per file, 100 MiB total expanded content, and a 200:1 maximum compression ratio for files larger than 1 MiB.
+
 ## Plugin-owned migration lifecycle
 
 Plugin migration code is executable untrusted code and must never run in Core. The migration runner executes inside the plugin's isolated deployment boundary, with only:
