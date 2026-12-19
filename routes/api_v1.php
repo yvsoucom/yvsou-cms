@@ -76,6 +76,8 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::middleware(['scope:settings.manage'])->group(function (): void {
             Route::get('/admin/settings/mail', [AdminSettingsController::class, 'mail']);
             Route::put('/admin/settings/mail', [AdminSettingsController::class, 'updateMail']);
+            Route::get('/admin/settings/pages', [AdminSettingsController::class, 'pages']);
+            Route::put('/admin/settings/pages', [AdminSettingsController::class, 'updatePages']);
         });
 
         Route::middleware(['scope:tokens.manage'])->group(function (): void {
