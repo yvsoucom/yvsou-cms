@@ -123,6 +123,36 @@ describe('Vue API client', () => {
     expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get('Authorization')).toBe('Bearer primary-test-token');
   });
 
+  it('downloads private media as a binary blob with the current session token', async () => {
+    const fetchMock = vi.mocked(fetch);
+    const binary = new Uint8Array([37, 80, 68, 70]);
+    fetchMock.mockResolvedValueOnce(new Response(binary, {
+      status: 200,
+      headers: { 'content-type': 'application/pdf' },
+    }));
+
+    const api = await import('../src/api');
+    api.saveApiToken('download-session-token');
+    const blob = await api.downloadFile(42);
+
+    expect(blob.type).toBe('application/pdf');
+    expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([...binary]);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/files/42');
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get('Authorization')).toBe('Bearer download-session-token');
+  });
+
+  it('surfaces structured JSON errors from protected file downloads', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(null, 403));
+    const api = await import('../src/api');
+    api.saveApiToken('download-session-token');
+
+    await expect(api.downloadFile(42)).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 403,
+      message: 'Request failed',
+    });
+  });
+
   it('reports non-JSON HTTP errors without trying to parse them as success envelopes', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response('Forbidden', {
       status: 403,
