@@ -2,8 +2,8 @@
 // SPDX-FileContributor: Lican Huang
 // SPDX-License-Identifier: MIT
 import { createApp } from 'vue';
-import App from './App.vue';
+import Root from './Root.vue';
 import { router } from './router';
 import './style.css';
 import './mobile-navigation.css';
-createApp(App).use(router).mount('#app');
+createApp(Root).use(router).mount('#app');
