@@ -14,7 +14,7 @@ YVSOU-CMS uses a browser-based installer. The intended experience is similar to 
 - Write access for the application to `.env`, `storage/`, and `bootstrap/cache/` during installation and operation.
 - HTTPS is strongly recommended, especially for the administrator account and installation process.
 
-The normal release package should include Composer runtime dependencies (`vendor/`) and compiled frontend assets. Composer and Node.js should not be required on the production server for a standard packaged installation.
+The normal release package should include Composer runtime dependencies (`vendor/`), the compiled Blade assets, and the compiled Vue administration application under `public/admin-vue/`. Composer and Node.js should not be required on the production server for a standard packaged installation.
 
 ## 2. Prepare the database
 
@@ -45,9 +45,9 @@ https://your-domain.example/install
 The installer is a multi-step, browser-based workflow:
 
 1. **Choose the site settings.** Select the site language, enter the site name and public URL, and choose a deployment mode:
-   - `web`: enable the Laravel CMS web interface and disable the REST API routes.
-   - `headless`: disable the CMS web interface routes and enable the REST API.
-   - `both`: enable both the CMS web interface and REST API.
+   - `web`: use the Laravel Blade/Alpine administration interface and the REST API as configured by the application.
+   - `headless`: use the packaged Vue administration frontend at `/admin-vue/` with the REST API; Blade administration is not required.
+   - `both`: enable both complete administration frontends—Blade/Alpine and Vue—over the same Laravel services and database.
    
    The installer and application health endpoint remain available in each mode.
 2. **Configure the database.** Select MySQL, PostgreSQL, or SQLite and enter the connection details. For MySQL/PostgreSQL, use the database and account prepared in the previous section. For SQLite, enter a filename; the application places it in `storage/sqlite/`. The installer writes the selected settings to `.env`, prepares the SQLite file when selected, generates an application key if one is missing, and tests the database connection.
@@ -71,6 +71,9 @@ If the installer reports a database connection or migration error, review the La
 ## 5. After installation
 
 - Sign in with the administrator account created during setup.
+- In `headless` mode, open `https://your-domain.example/admin-vue/` to administer the CMS through Vue. The packaged frontend defaults to the same-origin `/api/v1` API.
+- In `both` mode, use either the Laravel administration interface or `/admin-vue/`; both operate on the same backend and data.
+- In `web` mode, use the Laravel Blade/Alpine administration interface.
 - Configure mail delivery and other site settings in the administration area.
 - Configure HTTPS and production server settings.
 - Install only the plugins and themes you need. Plugins and third-party themes are separate extensions and are not included in the core package.
