@@ -12,6 +12,20 @@ use JsonException;
 
 final class SupervisorResponseSignatureVerifier
 {
+    private const MAX_SAFE_JSON_INTEGER = 9007199254740991;
+
+    private const RESPONSE_STATUSES = [
+        'ok',
+        'rejected',
+        'not_found',
+        'conflict',
+        'stale_generation',
+        'challenge_invalid',
+        'challenge_expired',
+        'unavailable',
+        'internal_error',
+    ];
+
     public function __construct(private readonly SupervisorSigningKeyStore $keys) {}
 
     /**
@@ -96,7 +110,7 @@ final class SupervisorResponseSignatureVerifier
             || array_diff($keys, $allowed) !== []
             || ($response['key_id'] ?? null) !== $keyId
             || !is_string($response['status'])
-            || preg_match('/\\A(?:ok|[a-z][a-z0-9_]{0,63})\\z/D', $response['status']) !== 1
+            || !in_array($response['status'], self::RESPONSE_STATUSES, true)
             || !is_string($response['supervisor_instance_id'])
             || preg_match('/\\A[A-Za-z0-9_-]{1,128}\\z/D', $response['supervisor_instance_id']) !== 1
             || !$this->isUtcTimestamp($response['observed_at'] ?? null)) {
@@ -109,13 +123,17 @@ final class SupervisorResponseSignatureVerifier
             }
         }
 
-        if (array_key_exists('credential_version', $expected)
-            && ($response['credential_version'] ?? null) !== $expected['credential_version']) {
+        $expectsCredentialVersion = array_key_exists('credential_version', $expected);
+        $responseHasCredentialVersion = array_key_exists('credential_version', $response);
+
+        if ($expectsCredentialVersion !== $responseHasCredentialVersion) {
             return false;
         }
 
-        if (array_key_exists('credential_version', $response)
-            && (!is_int($response['credential_version']) || $response['credential_version'] < 1)) {
+        if ($expectsCredentialVersion
+            && (!is_int($expected['credential_version'])
+                || $expected['credential_version'] < 1
+                || $response['credential_version'] !== $expected['credential_version'])) {
             return false;
         }
 
@@ -137,8 +155,19 @@ final class SupervisorResponseSignatureVerifier
 
     private function hasSafeJsonValues(mixed $value): bool
     {
-        if ($value === null || is_string($value) || is_bool($value) || is_int($value)) {
+        if ($value === null || is_bool($value)) {
             return true;
+        }
+
+        if (is_string($value)) {
+            // The protocol currently uses ASCII-only strings. This keeps PHP's
+            // serializer within the explicitly supported canonical JSON subset.
+            return preg_match('/\\A[\\x20-\\x7E]*\\z/D', $value) === 1;
+        }
+
+        if (is_int($value)) {
+            return $value >= -self::MAX_SAFE_JSON_INTEGER
+                && $value <= self::MAX_SAFE_JSON_INTEGER;
         }
 
         if (is_float($value)) {
