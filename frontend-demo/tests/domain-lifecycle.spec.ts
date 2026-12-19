@@ -208,7 +208,7 @@ test('anonymous visitor can browse public domains and published posts without a 
 
 test('expired stored token falls back to anonymous public browsing', async ({ page }) => {
   const calls = await mockCmsApi(page, { expiredToken: true });
-  await page.addInitScript(() => localStorage.setItem('yvsou-cms-api-token', 'expired-token'));
+  await page.addInitScript(() => sessionStorage.setItem('yvsou-cms-api-token', 'expired-token'));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Welcome to YVSOU-CMS' })).toBeVisible();
   await expect(page.getByText('Public welcome')).toBeVisible();
