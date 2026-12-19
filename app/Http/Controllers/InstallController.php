@@ -366,9 +366,29 @@ class InstallController extends Controller
 
 
 
+
+    /**
+     * Restrict the existing environment file before any early return. It may
+     * contain database credentials even when APP_KEY is supplied externally.
+     */
+    protected function secureExistingEnvFile(): void
+    {
+        $envPath = base_path('.env');
+
+        if (is_link($envPath) || (file_exists($envPath) && !is_file($envPath))) {
+            throw new \RuntimeException('Environment configuration path is unsafe.');
+        }
+
+        if (is_file($envPath) && !@chmod($envPath, 0600)) {
+            throw new \RuntimeException('Unable to secure environment configuration permissions.');
+        }
+    }
+
     public function generateAppKey(): bool
     {
         try {
+            $this->secureExistingEnvFile();
+
             $runtimeAppKey = getenv('APP_KEY');
             if ($runtimeAppKey === false || trim((string) $runtimeAppKey) === '') {
                 $runtimeAppKey = $_ENV['APP_KEY'] ?? $_SERVER['APP_KEY'] ?? '';
