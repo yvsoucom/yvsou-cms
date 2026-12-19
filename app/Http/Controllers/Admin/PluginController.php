@@ -162,11 +162,23 @@ class PluginController extends Controller
             abort_if(is_link($pluginsRoot) || !is_dir($pluginsRoot), 500, 'The plugin directory is unsafe or unavailable.');
             $realPluginsRoot = realpath($pluginsRoot);
             $pluginPath = $pluginsRoot . DIRECTORY_SEPARATOR . $plugin;
+            abort_unless($realPluginsRoot !== false, 500, 'The plugin directory is unavailable.');
+            abort_if(is_link($pluginPath), 403, 'A symbolic-link plugin path cannot be removed.');
+
+            // A prior request may have been interrupted after invalidating the runtime
+            // or midway through filesystem cleanup. Treat an already absent package as
+            // a successful, idempotent removal while still reconciling retained state.
+            if (!file_exists($pluginPath)) {
+                $pluginDatabases->markCredentialsForReconfirmation($plugin);
+                $runtimeRegistry->invalidateForCodeRemoval($plugin);
+                $this->clearPluginCaches();
+
+                return back();
+            }
+
             $realPluginPath = realpath($pluginPath);
             abort_unless(
-                $realPluginsRoot !== false
-                && !is_link($pluginPath)
-                && is_dir($pluginPath)
+                is_dir($pluginPath)
                 && $realPluginPath !== false
                 && dirname($realPluginPath) === $realPluginsRoot,
                 404
