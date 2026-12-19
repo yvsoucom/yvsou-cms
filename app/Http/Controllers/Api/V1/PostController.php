@@ -17,6 +17,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
 use App\Services\PostAccessService;
+use App\Services\PostApiResourceService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Throwable;
@@ -31,6 +32,7 @@ class PostController extends Controller
             $items = $posts->getCollection();
             $visibleItems = app(PostAccessService::class)->filterReadablePosts(auth()->user(), $items);
             $items->splice(0, $items->count(), $visibleItems->all());
+            app(PostApiResourceService::class)->attachDomainIds($visibleItems);
             return ApiResponse::success($posts, 'Posts fetched');
         } catch (Throwable $e) {
             report($e);
