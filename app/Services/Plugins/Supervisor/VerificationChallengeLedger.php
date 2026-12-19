@@ -30,6 +30,7 @@ final class VerificationChallengeLedger
         int $ttlSeconds = self::MAX_TTL_SECONDS,
     ): string {
         $this->assertScope($pluginId, $generation, $packageDigest, $credentialVersion);
+        $this->assertCurrentDeploymentScope($pluginId, $generation, $packageDigest, $credentialVersion);
 
         if ($ttlSeconds < 1 || $ttlSeconds > self::MAX_TTL_SECONDS) {
             throw new InvalidArgumentException('Challenge lifetime must be between 1 and 60 seconds.');
@@ -65,7 +66,8 @@ final class VerificationChallengeLedger
     ): bool {
         $this->assertScope($pluginId, $generation, $packageDigest, $credentialVersion);
 
-        if (!self::isCanonicalChallenge($challenge)) {
+        if (!self::isCanonicalChallenge($challenge)
+            || !$this->hasCurrentDeploymentScope($pluginId, $generation, $packageDigest, $credentialVersion)) {
             return false;
         }
 
@@ -78,6 +80,31 @@ final class VerificationChallengeLedger
             ->whereNull('consumed_at')
             ->where('expires_at', '>', now())
             ->update(['consumed_at' => now()]) === 1;
+    }
+
+    private function assertCurrentDeploymentScope(
+        string $pluginId,
+        int $generation,
+        string $packageDigest,
+        int $credentialVersion,
+    ): void {
+        if (!$this->hasCurrentDeploymentScope($pluginId, $generation, $packageDigest, $credentialVersion)) {
+            throw new InvalidArgumentException('Challenge scope does not match the current plugin deployment.');
+        }
+    }
+
+    private function hasCurrentDeploymentScope(
+        string $pluginId,
+        int $generation,
+        string $packageDigest,
+        int $credentialVersion,
+    ): bool {
+        return DB::table('plugin_runtime_deployments')
+            ->where('plugin_name', $pluginId)
+            ->where('generation', $generation)
+            ->where('package_digest', $packageDigest)
+            ->where('credential_version', $credentialVersion)
+            ->exists();
     }
 
     private function assertScope(
