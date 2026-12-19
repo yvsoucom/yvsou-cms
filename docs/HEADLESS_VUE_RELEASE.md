@@ -86,7 +86,7 @@ Release verification must check that each ZIP contains a non-empty `public/admin
 - Both: both administration clients and the API work.
 - The installer and health endpoint remain available during initial setup in every mode.
 
-The release workflow currently builds `frontend-demo/` into `public/admin-vue/` and copies `public/` into the common package tree. The folder name is legacy and must be renamed only after all workflow, documentation, test, Vite, and installer references have been migrated together.
+The release workflow builds `frontend-demo/` into `public/admin-vue/`, includes that output in both Core packages, and creates a separate static Vue-only archive. The folder name is legacy and must be renamed only after all workflow, documentation, test, Vite, and installer references have been migrated together.
 
 ## Current status and next work
 
@@ -97,7 +97,7 @@ Next work is to:
 1. complete a Core API coverage matrix against every Blade administration capability;
 2. finish missing backend Core API endpoints and OpenAPI contracts before adding dependent Vue controls;
 3. complete each Vue module and remove production placeholder/mock behavior;
-4. complete installer Vue bootstrap API and wizard;
+4. complete the Vue frontend modules and runtime deployment configuration;
 5. add release-archive content checks and end-to-end installation tests for Web, Headless, and Both;
 6. migrate `frontend-demo/` to the production path `frontend/` after reference audit;
 7. publish a release only after all Headless acceptance tests pass.
