@@ -81,7 +81,7 @@ The Vue application communicates with the Laravel backend through the versioned 
 
 The Vue source is currently in [frontend-demo/](./frontend-demo/) while the repository-wide path migration is audited. The directory's original code and documentation are independently licensed under MIT; this does not change the GPLv3-or-commercial licensing of the Laravel CMS core, other repository components, or third-party dependencies.
 
-The release workflow compiles Vue into `public/admin-vue/` and includes the compiled assets in both installer packages. A production server does not need Node.js to run the packaged Vue administration interface.
+The release workflow publishes three artifacts: the Core installer without `vendor/`, the Core installer with `vendor/`, and a Vue frontend-only static package. Both Core installers include the compiled Vue app at `public/admin-vue/`; the separate Vue-only archive contains no Laravel Core or PHP and can be hosted independently by setting its public `config.js` to the existing Core API v1 URL. Production servers do not need Node.js.
 
 To develop it locally:
 
