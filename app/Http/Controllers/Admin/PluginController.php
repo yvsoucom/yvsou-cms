@@ -237,6 +237,56 @@ class PluginController extends Controller
         }
     }
 
+    /**
+     * Remove only stale, application-generated staging directories.
+     *
+     * A worker can be terminated before its finally block runs. Keep recent
+     * staging trees untouched, and refuse cleanup if any entry is a symlink or
+     * special file so recursive deletion cannot escape the plugin root.
+     */
+    private function cleanupStalePluginStagingDirectories(string $realPluginsRoot): void
+    {
+        $canonicalRoot = realpath($realPluginsRoot);
+        if ($canonicalRoot === false || !is_dir($canonicalRoot) || is_link($realPluginsRoot)) {
+            throw new \RuntimeException('The plugin staging root is unsafe.');
+        }
+
+        foreach (File::directories($canonicalRoot) as $candidate) {
+            $name = basename($candidate);
+            if (preg_match('/\A\.install-[a-f0-9]{32}\z/D', $name) !== 1 || is_link($candidate)) {
+                continue;
+            }
+
+            $realCandidate = realpath($candidate);
+            if ($realCandidate === false || dirname($realCandidate) !== $canonicalRoot) {
+                continue;
+            }
+
+            $modifiedAt = @filemtime($realCandidate);
+            if ($modifiedAt === false || $modifiedAt > time() - 86400) {
+                continue;
+            }
+
+            $safeTree = true;
+            $iterator = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($realCandidate, \FilesystemIterator::SKIP_DOTS),
+                \RecursiveIteratorIterator::CHILD_FIRST
+            );
+
+            foreach ($iterator as $entry) {
+                $entryPath = $entry->getPathname();
+                if (is_link($entryPath) || (!$entry->isDir() && !$entry->isFile())) {
+                    $safeTree = false;
+                    break;
+                }
+            }
+
+            if ($safeTree) {
+                File::deleteDirectory($realCandidate);
+            }
+        }
+    }
+
     private function clearPluginCaches(): void
     {
         foreach (['config:clear', 'route:clear', 'view:clear'] as $command) {
@@ -287,6 +337,10 @@ class PluginController extends Controller
             if (!flock($lock, LOCK_EX)) {
                 throw new \RuntimeException('Unable to acquire the plugin installation lock.');
             }
+
+            // Recover staging directories left by a killed PHP worker. Only old,
+            // application-generated names inside the canonical plugins root qualify.
+            $this->cleanupStalePluginStagingDirectories($realPluginsDir);
 
             $entries = [];
             $seenPaths = [];
