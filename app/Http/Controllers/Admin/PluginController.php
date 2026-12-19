@@ -251,8 +251,21 @@ class PluginController extends Controller
             throw new \RuntimeException('The plugin staging root is unsafe.');
         }
 
-        foreach (File::directories($canonicalRoot) as $candidate) {
+        $children = scandir($canonicalRoot);
+        if ($children === false) {
+            throw new \RuntimeException('Unable to inspect plugin staging directories.');
+        }
+
+        foreach ($children as $child) {
+            if ($child === '.' || $child === '..') {
+                continue;
+            }
+
+            $candidate = $canonicalRoot . DIRECTORY_SEPARATOR . $child;
             $name = basename($candidate);
+            if (!is_dir($candidate)) {
+                continue;
+            }
             if (preg_match('/\A\.install-[a-f0-9]{32}\z/D', $name) !== 1 || is_link($candidate)) {
                 continue;
             }
