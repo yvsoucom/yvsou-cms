@@ -68,8 +68,8 @@ const contentModel = computed({
           <span class="status" :class="message.msg_handled ? 'published' : 'pending'">{{ message.msg_handled ? 'Read' : 'Unread' }}</span>
         </div>
         <div>
-          <button v-if="message.to_userid === user?.id && !message.msg_handled" class="link-button" @click="emit('mark-message-read', message)">Mark read</button>
-          <button v-if="message.from_userid === user?.id || user?.role === 'admin'" class="link-button danger" @click="emit('delete-message', message)">Delete</button>
+          <button v-if="canWrite && message.to_userid === user?.id && !message.msg_handled" class="link-button" @click="emit('mark-message-read', message)">Mark read</button>
+          <button v-if="canWrite && (message.from_userid === user?.id || user?.role === 'admin')" class="link-button danger" @click="emit('delete-message', message)">Delete</button>
         </div>
       </div>
     </template>
@@ -77,7 +77,7 @@ const contentModel = computed({
       <p v-if="!notifications.length" class="empty">No unread notifications.</p>
       <div v-for="notification in notifications" :key="notification.msgid" class="grant-row">
         <div><b>{{ notification.msg_content || 'Notification' }}</b><small>{{ notification.dtime || '' }}</small></div>
-        <button class="link-button" @click="emit('mark-notification-read', notification)">Mark read</button>
+        <button v-if="canWrite" class="link-button" @click="emit('mark-notification-read', notification)">Mark read</button>
       </div>
     </template>
   </section>
