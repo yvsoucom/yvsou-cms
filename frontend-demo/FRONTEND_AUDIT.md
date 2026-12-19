@@ -34,15 +34,15 @@ The Vue 3 + TypeScript + Vite application is isolated in frontend-demo/. It is i
 6. Frontend automated tests are not configured in the isolated app. The package currently exposes build/dev/preview scripts but no unit or component test script. Add tests for API envelope/error handling, expired-token behavior, permission-based visibility, domain-tree selection, and booking workflows.
 7. Several visible controls are presentation-only. Workspace settings, invitations, export, date filters, help, notifications, and parts of the website preview currently show placeholder messages or have no persistence. Mark these as unavailable/preview-only until implemented.
 8. The API client assumes every successful response is a JSON success envelope. Verify this against all API endpoints, especially downloads, empty responses, and delete operations. Normalize response parsing and error reporting consistently.
-9. Permission-loading failures are often swallowed. Membership/grant reads use empty catch handlers. Preserve the page's usability, but surface a non-blocking error state so users can distinguish “no records” from “could not load records.”
-10. The UI uses a single large stylesheet with compressed rules. Introduce design tokens and split base/layout/components/responsive styles without changing the current visual identity in one disruptive rewrite.
+9. Booking pagination is incomplete. The Laravel booking endpoint returns a paginator, but the Vue listBookings client reads only its first page. Large booking histories will silently appear incomplete; follow last_page until all permitted records are loaded or implement explicit pagination in the UI.\n10. Permission-loading failures are often swallowed. Membership/grant reads use empty catch handlers. Preserve the page's usability, but surface a non-blocking error state so users can distinguish “no records” from “could not load records.”
+11. The UI uses a single large stylesheet with compressed rules. Introduce design tokens and split base/layout/components/responsive styles without changing the current visual identity in one disruptive rewrite.
 
 ### Lower priority
 
-11. Add route/deep-link support so refresh and browser back/forward navigation preserve the selected workspace page.
-12. Improve semantic labels for icon-only navigation and controls, modal focus management, Escape-to-close behavior, and reduced-motion support.
-13. Avoid relying on a third-party font CDN for the core visual identity; provide robust local/system font fallbacks.
-14. Add explicit loading, empty, stale-data, and retry states for each API-backed view.
+12. Add route/deep-link support so refresh and browser back/forward navigation preserve the selected workspace page.
+13. Improve semantic labels for icon-only navigation and controls, modal focus management, Escape-to-close behavior, and reduced-motion support.
+14. Avoid relying on a third-party font CDN for the core visual identity; provide robust local/system font fallbacks.
+15. Add explicit loading, empty, stale-data, and retry states for each API-backed view.
 
 ## Implementation order
 
