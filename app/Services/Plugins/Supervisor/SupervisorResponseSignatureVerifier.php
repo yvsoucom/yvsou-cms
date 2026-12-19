@@ -99,8 +99,7 @@ final class SupervisorResponseSignatureVerifier
             || preg_match('/\\A(?:ok|[a-z][a-z0-9_]{0,63})\\z/D', $response['status']) !== 1
             || !is_string($response['supervisor_instance_id'])
             || preg_match('/\\A[A-Za-z0-9_-]{1,128}\\z/D', $response['supervisor_instance_id']) !== 1
-            || !is_string($response['observed_at'])
-            || preg_match('/\\A\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z\\z/D', $response['observed_at']) !== 1) {
+            || !$this->isUtcTimestamp($response['observed_at'] ?? null)) {
             return false;
         }
 
@@ -121,6 +120,19 @@ final class SupervisorResponseSignatureVerifier
         }
 
         return true;
+    }
+
+
+    private function isUtcTimestamp(mixed $value): bool
+    {
+        if (!is_string($value)
+            || preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\z/D', $value) !== 1) {
+            return false;
+        }
+
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $value);
+
+        return $date !== false && $date->format('Y-m-d\TH:i:s\Z') === $value;
     }
 
     private function hasSafeJsonValues(mixed $value): bool
@@ -173,6 +185,10 @@ final class SupervisorResponseSignatureVerifier
             $parts = [];
 
             foreach ($keys as $key) {
+                if (preg_match('/\\A[\\x20-\\x7E]*\\z/D', $key) !== 1) {
+                    throw new \\InvalidArgumentException('Protocol object keys must be ASCII.');
+                }
+
                 $parts[] = json_encode($key, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
                     . ':' . $this->canonicalize($members[$key]);
             }
