@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 import { reactive, watch } from 'vue';
 import type { ApiMailSettings, ApiMailSettingsUpdate, ApiPermissions, ApiTokenRecord, ApiUsageRecord } from '../api';
 
-defineProps<{
+const props = defineProps<{
   permissions: ApiPermissions | null;
   tokens: ApiTokenRecord[];
   tokensLoading: boolean;
@@ -22,7 +22,6 @@ defineProps<{
   canManageSettings: boolean;
 }>();
 
-const props = defineProps;
 const mailForm = reactive({ host: '', port: '', encryption: '', username: '', password: '', from_address: '', from_name: '' });
 watch(() => props.mailSettings, settings => {
   mailForm.host = settings?.host ?? '';
