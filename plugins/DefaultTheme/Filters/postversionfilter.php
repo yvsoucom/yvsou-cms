@@ -40,6 +40,6 @@ $post_title = apply_plugin_filters(
             );
 */
 
-add_plugin_filter($pluginName, 'post_version', function ($title, $lastVersion) {
+app(PluginFilterManager::class)->getManager($pluginName)->addFilter('post_version', function ($title, $lastVersion) {
     return $title . "<ins> Version {$lastVersion} </ins>";
 }, 10, 2); // 2 accepted arguments
