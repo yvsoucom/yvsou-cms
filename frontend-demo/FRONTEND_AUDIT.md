@@ -95,17 +95,32 @@ A visible control must either complete a real backend operation or be explicitly
 
 The current folder name `frontend-demo/` is legacy naming and does not describe the intended product. Do not rename it until all references in root Vite configuration, package scripts, installer, CI workflows, deployment configuration, documentation, and contributor instructions have been found and updated together. The package name should likewise be changed as part of that coordinated cleanup.
 
+## Backend API parity gaps blocking a complete Headless administration client
+
+The Vue client must not call Blade routes as a substitute for a versioned headless contract. The following gaps were found in the current API route inventory and need backend implementation through shared services before the corresponding Vue modules can be considered complete:
+
+1. **Groups:** group operations currently appear in the authenticated web route file (`routes/group.php`); no equivalent group-management resources are registered in `routes/api_v1.php`. Define API contracts for group discovery, membership, invitations, moderation, manager operations, and group messaging, reusing the existing domain/group services and enforcing per-operation authorization.
+2. **System settings:** mail and custom-configuration settings are exposed through admin web routes, not versioned API endpoints. Extract/reuse settings services and add explicitly scoped API endpoints so Headless mode can configure the same settings without Blade.
+3. **Comment moderation queue:** `CommentController@index` currently returns only approved comments. Approve/reject API actions exist, but the list endpoint does not expose pending comments to authorized post managers. Add a paginated moderation queue that filters to posts the actor can manage; do not expose pending comments merely because a token has `comments.read`.
+4. **Audit/operations:** the current API route inventory does not expose a read interface for administrative audit history or a complete operational diagnostics surface. Identify the existing audit persistence and define least-privilege read endpoints where the CMS requires them.
+5. **Taxonomy/content organization:** the current Vue client has no complete categories/tags/taxonomy workflow. Verify whether the core has reusable taxonomy models/services and expose those through API v1 before implementing the Vue screens.
+6. **Plugin and updater administration:** plugin upload/toggle/delete and updater operations currently appear under admin web routes. Decide whether these operations are in the supported Headless administration scope; if so, expose tightly authorized API operations through shared services. Do not expose arbitrary filesystem operations.
+7. **Public-site configuration and themes:** the Vue website preview is not a published-site implementation. Define whether themes, menus, navigation, templates, and site configuration belong to CMS core or to an independently deployed public frontend, then implement the matching integration contract.
+
+These are backend parity tasks, not reasons to duplicate business logic in Vue. For every new API endpoint, add controller/service authorization tests and include the endpoint in the OpenAPI document.
+
 ## Implementation sequence
 
 1. Establish production architecture, mode selection, session/security strategy, and API contract.
 2. Add automated unit/component tests and verify the current production build.
 3. Extract API client, session, permissions, routing, and shared UI infrastructure.
-4. Complete domains, content, media, bookings, users/groups, rights, settings, localization, search, and audit modules against real backend contracts.
-5. Complete headless installation and administration without Blade/Alpine; verify both mode has full Vue/Blade parity.
-6. Complete public-site behavior for the selected deployment scope.
-7. Add browser-level end-to-end coverage and responsive/accessibility checks.
-8. Rename `frontend-demo/` to `frontend/` only after the repository-wide reference audit.
-9. Gate release on clean builds, automated tests, browser tests, authorization tests, and all three installation-mode checks.
+4. Complete existing API-backed modules (domains, content, media, bookings, users, messages, and tokens), including missing lifecycle actions and error states.
+5. Implement the backend API parity gaps above through shared Laravel services, then complete groups, comments moderation, taxonomy, settings, audit, and operations in Vue.
+6. Complete headless installation and administration without Blade/Alpine; verify both mode has full Vue/Blade parity.
+7. Complete public-site behavior for the selected deployment scope.
+8. Add browser-level end-to-end coverage and responsive/accessibility checks.
+9. Rename `frontend-demo/` to `frontend/` only after the repository-wide reference audit.
+10. Gate release on clean builds, automated tests, browser tests, authorization tests, and all three installation-mode checks.
 
 ## Verification status
 
