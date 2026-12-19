@@ -373,27 +373,30 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         $revisedToken = app(ApiTokenService::class)->issue($revisedAuthor, 'user', ['posts.write'], 'post-revised-author');
         $adminToken = app(ApiTokenService::class)->issue($admin, 'user', ['posts.write'], 'post-admin');
 
+        $deleteFirst = '/api/v1/posts/'.$firstPost->id.'?groupid=public-api-comments';
+        $deleteSecond = '/api/v1/posts/'.$secondPost->id.'?groupid=public-api-comments';
+
         $this->withToken($revisedToken)
-            ->deleteJson('/api/v1/posts/'.$firstPost->id)
+            ->deleteJson($deleteFirst)
             ->assertForbidden();
 
         $this->withToken($ownerToken)
-            ->deleteJson('/api/v1/posts/'.$firstPost->id)
+            ->deleteJson($deleteFirst)
             ->assertOk()
-            ->assertJsonPath('message', 'Post moved to trash');
+            ->assertJsonPath('message', 'Post association moved to trash');
 
         $previous = ConstantService::$adminHasAllRights;
         try {
             ConstantService::$adminHasAllRights = false;
             $this->withToken($adminToken)
-                ->deleteJson('/api/v1/posts/'.$secondPost->id)
+                ->deleteJson($deleteSecond)
                 ->assertForbidden();
 
             ConstantService::$adminHasAllRights = true;
             $this->withToken($adminToken)
-                ->deleteJson('/api/v1/posts/'.$secondPost->id)
+                ->deleteJson($deleteSecond)
                 ->assertOk()
-                ->assertJsonPath('message', 'Post moved to trash');
+                ->assertJsonPath('message', 'Post association moved to trash');
         } finally {
             ConstantService::$adminHasAllRights = $previous;
         }
