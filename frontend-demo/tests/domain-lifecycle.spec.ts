@@ -237,8 +237,7 @@ test('domain owner can restore a trashed domain without changing its children', 
   expect(restoreCall).toBeTruthy();
   expect(restoreCall?.authorization).toBe('Bearer primary-test-token');
   expect(calls.some(call => call.method === 'POST' && call.path === '/tokens')).toBeFalsy();
-  expect(calls.find(call => call.method === 'GET' && call.path === '/tokens')?.authorization).toBe('Bearer primary-test-token');
-  expect(calls.find(call => call.method === 'DELETE' && call.path === '/tokens/9')?.authorization).toBe('Bearer primary-test-token');
+  expect(calls.some(call => call.path === '/tokens')).toBeFalsy();
 });
 
 test('domain owner can request permanent deletion from trash after confirmation', async ({ page }) => {
@@ -258,8 +257,7 @@ test('domain owner can request permanent deletion from trash after confirmation'
   expect(deleteCall).toBeTruthy();
   expect(deleteCall?.authorization).toBe('Bearer primary-test-token');
   expect(calls.some(call => call.method === 'POST' && call.path === '/tokens')).toBeFalsy();
-  expect(calls.find(call => call.method === 'GET' && call.path === '/tokens')?.authorization).toBe('Bearer primary-test-token');
-  expect(calls.find(call => call.method === 'DELETE' && call.path === '/tokens/9')?.authorization).toBe('Bearer primary-test-token');
+  expect(calls.some(call => call.path === '/tokens')).toBeFalsy();
 });
 
 test('a non-owner does not see domain trash controls for an active domain', async ({ page }) => {
