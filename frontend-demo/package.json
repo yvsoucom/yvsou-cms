@@ -1,10 +1,24 @@
 {
-  "name": "yvsou-cms-frontend-demo",
+  "name": "yvsou-cms-vue-frontend",
   "private": true,
   "license": "MIT",
   "version": "0.1.0",
   "type": "module",
-  "scripts": {"dev":"vite --host 0.0.0.0","build":"vue-tsc -b && vite build","preview":"vite preview --host 0.0.0.0"},
-  "dependencies": {"vue":"^3.5.13"},
-  "devDependencies": {"@vitejs/plugin-vue":"^5.2.1","typescript":"~5.7.2","vite":"^6.2.4","vue-tsc":"^2.2.0"}
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vue-tsc -b && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test:e2e": "playwright test -c playwright.config.ts",
+    "test": "npm run build && npm run test:e2e"
+  },
+  "dependencies": {
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "typescript": "~5.7.2",
+    "vite": "^6.2.4",
+    "vue-tsc": "^2.2.0",
+    "@playwright/test": "^1.57.0"
+  }
 }
