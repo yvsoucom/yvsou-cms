@@ -24,6 +24,9 @@
  */
 
 namespace App\Providers;
+
+use App\Services\Plugins\Supervisor\PluginSupervisorClient;
+use App\Services\Plugins\Supervisor\UnavailablePluginSupervisorClient;
 use App\Http\Middleware;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\App;
@@ -40,6 +43,13 @@ use Illuminate\Support\Facades\Gate;
 
 class AppServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // Supervisor transport is deliberately unavailable until an authenticated
+        // and independently verified implementation is deployed.
+        $this->app->singleton(PluginSupervisorClient::class, UnavailablePluginSupervisorClient::class);
+    }
+
 
     /**
      * Bootstrap any application services.
