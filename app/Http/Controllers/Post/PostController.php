@@ -524,142 +524,39 @@ class PostController extends Controller
             'local_file' => ['nullable', 'string', 'max:2048'],
             'expected_updated_at' => ['sometimes', 'date'],
         ]);
-        $post = DomainPost::findOrFail($validated['postid']);
-        $this->authorizePostManagement($post);
-        $groupid = $request->groupid;
-        $user = Auth::user();
-        $ip = $request->ip();
 
-        $config = HTMLPurifier_Config::createDefault();
-        $purifier = new HTMLPurifier($config);
-        $title = $purifier->purify($request->title);
-        $content = $purifier->purify($request->input('content'));
-        $content = $this->replaceWithRelativeUrls($content);
-        $md5code = md5($content);
+        $actor = Auth::user();
+        abort_unless($actor instanceof User, 401);
 
-        $curtime = now();
-
-        // Save version 0 as the immutable base snapshot, then record either a
-        // content diff or a content snapshot for title-only revisions.
-        DB::beginTransaction();
-        try {
-            // Serialize every edit for this post. The locked row is also the
-            // authoritative snapshot used to compute the diff and next version.
-            $post = app(\App\Services\PostMutationService::class)->lockPost((int) $post->id);
-            $this->authorizePostManagement($post);
-            $association = app(\App\Services\PostMutationService::class)->lockAssociation(
-                (int) $post->id,
-                (string) $validated['groupid']
-            );
-            abort_if($association->isTrash, 409, 'A trashed post association cannot be edited.');
-            abort_unless(
-                app(PostAccessService::class)->hasActiveDomainAssociation($post, (string) $validated['groupid']),
-                404,
-                'The post domain is not active.'
-            );
-            abort_if((int) $post->post_status === 2, 409, 'A post in the legacy non-public workflow state cannot be edited.');
-
-            // Browser forms submit the timestamp they originally edited.
-            // A stale form receives 409 instead of silently overwriting a newer edit.
-            if (isset($validated['expected_updated_at'])) {
-                $expectedUpdatedAt = \Illuminate\Support\Carbon::parse($validated['expected_updated_at']);
-                abort_unless(
-                    $post->updated_at !== null && $expectedUpdatedAt->equalTo($post->updated_at),
-                    409,
-                    'This post has changed since you opened the editor. Reload it before saving.'
-                );
-            }
-
-            $oldContent = $post->post_content;
-            $oldTitle = $post->post_title;
-            $localFile = array_key_exists('local_file', $validated)
-                ? $validated['local_file']
-                : $post->local_file;
-
-            if ($oldContent === $content && $oldTitle === $title && $post->local_file === $localFile) {
-                DB::rollBack();
-
-                return back()->with('info', 'No changes detected.');
-            }
-
-            $diff = null;
-            $lastVersion = PostReversion::where('postid', $post->id)->max('version') ?? 0;
-            if ($lastVersion === 0) {
-                PostReversion::create([
-                    'postid' => $post->id,
-                    'post_title' => $post->post_title,
-                    'userid' => $post->post_author,
-                    'version' => 0,
-                    'base_content' => $post->post_content,
-                    'md5code' => $post->md5code,
-                    'diff' => null,
-                    'ip' => $post->ip,
-                ]);
-            }
-
-            if ($oldContent !== $content) {
-
-                logger("old and new Content:", [$oldContent, $content]);
-
-                $diff = (new ReversionService())->generateCompareJson(
-                    $oldContent,
-                    $content,
-                );
-                logger($diff);
-
-                $reconstruct = (new ReversionService())->reconstructFromDiffRanges($oldContent, $diff);
-                if ($reconstruct != $content) {
-                    //  DB::rollBack();
-                    //  $errorno = '5';
-                    logger("new Content:", [$content]);
-
-                    logger('Post reconstruct error: ', [$reconstruct]);
-                    //   return redirect()->route('error.attachedfile', compact(['errorno']));
-
-                }
-            }
-
-
-            $lastVersion = PostReversion::where('postid', $post->id)->max('version') ?? 0;
-
-            PostReversion::create([
-                'postid' => $post->id,
-                'userid' => auth()->id(),
-                'post_title' => $title,
-                'version' => $lastVersion + 1,
-                // A title-only revision stores a full content snapshot because
-                // there is no content diff to apply during reconstruction.
-                'base_content' => $diff === null ? $oldContent : null,
-                'diff' => $diff,
-                'ip' => $ip,
-                'updated_at' => $curtime,
-                'md5code' => $md5code,
-            ]);
-            //    logger("here", [$diff]);
-
-            $post->update([
-                'post_title' => $title,
-                'post_content' => $content,
-                'revised_author' => auth()->id(),
-                'ip' => $ip,
-                'updated_at' => $curtime,
-                'md5code' => $md5code,
-                'local_file' => $localFile,
-            ]);
-            DB::commit();
-        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
-            DB::rollBack();
-            throw $e;
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            $errorno = '2';
-            Log::error('Post create error: ' . $e->getMessage());
-
-            return redirect()->route('error.attachedfile', compact(['errorno']));
-
+        $content = $this->replaceWithRelativeUrls($validated['content']);
+        $attributes = [
+            'post_title' => $validated['title'],
+            'post_content' => $content,
+        ];
+        if (array_key_exists('local_file', $validated)) {
+            $attributes['local_file'] = $validated['local_file'];
         }
-        $pid = $post->id;
-        return redirect()->route('post.index', parameters: compact(['groupid', 'pid']));
+
+        try {
+            app(\App\Services\PostUpdateService::class)->update(
+                $actor,
+                (int) $validated['postid'],
+                $attributes,
+                $validated['expected_updated_at'] ?? null,
+                $request->ip(),
+                (string) $validated['groupid'],
+            );
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            Log::error('Post update error: '.$exception->getMessage());
+            return redirect()->route('error.attachedfile', ['errorno' => '2']);
+        }
+
+        $groupid = (string) $validated['groupid'];
+        $pid = (int) $validated['postid'];
+
+        return redirect()->route('post.index', compact('groupid', 'pid'));
     }
 
     public function reversionsJson(Request $request, int $pid)
