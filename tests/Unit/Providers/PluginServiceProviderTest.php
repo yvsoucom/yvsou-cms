@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Providers;
+namespace Tests\Unit\Providers;
 
-use Tests\\TestCase;
+use Tests\TestCase;
 
 final class PluginServiceProviderTest extends TestCase
 {
@@ -30,6 +30,6 @@ final class PluginServiceProviderTest extends TestCase
 
         self::assertIsString($apiRoutes);
         self::assertStringContainsString('Plugin PHP routes are intentionally not loaded', $apiRoutes);
-        self::assertDoesNotMatchRegularExpression('/(?:require|include)(_once)?\\s*\\(?[^;]*plugins\\//i', $apiRoutes);
+        self::assertDoesNotMatchRegularExpression('/(?:require|include)(_once)?\s*\(?[^;]*plugins\//i', $apiRoutes);
     }
 }
