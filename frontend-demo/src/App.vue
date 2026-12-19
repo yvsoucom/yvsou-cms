@@ -5,12 +5,15 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import MediaLibrary from './components/MediaLibrary.vue';
 import MessagesCenter from './components/MessagesCenter.vue';
 import UserManagement from './components/UserManagement.vue';
 import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiFile, type ApiMessage, type ApiNotification, type ApiTokenRecord, type ApiIssuedToken, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser, listFiles, uploadFile as apiUploadFile, downloadFile as apiDownloadFile, deleteFile as apiDeleteFile, listApiTokens, createApiToken as apiCreateToken, revokeApiToken as apiRevokeToken, listMessages, listNotifications, unreadNotificationCount, sendMessage as apiSendMessage, markMessageRead, deleteMessage as apiDeleteMessage, markNotificationRead } from './api';
 type Page='overview'|'domains'|'media'|'content'|'bookings'|'messages'|'users'|'settings'|'website';
-const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('AUTO');
+const route=useRoute(), router=useRouter();
+const page=computed<Page>(()=>typeof route.name==='string'?(route.name as Page):'overview');
+const search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('AUTO');
 const loginOpen=ref(false), loginEmail=ref(''), loginPassword=ref(''), loginBusy=ref(false);
 const userEditorOpen=ref(false), editingUserId=ref<number|null>(null), userName=ref(''), userAlias=ref(''), userEmail=ref(''), userPassword=ref(''), userRole=ref('user'), userSaving=ref(false);
 const postTitle=ref(''), postContent=ref(''), editingPostId=ref<number|null>(null), savingPost=ref(false);
@@ -103,7 +106,7 @@ function go(target:string){
  if(target==='bookings'&&apiConfigured&&(!apiUser.value||!hasApiScope('bookings.read'))){notify('Sign in with a token that has booking read access.');return}
  if(target==='users'&&apiConfigured&&(!apiUser.value||apiUser.value.role!=='admin'||!hasApiScope('users.read'))){notify('User administration is not available to this account or token.');return}
  if(target==='settings'&&apiConfigured&&!apiUser.value){notify('Sign in to view workspace settings.');return}
- page.value=target as Page;search.value=''
+ void router.push({name:target});search.value=''
 }
 async function refreshPermissions(){
  try{
@@ -326,7 +329,7 @@ async function savePost(){
    }
    await loadPublicData();notify(editingPostId.value!==null?'Content updated.':'Content created.');
   }else if(previewMode){posts.value.unshift({id:Date.now(),title:postTitle.value.trim(),content:postContent.value,domain:selectedDomain.value,status:'Draft',updated:'Just now'});notify('A local preview draft was created; it was not saved to a CMS server.')}else{throw new Error('No CMS API is connected.');}
-  createOpen.value=false;page.value='content';
+  createOpen.value=false;void router.push({name:'content'});
  }catch(error){showApiError(error)}finally{savingPost.value=false}
 }
 async function trashSelectedDomain(){
