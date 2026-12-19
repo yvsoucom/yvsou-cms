@@ -129,23 +129,56 @@ class PluginController extends Controller
         abort_unless(preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) === 1, 404);
         abort_if($plugin === 'DefaultTheme', 403);
 
-        $pluginPath = base_path("plugins/{$plugin}");
-        abort_unless(File::isDirectory($pluginPath) && !is_link($pluginPath), 404);
-        abort_if(is_link($pluginPath . '/enabled.flag'), 403);
-        abort_if(file_exists($pluginPath . '/enabled.flag'), 403);
+        $lock = $this->acquirePluginLifecycleLock();
+        try {
+            $pluginPath = base_path("plugins/{$plugin}");
+            abort_unless(File::isDirectory($pluginPath) && !is_link($pluginPath), 404);
+            abort_if(is_link($pluginPath . '/enabled.flag'), 403);
+            abort_if(file_exists($pluginPath . '/enabled.flag'), 403);
 
-        // Revoke all prior runtime verification before removing code. If deletion
-        // subsequently fails, the plugin remains safely disabled. Plugin-owned
-        // database configuration and data are intentionally preserved.
-        $runtimeRegistry->invalidateForCodeRemoval($plugin);
+            // Revoke all prior runtime verification before removing code. If deletion
+            // subsequently fails, the plugin remains safely disabled. Plugin-owned
+            // database configuration and data are intentionally preserved.
+            $runtimeRegistry->invalidateForCodeRemoval($plugin);
 
-        abort_unless(File::deleteDirectory($pluginPath), 500, 'The plugin directory could not be removed.');
-        $this->clearPluginCaches();
+            abort_unless(File::deleteDirectory($pluginPath), 500, 'The plugin directory could not be removed.');
+            $this->clearPluginCaches();
 
-        return back();
+            return back();
+        } finally {
+            $this->releasePluginLifecycleLock($lock);
+        }
     }
 
+    /** Acquire the process-shared lock used by plugin package installation/removal. */
+    private function acquirePluginLifecycleLock()
+    {
+        $privateApp = storage_path('app/private');
+        $lockDir = $privateApp . DIRECTORY_SEPARATOR . 'plugin-install-locks';
+        abort_if(is_link(storage_path('app')) || is_link($privateApp) || is_link($lockDir), 500, 'Plugin lifecycle lock storage is unsafe.');
+        File::ensureDirectoryExists($lockDir, 0700, true);
+        @chmod($lockDir, 0700);
 
+        $lockPath = $lockDir . DIRECTORY_SEPARATOR . 'install.lock';
+        abort_if(is_link($lockPath), 500, 'Plugin lifecycle lock file is unsafe.');
+        $handle = @fopen($lockPath, 'c');
+        abort_if($handle === false, 500, 'Plugin lifecycle lock is unavailable.');
+        if (!flock($handle, LOCK_EX)) {
+            fclose($handle);
+            abort(500, 'Unable to acquire the plugin lifecycle lock.');
+        }
+
+        return $handle;
+    }
+
+    /** Release a plugin lifecycle lock acquired by acquirePluginLifecycleLock(). */
+    private function releasePluginLifecycleLock($handle): void
+    {
+        if (is_resource($handle)) {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
 
     private function clearPluginCaches(): void
     {
@@ -226,7 +259,7 @@ class PluginController extends Controller
                 }
 
                 $rootName ??= $segments[0];
-                if ($segments[0] !== $rootName || count($segments) < 2) {
+                if ($segments[0] !== $rootName || (count($segments) < 2 && !$isDirectory)) {
                     throw new \RuntimeException('The archive must contain exactly one top-level plugin directory.');
                 }
 
