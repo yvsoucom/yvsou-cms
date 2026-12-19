@@ -106,6 +106,8 @@ A visible control must either complete a real backend operation or be explicitly
 - The Settings/API access panel has been extracted into `src/components/SettingsManagement.vue`; API-token issuance/revocation and usage refresh remain parent-owned actions, while the component is presentation-only.
 - The domain hierarchy, lifecycle, membership, and grant interface has been extracted into `src/components/DomainManagement.vue`; all mutations remain parent-owned and call the existing Laravel-backed API/service actions. This preserves the domain permission boundary while reducing the main workspace component.
 - Direct links to private Vue modules now pass through a router guard that checks the current Laravel API scopes (and administrator role for user administration) before rendering. Browser tests cover anonymous and insufficient-scope deep links; Laravel still re-authorizes every API request.
+- The monolithic workspace stylesheet no longer imports Google Fonts at runtime; the frontend uses a system-font stack so core administration does not depend on a third-party font CDN.
+- Workspace dialogs now expose dialog semantics, trap keyboard focus, restore focus after closing, and close with Escape. Browser coverage verifies the authentication dialog's keyboard behavior.
 - The package and GitHub Actions workflow now expose/run separate unit, typecheck/build, and browser-test stages.
 
 ### Directory naming
