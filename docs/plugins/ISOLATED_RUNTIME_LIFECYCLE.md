@@ -118,7 +118,7 @@ Never automatically drop plugin tables or databases on migration failure, disabl
 
 ## Credential rotation and database changes
 
-Store a monotonically increasing credential/configuration version in Core's registry. Provision new credentials through the protected secret channel, verify them from the isolated runtime, and only then retire old credentials. Any credential change invalidates runtime verification and removes the plugin from routing until reverified.
+Store a monotonically increasing `credential_version` in Core's database registry. Every database configuration or credential change increments it atomically and clears `verified_at`. Runtime verification must bind to that exact version. Provision new credentials through the protected secret channel, verify them from the isolated runtime, and only then retire old credentials. Any credential change invalidates runtime verification and removes the plugin from routing until reverified.
 
 A database endpoint change is a migration/redeployment event, not a simple configuration edit. Keep the previous database intact until an explicit, verified data migration and cutover have completed.
 
