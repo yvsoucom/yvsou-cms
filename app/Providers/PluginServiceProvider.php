@@ -1,76 +1,23 @@
 <?php
 /**
  * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
 
-namespace App\Providers;
+declare(strict_types=1);
 
-use Illuminate\Support\ServiceProvider;
-use Throwable;
+namespace App\\Providers;
 
-class PluginServiceProvider extends ServiceProvider
+use Illuminate\\Support\\ServiceProvider;
+
+/**
+ * Plugin code is never bootstrapped in the Core PHP process.
+ * Plugins integrate with Core through the authenticated REST API.
+ */
+final class PluginServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Plugin providers run only inside their isolated plugin runtime.
-
-    }
-
-    private function getProviderClassFromFile(string $path): ?string
-    {
-        $source = file_get_contents($path);
-        if ($source === false) {
-            return null;
-        }
-
-        $tokens = token_get_all($source);
-        $namespace = '';
-        $className = null;
-
-        for ($i = 0, $count = count($tokens); $i < $count; $i++) {
-            $token = $tokens[$i];
-
-            if (is_array($token) && $token[0] === T_NAMESPACE) {
-                $namespaceParts = [];
-                for ($i++; $i < $count; $i++) {
-                    $part = $tokens[$i];
-                    if ($part === ';' || $part === '{') {
-                        break;
-                    }
-                    if (is_array($part) && in_array($part[0], [T_STRING, T_NAME_QUALIFIED, T_NS_SEPARATOR], true)) {
-                        $namespaceParts[] = $part[1];
-                    }
-                }
-                $namespace = implode('', $namespaceParts);
-                continue;
-            }
-
-            if (is_array($token) && $token[0] === T_CLASS) {
-                $previous = $i - 1;
-                while ($previous >= 0 && is_array($tokens[$previous])
-                    && in_array($tokens[$previous][0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
-                    $previous--;
-                }
-                if ($previous >= 0 && is_array($tokens[$previous])
-                    && in_array($tokens[$previous][0], [T_NEW, T_DOUBLE_COLON], true)) {
-                    continue;
-                }
-
-                for ($j = $i + 1; $j < $count; $j++) {
-                    if (is_array($tokens[$j]) && $tokens[$j][0] === T_STRING) {
-                        $className = $tokens[$j][1];
-                        break 2;
-                    }
-                }
-            }
-        }
-
-        if ($className === null) {
-            return null;
-        }
-
-        return $namespace === '' ? $className : $namespace . '\\' . $className;
+        // Deliberately empty: plugin providers belong to isolated plugin runtimes.
     }
 }
