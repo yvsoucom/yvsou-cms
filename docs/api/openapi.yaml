@@ -99,6 +99,34 @@ paths:
         '401': { description: Unauthorized }
         '403': { description: Administrator role and settings.manage scope required }
         '422': { description: Validation error }
+  /admin/settings/pages:
+    get:
+      summary: Read the current locale's custom About, Contact, Terms and Privacy page content (settings.manage; administrator only)
+      responses:
+        '200': { description: Current locale and page content }
+        '401': { description: Unauthorized }
+        '403': { description: Administrator role and settings.manage scope required }
+        '404': { description: Current locale is not supported or configured }
+    put:
+      summary: Update custom page content for the current locale (settings.manage; administrator only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [about, contact, terms, privacy]
+              properties:
+                about: { type: string, maxLength: 50000 }
+                contact: { type: string, maxLength: 50000 }
+                terms: { type: string, maxLength: 50000 }
+                privacy: { type: string, maxLength: 50000 }
+      responses:
+        '200': { description: Locale page content updated }
+        '401': { description: Unauthorized }
+        '403': { description: Administrator role and settings.manage scope required }
+        '404': { description: Current locale is not supported or configured }
+        '422': { description: Validation error }
   /admin/api-usage:
     get:
       summary: List API request audit records (tokens.manage; administrator only)
