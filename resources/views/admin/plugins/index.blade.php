@@ -99,7 +99,7 @@
                                                 <input name="username" type="text" maxlength="128" autocomplete="off" placeholder="{{ __('Dedicated database username') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
                                                 <input name="password" type="password" maxlength="4096" autocomplete="new-password" placeholder="{{ __('Database password') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
                                                 <button type="submit" class="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white dark:bg-slate-100 dark:text-slate-900">
-                                                    {{ __('Verify and save database') }}
+                                                    {{ __('Save database configuration') }}
                                                 </button>
                                             </form>
                                         </details>
