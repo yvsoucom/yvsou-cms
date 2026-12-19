@@ -34,7 +34,8 @@ class PluginController extends Controller
 
                 return [
                     'name' => $name,
-                    'enabled' => file_exists($dir . '/enabled.flag'),
+                    'enabled' => false,
+                    'legacy_enabled_flag' => is_file($dir . '/enabled.flag') && !is_link($dir . '/enabled.flag'),
                     'version' => $meta['version'] ?? 'unknown',
                     'type' => $meta['type'] ?? 'unknown',
                     'dependencies' => $meta['require'] ?? [],
@@ -97,7 +98,8 @@ class PluginController extends Controller
         abort_unless(File::isDirectory($pluginPath) && !is_link($pluginPath), 404);
 
         $flag = $pluginPath . '/enabled.flag';
-        $isEnabled = file_exists($flag);
+        abort_if(is_link($flag), 403, 'A symbolic-link activation marker is not allowed.');
+        $isEnabled = is_file($flag);
 
         // Disabling is always allowed. Application plugins remain blocked until
         // their isolated runtime and dedicated database lifecycle are implemented.
