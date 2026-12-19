@@ -1,0 +1,84 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
+namespace App\Services\Plugins;
+
+use Illuminate\Filesystem\Filesystem;
+
+/**
+ * Fail-closed static checks for plugin access to Core-owned persistence.
+ *
+ * This is an audit gate, not a PHP sandbox: same-process plugin code can still
+ * use reflection, dynamic calls, or other mechanisms that static checks cannot
+ * reliably detect. Untrusted plugins require process/OS/database isolation.
+ */
+final class PluginSecurityAuditor
+{
+    public function __construct(private readonly Filesystem $files)
+    {
+    }
+
+    /**
+     * @return array<int, string> Human-readable findings; an empty list passes.
+     */
+    public function audit(string $pluginPath, string $pluginName): array
+    {
+        $findings = [];
+        $prefix = strtolower($pluginName) . '_';
+        $migrationRoot = $pluginPath . DIRECTORY_SEPARATOR . 'database' . DIRECTORY_SEPARATOR . 'migrations';
+
+        foreach ($this->files->allFiles($pluginPath) as $file) {
+            if (strtolower($file->getExtension()) !== 'php') {
+                continue;
+            }
+
+            $path = $file->getPathname();
+            $source = $this->files->get($path);
+            $isMigration = str_starts_with($path, $migrationRoot . DIRECTORY_SEPARATOR);
+
+            if (preg_match('/\b(?:DB|\\\\Illuminate\\\\Support\\\\Facades\\\\DB)::/i', $source)) {
+                $findings[] = $this->relative($pluginPath, $path) . ': direct DB facade access is prohibited; use CorePluginApi or plugin-owned repositories.';
+            }
+
+            if (preg_match('/\b(?:app|resolve)\s*\(\s*[\'"]db[\'"]/i', $source)
+                || preg_match('/\bnew\s+\\\\?PDO\b/i', $source)) {
+                $findings[] = $this->relative($pluginPath, $path) . ': direct database connection access is prohibited.';
+            }
+
+            if (preg_match('/\buse\s+App\\\\Models\\\\|\\\\App\\\\Models\\\\/i', $source)) {
+                $findings[] = $this->relative($pluginPath, $path) . ': direct Core model access is prohibited; use CorePluginApi.';
+            }
+
+            if ($isMigration) {
+                if (preg_match('/\bSchema\s*::\s*(?:table|drop|dropIfExists|rename)\s*\(/i', $source)) {
+                    $findings[] = $this->relative($pluginPath, $path) . ': plugin migrations may not alter, drop, or rename existing tables.';
+                }
+
+                if (preg_match_all('/\bSchema\s*::\s*create\s*\(\s*[\'"]([^\'"]+)[\'"]/i', $source, $matches)) {
+                    foreach ($matches[1] as $table) {
+                        if (!str_starts_with(strtolower($table), $prefix)) {
+                            $findings[] = $this->relative($pluginPath, $path) . ': migration creates non-owned table [' . $table . ']; expected prefix [' . $prefix . '].';
+                        }
+                    }
+                }
+
+                if (preg_match('/\bSchema\s*::\s*create\s*\(/i', $source)
+                    && !preg_match('/\bSchema\s*::\s*create\s*\(\s*[\'"][^\'"]+[\'"]/i', $source)) {
+                    $findings[] = $this->relative($pluginPath, $path) . ': dynamic table names are not allowed in plugin migrations.';
+                }
+            }
+        }
+
+        return array_values(array_unique($findings));
+    }
+
+    private function relative(string $root, string $path): string
+    {
+        return ltrim(substr($path, strlen(rtrim($root, DIRECTORY_SEPARATOR))), DIRECTORY_SEPARATOR);
+    }
+}
