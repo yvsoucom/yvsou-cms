@@ -7,8 +7,6 @@
 
 namespace App\Providers;
 
-use App\Contracts\Plugins\CorePluginApi;
-use App\Services\Plugins\CorePluginApiService;
 use App\Services\Plugins\PluginSecurityAuditor;
 
 use Illuminate\Support\ServiceProvider;
@@ -18,9 +16,6 @@ class PluginServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // The supported plugin API is intentionally read-only and returns scalar DTOs.
-        $this->app->singleton(CorePluginApi::class, CorePluginApiService::class);
-
         $pluginPath = base_path('plugins');
         if (!is_dir($pluginPath)) {
             return;
