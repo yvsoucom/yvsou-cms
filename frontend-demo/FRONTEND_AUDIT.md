@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 Target branch: `dev-4`
 Current source location: `frontend-demo/` (legacy directory name; rename only after all build, deployment, installer, CI, and documentation references have been audited)
 Product target: a complete, production-capable Vue administration frontend.
-Status: active implementation. Dedicated API unit tests and Playwright browser tests are configured. The build, unit tests, and browser suite passed on earlier commits; later commits adding user/media workflows and token management are awaiting their own CI results.
+Status: active implementation. Dedicated API unit tests and Playwright browser tests are configured. The build and API unit tests have passed on multiple recent commits; the latest SMTP and localized-page settings implementation is awaiting the consolidated Laravel, Vue, and browser workflow results.
 
 ## Product requirement and operating modes
 
@@ -27,7 +27,7 @@ The headless installer and operational workflow must not require Blade/Alpine to
 
 ## Current source-level coverage
 
-The current Vue source already has partial implementations for authentication, dashboard, domains, content, bookings, and users/rights. The API client currently exposes login/logout/current-user/permission reads; domain listing/creation/trash/restore/permanent-delete; post listing/search/create/update; user listing; booking listing/request/upload/download; and domain membership/grant operations.
+The current Vue source has partial implementations for authentication, dashboard, domains, content, media, bookings, messages/notifications, comment moderation, users/rights, API tokens, audit usage, SMTP settings, and localized public-page content. It remains incomplete overall; backend parity and production verification are still release gates.
 
 This is partial coverage, not a claim that these modules are production complete. The following matrix defines the completion target:
 
@@ -37,11 +37,11 @@ This is partial coverage, not a claim that these modules are production complete
 | Dashboard | Overview page exists; metrics include hard-coded sample values | Real backend aggregates, role-aware widgets, loading/empty/error states |
 | Domains | List/tree, create, trash, restore, permanent delete, membership/grants | Complete editing and lifecycle flows, pagination, filters, confirmation, rights-aware actions |
 | Content | Post list/search/create/update | Complete editor, status/workflow, delete/restore where supported, categories/tags, pagination |
-| Media and files | Booking attachment upload/download only | CMS media library, metadata, selection, upload validation, storage lifecycle and permissions |
+| Media and files | Media library with list/upload/download/delete; booking attachments | Complete metadata, selection, upload validation, storage lifecycle and permissions |
 | Bookings | List/request/upload/download | Full request lifecycle, pagination, filters, date range, status actions, export if supported |
 | Users and groups | User list and domain membership/grant UI | User lifecycle, group management, invitations, role/scope administration, robust authorization UX |
 | Rights and access | API scopes and effective domain permission reads; membership/grants | Complete administration of all supported rights, clear distinction between directory write and domain management |
-| Settings | Settings page shell/placeholders | Persisted system/site/account settings according to enabled installation mode |
+| Settings | API token management, API usage audit, SMTP settings, localized About/Contact/Terms/Privacy page content | Persisted remaining system/site/account settings according to enabled installation mode |
 | Localization | Language selector shell | Persisted locale preferences and translated UI/messages |
 | Search | Public post search and local UI filtering | Permission-aware administrative search and complete server-side filtering/pagination |
 | Public website | Website preview shell | Functional public-site experience where included in deployment scope; otherwise documented integration boundary |
@@ -54,7 +54,7 @@ A visible control must either complete a real backend operation or be explicitly
 ### Critical product and security requirements
 
 1. **Vue must be complete in headless mode.** The current implementation is only partial. Treat module parity and independent operation as release gates.
-2. **Session security needs a production design.** The current API client stores a bearer token in localStorage, which is exposed to script execution in an XSS event. Prefer a same-origin backend-for-frontend/session using Secure, HttpOnly, SameSite cookies and CSRF protection where deployment permits. If bearer tokens remain necessary, define short lifetimes, narrow scopes, revocation, CSP, XSS controls, and a documented threat model.
+2. **Session security needs a production design.** The current API client stores a bearer token in sessionStorage rather than persistent localStorage. This limits persistence but remains accessible to script execution in an XSS event. A same-origin backend-for-frontend/session using Secure, HttpOnly, SameSite cookies and CSRF protection remains the preferred production target; otherwise define short lifetimes, narrow scopes, revocation, CSP, XSS controls, and a documented threat model.
 3. **Remove hard-coded operational metrics.** Overview figures must come from authorized backend aggregates or be omitted. Sample fixtures must be isolated from production mode and clearly labelled.
 4. **No placeholder actions in production.** Settings, invitations, export, date filters, help, notifications, and website preview need real implementations or must be disabled and identified as unsupported.
 5. **Backend authorization is authoritative.** Vue may hide unavailable actions using `/auth/permissions`, but Laravel must authorize every request. Preserve the rule that directory write access does not imply permission to modify domain metadata; domain management remains creator/authorized-manager controlled.
@@ -104,6 +104,9 @@ A visible control must either complete a real backend operation or be explicitly
 - Public website preview actions are explicitly disabled; the preview is not represented as a published website.
 - Reusable view extraction now also covers `BookingManagement` and `ContentManagement`, in addition to media, messages, users, and comment moderation.
 - The Settings/API access panel has been extracted into `src/components/SettingsManagement.vue`; API-token issuance/revocation and usage refresh remain parent-owned actions, while the component is presentation-only.
+- SMTP settings now use a shared `MailSettingsService` from both Blade and API controllers. The `settings.manage` API scope is included in first-party login tokens; administrator-only GET/PUT endpoints never return the SMTP password, and blank passwords preserve the saved secret.
+- Locale-specific About/Contact/Terms/Privacy content now uses a shared `CustomPageSettingsService` from both Blade and API controllers. Administrator-only GET/PUT endpoints validate content and preserve the supported-locale and path/symlink checks.
+- Vue Settings now loads and saves SMTP and localized page content through the versioned API; the remaining workspace/global settings are still explicitly identified as incomplete.
 - The domain hierarchy, lifecycle, membership, and grant interface has been extracted into `src/components/DomainManagement.vue`; all mutations remain parent-owned and call the existing Laravel-backed API/service actions. This preserves the domain permission boundary while reducing the main workspace component.
 - Direct links to private Vue modules now pass through a router guard that checks the current Laravel API scopes (and administrator role for user administration) before rendering. Browser tests cover anonymous and insufficient-scope deep links; Laravel still re-authorizes every API request.
 - The monolithic workspace stylesheet no longer imports Google Fonts at runtime; the frontend uses a system-font stack so core administration does not depend on a third-party font CDN.
@@ -119,8 +122,8 @@ The current folder name `frontend-demo/` is legacy naming and does not describe 
 The Vue client must not call Blade routes as a substitute for a versioned headless contract. The following gaps were found in the current API route inventory and need backend implementation through shared services before the corresponding Vue modules can be considered complete:
 
 1. **Groups:** group operations currently appear in the authenticated web route file (`routes/group.php`); no equivalent group-management resources are registered in `routes/api_v1.php`. Define API contracts for group discovery, membership, invitations, moderation, manager operations, and group messaging, reusing the existing domain/group services and enforcing per-operation authorization.
-2. **System settings:** mail and custom-configuration settings are exposed through admin web routes, not versioned API endpoints. Extract/reuse settings services and add explicitly scoped API endpoints so Headless mode can configure the same settings without Blade.
-3. **Comment moderation queue:** addressed in the current branch implementation. A new `GET /comments/moderation` endpoint is scoped to `comments.write` and returns pending/rejected comments only for posts the actor can manage. The public `GET /comments` endpoint remains approved-only. The Vue moderation page uses this dedicated queue; backend authorization tests and the new browser workflow are awaiting the current CI run.
+2. **System settings:** SMTP settings and localized About/Contact/Terms/Privacy page content now have shared services, `settings.manage` API endpoints, OpenAPI documentation, and Vue editors. Remaining workspace identity, registration, locale preferences, and other global configuration still need service/API parity.
+3. **Comment moderation queue:** implemented in the current branch. A new `GET /comments/moderation` endpoint is scoped to `comments.write` and returns pending/rejected comments only for posts the actor can manage. The public `GET /comments` endpoint remains approved-only. The Vue moderation page uses this dedicated queue; retain backend authorization and browser regression tests.
 4. **Audit/operations:** the current API route inventory does not expose a read interface for administrative audit history or a complete operational diagnostics surface. Identify the existing audit persistence and define least-privilege read endpoints where the CMS requires them.
 5. **Taxonomy/content organization:** the current Vue client has no complete categories/tags/taxonomy workflow. Verify whether the core has reusable taxonomy models/services and expose those through API v1 before implementing the Vue screens.
 6. **Plugin and updater administration:** plugin upload/toggle/delete and updater operations currently appear under admin web routes. Decide whether these operations are in the supported Headless administration scope; if so, expose tightly authorized API operations through shared services. Do not expose arbitrary filesystem operations.
@@ -134,7 +137,7 @@ These are backend parity tasks, not reasons to duplicate business logic in Vue. 
 2. Add automated unit/component tests and verify the current production build.
 3. Extract API client, session, permissions, routing, and shared UI infrastructure.
 4. Complete existing API-backed modules (domains, content, media, bookings, users, messages, and tokens), including missing lifecycle actions and error states.
-5. Implement the backend API parity gaps above through shared Laravel services, then complete groups, comments moderation, taxonomy, settings, audit, and operations in Vue.
+5. Implement the remaining backend API parity gaps above through shared Laravel services, then complete groups, taxonomy, remaining settings, audit, and operations in Vue.
 6. Complete headless installation and administration without Blade/Alpine; verify both mode has full Vue/Blade parity.
 7. Complete public-site behavior for the selected deployment scope.
 8. Add browser-level end-to-end coverage and responsive/accessibility checks.
