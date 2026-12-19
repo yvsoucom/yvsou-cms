@@ -50,7 +50,7 @@ Unix peer credentials authorize the local caller; they do not authenticate the s
 
 - The supervisor checks the connecting process UID, primary GID, and supplementary-group policy against an administrator-owned allowlist on every accepted connection.
 - Core pins the supervisor's public verification key in root-owned deployment configuration. The matching private signing key is readable only by the supervisor identity and is never stored in the Core database, plugin package, or Core environment file.
-- Every response includes a detached signature over the exact canonical response payload. Use RFC 8785 JSON Canonicalization Scheme and a modern signature algorithm such as Ed25519. Do not sign an ambiguously ordered or independently re-serialized JSON object.
+- Every response includes a detached signature over the exact canonical response payload. Use RFC 8785 JSON Canonicalization Scheme (JCS) and Ed25519. The current Core verifier deliberately accepts a restricted JCS profile only: printable ASCII strings, object keys in ASCII, integers within the interoperable safe range (−9007199254740991 through 9007199254740991), booleans, null, and arrays/objects composed of those values. Floating-point values, non-ASCII strings, and integers outside that range are rejected. The supervisor must sign this exact canonical representation; do not sign an ambiguously ordered or independently re-serialized JSON object.
 - Core verifies the signature against the pinned key before trusting any response field. A key identifier selects only from a small administrator-provisioned key set; a response cannot introduce or rotate its own trusted key.
 - Key rotation is an out-of-band administrator operation. Never accept an unpinned key delivered over this protocol.
 
@@ -73,7 +73,7 @@ Common request fields:
 | idempotency_key | UUIDv4 string; required for state-changing operations |
 | operation | One of the fixed operation names |
 | plugin_id | Canonical registered plugin identifier, 1–64 ASCII characters |
-| generation | Non-negative integer, bounded to signed 64-bit range |
+| generation | Non-negative integer, bounded to 9007199254740991 for canonical JSON interoperability |
 | package_digest | Lowercase 64-character SHA-256 hex string |
 
 Operation-specific request fields:
@@ -91,7 +91,7 @@ Common response fields:
 | --- | --- |
 | protocol | Exact supported integer version |
 | request_id | Exact request UUID |
-| status | ok or a stable allowlisted error code |
+| status | One of `ok`, `rejected`, `not_found`, `conflict`, `stale_generation`, `challenge_invalid`, `challenge_expired`, `unavailable`, `internal_error` |
 | plugin_id | Exact request plugin ID |
 | generation | Exact request generation |
 | package_digest | Exact request digest |
@@ -138,7 +138,7 @@ Core records the supervisor instance ID and verification result. Restart, packag
 
 Core persists verification challenge hashes in `plugin_runtime_challenges`. Challenge issuance uses 32 cryptographically random bytes and a maximum 60-second lifetime; the stored record is scoped to plugin ID, generation, package digest, and credential version. Issuance and consumption both confirm the scope against the current Core deployment registry, invalidating outstanding challenges after generation or credential rotation. Consumption is a single conditional database update requiring the exact scope, an unexpired record, and a null `consumed_at`, so only one concurrent caller can consume a challenge. Plaintext challenge values are returned only at issuance and are never stored. This ledger is currently not wired into a supervisor transport or response-verification flow and does not authorize activation.
 
-Core now includes a pinned-key loader and Ed25519 detached-signature verifier. `config/plugin_supervisor.php` reads only the path to an administrator-managed public-key JSON file; the file must be absolute, outside the application tree, readable, and not group/world-writable. Key IDs select only entries already present in that file. The verifier rejects malformed/non-canonical payloads, unsupported JSON numeric forms, untrusted key IDs, invalid signature encodings, and invalid signatures. `verifyResponse()` additionally enforces a closed response field set and exact request correlation (protocol, request ID, plugin ID, generation, package digest, and credential version when applicable).
+Core now includes a pinned-key loader and Ed25519 detached-signature verifier. `config/plugin_supervisor.php` reads only the path to an administrator-managed public-key JSON file; the file must be absolute, outside the application tree, readable, and not group/world-writable. Key IDs select only entries already present in that file. The verifier rejects malformed/non-canonical payloads, unsupported JSON numeric forms, untrusted key IDs, invalid signature encodings, and invalid signatures. `verifyResponse()` additionally enforces a closed response field set, the status allowlist (`ok`, `rejected`, `not_found`, `conflict`, `stale_generation`, `challenge_invalid`, `challenge_expired`, `unavailable`, `internal_error`), exact request correlation (protocol, request ID, plugin ID, generation, package digest), and exact presence/value parity for credential version. The verifier's canonical JSON implementation is intentionally a restricted JCS profile: printable ASCII strings and keys, safe-range integers, booleans, null, arrays, and objects; floats, non-ASCII strings, and larger integers are rejected.
 
 This is verification infrastructure only. No supervisor transport invokes it, no challenge is consumed as part of a verified exchange, and no runtime registry state can be promoted by it. Private keys remain outside Core. Key rotation remains an out-of-band administrator operation; the protocol is not enabled and plugin activation remains blocked.
 
