@@ -203,7 +203,7 @@ class PluginController extends Controller
                 return back()->withErrors(['plugin_zip' => 'The archive contains an invalid entry name.']);
             }
 
-            $normalized = str_replace('\', '/', $entryName);
+            $normalized = str_replace('\\', '/', $entryName);
             $trimmed = rtrim($normalized, '/');
             $segments = explode('/', $trimmed);
             if (
