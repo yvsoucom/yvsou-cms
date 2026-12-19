@@ -122,51 +122,8 @@ jobs:
           unzip -Z1 "$VUE_PACKAGE" | grep -Fx "yvsou-cms-vue/index.html"
           unzip -Z1 "$VUE_PACKAGE" | grep -Fx "yvsou-cms-vue/config.js"
           unzip -Z1 "$VUE_PACKAGE" | grep -Fx "yvsou-cms-vue/README.md"
-          unzip -Z1 "$VUE_PACKAGE" | grep -Eq '^yvsou-cms-vue/assets/.+\\.(js|css)
-
-      - name: Create GitHub Release if not exists
-        if: github.ref_type == 'tag'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -eux
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            echo "Release for $GITHUB_REF_NAME already exists."
-          else
-            NOTES="$(cat <<'EOF'
-          ## Downloads
-
-          - **Installer (recommended):** `yvsou-cms-<version>-installer.zip`. Includes the CMS application; Composer dependencies must be installed on the server.
-          - **Installer with vendor dependencies:** `yvsou-cms-<version>-installer-with-vendor.zip`. Includes Composer dependencies and is suitable for environments where running Composer during deployment is inconvenient.
-          - **Vue frontend only:** `yvsou-cms-<version>-vue-frontend-only.zip`. Contains only the compiled static Vue application, runtime `config.js`, and deployment guide. Deploy it to a static web host and point `config.js` at an existing Laravel Core API v1 server. It does not include Laravel Core, PHP, Composer dependencies, or an installer.
-
-          ## Source code
-
-          Use GitHub's automatically generated **Source code (zip)** or **Source code (tar.gz)** archives below the assets. These are source snapshots, not prebuilt installation packages.
-
-          ## Verification
-
-          Verify either installer package using `checksums-sha256.txt` and SHA-256 before deployment.
-
-          Third-party plugins and themes are not bundled; install them separately.
-          EOF
-          )"
-            if [[ "$GITHUB_REF_NAME" == *-* ]]; then
-              gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "$NOTES" --prerelease
-            else
-              gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "$NOTES"
-            fi
-          fi
-
-      - name: Upload release assets
-        if: github.ref_type == 'tag'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -eux
-          gh release upload "$GITHUB_REF_NAME" "$INSTALLER_PACKAGE" "$VENDOR_PACKAGE" "$VUE_PACKAGE" checksums-sha256.txt --clobber
-
-          if unzip -Z1 "$VUE_PACKAGE" | grep -Eq '(^|/)(artisan|composer\\.json|vendor/|app/|database/|routes/)'; then
+          unzip -Z1 "$VUE_PACKAGE" | grep -Eq '^yvsou-cms-vue/assets/.+\.(js|css)$'
+          if unzip -Z1 "$VUE_PACKAGE" | grep -Eq '(^|/)(artisan|composer\.json|vendor/|app/|database/|routes/)'; then
             echo "Vue-only archive unexpectedly contains Laravel Core files."
             exit 1
           fi
@@ -189,16 +146,17 @@ jobs:
             NOTES="$(cat <<'EOF'
           ## Downloads
 
-          - **Installer (recommended):** `yvsou-cms-<version>-installer.zip`. Includes the CMS application; Composer dependencies must be installed on the server.
-          - **Installer with vendor dependencies:** `yvsou-cms-<version>-installer-with-vendor.zip`. Includes Composer dependencies and is suitable for environments where running Composer during deployment is inconvenient.
+          - Installer (recommended): yvsou-cms-<version>-installer.zip. Includes the CMS application; Composer dependencies must be installed on the server.
+          - Installer with vendor dependencies: yvsou-cms-<version>-installer-with-vendor.zip. Includes Composer dependencies and is suitable for environments where running Composer during deployment is inconvenient.
+          - Vue frontend only: yvsou-cms-<version>-vue-frontend-only.zip. Contains only the compiled static Vue application, runtime config.js, and deployment guide. Deploy it to a static web host and point config.js at an existing Laravel Core API v1 server. It does not include Laravel Core, PHP, Composer dependencies, or an installer.
 
           ## Source code
 
-          Use GitHub's automatically generated **Source code (zip)** or **Source code (tar.gz)** archives below the assets. These are source snapshots, not prebuilt installation packages.
+          Use GitHub's automatically generated Source code (zip) or Source code (tar.gz) archives below the assets. These are source snapshots, not prebuilt installation packages.
 
           ## Verification
 
-          Verify either installer package using `checksums-sha256.txt` and SHA-256 before deployment.
+          Verify all three installation packages using checksums-sha256.txt and SHA-256 before deployment.
 
           Third-party plugins and themes are not bundled; install them separately.
           EOF
@@ -216,4 +174,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eux
-          gh release upload "$GITHUB_REF_NAME" "$INSTALLER_PACKAGE" "$VENDOR_PACKAGE" checksums-sha256.txt --clobber
+          gh release upload "$GITHUB_REF_NAME" "$INSTALLER_PACKAGE" "$VENDOR_PACKAGE" "$VUE_PACKAGE" checksums-sha256.txt --clobber
