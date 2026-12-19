@@ -20,6 +20,7 @@ final class AppKeyGenerationTest extends TestCase
         $temporaryBasePath = sys_get_temp_dir() . '/yvsou-app-key-' . bin2hex(random_bytes(8));
         mkdir($temporaryBasePath, 0755, true);
         file_put_contents($temporaryBasePath . '/.env', "APP_KEY=\n");
+        chmod($temporaryBasePath . '/.env', 0644);
 
         $previousGetenv = getenv('APP_KEY');
         $hadEnv = array_key_exists('APP_KEY', $_ENV);
@@ -38,6 +39,8 @@ final class AppKeyGenerationTest extends TestCase
             self::assertTrue(app(InstallController::class)->generateAppKey());
             self::assertSame("APP_KEY=\n", file_get_contents($temporaryBasePath . '/.env'));
             self::assertSame($externalKey, config('app.key'));
+            clearstatcache(true, $temporaryBasePath . '/.env');
+            self::assertSame(0600, fileperms($temporaryBasePath . '/.env') & 0777);
         } finally {
             app()->setBasePath($originalBasePath);
 
@@ -74,6 +77,7 @@ final class AppKeyGenerationTest extends TestCase
         $existingKey = 'base64:' . base64_encode(random_bytes(32));
         $envContents = 'APP_KEY=' . $existingKey . PHP_EOL;
         file_put_contents($temporaryBasePath . '/.env', $envContents);
+        chmod($temporaryBasePath . '/.env', 0644);
 
         $previousGetenv = getenv('APP_KEY');
         $hadEnv = array_key_exists('APP_KEY', $_ENV);
@@ -90,6 +94,8 @@ final class AppKeyGenerationTest extends TestCase
             self::assertTrue(app(InstallController::class)->generateAppKey());
             self::assertSame($envContents, file_get_contents($temporaryBasePath . '/.env'));
             self::assertSame($existingKey, config('app.key'));
+            clearstatcache(true, $temporaryBasePath . '/.env');
+            self::assertSame(0600, fileperms($temporaryBasePath . '/.env') & 0777);
         } finally {
             app()->setBasePath($originalBasePath);
 
