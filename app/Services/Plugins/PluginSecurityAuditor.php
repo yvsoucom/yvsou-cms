@@ -45,7 +45,7 @@ final class PluginSecurityAuditor
             if (preg_match_all('/\\b(?:DB|\\\\\\\\Illuminate\\\\\\\\Support\\\\\\\\Facades\\\\\\\\DB)::table\\s*\\(\\s*[\'"]([^\'"]+)[\'"]/i', $source, $tableCalls)) {
                 foreach ($tableCalls[1] as $table) {
                     if (!str_starts_with(strtolower($table), $prefix)) {
-                        $findings[] = $this->relative($pluginPath, $path) . ': direct access to non-plugin table [' . $table . '] is prohibited; use CorePluginApi.';
+                        $findings[] = $this->relative($pluginPath, $path) . ': direct access to non-plugin table [' . $table . '] is prohibited; use Core REST API.';
                     }
                 }
             }
@@ -53,7 +53,7 @@ final class PluginSecurityAuditor
             // Raw SQL, dynamic table names, and arbitrary DB facade operations are denied.
             if (preg_match('/\\b(?:DB|\\\\\\\\Illuminate\\\\\\\\Support\\\\\\\\Facades\\\\\\\\DB)::(?!table\\s*\\(|(?:beginTransaction|commit|rollBack|transaction)\\s*\\()[A-Za-z_]/i', $source)
                 || preg_match('/\\b(?:DB|\\\\\\\\Illuminate\\\\\\\\Support\\\\\\\\Facades\\\\\\\\DB)::table\\s*\\(\\s*(?![\'"])/i', $source)) {
-                $findings[] = $this->relative($pluginPath, $path) . ': dynamic or raw database access is prohibited; use plugin-owned repositories and CorePluginApi.';
+                $findings[] = $this->relative($pluginPath, $path) . ': dynamic or raw database access is prohibited; use plugin-owned repositories and Core REST API.';
             }
 
             if (preg_match('/\\b(?:app|resolve)\\s*\\(\\s*[\'"]db[\'"]/i', $source)
@@ -71,11 +71,11 @@ final class PluginSecurityAuditor
             }
 
             if (preg_match('/\\bAuth::(?:user|id)\\s*\\(\\s*\\)|\\bauth\\s*\\(\\s*\\)->(?:user|id)\\s*\\(\\s*\\)|\\brequest\\s*\\(\\s*\\)->user\\s*\\(\\s*\\)|\\$request\\s*->\\s*user\\s*\\(/i', $source)) {
-                $findings[] = $this->relative($pluginPath, $path) . ': direct Core actor access is prohibited; use CorePluginApi::currentUser().';
+                $findings[] = $this->relative($pluginPath, $path) . ': direct Core actor access is prohibited; use Core REST API identity endpoint.';
             }
 
             if (preg_match('/\\buse\\s+App\\\\\\\\Models\\\\\\\\|\\\\\\\\App\\\\\\\\Models\\\\\\\\/i', $source)) {
-                $findings[] = $this->relative($pluginPath, $path) . ': direct Core model access is prohibited; use CorePluginApi.';
+                $findings[] = $this->relative($pluginPath, $path) . ': direct Core model access is prohibited; use Core REST API.';
             }
 
             if ($isMigration) {
