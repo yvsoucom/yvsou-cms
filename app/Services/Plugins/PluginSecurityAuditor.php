@@ -40,9 +40,18 @@ final class PluginSecurityAuditor
             $path = $file->getPathname();
             $source = $this->files->get($path);
             $isMigration = str_starts_with($path, $migrationRoot . DIRECTORY_SEPARATOR);
+            if (preg_match_all('/\\b(?:DB|\\\\Illuminate\\\\Support\\\\Facades\\\\DB)::table\\s*\\(\\s*[\'\"]([^\'\"]+)[\'\"]/i', $source, $tableCalls)) {
+                foreach ($tableCalls[1] as $table) {
+                    if (!str_starts_with(strtolower($table), $prefix)) {
+                        $findings[] = $this->relative($pluginPath, $path) . ': direct access to non-plugin table [' . $table . '] is prohibited; use CorePluginApi.';
+                    }
+                }
+            }
 
-            if (preg_match('/\b(?:DB|\\\\Illuminate\\\\Support\\\\Facades\\\\DB)::/i', $source)) {
-                $findings[] = $this->relative($pluginPath, $path) . ': direct DB facade access is prohibited; use CorePluginApi or plugin-owned repositories.';
+            if (preg_match('/\\b(?:DB|\\\\Illuminate\\\\Support\\\\Facades\\\\DB)::(?!table\\s*\\()[A-Za-z_]/i', $source)
+                || preg_match('/\\b(?:DB|\\\\Illuminate\\\\Support\\\\Facades\\\\DB)::table\\s*\\(\\s*(?![\'\"])/i', $source)) {
+                $findings[] = $this->relative($pluginPath, $path) . ': dynamic or raw database access is prohibited; use plugin-owned repositories and CorePluginApi.';
+            }
             }
 
             if (preg_match('/\b(?:app|resolve)\s*\(\s*[\'"]db[\'"]/i', $source)
