@@ -37,7 +37,7 @@ final class PostUpdateService
         ?string $expectedUpdatedAt = null,
         ?string $ip = null,
         ?string $requiredGroupId = null,
-    ): DomainPost {
+    ): array {
         abort_unless($attributes !== [], 422, 'At least one field must be provided.');
 
         return DB::transaction(function () use (
@@ -47,7 +47,7 @@ final class PostUpdateService
             $expectedUpdatedAt,
             $ip,
             $requiredGroupId,
-        ): DomainPost {
+        ): array {
             $post = $this->mutations->lockPost($postId);
             abort_unless($this->access->canManagePost($actor, $post), 403, 'Forbidden.');
 
@@ -105,6 +105,11 @@ final class PostUpdateService
                 abort(422, 'No editable fields were provided.');
             }
 
+            $post->fill($attributes);
+            if (!$post->isDirty()) {
+                return ['post' => $post->fresh(), 'changed' => false];
+            }
+
             $now = now();
             if ($titleChanged || $contentChanged || $localFileChanged) {
                 $lastVersion = (int) (PostReversion::query()
@@ -153,7 +158,7 @@ final class PostUpdateService
             $post->fill($attributes);
             $post->save();
 
-            return $post->fresh();
+            return ['post' => $post->fresh(), 'changed' => true];
         }, 3);
     }
 }
