@@ -51,9 +51,9 @@ A filesystem enabled flag, manifest field, database record, or plugin-supplied H
 
 Core persists a separate `plugin_runtime_deployments` row per plugin. It records desired and observed state, a monotonically increasing deployment generation, package digest, supervisor instance identity, protocol version, runtime identity, database credential version, and verification timestamps/expiry. New rows default to disabled/absent with no package or runtime proof.
 
-A database credential update atomically increments the deployment generation, binds the new credential version, forces desired state to disabled, marks observed state unknown, and clears supervisor/runtime identity and all verification timestamps. This prevents an old runtime proof from surviving credential rotation.
+A database credential update atomically increments the deployment generation, binds the new credential version, forces desired state to disabled, marks observed state unknown, and clears supervisor/runtime identity and all verification timestamps. This prevents an old runtime proof from surviving credential rotation. Plugin code removal also increments the generation, forces the registry to disabled/unknown, and clears runtime identity and verification timestamps before deleting files; the plugin-owned database configuration and data remain preserved.
 
-The Core registry currently exposes only invalidation and a read-only verification predicate. It has no API or service method that can mark a runtime healthy, populate supervisor identity, or activate a plugin. Those fields must only be populated by a future authenticated supervisor adapter after protocol and challenge verification. The registry is therefore lifecycle bookkeeping, not proof that a supervisor or runtime exists. Plugin activation remains blocked.
+The Core registry currently exposes credential-change invalidation, code-removal invalidation, and a read-only verification predicate. It has no API or service method that can mark a runtime healthy, populate supervisor identity, or activate a plugin. Those fields must only be populated by a future authenticated supervisor adapter after protocol and challenge verification. The registry is therefore lifecycle bookkeeping, not proof that a supervisor or runtime exists. Plugin activation remains blocked.
 
 
 ### Core supervisor adapter boundary (implemented, unavailable by default)
@@ -143,7 +143,7 @@ Never automatically drop plugin tables or databases on migration failure, disabl
 
 ## Credential rotation and database changes
 
-Store a monotonically increasing `credential_version` in Core's database registry. Every database configuration or credential change increments it atomically and clears `verified_at`. Runtime verification must bind to that exact version. Provision new credentials through the protected secret channel, verify them from the isolated runtime, and only then retire old credentials. Any credential change invalidates runtime verification and removes the plugin from routing until reverified.
+Store a monotonically increasing `credential_version` in Core's database registry. Every database configuration or credential change increments it atomically and clears `verified_at`. The connection payload is encrypted at rest with Laravel's application encrypter; the Core admin UI exposes only whether a database is configured and never returns the stored payload or password. Preserve the old application encryption key through Laravel's supported previous-key rotation mechanism when rotating `APP_KEY`; otherwise existing encrypted plugin configurations become unreadable and must be re-entered. Never solve key rotation by exporting the Core application key to a plugin or supervisor. Runtime verification must bind to that exact version. Provision new credentials through the protected secret channel, verify them from the isolated runtime, and only then retire old credentials. Any credential change invalidates runtime verification and removes the plugin from routing until reverified.
 
 A database endpoint change is a migration/redeployment event, not a simple configuration edit. Keep the previous database intact until an explicit, verified data migration and cutover have completed.
 
@@ -157,7 +157,7 @@ Disable sequence:
 4. Stop the isolated process through the supervisor.
 5. Retain the package, database, migration ledger, and encrypted database registry unless separately requested.
 
-Uninstall removes staged or installed code only after confirming the runtime is stopped and unroutable. It preserves plugin data and credentials by default. Data deletion requires a separate administrator action, clear plugin/database identity confirmation, and an auditable irreversible-operation record.
+Uninstall removes staged or installed code only after confirming the runtime is stopped and unroutable. The current Core deletion path invalidates the registry generation and clears runtime identity before deleting code. It preserves plugin data and encrypted database credentials by default; it does not yet confirm an external runtime is stopped because no supervisor is implemented. Data deletion requires a separate administrator action, clear plugin/database identity confirmation, and an auditable irreversible-operation record.
 
 On Core restart, do not infer that a plugin is active from stale process IDs, old health results, or an enabled flag. Reconcile every runtime against its deployment generation and re-verify before routing.
 
