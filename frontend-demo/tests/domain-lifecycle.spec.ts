@@ -11,6 +11,10 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
   const calls: Array<{ method: string; path: string; authorization: string | undefined; body?: unknown }> = [];
   const users = [{ id: 1, name: 'Domain Owner', alias_name: 'Owner', email: 'owner@example.test', role: options.admin ? 'admin' : 'user' }];
   const files = [{ id: 1, download_name: 'manual.pdf', extension: 'pdf' }];
+  const bookings = [
+    { id: 30, post_id: 12, post_title: 'Provider request', provider_id: 1, requester_id: 2, status: 'pending', created_at: '2026-12-18T10:00:00Z', updated_at: '2026-12-18T10:00:00Z' },
+    { id: 31, post_id: 13, post_title: 'Requester request', provider_id: 2, requester_id: 1, status: 'pending', created_at: '2026-12-18T11:00:00Z', updated_at: '2026-12-18T11:00:00Z' },
+  ];
   await page.route('**/api/v1/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -121,7 +125,14 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
     }
     if (path === '/tokens' && method === 'GET') return respond([{ id: 9, name: 'Vue frontend demo', is_revoked: false, scopes: ['posts.write'] }]);
     if (path === '/tokens/9' && method === 'DELETE') return respond(null);
-    if (path === '/bookings' && method === 'GET') return respond([]);
+    if (path === '/bookings' && method === 'GET') return respond({ data: bookings });
+    if (path.startsWith('/bookings/') && method === 'PATCH') {
+      const id = Number(path.split('/')[2]);
+      const booking = bookings.find(item => item.id === id);
+      if (!booking) return respond(null, 404, 'Booking not found');
+      booking.status = path.endsWith('/cancel') ? 'cancelled' : 'rejected';
+      return respond(booking, 200, 'Booking updated');
+    }
     if (path === '/domains/trash' && method === 'GET') {
       return respond((options.trashed ?? ['202']).map(domainid => ({ domainid, userid: options.trashedOwnerId ?? 1 })));
     }
@@ -422,4 +433,26 @@ test('workspace pages support direct links and browser back and forward navigati
   await expect(page.getByRole('heading', { name: 'Domain management' })).toBeVisible();
   await page.goForward();
   await expect(page.getByRole('heading', { name: 'Content' })).toBeVisible();
+});
+
+test('booking participants can cancel or reject pending requests with correct status display', async ({ page }) => {
+  await mockCmsApi(page, {
+    scopes: ['domains.read', 'domains.write', 'domains.members', 'domains.permissions', 'posts.read', 'posts.write', 'bookings.read', 'bookings.write', 'tokens.manage'],
+  });
+  await signIn(page);
+  await page.locator('.nav-item').filter({ hasText: 'Bookings' }).click();
+  await expect(page.getByRole('heading', { name: 'Bookings' })).toBeVisible();
+
+  const providerRequest = page.locator('tr').filter({ hasText: 'Provider request' });
+  await expect(providerRequest.getByText('Pending')).toBeVisible();
+  page.once('dialog', dialog => void dialog.accept());
+  await providerRequest.getByRole('button', { name: 'Reject' }).click();
+  await expect(page.getByText('Booking request rejected.')).toBeVisible();
+  await expect(providerRequest.getByText('Rejected')).toBeVisible();
+
+  const requesterRequest = page.locator('tr').filter({ hasText: 'Requester request' });
+  page.once('dialog', dialog => void dialog.accept());
+  await requesterRequest.getByRole('button', { name: 'Cancel request' }).click();
+  await expect(page.getByText('Booking request cancelled.')).toBeVisible();
+  await expect(requesterRequest.getByText('Cancelled')).toBeVisible();
 });
