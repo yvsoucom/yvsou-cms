@@ -62,13 +62,23 @@ class ShortcodeServiceProvider extends ServiceProvider
                 $enabledFlagFile = $pluginPath . DIRECTORY_SEPARATOR . 'enabled.flag';
 
                 if (is_dir($pluginPath) && file_exists($enabledFlagFile)) {
+                    // Application plugins must never execute PHP inside the Core process.
+                    // Only legacy theme extensions may register in-process shortcodes.
+                    $manifestPath = $pluginPath . DIRECTORY_SEPARATOR . 'plugin.json';
+                    $metadata = is_file($manifestPath)
+                        ? json_decode((string) file_get_contents($manifestPath), true)
+                        : null;
+
+                    if (!is_array($metadata) || ($metadata['type'] ?? null) !== 'theme') {
+                        continue;
+                    }
+
                     $shortcodeDir = $pluginPath . DIRECTORY_SEPARATOR . 'Shortcodes';
                     if (is_dir($shortcodeDir)) {
                         $pluginShortcodeManager = app(PluginShortcodeManager::class)->getManager($pluginName);
                         $this->loadShortcodesFrom($shortcodeDir, $pluginShortcodeManager);
                     }
-                }
-            }
+                }            }
         }
     }
 
