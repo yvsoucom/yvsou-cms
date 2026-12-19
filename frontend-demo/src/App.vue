@@ -6,6 +6,7 @@ SPDX-License-Identifier: MIT
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import MediaLibrary from './components/MediaLibrary.vue';
+import MessagesCenter from './components/MessagesCenter.vue';
 import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiFile, type ApiMessage, type ApiNotification, type ApiTokenRecord, type ApiIssuedToken, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser, listFiles, uploadFile as apiUploadFile, downloadFile as apiDownloadFile, deleteFile as apiDeleteFile, listApiTokens, createApiToken as apiCreateToken, revokeApiToken as apiRevokeToken, listMessages, listNotifications, unreadNotificationCount, sendMessage as apiSendMessage, markMessageRead, deleteMessage as apiDeleteMessage, markNotificationRead } from './api';
 type Page='overview'|'domains'|'media'|'content'|'bookings'|'messages'|'users'|'settings'|'website';
 const page=ref<Page>('overview'), search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('AUTO');
@@ -483,11 +484,26 @@ onMounted(async()=>{if(!apiConfigured){if(previewMode){posts.value=[...samplePos
           <section class="panel"><div class="toolbar"><label class="search">⌕ <input v-model="search" placeholder="Search published content..." @keyup.enter="runContentSearch" /></label><button v-if="apiConfigured" class="secondary" @click="runContentSearch">Search</button><button v-else class="secondary" @click="notify('Additional filters are planned.')">☷ Filters</button></div><div class="table-scroll"><table><thead><tr><th>TITLE</th><th>DOMAIN</th><th>STATUS</th><th>LAST UPDATED</th><th></th></tr></thead><tbody><tr v-for="post in visiblePosts" :key="post.id"><td><span class="doc">▤</span><b>{{ post.title }}</b></td><td>{{ post.domain }}</td><td><span class="status" :class="post.status.toLowerCase()">{{ post.status }}</span></td><td>{{ post.updated }}</td><td><button v-if="canWriteContent" class="link-button" @click="openEditPost(post)">Edit</button><button v-if="!apiConfigured || (apiUser && hasApiScope('bookings.write'))" class="link-button" @click="requestFile(post.id)">Request file</button></td></tr><tr v-if="!visiblePosts.length"><td colspan="5" class="empty">No content matches your search.</td></tr></tbody></table></div></section>
         </template>
 
-        <template v-else-if="page==='messages'">
-          <div class="page-head"><div><p class="eyebrow">COMMUNICATION / INBOX</p><h1>Messages & notifications</h1><p class="muted">Read messages and notifications addressed to your account.</p></div><span class="status review">{{ unreadCount }} unread</span></div>
-          <section class="panel"><div class="panel-head"><div><h2>Inbox</h2><p>Messages and system notifications returned by the CMS API.</p></div><div class="domain-mode"><button class="secondary" :class="{active:messageView==='messages'}" @click="messageView='messages'">Messages</button><button class="secondary" :class="{active:messageView==='notifications'}" @click="messageView='notifications'">Notifications</button></div></div><p v-if="messagesLoading" class="muted">Loading communication…</p><template v-else-if="messageView==='messages'"><p v-if="!messages.length" class="empty">No messages found.</p><div v-for="message in messages" :key="message.msgid" class="grant-row"><div><b>{{ message.msg_content || 'Message' }}</b><small>From #{{ message.from_userid }} · To #{{ message.to_userid }} · {{ message.dtime || '' }}</small><span class="status" :class="message.msg_handled?'published':'pending'">{{ message.msg_handled?'Read':'Unread' }}</span></div><div><button v-if="message.to_userid===apiUser?.id && !message.msg_handled" class="link-button" @click="markReadMessage(message)">Mark read</button><button v-if="message.from_userid===apiUser?.id || apiUser?.role==='admin'" class="link-button danger" @click="removeMessage(message)">Delete</button></div></div></template><template v-else><p v-if="!notifications.length" class="empty">No unread notifications.</p><div v-for="notification in notifications" :key="notification.msgid" class="grant-row"><div><b>{{ notification.msg_content || 'Notification' }}</b><small>{{ notification.dtime || '' }}</small></div><button class="link-button" @click="markReadNotification(notification)">Mark read</button></div></template></section>
-          <section v-if="hasApiScope('messages.write')" class="panel"><div class="panel-head"><div><h2>Compose message</h2><p>Send a private message to another registered user.</p></div></div><label>Recipient user ID<input v-model="messageRecipient" inputmode="numeric" placeholder="Numeric user ID" /></label><label>Message<textarea v-model="messageContent" rows="4" maxlength="60000" placeholder="Write your message…"></textarea></label><button class="primary" :disabled="messageSending" @click="sendNewMessage">{{ messageSending?'Sending…':'Send message' }}</button></section>
-        </template>
+        <MessagesCenter
+          v-else-if="page==='messages'"
+          :messages="messages"
+          :notifications="notifications"
+          :unread-count="unreadCount"
+          :loading="messagesLoading"
+          :view="messageView"
+          :user="apiUser"
+          :can-write="hasApiScope('messages.write')"
+          :sending="messageSending"
+          :recipient="messageRecipient"
+          :content="messageContent"
+          @update:view="messageView=$event"
+          @update:recipient="messageRecipient=$event"
+          @update:content="messageContent=$event"
+          @send="sendNewMessage"
+          @mark-message-read="markReadMessage"
+          @delete-message="removeMessage"
+          @mark-notification-read="markReadNotification"
+        />
 
         <template v-else-if="page==='bookings'">
           <div class="page-head"><div><p class="eyebrow">MANAGEMENT / OPERATIONS</p><h1>Bookings</h1><p class="muted">Review requests and manage booking status.</p></div><button class="secondary" disabled title="Booking export is not implemented yet">↓ Export unavailable</button></div>
