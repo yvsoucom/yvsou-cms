@@ -31,10 +31,10 @@ use InvalidArgumentException;
 
 class FilterManager
 {
-    protected static array $filters = [];
+    protected array $filters = [];
 
     // Allowed namespace prefix for class method callbacks, e.g. 'App\Filters\'
-    protected static string $allowedNamespace = 'App\\Filters\\';
+    protected string $allowedNamespace = 'App\\Filters\\';
 
     /**
      * Register a filter callback for a tag.
@@ -45,7 +45,7 @@ class FilterManager
      *
      * @throws InvalidArgumentException if callback is invalid.
      */
-    public static function addFilter(string $tag, callable|string|array $callback, int $priority = 10, int $accepted_args = 1): void
+    public function addFilter(string $tag, callable|string|array $callback, int $priority = 10, int $accepted_args = 1): void
     {
         // Validate callback
         if (is_array($callback)) {
@@ -57,7 +57,7 @@ class FilterManager
                 throw new InvalidArgumentException("Invalid callback: method '{$method}' does not exist in class '{$class}'.");
             }
 
-            if (strpos($class, self::$allowedNamespace) !== 0) {
+            if (strpos($class, $this->allowedNamespace) !== 0) {
                 throw new InvalidArgumentException("Class method callback must be inside namespace '" . self::$allowedNamespace . "'. Got '{$class}'.");
             }
         } elseif (is_string($callback)) {
@@ -72,13 +72,13 @@ class FilterManager
         }
 
         // Store callback along with accepted args
-        self::$filters[$tag][$priority][] = [
+        $this->filters[$tag][$priority][] = [
             'callback' => $callback,
             'accepted_args' => $accepted_args
         ];
     }
 
-    public static function applyFilters(string $tag, $value, ...$args)
+    public function applyFilters(string $tag, $value, ...$args)
     {
         if (!isset(self::$filters[$tag])) {
             return $value;
