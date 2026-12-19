@@ -30,7 +30,12 @@ final class SupervisorSigningKeyStore
 
         clearstatcache(true, $path);
 
-        if (is_link($path) || !is_file($path) || !is_readable($path)) {
+        $realPath = realpath($path);
+        $applicationRoot = realpath(base_path());
+
+        if (is_link($path) || $realPath === false || $applicationRoot === false
+            || !is_file($realPath) || !is_readable($realPath)
+            || str_starts_with($realPath, rtrim($applicationRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
             return null;
         }
 
@@ -39,7 +44,7 @@ final class SupervisorSigningKeyStore
             return null;
         }
 
-        $contents = file_get_contents($path);
+        $contents = file_get_contents($realPath);
         if (!is_string($contents) || strlen($contents) > 16384) {
             return null;
         }
