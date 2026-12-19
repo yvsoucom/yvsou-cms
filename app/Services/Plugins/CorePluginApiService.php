@@ -101,6 +101,19 @@ final class CorePluginApiService implements CorePluginApi
         return ['domain_id' => $domainId];
     }
 
+    public function canWriteDomain(string $domainId): bool
+    {
+        $domainId = trim($domainId);
+        if ($domainId === '') {
+            return false;
+        }
+
+        $actor = Auth::user();
+        $actor = $actor instanceof User ? $actor : null;
+
+        return $actor !== null && $this->postAccess->canWriteToDomain($actor, $domainId);
+    }
+
     private function displayName(User $user): string
     {
         $alias = trim((string) $user->alias_name);
