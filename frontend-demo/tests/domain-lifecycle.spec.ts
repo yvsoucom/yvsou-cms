@@ -268,7 +268,7 @@ test('administrator can update SMTP settings from the Vue administration fronten
   await expect(page.getByText('Connected as Domain Owner.')).toBeVisible();
 
   await page.locator('.nav-item').filter({ hasText: 'Settings' }).click();
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mail delivery (SMTP)' })).toBeVisible();
   await page.getByLabel('SMTP host').fill('smtp.updated.example.test');
   await page.getByLabel('Password').fill('new-smtp-secret');
