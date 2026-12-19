@@ -52,35 +52,8 @@ class ShortcodeServiceProvider extends ServiceProvider
         // Load global app shortcodes
         $this->loadShortcodesFrom(app_path('Shortcodes'));
 
-        $pluginBasePath = base_path('plugins');
-        if (is_dir($pluginBasePath)) {
-            foreach (scandir($pluginBasePath) as $pluginName) {
-                if ($pluginName === '.' || $pluginName === '..') {
-                    continue;
-                }
-                $pluginPath = $pluginBasePath . DIRECTORY_SEPARATOR . $pluginName;
-                $enabledFlagFile = $pluginPath . DIRECTORY_SEPARATOR . 'enabled.flag';
+        // Third-party plugin PHP is never loaded into the Core process.
 
-                if (is_dir($pluginPath) && file_exists($enabledFlagFile)) {
-                    // Application plugins must never execute PHP inside the Core process.
-                    // Only legacy theme extensions may register in-process shortcodes.
-                    $manifestPath = $pluginPath . DIRECTORY_SEPARATOR . 'plugin.json';
-                    $metadata = is_file($manifestPath)
-                        ? json_decode((string) file_get_contents($manifestPath), true)
-                        : null;
-
-                    if (!is_array($metadata) || ($metadata['type'] ?? null) !== 'theme') {
-                        continue;
-                    }
-
-                    $shortcodeDir = $pluginPath . DIRECTORY_SEPARATOR . 'Shortcodes';
-                    if (is_dir($shortcodeDir)) {
-                        $pluginShortcodeManager = app(PluginShortcodeManager::class)->getManager($pluginName);
-                        $this->loadShortcodesFrom($shortcodeDir, $pluginShortcodeManager);
-                    }
-                }
-            }
-        }
     }
 
     protected function loadShortcodesFrom(string $dir, ?ShortcodeManager $manager = null): void
