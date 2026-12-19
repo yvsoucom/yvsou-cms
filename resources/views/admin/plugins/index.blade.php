@@ -92,6 +92,33 @@
                                             :confirm-label="__('plugin.Delete')"
                                         />
                                     @endif
+
+                                    @if ($plugin['type'] === 'plugin')
+                                        <details class="mt-2 w-full max-w-sm rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                                            <summary class="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                                {{ __('Dedicated database') }} · {{ $plugin['database_configured'] ? __('Configured') : __('Not configured') }}
+                                            </summary>
+                                            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                                                {{ __('SQLite creates a private database file. For MySQL, first create a separate database and a restricted database user for this plugin.') }}
+                                            </p>
+                                            <form action="{{ route('admin.plugins.database', $plugin['name']) }}" method="POST" class="mt-3 space-y-2">
+                                                @csrf
+                                                <label class="block text-xs font-medium" for="plugin-db-driver-{{ $plugin['name'] }}">{{ __('Database driver') }}</label>
+                                                <select id="plugin-db-driver-{{ $plugin['name'] }}" name="driver" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+                                                    <option value="sqlite">SQLite</option>
+                                                    <option value="mysql">MySQL / MariaDB</option>
+                                                </select>
+                                                <input name="host" type="text" maxlength="255" placeholder="{{ __('MySQL host') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+                                                <input name="port" type="number" min="1" max="65535" value="3306" placeholder="{{ __('MySQL port') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+                                                <input name="database" type="text" maxlength="64" placeholder="{{ __('Dedicated database name') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+                                                <input name="username" type="text" maxlength="128" autocomplete="off" placeholder="{{ __('Dedicated database username') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+                                                <input name="password" type="password" maxlength="4096" autocomplete="new-password" placeholder="{{ __('Database password') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+                                                <button type="submit" class="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white dark:bg-slate-100 dark:text-slate-900">
+                                                    {{ __('Verify and save database') }}
+                                                </button>
+                                            </form>
+                                        </details>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
