@@ -172,10 +172,10 @@ const emit = defineEmits<{
     </div>
     <p v-if="pageSettingsLoading" class="muted">Loading localized page content…</p>
     <form v-else class="settings-form settings-form-single" @submit.prevent="submitPageSettings">
-      <label>About<textarea v-model="pageForm.about" rows="4" maxlength="50000" /></label>
-      <label>Contact<textarea v-model="pageForm.contact" rows="4" maxlength="50000" /></label>
-      <label>Terms<textarea v-model="pageForm.terms" rows="4" maxlength="50000" /></label>
-      <label>Privacy<textarea v-model="pageForm.privacy" rows="4" maxlength="50000" /></label>
+      <label>About<textarea v-model="pageForm.about" rows="4" maxlength="50000"></textarea></label>
+      <label>Contact<textarea v-model="pageForm.contact" rows="4" maxlength="50000"></textarea></label>
+      <label>Terms<textarea v-model="pageForm.terms" rows="4" maxlength="50000"></textarea></label>
+      <label>Privacy<textarea v-model="pageForm.privacy" rows="4" maxlength="50000"></textarea></label>
       <div><button class="primary" type="submit" :disabled="pageSettingsSaving">{{ pageSettingsSaving ? 'Saving…' : 'Save page content' }}</button></div>
     </form>
   </section>
