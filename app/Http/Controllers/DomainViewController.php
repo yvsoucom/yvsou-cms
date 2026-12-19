@@ -41,11 +41,15 @@ use App\Services\LocaleService;
 use Illuminate\Support\Facades\Auth;
 class DomainViewController extends Controller
 {
+    public function __construct(private readonly DomainService $domains)
+    {
+    }
+
     // Public: accessible without login
 
     public function showSubDomains(string $groupid)
     {
-        $domainService = new DomainService();
+        $domainService = $this->domains;
         if (!$domainService->isActiveDomainPath($groupid)) {
             return [];
         }
@@ -59,7 +63,7 @@ class DomainViewController extends Controller
             $domainViewUrl = route('domainview.index', [
                 'groupid' => $childGroupId,
             ]);
-            $title = (new DomainService())->get_jointitle_by_id($child);
+            $title = $this->domains->get_jointitle_by_id($child);
             $ownerId = DomainManager::query()
                 ->where('domainid', $childGroupId)
                 ->where('m_type', 'c')
@@ -94,7 +98,7 @@ class DomainViewController extends Controller
                 }
                 return redirect()->route('domainview.createsub', ['groupid' => 0]);
             }
-            $groupid = (new DomainService())->get_topid_from_groupid($groupid);
+            $groupid = $this->domains->get_topid_from_groupid($groupid);
         }
         $domainService = new DomainService();
         abort_unless($domainService->isActiveDomainPath((string) $groupid), 404, 'Domain not found.');
@@ -132,9 +136,9 @@ class DomainViewController extends Controller
         ]);
 
         $viewdomainposts->url = $viewdomainpostUrl;
-        $id = (new DomainService())->get_id_from_groupid($groupid);
-        $domaintitle = (new DomainService())->get_jointitle_by_id($id);
-        $domaindescription = (new DomainService())->get_jointitledescription_by_id($id);
+        $id = $this->domains->get_id_from_groupid($groupid);
+        $domaintitle = $this->domains->get_jointitle_by_id($id);
+        $domaindescription = $this->domains->get_jointitledescription_by_id($id);
         return view('domainview.index', compact('groupid', 'domaintitle', 'domaindescription', 'domainlinks', 'subdomain', 'joincounts', 'createpost', 'createlocalpost', 'viewdomainposts', 'canManageDomain', 'canCreateChild', 'membershipStatus'));
     }
 
@@ -145,7 +149,7 @@ class DomainViewController extends Controller
         $user = Auth::user();
         abort_unless($user && $user->canDomainRights((string) $groupid, 'ADDSUB'), 403);
         abort_unless(
-            (string) $groupid === '0' || (new DomainService())->isActiveDomainPath((string) $groupid),
+            (string) $groupid === '0' || $this->domains->isActiveDomainPath((string) $groupid),
             404,
             'The parent domain is not active.'
         );
@@ -206,9 +210,9 @@ class DomainViewController extends Controller
         $user = Auth::user();
 
         abort_unless($user && $user->canUpdateDomainRights((string) $groupid), 403);
-        abort_unless((new DomainService())->isActiveDomainPath((string) $groupid), 404, 'The domain is not active.');
+        abort_unless($this->domains->isActiveDomainPath((string) $groupid), 404, 'The domain is not active.');
 
-        $id = (int) (new DomainService())->get_id_from_groupid((string) $groupid);
+        $id = (int) $this->domains->get_id_from_groupid((string) $groupid);
         $dict = DomainDict::query()->findOrFail($id);
         $lang = (new LocaleService())->getcurlang();
 
@@ -380,7 +384,7 @@ class DomainViewController extends Controller
             ->first();
 
         abort_if(
-            $manager === null || !(new DomainService())->isActiveDomainPath((string) $groupid),
+            $manager === null || !$this->domains->isActiveDomainPath((string) $groupid),
             404,
             'The requested domain does not exist.'
         );
@@ -432,7 +436,7 @@ class DomainViewController extends Controller
             ->first();
 
         abort_if(
-            $manager === null || !(new DomainService())->isActiveDomainPath((string) $groupid),
+            $manager === null || !$this->domains->isActiveDomainPath((string) $groupid),
             404,
             'The requested domain does not exist.'
         );
@@ -453,10 +457,7 @@ class DomainViewController extends Controller
             'showdir' => 'required|in:0,1',
         ]);
 
-        $rights = ((int) $validated['write'] << 3)
-            | ((int) $validated['read'] << 2)
-            | ((int) $validated['addchild'] << 1)
-            | (int) $validated['showdir'];
+        $rights = app(\App\Services\RightsService::class)->encodePermissions($validated);
 
         $updated = DomainManager::whereRaw('TRIM(domainid) = ?', [(string) $groupid])
             ->where('m_type', 'c')
