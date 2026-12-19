@@ -242,3 +242,18 @@ The comment collection pagination/query-efficiency finding remains open; the att
 Added the DomainComment post relationship and eager-loaded only the parent-post fields required by authorization for the public comment list and detail endpoints. The collection now deduplicates parent posts and calls PostAccessService::filterReadablePosts() once for the page, then retains only comments whose parent post is readable. This removes the per-comment DomainPost::find() query and preserves the same shared ACL decision; it does not claim to eliminate all per-post authorization queries.
 
 Added a feature regression test proving that the public collection returns an approved comment on a public post but does not return an approved comment belonging to a hidden private domain. Pagination still occurs before ACL filtering, so page underfill and the possibility that paginator totals reveal private-comment activity remain explicitly open. No response shape or pagination metadata contract was changed.
+
+
+
+### Read-endpoint pagination and scaling follow-up — 2026-12-19
+
+The same authorization-after-pagination pattern exists in the public post and search collections:
+
+- API `PostController::index()` uses `simplePaginate(20)` and then filters the page with `PostAccessService::filterReadablePosts()`.
+- API `SearchController::index()` uses `simplePaginate(per_page)` and then applies the same shared visibility filter.
+- These endpoints do not expose a total count, so they avoid the comment endpoint's private-activity total-count issue. They can still return underfilled pages because inaccessible records consume slots before filtering.
+- API `CommentController::index()` uses a length-aware paginator before visibility filtering. It has both the underfilled-page issue and a total that can count approved comments on posts the caller cannot read. The comment bodies themselves remain filtered and are not returned to unauthorized callers.
+
+The API domain list has a different scaling concern: `DomainController::index()` fetches all candidate domain-manager rows, then checks active ancestor paths and shared visibility in application code before constructing a paginator. This preserves filtering before the reported total, but memory use and authorization-query volume grow with the number of candidate domains. It should be replaced with a bounded/batched read strategy only after preserving group-grant visibility, active-path semantics, and pagination totals in regression tests.
+
+No pagination contract was changed in this audit pass. Follow-up work should establish one explicit collection contract (including whether totals are exposed), add deterministic secondary ordering for equal timestamps, and test page boundaries with mixed public/private records. A query-level ACL strategy must preserve the existing shared authorization semantics; simply removing post filtering is not acceptable.
