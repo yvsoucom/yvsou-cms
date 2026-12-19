@@ -1,3 +1,8 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-FileContributor: Lican Huang
+ * SPDX-License-Identifier: MIT
+ */
 /* YVSOU-CMS Vue frontend runtime configuration.
  * Set apiBaseUrl to the Laravel Core API v1 base URL.
  * Same-origin example: '/api/v1'
