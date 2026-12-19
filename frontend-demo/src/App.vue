@@ -14,7 +14,7 @@ import DomainManagement from './components/DomainManagement.vue';
 import CommentsModeration from './components/CommentsModeration.vue';
 import BookingManagement, { type BookingViewItem } from './components/BookingManagement.vue';
 import ContentManagement, { type ContentViewItem } from './components/ContentManagement.vue';
-import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, cancelBooking as apiCancelBooking, rejectBooking as apiRejectBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiFile, type ApiComment, type ApiMessage, type ApiNotification, type ApiTokenRecord, type ApiIssuedToken, type ApiUsageRecord, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser, listFiles, uploadFile as apiUploadFile, downloadFile as apiDownloadFile, deleteFile as apiDeleteFile, listApiTokens, createApiToken as apiCreateToken, revokeApiToken as apiRevokeToken, listApiUsage, listMessages, listNotifications, unreadNotificationCount, sendMessage as apiSendMessage, markMessageRead, deleteMessage as apiDeleteMessage, markNotificationRead, listModerationComments, approveComment as apiApproveComment, rejectComment as apiRejectComment, deleteComment as apiDeleteComment } from './api';
+import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, cancelBooking as apiCancelBooking, rejectBooking as apiRejectBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiFile, type ApiComment, type ApiMessage, type ApiNotification, type ApiTokenRecord, type ApiIssuedToken, type ApiUsageRecord, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser, listFiles, uploadFile as apiUploadFile, downloadFile as apiDownloadFile, deleteFile as apiDeleteFile, listApiTokens, createApiToken as apiCreateToken, revokeApiToken as apiRevokeToken, listApiUsage, getMailSettings, updateMailSettings, type ApiMailSettings, type ApiMailSettingsUpdate, listMessages, listNotifications, unreadNotificationCount, sendMessage as apiSendMessage, markMessageRead, deleteMessage as apiDeleteMessage, markNotificationRead, listModerationComments, approveComment as apiApproveComment, rejectComment as apiRejectComment, deleteComment as apiDeleteComment } from './api';
 type Page='overview'|'domains'|'media'|'content'|'bookings'|'messages'|'comments'|'users'|'settings'|'website';
 const route=useRoute(), router=useRouter();
 const page=computed<Page>(()=>typeof route.name==='string'?(route.name as Page):'overview');
@@ -30,6 +30,7 @@ const trashedDomainRecords=ref<{domainid:string;userid?:number}[]>([]);
 const mediaFiles=ref<ApiFile[]>([]), mediaLoading=ref(false), mediaUploading=ref(false);
 const apiTokens=ref<ApiTokenRecord[]>([]), tokensLoading=ref(false), tokenEditorOpen=ref(false), tokenName=ref(''), tokenExpiry=ref(30), tokenScopes=ref<string[]>(['posts.read']), tokenSaving=ref(false), issuedToken=ref<ApiIssuedToken|null>(null);
 const apiUsage=ref<ApiUsageRecord[]>([]), apiUsageLoading=ref(false);
+const mailSettings=ref<ApiMailSettings|null>(null), mailSettingsLoading=ref(false), mailSettingsSaving=ref(false);
 const messages=ref<ApiMessage[]>([]), notifications=ref<ApiNotification[]>([]), unreadCount=ref(0), messagesLoading=ref(false), messageRecipient=ref(''), messageContent=ref(''), messageSending=ref(false), messageView=ref<'messages'|'notifications'>('messages');
 const moderationComments=ref<ApiComment[]>([]), commentsLoading=ref(false);
 const domainTrashMode=ref(false);
@@ -197,7 +198,7 @@ async function loadPublicData(languageId=browserLanguageId()){
   apiConnected.value=true;apiError.value='';
  }catch(error){showApiError(error)}
 }
-async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'&&permissions.api_scopes.includes('users.read')?await listUsers():[];apiConnected.value=true;await loadMediaFiles();await loadApiTokens();await loadApiUsage();await loadCommunication();await loadModerationComments()}
+async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'&&permissions.api_scopes.includes('users.read')?await listUsers():[];apiConnected.value=true;await loadMediaFiles();await loadApiTokens();await loadApiUsage();await loadMailSettings();await loadCommunication();await loadModerationComments()}
 async function runContentSearch(){
  const term=search.value.trim();
  if(term.length<2){notify('Enter at least two characters to search public content.');return}
@@ -264,6 +265,16 @@ async function loadApiUsage(){
  if(apiUser.value?.role!=='admin'||!hasApiScope('tokens.manage')){apiUsage.value=[];return}
  apiUsageLoading.value=true;
  try{apiUsage.value=await listApiUsage()}catch(error){showApiError(error)}finally{apiUsageLoading.value=false}
+}
+async function loadMailSettings(){
+ if(apiUser.value?.role!=='admin'||!hasApiScope('settings.manage')){mailSettings.value=null;return}
+ mailSettingsLoading.value=true;
+ try{mailSettings.value=await getMailSettings()}catch(error){showApiError(error)}finally{mailSettingsLoading.value=false}
+}
+async function saveMailSettings(payload:ApiMailSettingsUpdate){
+ if(apiUser.value?.role!=='admin'||!hasApiScope('settings.manage'))return;
+ mailSettingsSaving.value=true;
+ try{mailSettings.value=await updateMailSettings(payload);notify('Mail settings saved.')}catch(error){showApiError(error)}finally{mailSettingsSaving.value=false}
 }
 function openTokenEditor(){tokenName.value='';tokenExpiry.value=30;tokenScopes.value=['posts.read'];issuedToken.value=null;tokenEditorOpen.value=true}
 async function issueApiToken(){
@@ -662,6 +673,11 @@ onBeforeUnmount(()=>document.removeEventListener('keydown',handleDialogKeydown))
           :can-manage-tokens="hasApiScope('tokens.manage')"
           :is-admin="apiUser?.role==='admin'"
           :preview-mode="previewMode"
+          :mail-settings="mailSettings"
+          :mail-settings-loading="mailSettingsLoading"
+          :mail-settings-saving="mailSettingsSaving"
+          :can-manage-settings="apiUser?.role==='admin' && hasApiScope('settings.manage')"
+          @save-mail-settings="saveMailSettings"
           @create-token="openTokenEditor"
           @revoke-token="revokeToken"
           @refresh-usage="loadApiUsage"
