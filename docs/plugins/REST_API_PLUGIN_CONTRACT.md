@@ -42,10 +42,12 @@ This is database provisioning/configuration, not runtime isolation. Core does no
 
 ## Manifest
 
-The public `plugin.json` is descriptive metadata only. It may declare name, version, type, compatibility, and required capabilities. It must never contain database passwords, API tokens, or other secrets. A manifest declaration does not grant access to Core data.
+The public `plugin.json` is descriptive metadata only. It may declare name, version, type, compatibility, and required capabilities. It must never contain database passwords, API tokens, or other secrets. A manifest declaration does not grant access to Core data. Only `type: plugin` is eligible for activation. Legacy `type: theme` packages are inert and must be migrated to the plugin contract; there is no theme/provider/view-loading exception.
 
 ## Current migration status
 
-The Core upload path now only extracts and validates plugin files; it no longer runs migrations or rewrites migration source. Application-plugin PHP providers and dynamic plugin API route files are not loaded by Core. Theme providers retain their legacy loading path.
+The default public presentation is Core-owned. Core resolves its own Blade views under `resources/views`; it does not prepend plugin view directories, require plugin `functions.php`, or publish plugin theme assets. Theme switching and theme provider registration have been removed. The historical `plugins/DefaultTheme` package is reserved legacy content and is not a runtime theme or activatable plugin.
+
+The Core upload path now only extracts and validates plugin files; it no longer runs migrations or rewrites migration source. Application-plugin PHP providers and dynamic plugin API route files are not loaded by Core. No theme runtime exists in Core. The former DefaultTheme presentation has been consolidated into Core-owned `resources/views` and `resources` assets. A manifest with `type: theme` is not an activation exception and cannot be enabled. Third-party presentation extensions must use a future constrained presentation contract; they must not supply executable Blade/PHP templates to Core.
 
 Existing EduPlugin and MoneyPlugin are legacy in-process Laravel plugins and are not yet compliant with this contract. They must remain disabled until their backend code is moved to an isolated runtime, their data is migrated to plugin-owned databases, and their Core interactions are replaced with REST API calls. Their current code must not be treated as isolated merely because a separate database is configured.
