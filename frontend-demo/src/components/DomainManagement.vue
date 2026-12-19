@@ -94,7 +94,7 @@ const emit = defineEmits<{
         <div><h2>Find a domain</h2><p>Search localized or original titles across all visible domains.</p></div>
         <div class="domain-mode">
           <button class="secondary" :class="{ active: domainViewMode === 'search' }" @click="emit('update:domain-view-mode', 'search')">Search</button>
-          <button class="secondary" :class="{ active: domainViewMode === 'tree' }" @click="emit('update:domainViewMode', 'tree')">Root tree</button>
+          <button class="secondary" :class="{ active: domainViewMode === 'tree' }" @click="emit('update:domain-view-mode', 'tree')">Root tree</button>
         </div>
       </div>
 
