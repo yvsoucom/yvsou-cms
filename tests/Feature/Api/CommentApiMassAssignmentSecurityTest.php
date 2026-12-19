@@ -176,6 +176,68 @@ final class CommentApiMassAssignmentSecurityTest extends TestCase
             ->assertJsonFragment(['id' => $approved->id]);
     }
 
+
+    public function test_public_comment_collection_excludes_comments_on_private_posts(): void
+    {
+        DB::table('domain_posts')->insert([
+            'id' => 2,
+            'post_title' => 'Private comment parent',
+            'post_author' => 1,
+            'post_content' => 'Private post content',
+            'post_date' => now(),
+            'post_status' => 0,
+            'rights' => '44444',
+            'comment_rights' => '66666',
+            'ip' => '127.0.0.1',
+            'md5code' => md5('private-post-content'),
+        ]);
+
+        DomainManager::query()->create([
+            'userid' => 99999,
+            'domainid' => 'comment-private.example',
+            'm_type' => 'c',
+            'any_user_rights' => 0,
+            'bHide' => true,
+            'bTrash' => false,
+            'IP' => '127.0.0.1',
+            'cDate' => now(),
+        ]);
+
+        DomainPostId::query()->create([
+            'postid' => 2,
+            'groupid' => 'comment-private.example',
+            'lang' => 1,
+            'guserid' => 1,
+            'gDate' => now(),
+            'isTrash' => false,
+        ]);
+
+        $author = $this->makeUser('comment-collection-visibility');
+        $publicComment = DomainComment::query()->create([
+            'postid' => 1,
+            'userid' => $author->id,
+            'comment_content' => 'Visible public comment',
+            'comment_date' => now(),
+            'comment_approved' => DomainComment::STATUS_APPROVED,
+            'comment_parent' => 0,
+            'comment_ip' => '127.0.0.1',
+        ]);
+        $privateComment = DomainComment::query()->create([
+            'postid' => 2,
+            'userid' => $author->id,
+            'comment_content' => 'Must not expose private activity',
+            'comment_date' => now()->addSecond(),
+            'comment_approved' => DomainComment::STATUS_APPROVED,
+            'comment_parent' => 0,
+            'comment_ip' => '127.0.0.1',
+        ]);
+
+        $this->getJson('/api/v1/comments')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $publicComment->id])
+            ->assertJsonMissing(['id' => $privateComment->id]);
+    }
+
     private function makeUser(string $prefix): User
     {
         return User::query()->create([

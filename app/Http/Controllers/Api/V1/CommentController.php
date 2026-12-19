@@ -16,7 +16,6 @@ use App\Http\Requests\Api\V1\StoreCommentRequest;
 use App\Http\Requests\Api\V1\UpdateCommentRequest;
 use App\Http\Controllers\Controller;
 use App\Models\DomainComment;
-use App\Models\DomainPost;
 use App\Services\PostAccessService;
 use Illuminate\Http\JsonResponse;
 use Throwable;
@@ -29,15 +28,32 @@ class CommentController extends Controller
             /** @var \Illuminate\Pagination\LengthAwarePaginator $comments */
             $comments = DomainComment::query()
                 ->select(['id', 'postid', 'comment_content', 'comment_date', 'comment_parent'])
+                ->with('post:id,rights,post_status')
                 ->where('comment_approved', 1)
                 ->orderByDesc('comment_date')
                 ->paginate(20);
+
             $access = app(PostAccessService::class);
             $items = $comments->getCollection();
-            $visibleItems = $items->filter(function (DomainComment $comment) use ($access): bool {
-                $post = DomainPost::query()->find($comment->postid);
-                return $post !== null && $access->canRead(auth()->user(), $post);
-            })->values()->all();
+
+            // Authorize each distinct parent post once. The eager-loaded relation
+            // removes the per-comment post lookup while retaining the shared ACL.
+            $posts = $items->map(fn (DomainComment $comment) => $comment->post)
+                ->filter()
+                ->unique('id')
+                ->values();
+            $readablePostIds = $access
+                ->filterReadablePosts(auth()->user(), $posts)
+                ->modelKeys();
+
+            $visibleItems = $items->filter(
+                fn (DomainComment $comment): bool => in_array(
+                    (int) $comment->postid,
+                    $readablePostIds,
+                    true
+                )
+            )->values()->all();
+
             $items->splice(0, $items->count(), $visibleItems);
             return ApiResponse::success($comments, 'Comments fetched');
         } catch (Throwable $e) {
@@ -51,13 +67,14 @@ class CommentController extends Controller
         try {
             $comment = DomainComment::query()
                 ->select(['id', 'postid', 'comment_content', 'comment_date', 'comment_parent'])
+                ->with('post:id,rights,post_status')
                 ->where('comment_approved', 1)
                 ->find($id);
             if ($comment === null) {
                 return ApiResponse::error('Comment not found', ['id' => $id], 404);
             }
 
-            $post = DomainPost::query()->find($comment->postid);
+            $post = $comment->post;
             if (!$post || !app(PostAccessService::class)->canRead(auth()->user(), $post)) {
                 return ApiResponse::error('Comment not found', null, 404);
             }
