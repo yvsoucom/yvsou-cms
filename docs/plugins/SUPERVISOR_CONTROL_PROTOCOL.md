@@ -133,6 +133,13 @@ A runtime is not trusted because it returns its own plugin name or an HTTP 200 r
 
 Core records the supervisor instance ID and verification result. Restart, package replacement, credential rotation, policy change, or supervisor identity change invalidates the prior result.
 
+
+## Core replay-protection implementation status
+
+Core persists verification challenge hashes in `plugin_runtime_challenges`. Challenge issuance uses 32 cryptographically random bytes and a maximum 60-second lifetime; the stored record is scoped to plugin ID, generation, package digest, and credential version. Consumption is a single conditional database update requiring the exact scope, an unexpired record, and a null `consumed_at`, so only one concurrent caller can consume a challenge. Plaintext challenge values are returned only at issuance and are never stored. This ledger is currently not wired into a supervisor transport or response-verification flow and does not authorize activation.
+
+Supervisor signing keys remain administrator-managed in root-owned deployment configuration. Do not store private keys in Core or accept public keys from protocol responses. Key pinning, key loading, detached-signature verification, and out-of-band key rotation still require implementation before the control protocol can be enabled.
+
 ## Filesystem and process policy
 
 The supervisor derives all host paths from a fixed administrator-owned root and the validated plugin ID. It rejects symlinks in every path component and verifies canonical paths remain beneath the configured root.
