@@ -8,7 +8,6 @@ declare(strict_types=1);
 
 namespace App\Logging;
 
-use Monolog\Level;
 use Monolog\LogRecord;
 
 /**
@@ -60,6 +59,7 @@ final class RedactSecretsProcessor
 
     private function redactString(string $value): string
     {
+        $value = preg_replace('/\\bBearer\\s+[A-Za-z0-9._~+\\/-]+=*/i', 'Bearer [REDACTED]', $value) ?? $value;
         $value = preg_replace(
             '/\b(APP_KEY|APP_PREVIOUS_KEYS|DB_PASSWORD|MAIL_PASSWORD|REDIS_PASSWORD|AWS_SECRET_ACCESS_KEY|STRIPE_SECRET_KEY|PAYPAL_CLIENT_SECRET|WECHAT_MCH_KEY|ALIPAY_MERCHANT_PRIVATE_KEY)\s*([=:])\s*([^\s,;]+)/i',
             '$1$2[REDACTED]',
