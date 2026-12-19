@@ -6,9 +6,9 @@
 
 declare(strict_types=1);
 
-namespace App\\Services\\Plugins;
+namespace App\Services\Plugins;
 
-use Illuminate\\Support\\Facades\\DB;
+use Illuminate\Support\Facades\DB;
 
 final class PluginRuntimeRegistry
 {
@@ -52,7 +52,7 @@ final class PluginRuntimeRegistry
      */
     public function hasCurrentVerification(string $plugin, string $packageDigest, int $credentialVersion): bool
     {
-        if (preg_match('/\\A[a-f0-9]{64}\\z/D', $packageDigest) !== 1) {
+        if (preg_match('/\A[a-f0-9]{64}\z/D', $packageDigest) !== 1) {
             return false;
         }
 
