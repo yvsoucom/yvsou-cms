@@ -44,6 +44,13 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
 
+      - name: Build packaged Vue administration frontend
+        run: |
+          set -eux
+          npm --prefix frontend-demo install --no-audit --no-fund
+          npm --prefix frontend-demo run build
+          test -s public/admin-vue/index.html
+
       - name: Prepare common build structure
         run: |
           set -eux
