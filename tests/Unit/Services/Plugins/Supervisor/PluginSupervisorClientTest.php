@@ -83,6 +83,20 @@ final class PluginSupervisorClientTest extends TestCase
         );
     }
 
+    public function test_credential_delivery_is_rejected_until_envelope_encryption_is_implemented(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        SupervisorRequest::make(
+            'deliver_database_credential',
+            'ExamplePlugin',
+            1,
+            str_repeat('a', 64),
+            '123e4567-e89b-42d3-a456-426614174000',
+            credentialVersion: 2,
+        );
+    }
+
     public function test_valid_verify_request_is_accepted_by_contract(): void
     {
         $request = SupervisorRequest::make(
