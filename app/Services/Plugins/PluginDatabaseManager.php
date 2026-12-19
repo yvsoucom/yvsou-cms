@@ -20,8 +20,8 @@ final class PluginDatabaseManager
     private const REGISTRY_TABLE = 'plugin_database_connections';
 
     /**
-     * Configure an application plugin with a private SQLite database.
-     * The database file is never placed below public/.
+     * Reserve a private SQLite database path for an application plugin.
+     * The isolated runtime creates and owns the actual database file.
      */
     public function configureSqlite(string $plugin): void
     {
