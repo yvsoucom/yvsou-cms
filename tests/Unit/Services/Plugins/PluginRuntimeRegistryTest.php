@@ -53,6 +53,42 @@ final class PluginRuntimeRegistryTest extends TestCase
         self::assertFalse($registry->hasCurrentVerification($plugin, $digest, 7));
     }
 
+    public function test_code_removal_invalidates_runtime_identity_but_preserves_credential_version(): void
+    {
+        $now = now();
+        DB::table('plugin_runtime_deployments')->insert([
+            'plugin_name' => 'RemovedPlugin',
+            'desired_state' => 'active',
+            'observed_state' => 'healthy',
+            'generation' => 9,
+            'package_digest' => str_repeat('d', 64),
+            'supervisor_instance_id' => 'supervisor-old',
+            'protocol_version' => 1,
+            'runtime_identity' => 'runtime-old',
+            'credential_version' => 12,
+            'verified_at' => $now,
+            'verification_expires_at' => $now->copy()->addMinutes(5),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        app(PluginRuntimeRegistry::class)->invalidateForCodeRemoval('RemovedPlugin');
+
+        $record = DB::table('plugin_runtime_deployments')
+            ->where('plugin_name', 'RemovedPlugin')
+            ->first();
+
+        self::assertSame('disabled', $record->desired_state);
+        self::assertSame('unknown', $record->observed_state);
+        self::assertSame(10, (int) $record->generation);
+        self::assertSame(12, (int) $record->credential_version);
+        self::assertNull($record->supervisor_instance_id);
+        self::assertNull($record->protocol_version);
+        self::assertNull($record->runtime_identity);
+        self::assertNull($record->verified_at);
+        self::assertNull($record->verification_expires_at);
+    }
+
     public function test_unverified_default_registry_state_is_not_eligible(): void
     {
         DB::table('plugin_runtime_deployments')->insert([
