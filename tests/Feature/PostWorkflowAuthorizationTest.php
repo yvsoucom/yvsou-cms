@@ -285,6 +285,42 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertSame('<p>Version zero</p>', $post->fresh()->post_content);
     }
 
+    public function test_post_update_appends_after_an_existing_version_zero_without_duplicate_baseline(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+
+        PostReversion::query()->create([
+            'postid' => $post->id,
+            'userid' => $owner->id,
+            'post_title' => $post->post_title,
+            'version' => 0,
+            'base_content' => $post->post_content,
+            'diff' => null,
+            'ip' => '127.0.0.1',
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('post.update'), [
+                'groupid' => $groupId,
+                'postid' => $post->id,
+                'title' => 'Updated after existing baseline',
+                'content' => $post->post_content,
+            ])
+            ->assertRedirect();
+
+        self::assertSame(
+            [0, 1],
+            PostReversion::query()
+                ->where('postid', $post->id)
+                ->orderBy('version')
+                ->pluck('version')
+                ->map(fn ($version) => (int) $version)
+                ->all()
+        );
+        self::assertSame('Updated after existing baseline', $post->fresh()->post_title);
+    }
+
     public function test_database_rejects_duplicate_revision_numbers_for_the_same_post(): void
     {
         [$owner, $groupId] = $this->makeGroup();
