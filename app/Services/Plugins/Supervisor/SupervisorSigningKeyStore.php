@@ -29,16 +29,26 @@ final class SupervisorSigningKeyStore
         clearstatcache(true, $path);
 
         $realPath = realpath($path);
+        $realDirectory = $realPath === false ? false : realpath(dirname($realPath));
         $applicationRoot = realpath(base_path());
+        $trustedOwnerUid = config('plugin_supervisor.trusted_owner_uid');
+        $trustedOwnerUid = is_int($trustedOwnerUid) ? $trustedOwnerUid
+            : (is_string($trustedOwnerUid) && ctype_digit($trustedOwnerUid) ? (int) $trustedOwnerUid : null);
 
-        if (is_link($path) || $realPath === false || $applicationRoot === false
+        if ($realPath === false || $realDirectory === false || $applicationRoot === false
+            || $trustedOwnerUid === null || $trustedOwnerUid < 0
+            || $this->hasSymlinkComponent($path)
             || !is_file($realPath) || !is_readable($realPath)
-            || str_starts_with($realPath, rtrim($applicationRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
+            || str_starts_with($realPath, rtrim($applicationRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)
+            || fileowner($realPath) !== $trustedOwnerUid
+            || fileowner($realDirectory) !== $trustedOwnerUid) {
             return null;
         }
 
-        $permissions = fileperms($path);
-        if ($permissions === false || ($permissions & 0022) !== 0) {
+        $permissions = fileperms($realPath);
+        $directoryPermissions = fileperms($realDirectory);
+        if ($permissions === false || ($permissions & 0022) !== 0
+            || $directoryPermissions === false || ($directoryPermissions & 0022) !== 0) {
             return null;
         }
 
@@ -70,5 +80,19 @@ final class SupervisorSigningKeyStore
         }
 
         return $publicKey;
+    }
+
+    private function hasSymlinkComponent(string $absolutePath): bool
+    {
+        $current = DIRECTORY_SEPARATOR;
+
+        foreach (array_filter(explode(DIRECTORY_SEPARATOR, trim($absolutePath, DIRECTORY_SEPARATOR)), 'strlen') as $component) {
+            $current = rtrim($current, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $component;
+            if (is_link($current)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
