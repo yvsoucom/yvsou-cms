@@ -1,0 +1,33 @@
+# Plugin isolation and REST API contract
+
+## Runtime boundary
+
+Application plugins are independent API clients. They must not register Laravel service providers, routes, middleware, event listeners, policies, commands, or bindings in the Core process. Core does not load application-plugin PHP providers or `routes/api.php` files.
+
+The Core REST API is the only supported boundary for Core-owned data and operations. A plugin must use the same user authentication model as the Vue frontend and send the current user's existing bearer token to Core. Do not create plugin-specific API tokens, credentials, scopes, or a second identity system. Core remains responsible for authentication, authorization, ownership checks, validation, and business rules.
+
+A plugin's own backend must run as a separate process/service if it contains executable server-side code. A plugin running in the Core PHP process is not sandboxed: PHP code can potentially access the Core filesystem, container, environment, and database even if it is told to use HTTP APIs. Code review alone is not a substitute for process isolation.
+
+## Database ownership
+
+Each plugin backend must use a dedicated database and dedicated credentials:
+
+- SQLite: one private database file per plugin, outside public web roots.
+- MySQL/MariaDB: a separate database/schema and a distinct restricted database user for each plugin.
+- A plugin may read and write only its own database.
+- Core-owned data is accessed through Core REST APIs, never direct SQL, Eloquent models, or Core internal services.
+- Plugin credentials are installation/runtime configuration, never part of `plugin.json`, source control, frontend assets, or logs.
+- Plugin migrations must run explicitly against that plugin's connection. Never run plugin migrations with the default Core connection.
+- Disabling a plugin preserves its database. Removing plugin code must not silently delete plugin data.
+
+Database provisioning must use credentials supplied by the administrator/installer. Do not assume the Core database account has permission to create databases or users.
+
+## Manifest
+
+The public `plugin.json` is descriptive metadata only. It may declare name, version, type, compatibility, and required capabilities. It must never contain database passwords, API tokens, or other secrets. A manifest declaration does not grant access to Core data.
+
+## Current migration status
+
+The Core upload path now only extracts and validates plugin files; it no longer runs migrations or rewrites migration source. Application-plugin PHP providers and dynamic plugin API route files are not loaded by Core. Theme providers retain their legacy loading path.
+
+Existing EduPlugin and MoneyPlugin are legacy in-process Laravel plugins and are not yet compliant with this contract. They must remain disabled until their backend code is moved to an isolated runtime, their data is migrated to plugin-owned databases, and their Core interactions are replaced with REST API calls. Their current code must not be treated as isolated merely because a separate database is configured.
