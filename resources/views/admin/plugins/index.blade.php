@@ -86,7 +86,7 @@
                                                 {{ __('Dedicated database') }} · {{ $plugin['database_configured'] ? __('Configured') : __('Not configured') }}
                                             </summary>
                                             <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                                                {{ __('SQLite creates a private database file. For MySQL, first create a separate database and a restricted database user for this plugin.') }}
+                                                {{ __('Saving these settings does not start a plugin runtime or verify connectivity. The isolated runtime must create and own the SQLite file. For MySQL, first create a separate database and a restricted database user for this plugin.') }}
                                             </p>
                                             <form action="{{ route('admin.plugins.database', $plugin['name']) }}" method="POST" class="mt-3 space-y-2">
                                                 @csrf
