@@ -12,6 +12,7 @@ const pages = [
   'content',
   'bookings',
   'messages',
+  'comments',
   'users',
   'settings',
   'website',
