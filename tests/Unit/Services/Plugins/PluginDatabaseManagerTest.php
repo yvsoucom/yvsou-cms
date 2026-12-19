@@ -12,6 +12,7 @@ use App\Services\Plugins\PluginDatabaseManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Crypt;
 use Tests\TestCase;
 
 final class PluginDatabaseManagerTest extends TestCase
@@ -215,6 +216,10 @@ final class PluginDatabaseManagerTest extends TestCase
             self::assertSame(1, (int) $stored->credential_version);
             self::assertNull($stored->verified_at);
             self::assertStringNotContainsString('test-password', $stored->encrypted_config);
+            self::assertSame(
+                'test-password',
+                json_decode(Crypt::decryptString($stored->encrypted_config), true, 32, JSON_THROW_ON_ERROR)['password']
+            );
 
             app(PluginDatabaseManager::class)->configureMysql(
                 $plugin,
@@ -267,7 +272,7 @@ final class PluginDatabaseManagerTest extends TestCase
                 try {
                     $manager->configureMysql($plugin, $host, 3306, 'plugin_db', $username, $password);
                     self::fail('Unsafe MySQL connection fields must be rejected.');
-                } catch (\\InvalidArgumentException) {
+                } catch (\InvalidArgumentException) {
                     self::assertFalse($manager->isConfigured($plugin));
                 }
             }
