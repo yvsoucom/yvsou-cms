@@ -199,6 +199,37 @@ describe('Vue API client', () => {
     });
   });
 
+  it('loads localized page configuration from the settings endpoint', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce(jsonResponse({
+      locale: 'en',
+      pages: { about: 'About', contact: 'Contact', terms: 'Terms', privacy: 'Privacy' },
+    }));
+    const api = await import('../src/api');
+    api.saveApiToken('admin-settings-token');
+    const result = await api.getCustomPageSettings();
+    expect(result.locale).toBe('en');
+    expect(result.pages.about).toBe('About');
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/admin/settings/pages');
+  });
+
+  it('saves localized page configuration with PUT', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce(jsonResponse({
+      locale: 'en',
+      pages: { about: 'Updated', contact: 'Contact', terms: 'Terms', privacy: 'Privacy' },
+    }));
+    const api = await import('../src/api');
+    api.saveApiToken('admin-settings-token');
+    await api.updateCustomPageSettings({
+      about: 'Updated', contact: 'Contact', terms: 'Terms', privacy: 'Privacy',
+    });
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('PUT');
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      about: 'Updated', contact: 'Contact', terms: 'Terms', privacy: 'Privacy',
+    });
+  });
+
   it('reports non-JSON HTTP errors without trying to parse them as success envelopes', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response('Forbidden', {
       status: 403,
