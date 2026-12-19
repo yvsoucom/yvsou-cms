@@ -139,7 +139,7 @@ async function loadPublicData(languageId=browserLanguageId()){
   const [remotePosts,remoteDomains]=await Promise.all([listPosts(),listDomains(languageId)]);
   domainRecords.value=remoteDomains.map(domain=>({domainid:domain.domainid,userid:domain.userid,title:domain.title||domain.original_title||('Domain '+domain.domainid),original_title:domain.original_title||'',original_lang:domain.original_lang??null,title_lang:domain.title_lang??null,description:domain.description??null,dictionary_id:domain.dictionary_id??Number(domain.domainid.split('.').pop())}));
   const labels=new Map(domainRecords.value.map(domain=>[domain.domainid,domain.title||('Domain '+domain.domainid)]));
-  posts.value=remotePosts.map(post=>({id:post.id,title:post.post_title,content:post.post_content||'',domain:post.domain_id?(labels.get(post.domain_id)||'Domain '+post.domain_id):'—',status:post.post_status===0?'Published':'Draft',updated:post.updated_at||post.post_date||'—'}));
+  posts.value=remotePosts.map(post=>({id:post.id,title:post.post_title,content:post.post_content||'',domain:(post.domain_id||post.domain_ids?.[0])?(labels.get(post.domain_id||post.domain_ids?.[0]||'')||'Domain '+(post.domain_id||post.domain_ids?.[0])):'—',status:post.post_status===0?'Published':'Draft',updated:post.updated_at||post.post_date||'—'}));
   const visibleDepth=(domainId:string)=>domainId.split('.').length-1;
   tree.value=[...domainRecords.value]
    .sort((a,b)=>a.domainid.localeCompare(b.domainid,undefined,{numeric:true}))
