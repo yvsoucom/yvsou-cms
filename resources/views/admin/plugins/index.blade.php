@@ -83,7 +83,7 @@
                                     @if ($plugin['type'] === 'plugin')
                                         <details class="mt-2 w-full max-w-sm rounded-lg border border-slate-200 p-3 dark:border-slate-700">
                                             <summary class="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                                {{ __('Dedicated database') }} · {{ $plugin['database_configured'] ? __('Configured') : __('Not configured') }}
+                                                {{ __('Dedicated database') }} · {{ $plugin['database_reconfirmation_required'] ? __('Reconfirmation required') : ($plugin['database_configured'] ? __('Configured') : __('Not configured')) }}
                                             </summary>
                                             <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
                                                 {{ __('Saving these settings does not start a plugin runtime or verify connectivity. The isolated runtime must create and own the SQLite file. For MySQL, first create a separate database and a restricted database user for this plugin.') }}
