@@ -538,7 +538,7 @@ class PostController extends Controller
         }
 
         try {
-            app(\App\Services\PostUpdateService::class)->update(
+            $updateResult = app(\App\Services\PostUpdateService::class)->update(
                 $actor,
                 (int) $validated['postid'],
                 $attributes,
