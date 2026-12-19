@@ -73,11 +73,17 @@ npm run build
 
 For local development, start the Laravel server and Vite development server using the scripts appropriate to your environment. Do not use legacy `install.sql` or `install57.sql` instructions; schema changes belong in versioned Laravel migrations.
 
-## Vue 3 frontend demo
+## Vue 3 administration frontend
 
-An isolated Vue 3 + TypeScript prototype is available in [frontend-demo/](./frontend-demo/). **The `frontend-demo/` directory is independently licensed under MIT** to encourage reuse and development of alternative frontends, including commercial use. This MIT grant applies only to that directory's original code and documentation; it does not change the licensing of the Laravel CMS core, other repository components, or third-party dependencies. The demo currently uses mock data and does not replace the existing Laravel Blade/Alpine frontend.
+YVSOU-CMS includes a first-class Vue 3 + TypeScript administration frontend. It is the complete administration client for **Headless** deployments and a fully independent alternative to Blade/Alpine in **Both** deployments. It is not a demo-only feature.
 
-To run it locally:
+The Vue application communicates with the Laravel backend through the versioned Core API (`/api/v1`) only. It must not access Laravel models, database tables, PHP services, or Blade administration routes directly. Laravel remains authoritative for authentication, authorization, validation, business rules, and persistence. Both frontends use the same backend services and data.
+
+The Vue source is currently in [frontend-demo/](./frontend-demo/) while the repository-wide path migration is audited. The directory's original code and documentation are independently licensed under MIT; this does not change the GPLv3-or-commercial licensing of the Laravel CMS core, other repository components, or third-party dependencies.
+
+The release workflow compiles Vue into `public/admin-vue/` and includes the compiled assets in both installer packages. A production server does not need Node.js to run the packaged Vue administration interface.
+
+To develop it locally:
 
 ```bash
 cd frontend-demo
@@ -85,7 +91,7 @@ npm install
 npm run dev
 ```
 
-See [frontend-demo/README.md](./frontend-demo/README.md) for the prototype scope and build instructions.
+See [frontend-demo/README.md](./frontend-demo/README.md), [frontend-demo/FRONTEND_AUDIT.md](./frontend-demo/FRONTEND_AUDIT.md), and [INSTALL.MD](./INSTALL.MD) for implementation status, API boundaries, and installation details.
 
 ## Plugins and themes
 
