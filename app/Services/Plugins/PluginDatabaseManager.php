@@ -139,9 +139,37 @@ final class PluginDatabaseManager
     public function configuredPlugins(): array
     {
         return DB::table(self::REGISTRY_TABLE)
+            ->where('requires_reconfirmation', false)
             ->orderBy('plugin_name')
             ->pluck('plugin_name')
             ->all();
+    }
+
+    /** Return all retained database records, including those requiring reconfirmation. */
+    public function allConfiguredPlugins(): array
+    {
+        return DB::table(self::REGISTRY_TABLE)
+            ->orderBy('plugin_name')
+            ->pluck('plugin_name')
+            ->all();
+    }
+
+    /**
+     * Keep encrypted credentials and database data, but prevent a newly uploaded
+     * package from silently inheriting credentials configured for previous code.
+     * The caller must hold the shared plugin lifecycle lock.
+     */
+    public function markCredentialsForReconfirmation(string $plugin): void
+    {
+        $this->assertPluginName($plugin);
+
+        DB::table(self::REGISTRY_TABLE)
+            ->where('plugin_name', $plugin)
+            ->update([
+                'requires_reconfirmation' => true,
+                'verified_at' => null,
+                'updated_at' => now(),
+            ]);
     }
 
     public function isConfigured(string $plugin): bool
@@ -150,6 +178,7 @@ final class PluginDatabaseManager
 
         return DB::table(self::REGISTRY_TABLE)
             ->where('plugin_name', $plugin)
+            ->where('requires_reconfirmation', false)
             ->exists();
     }
 
@@ -186,6 +215,7 @@ final class PluginDatabaseManager
                     'credential_version' => DB::raw('credential_version + 1'),
                     'encrypted_config' => $encryptedConfig,
                     'verified_at' => null,
+                    'requires_reconfirmation' => false,
                     'updated_at' => $now,
                 ]);
 
