@@ -542,4 +542,40 @@ final class PluginControllerTest extends TestCase
         }
     }
 
+
+    public function test_plugin_upload_rejects_a_packaged_legacy_activation_marker(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $temporaryDirectory = sys_get_temp_dir() . '/yvsou-plugin-upload-' . bin2hex(random_bytes(6));
+        File::ensureDirectoryExists($temporaryDirectory);
+        $archivePath = $temporaryDirectory . '/activation-marker.zip';
+        $plugin = 'PackagedMarkerTest' . bin2hex(random_bytes(3));
+
+        $zip = new ZipArchive();
+        self::assertSame(true, $zip->open($archivePath, ZipArchive::CREATE));
+        $zip->addFromString($plugin . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+        $zip->addFromString($plugin . '/enabled.flag', '');
+        $zip->close();
+
+        try {
+            $this->actingAs($admin)
+                ->from(route('admin.plugins.index'))
+                ->post(route('admin.plugins.upload'), [
+                    'plugin_zip' => new UploadedFile($archivePath, 'activation-marker.zip', 'application/zip', null, true),
+                ])
+                ->assertRedirect(route('admin.plugins.index'))
+                ->assertSessionHasErrors('plugin_zip');
+
+            self::assertDirectoryDoesNotExist(base_path('plugins/' . $plugin));
+            self::assertDatabaseMissing('plugin_runtime_deployments', ['plugin_name' => $plugin]);
+        } finally {
+            File::deleteDirectory(base_path('plugins/' . $plugin));
+            File::deleteDirectory($temporaryDirectory);
+        }
+    }
+
 }
