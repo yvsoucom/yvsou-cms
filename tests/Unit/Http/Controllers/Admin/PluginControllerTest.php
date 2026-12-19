@@ -158,6 +158,31 @@ final class PluginControllerTest extends TestCase
         }
     }
 
+    public function test_application_plugin_cannot_be_enabled_before_isolation_is_ready(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plugin = 'BlockedAppPluginTest' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+
+        try {
+            $this->actingAs($admin)
+                ->post(route('admin.plugins.toggle', $plugin))
+                ->assertStatus(409)
+                ->assertSee('isolated runtime and dedicated database');
+
+            self::assertFileDoesNotExist($directory . '/enabled.flag');
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
     public function test_admin_can_toggle_an_installed_plugin(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
@@ -165,7 +190,10 @@ final class PluginControllerTest extends TestCase
         $directory = base_path('plugins/' . $plugin);
 
         File::ensureDirectoryExists($directory);
-        File::put($directory . '/plugin.json', json_encode(['name' => $plugin]));
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'type' => 'theme',
+        ]));
 
         Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
         Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
