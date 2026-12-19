@@ -102,6 +102,74 @@ final class SupervisorResponseSignatureVerifierTest extends TestCase
         self::assertFalse($verifier->verifyResponse($payload, 'primary-2026', $signature, $expected));
     }
 
+    public function test_response_status_and_credential_version_presence_are_closed_schema_values(): void
+    {
+        if (!extension_loaded('sodium')) {
+            self::markTestSkipped('The sodium extension is required.');
+        }
+
+        [$secretKey] = $this->writePinnedKey();
+        $base = [
+            'generation' => 4,
+            'key_id' => 'primary-2026',
+            'observed_at' => '2026-12-20T00:00:00Z',
+            'package_digest' => str_repeat('a', 64),
+            'plugin_id' => 'SignedPlugin',
+            'protocol' => 1,
+            'request_id' => '123e4567-e89b-42d3-a456-426614174000',
+            'status' => 'ok',
+            'supervisor_instance_id' => 'runtime-1',
+        ];
+        $expected = [
+            'protocol' => 1,
+            'request_id' => '123e4567-e89b-42d3-a456-426614174000',
+            'plugin_id' => 'SignedPlugin',
+            'generation' => 4,
+            'package_digest' => str_repeat('a', 64),
+        ];
+        $verifier = app(SupervisorResponseSignatureVerifier::class);
+
+        $sign = static function (array $payload) use ($secretKey): array {
+            $json = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            $signature = rtrim(strtr(base64_encode(sodium_crypto_sign_detached($json, $secretKey)), '+/', '-_'), '=');
+
+            return [$json, $signature];
+        };
+
+        [$json, $signature] = $sign([...$base, 'status' => 'made_up_success']);
+        self::assertFalse($verifier->verifyResponse($json, 'primary-2026', $signature, $expected));
+
+        [$json, $signature] = $sign([...$base, 'credential_version' => 7]);
+        self::assertFalse($verifier->verifyResponse($json, 'primary-2026', $signature, $expected));
+
+        $expectedWithCredential = [...$expected, 'credential_version' => 7];
+        [$json, $signature] = $sign($base);
+        self::assertFalse($verifier->verifyResponse($json, 'primary-2026', $signature, $expectedWithCredential));
+
+        [$json, $signature] = $sign([...$base, 'credential_version' => 7]);
+        self::assertTrue($verifier->verifyResponse($json, 'primary-2026', $signature, $expectedWithCredential));
+        $expectedWithCredential['credential_version'] = 8;
+        self::assertFalse($verifier->verifyResponse($json, 'primary-2026', $signature, $expectedWithCredential));
+    }
+
+    public function test_canonical_payload_rejects_non_ascii_strings_and_unsafe_integers(): void
+    {
+        if (!extension_loaded('sodium')) {
+            self::markTestSkipped('The sodium extension is required.');
+        }
+
+        [$secretKey] = $this->writePinnedKey();
+        $verifier = app(SupervisorResponseSignatureVerifier::class);
+
+        foreach ([
+            '{"label":"caf\\u00e9"}',
+            '{"generation":9007199254740992}',
+        ] as $payload) {
+            $signature = rtrim(strtr(base64_encode(sodium_crypto_sign_detached($payload, $secretKey)), '+/', '-_'), '=');
+            self::assertFalse($verifier->verify($payload, 'primary-2026', $signature));
+        }
+    }
+
     private function writePinnedKey(): array
     {
         $pair = sodium_crypto_sign_keypair();
