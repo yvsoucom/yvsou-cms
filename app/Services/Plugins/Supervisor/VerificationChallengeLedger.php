@@ -66,8 +66,7 @@ final class VerificationChallengeLedger
     ): bool {
         $this->assertScope($pluginId, $generation, $packageDigest, $credentialVersion);
 
-        if (!self::isCanonicalChallenge($challenge)
-            || !$this->hasCurrentDeploymentScope($pluginId, $generation, $packageDigest, $credentialVersion)) {
+        if (!self::isCanonicalChallenge($challenge)) {
             return false;
         }
 
@@ -79,6 +78,16 @@ final class VerificationChallengeLedger
             ->where('credential_version', $credentialVersion)
             ->whereNull('consumed_at')
             ->where('expires_at', '>', now())
+            ->whereExists(function ($query) use ($pluginId, $generation, $packageDigest, $credentialVersion): void {
+                $query->selectRaw('1')
+                    ->from('plugin_runtime_deployments')
+                    ->whereColumn('plugin_runtime_deployments.plugin_name', 'plugin_runtime_challenges.plugin_name')
+                    ->whereColumn('plugin_runtime_deployments.generation', 'plugin_runtime_challenges.generation')
+                    ->where('plugin_runtime_deployments.plugin_name', $pluginId)
+                    ->where('plugin_runtime_deployments.generation', $generation)
+                    ->where('plugin_runtime_deployments.package_digest', $packageDigest)
+                    ->where('plugin_runtime_deployments.credential_version', $credentialVersion);
+            })
             ->update(['consumed_at' => now()]) === 1;
     }
 
