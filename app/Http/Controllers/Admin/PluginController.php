@@ -258,7 +258,7 @@ class PluginController extends Controller
                     'plugin' => $pluginName,
                     'findings' => $auditFindings,
                 ]);
-                throw new \\RuntimeException('Plugin failed the Core data access security audit.');
+                throw new \RuntimeException('Plugin failed the Core data access security audit.');
             }
 
             if (File::isDirectory($destination . '/database/migrations')) {
