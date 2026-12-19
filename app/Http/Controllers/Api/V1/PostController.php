@@ -111,7 +111,7 @@ class PostController extends Controller
             $actor = auth()->user();
             abort_unless($actor instanceof \App\Models\User, 401);
 
-            $updatedPost = app(\App\Services\PostUpdateService::class)->update(
+            $updateResult = app(\App\Services\PostUpdateService::class)->update(
                 $actor,
                 $id,
                 $payload,
