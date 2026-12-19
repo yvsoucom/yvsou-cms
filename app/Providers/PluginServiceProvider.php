@@ -27,6 +27,12 @@ class PluginServiceProvider extends ServiceProvider
                     continue;
                 }
 
+                $audit = app(PluginSecurityAuditor::class)->audit($pluginRoot);
+                if (!$audit['passed']) {
+                    logger()->error("Plugin blocked by security audit [{$pluginRoot}]", ['findings' => $audit['findings']]);
+                    continue;
+                }
+
                 $providerClass = $this->getProviderClassFromFile($providerPath);
                 if ($providerClass === null) {
                     logger()->warning("Skipping plugin provider without a discoverable class: [{$providerPath}]");
