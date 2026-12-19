@@ -170,15 +170,19 @@ final class PluginDatabaseManager
                 throw new RuntimeException('Unable to reserve the plugin database registry record.');
             }
 
+            $credentialVersion = ((int) $record->credential_version) + 1;
+
             DB::table(self::REGISTRY_TABLE)
                 ->where('plugin_name', $plugin)
                 ->update([
                     'driver' => $driver,
-                    'credential_version' => ((int) $record->credential_version) + 1,
+                    'credential_version' => $credentialVersion,
                     'encrypted_config' => $encryptedConfig,
                     'verified_at' => null,
                     'updated_at' => $now,
                 ]);
+
+            app(PluginRuntimeRegistry::class)->invalidateForCredentialChange($plugin, $credentialVersion);
         });
     }
 
