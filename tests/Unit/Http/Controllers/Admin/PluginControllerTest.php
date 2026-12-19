@@ -176,6 +176,43 @@ final class PluginControllerTest extends TestCase
         }
     }
 
+
+    public function test_legacy_activation_marker_is_shown_as_inactive_and_can_be_cleared(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plugin = 'LegacyMarkerUiTest' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+        File::put($directory . '/enabled.flag', '');
+
+        Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
+        Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
+        Artisan::shouldReceive('call')->once()->with('view:clear')->andReturn(0);
+
+        try {
+            $this->actingAs($admin)
+                ->get(route('admin.plugins.index'))
+                ->assertOk()
+                ->assertSee('Legacy activation marker')
+                ->assertSee('Clear legacy activation marker')
+                ->assertDontSee('>Enabled</span>', false);
+
+            $this->actingAs($admin)
+                ->post(route('admin.plugins.toggle', $plugin))
+                ->assertRedirect();
+
+            self::assertFileDoesNotExist($directory . '/enabled.flag');
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
     public function test_admin_can_configure_a_private_sqlite_database_for_an_application_plugin(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
