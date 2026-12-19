@@ -6,9 +6,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Services\\Plugins;
+namespace Tests\Unit\Services\Plugins;
 
-use PHPUnit\\Framework\\TestCase;
+use Tests\TestCase;
 
 final class PluginAutoloadIsolationTest extends TestCase
 {
@@ -24,7 +24,7 @@ final class PluginAutoloadIsolationTest extends TestCase
         $psr4 = $manifest['autoload']['psr-4'] ?? [];
 
         self::assertArrayNotHasKey(
-            'Plugins\\\\',
+            'Plugins\\',
             $psr4,
             'Third-party plugin namespaces must never be autoloaded by the Core Composer loader.'
         );
