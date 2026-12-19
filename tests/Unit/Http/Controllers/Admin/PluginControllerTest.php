@@ -527,14 +527,20 @@ final class PluginControllerTest extends TestCase
 
         try {
             app(\App\Services\Plugins\PluginDatabaseManager::class)->configureSqlite($plugin);
-            File::deleteDirectory($directory);
+
+            $this->actingAs($admin)
+                ->delete(route('admin.plugins.destroy', $plugin))
+                ->assertRedirect();
+
+            self::assertFalse(app(\App\Services\Plugins\PluginDatabaseManager::class)->isConfigured($plugin));
 
             $this->actingAs($admin)
                 ->get(route('admin.plugins.index'))
                 ->assertOk()
                 ->assertSee('Preserved database configurations')
                 ->assertSee($plugin)
-                ->assertSee('Plugin-owned database files and data are preserved');
+                ->assertSee('Plugin-owned database files and data are preserved')
+                ->assertSee('Credentials require administrator reconfirmation');
         } finally {
             File::deleteDirectory($directory);
             \Illuminate\Support\Facades\DB::table('plugin_database_connections')->where('plugin_name', $plugin)->delete();
