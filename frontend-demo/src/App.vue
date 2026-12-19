@@ -9,8 +9,9 @@ import { useRoute, useRouter } from 'vue-router';
 import MediaLibrary from './components/MediaLibrary.vue';
 import MessagesCenter from './components/MessagesCenter.vue';
 import UserManagement from './components/UserManagement.vue';
-import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, cancelBooking as apiCancelBooking, rejectBooking as apiRejectBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiFile, type ApiMessage, type ApiNotification, type ApiTokenRecord, type ApiIssuedToken, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser, listFiles, uploadFile as apiUploadFile, downloadFile as apiDownloadFile, deleteFile as apiDeleteFile, listApiTokens, createApiToken as apiCreateToken, revokeApiToken as apiRevokeToken, listMessages, listNotifications, unreadNotificationCount, sendMessage as apiSendMessage, markMessageRead, deleteMessage as apiDeleteMessage, markNotificationRead } from './api';
-type Page='overview'|'domains'|'media'|'content'|'bookings'|'messages'|'users'|'settings'|'website';
+import CommentsModeration from './components/CommentsModeration.vue';
+import { ApiError, clearApiToken, currentUser, currentPermissions, getApiToken, isApiConfigured, listDomains, listPosts, searchPosts, listUsers, login as apiLogin, logout as apiLogout, saveApiToken, revokeLegacyDemoTokens, createPost as apiCreatePost, updatePost as apiUpdatePost, createDomain as apiCreateDomain, trashDomain as apiTrashDomain, listTrashedDomains, restoreDomain as apiRestoreDomain, permanentlyDeleteDomain as apiPermanentlyDeleteDomain, listBookings, requestBooking as apiRequestBooking, cancelBooking as apiCancelBooking, rejectBooking as apiRejectBooking, uploadBookingFile, downloadBookingFile, type ApiUser, type ApiPermissions, type ApiFile, type ApiComment, type ApiMessage, type ApiNotification, type ApiTokenRecord, type ApiIssuedToken, type ApiDomainMember, type ApiDomainGrant, type ApiMembershipStatus, getDomainMembership, joinDomain, leaveDomain, listDomainMembers, listDomainMembershipRequests, approveDomainMembership, removeDomainMember, listDomainGrants, addDomainUserGrant, addDomainGroupGrant, removeDomainGrant, createUser as apiCreateUser, updateUser as apiUpdateUser, deleteUser as apiDeleteUser, listFiles, uploadFile as apiUploadFile, downloadFile as apiDownloadFile, deleteFile as apiDeleteFile, listApiTokens, createApiToken as apiCreateToken, revokeApiToken as apiRevokeToken, listMessages, listNotifications, unreadNotificationCount, sendMessage as apiSendMessage, markMessageRead, deleteMessage as apiDeleteMessage, markNotificationRead, listModerationComments, approveComment as apiApproveComment, rejectComment as apiRejectComment, deleteComment as apiDeleteComment } from './api';
+type Page='overview'|'domains'|'media'|'content'|'bookings'|'messages'|'comments'|'users'|'settings'|'website';
 const route=useRoute(), router=useRouter();
 const page=computed<Page>(()=>typeof route.name==='string'?(route.name as Page):'overview');
 const search=ref(''), selectedDomain=ref('Company'), notice=ref(''), createOpen=ref(false), language=ref('AUTO');
@@ -24,6 +25,7 @@ const trashedDomainRecords=ref<{domainid:string;userid?:number}[]>([]);
 const mediaFiles=ref<ApiFile[]>([]), mediaLoading=ref(false), mediaUploading=ref(false);
 const apiTokens=ref<ApiTokenRecord[]>([]), tokensLoading=ref(false), tokenEditorOpen=ref(false), tokenName=ref(''), tokenExpiry=ref(30), tokenScopes=ref<string[]>(['posts.read']), tokenSaving=ref(false), issuedToken=ref<ApiIssuedToken|null>(null);
 const messages=ref<ApiMessage[]>([]), notifications=ref<ApiNotification[]>([]), unreadCount=ref(0), messagesLoading=ref(false), messageRecipient=ref(''), messageContent=ref(''), messageSending=ref(false), messageView=ref<'messages'|'notifications'>('messages');
+const moderationComments=ref<ApiComment[]>([]), commentsLoading=ref(false);
 const domainTrashMode=ref(false);
 const domainSearch=ref(''), domainViewMode=ref<'search'|'tree'>('search');
 const expandedDomainIds=ref(new Set<string>());
@@ -41,7 +43,7 @@ const sampleTree:UiDomainTreeNode[]=[{title:'Company',domainid:'1',depth:0,child
 const posts=ref<UiPost[]>([]);
 const bookings=ref<UiBooking[]>([]);
 const tree=ref<UiDomainTreeNode[]>([]);
-const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'},{id:'domains',label:'Domains',icon:'⌘'},{id:'media',label:'Media library',icon:'▧'},{id:'content',label:'Content',icon:'▤'},{id:'bookings',label:'Bookings',icon:'▣'}]},{group:'COMMUNICATION',items:[{id:'messages',label:'Messages',icon:'✉'}]},{group:'MANAGEMENT',items:[{id:'users',label:'Users & rights',icon:'♙'},{id:'settings',label:'Settings',icon:'⚙'}]}];
+const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'},{id:'domains',label:'Domains',icon:'⌘'},{id:'media',label:'Media library',icon:'▧'},{id:'content',label:'Content',icon:'▤'},{id:'bookings',label:'Bookings',icon:'▣'}]},{group:'COMMUNICATION',items:[{id:'messages',label:'Messages',icon:'✉'}]},{group:'MANAGEMENT',items:[{id:'comments',label:'Comments',icon:'◉'},{id:'users',label:'Users & rights',icon:'♙'},{id:'settings',label:'Settings',icon:'⚙'}]}];
 const visibleNav=computed(()=>nav.map(group=>({...group,items:group.items.filter(item=>{
  if(!apiUser.value)return ['overview','domains','content'].includes(item.id);
  if(item.id==='domains')return hasApiScope('domains.read');
@@ -49,10 +51,11 @@ const visibleNav=computed(()=>nav.map(group=>({...group,items:group.items.filter
  if(item.id==='media')return hasApiScope('files.read');
  if(item.id==='bookings')return hasApiScope('bookings.read');
  if(item.id==='messages')return hasApiScope('messages.read')||hasApiScope('messages.write');
+ if(item.id==='comments')return hasApiScope('comments.write');
  if(item.id==='users')return apiUser.value.role==='admin'&&hasApiScope('users.read');
  return true;
 })})).filter(group=>group.items.length>0));
-const heading:Record<Page,string>={overview:'Overview',domains:'Domain management',media:'Media library',content:'Content',bookings:'Bookings',messages:'Messages & notifications',users:'Users & rights',settings:'Settings',website:'Website preview'};
+const heading:Record<Page,string>={overview:'Overview',domains:'Domain management',media:'Media library',content:'Content',bookings:'Bookings',messages:'Messages & notifications',comments:'Comment moderation',users:'Users & rights',settings:'Settings',website:'Website preview'};
 const visiblePosts=computed(()=>posts.value.filter(x=>(x.title+x.domain+x.status).toLowerCase().includes(search.value.toLowerCase())));
 const visibleBookings=computed(()=>bookings.value.filter(x=>(x.id+x.customer+x.service+x.status).toLowerCase().includes(search.value.toLowerCase())));
 const selectedDomainRecord=computed(()=>{
@@ -100,6 +103,7 @@ function notify(message:string){notice.value=message;window.setTimeout(()=>notic
 function go(target:string){
  if(!apiConfigured&&!previewMode&&['bookings','users','settings'].includes(target)){notify('Connect this frontend to a YVSOU-CMS API before opening administrative modules.');return}
  if(target==='domains'&&apiConfigured&&apiUser.value&&!hasApiScope('domains.read')){notify('Your API token does not include domain read access.');return}
+ if(target==='comments'&&apiConfigured&&(!apiUser.value||!hasApiScope('comments.write'))){notify('Your API token does not include comment moderation access.');return}
  if(target==='messages'&&apiConfigured&&(!apiUser.value||(!hasApiScope('messages.read')&&!hasApiScope('messages.write')))){notify('Your API token does not include messaging access.');return}
  if(target==='media'&&apiConfigured&&(!apiUser.value||!hasApiScope('files.read'))){notify('Your API token does not include file read access.');return}
  if(target==='content'&&apiConfigured&&apiUser.value&&!hasApiScope('posts.read')){notify('Your API token does not include content read access.');return}
@@ -153,7 +157,7 @@ function toggleLanguage(){
  if(language.value==='EN'){language.value='简体中文';void loadPublicData(1);return}
  language.value='AUTO';void loadPublicData();
 }
-async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'&&permissions.api_scopes.includes('users.read')?await listUsers():[];apiConnected.value=true;await loadMediaFiles();await loadApiTokens();await loadCommunication()}
+async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'&&permissions.api_scopes.includes('users.read')?await listUsers():[];apiConnected.value=true;await loadMediaFiles();await loadApiTokens();await loadCommunication();await loadModerationComments()}
 async function runContentSearch(){
  const term=search.value.trim();
  if(term.length<2){notify('Enter at least two characters to search public content.');return}
@@ -165,6 +169,21 @@ async function runContentSearch(){
  }catch(error){showApiError(error)}
 }
 async function loadTrashedDomains(){trashedDomainRecords.value=await listTrashedDomains()}
+async function loadModerationComments(){
+ if(!apiUser.value||!hasApiScope('comments.write')){moderationComments.value=[];return}
+ commentsLoading.value=true;
+ try{moderationComments.value=await listModerationComments()}catch(error){showApiError(error)}finally{commentsLoading.value=false}
+}
+async function moderateComment(comment:ApiComment, action:'approve'|'reject'){
+ if(!hasApiScope('comments.write'))return;
+ if(action==='reject'&&!window.confirm('Reject this comment?'))return;
+ try{if(action==='approve')await apiApproveComment(comment.id);else await apiRejectComment(comment.id);await loadModerationComments();notify(action==='approve'?'Comment approved.':'Comment rejected.')}
+ catch(error){showApiError(error)}
+}
+async function removeModerationComment(comment:ApiComment){
+ if(!hasApiScope('comments.write')||!window.confirm('Delete this comment permanently?'))return;
+ try{await apiDeleteComment(comment.id);await loadModerationComments();notify('Comment deleted.')}catch(error){showApiError(error)}
+}
 async function loadCommunication(){
  if(!apiUser.value){messages.value=[];notifications.value=[];unreadCount.value=0;return}
  messagesLoading.value=true;
@@ -515,6 +534,16 @@ onMounted(async()=>{if(!apiConfigured){if(previewMode){posts.value=[...samplePos
           @mark-message-read="markReadMessage"
           @delete-message="removeMessage"
           @mark-notification-read="markReadNotification"
+        />
+
+        <CommentsModeration
+          v-else-if="page==='comments'"
+          :comments="moderationComments"
+          :loading="commentsLoading"
+          @refresh="loadModerationComments"
+          @approve="moderateComment($event, 'approve')"
+          @reject="moderateComment($event, 'reject')"
+          @delete="removeModerationComment"
         />
 
         <template v-else-if="page==='bookings'">
