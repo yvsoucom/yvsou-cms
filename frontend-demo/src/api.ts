@@ -75,7 +75,7 @@ export type ApiLogin = {
   user: ApiUser;
 };
 
-const configuredBase = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/$/, '');
+const configuredBase = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').trim().replace(/\/$/, '');
 const TOKEN_KEY = 'yvsou-cms-api-token';
 
 export function isApiConfigured(): boolean {
