@@ -16,7 +16,6 @@ use App\Http\Controllers\Controller;
 use App\Services\Plugins\PluginDatabaseManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
 use ZipArchive;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Log;
@@ -110,6 +109,7 @@ class PluginController extends Controller
             abort_unless(is_array($metadata), 422, 'The plugin manifest is invalid.');
             abort_unless(($metadata['type'] ?? null) === 'plugin', 409, 'Only application plugins with type plugin can be enabled. All plugin PHP must run outside the Core process.');
             abort_unless($pluginDatabases->isConfigured($plugin), 409, 'The plugin dedicated database must be configured before enabling it.');
+            abort(409, 'The isolated plugin runtime is not implemented. This plugin must remain disabled until its external runtime is deployed and verified.');
         }
 
         $changed = $isEnabled ? @unlink($flag) : @touch($flag);
