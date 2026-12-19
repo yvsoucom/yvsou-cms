@@ -548,7 +548,6 @@ class AutoUpdaterService
                 'files_changed' => $filesChanged,
                 'database_backup_created' => $databaseBackup !== null,
                 'exception_class' => get_class($exception),
-                'message' => $exception->getMessage(),
             ]);
 
             if ($databaseBackup !== null) {
@@ -586,7 +585,6 @@ class AutoUpdaterService
                     Artisan::call('up');
                 } catch (Throwable $exception) {
                     Log::critical('[Updater] Could not disable maintenance mode after update/rollback.', [
-                        'message' => $exception->getMessage(),
                     ]);
                 }
             }
