@@ -173,6 +173,10 @@ final class PluginDatabaseManager
         try {
             DB::connection($name)->getPdo();
 
+            $createdAt = DB::table(self::REGISTRY_TABLE)
+                ->where('plugin_name', $plugin)
+                ->value('created_at') ?? now();
+
             DB::table(self::REGISTRY_TABLE)->updateOrInsert(
                 ['plugin_name' => $plugin],
                 [
@@ -180,7 +184,7 @@ final class PluginDatabaseManager
                     'encrypted_config' => Crypt::encryptString(json_encode($connection, JSON_THROW_ON_ERROR)),
                     'verified_at' => now(),
                     'updated_at' => now(),
-                    'created_at' => now(),
+                    'created_at' => $createdAt,
                 ]
             );
         } catch (Throwable $exception) {
