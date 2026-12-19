@@ -23,8 +23,8 @@ final class PluginServiceProviderTest extends TestCase
         File::put($pluginRoot . '/plugin.json', json_encode(['name' => '__test_enabled_fixture', 'type' => 'theme']));
         File::put($pluginRoot . '/src/FixtureServiceProvider.php', <<<'PHP'
 <?php
-namespace Tests\\Fixtures\\Plugins;
-use Illuminate\\Support\\ServiceProvider;
+namespace Tests\Fixtures\Plugins;
+use Illuminate\Support\ServiceProvider;
 class FixtureServiceProvider extends ServiceProvider
 {
     public function register(): void
