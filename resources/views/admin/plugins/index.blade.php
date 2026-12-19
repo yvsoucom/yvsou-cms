@@ -50,11 +50,6 @@
                                     <span @class(['inline-flex rounded-full px-2 py-1 text-xs font-semibold', 'bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300' => $plugin['enabled'], 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' => !$plugin['enabled']])>
                                         {{ $plugin['enabled'] ? __('Enabled') : __('Disabled') }}
                                     </span>
-                                    @if ($plugin['type'] === 'theme')
-                                        <span @class(['inline-flex rounded-full px-2 py-1 text-xs font-semibold', 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' => $plugin['activated'], 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' => !$plugin['activated']])>
-                                            {{ $plugin['activated'] ? __('Active theme') : __('Inactive theme') }}
-                                        </span>
-                                    @endif
                                 </div>
                             </td>
                             <td class="px-4 py-4">
@@ -71,17 +66,7 @@
                                         </form>
                                     @endif
 
-                                    @if ($plugin['enabled'] && $plugin['type'] === 'theme' && !$plugin['activated'])
-                                        <form action="{{ route('admin.plugins.switch') }}" method="POST">
-                                            @csrf
-                                            <input type="hidden" name="theme" value="{{ $plugin['name'] }}">
-                                            <button type="submit" class="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">
-                                                {{ __('plugin.Activate') }}
-                                            </button>
-                                        </form>
-                                    @endif
-
-                                    @if ($plugin['name'] !== 'DefaultTheme' && !$plugin['enabled'] && !$plugin['activated'])
+                                    @if ($plugin['name'] !== 'DefaultTheme' && !$plugin['enabled'])
                                         <x-confirm-dialog
                                             :name="'plugin-delete-' . md5($plugin['name'])"
                                             :action="route('admin.plugins.destroy', $plugin['name'])"
