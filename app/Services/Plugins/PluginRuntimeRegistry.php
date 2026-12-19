@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace App\Services\Plugins;
 
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 final class PluginRuntimeRegistry
 {
@@ -53,7 +54,7 @@ final class PluginRuntimeRegistry
     public function invalidateForCodeRemoval(string $plugin): void
     {
         if (preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) !== 1) {
-            throw new \\InvalidArgumentException('The plugin name is invalid.');
+            throw new InvalidArgumentException('The plugin name is invalid.');
         }
 
         DB::transaction(function () use ($plugin): void {
