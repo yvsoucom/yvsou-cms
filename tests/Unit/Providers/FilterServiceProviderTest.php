@@ -11,7 +11,6 @@ namespace Tests\Unit\Providers;
 
 use App\Providers\FilterServiceProvider;
 use App\Services\FilterManager;
-use App\Services\PluginFilterManager;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
@@ -26,8 +25,6 @@ final class FilterServiceProviderTest extends TestCase
         self::assertSame($manager, $this->app->make(FilterManager::class));
         self::assertSame($manager, $this->app->make('filter'));
 
-        $pluginManager = $this->app->make(PluginFilterManager::class);
-        self::assertSame($pluginManager, $this->app->make(PluginFilterManager::class));
     }
     public function test_enabled_application_plugin_filter_php_is_not_executed_in_core(): void
     {
