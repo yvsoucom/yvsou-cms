@@ -49,7 +49,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       return respond({ domainid: payload.parent_domainid + '.103', userid: 1, title: payload.title, original_title: payload.title, original_lang: payload.lang, dictionary_id: 103 }, 201, 'Domain created');
     }
     if (path === '/auth/me' && method === 'GET') {
-      return respond({ id: 1, name: 'Domain Owner', email: 'owner@example.test', role: 'user' });
+      return respond({ id: 1, name: 'Domain Owner', email: 'owner@example.test', role: options.admin ? 'admin' : 'user' });
     }
     if (path === '/auth/permissions' && method === 'GET') {
       const domainId = url.searchParams.get('domain_id');
