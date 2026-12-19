@@ -183,6 +183,34 @@ final class PluginControllerTest extends TestCase
         }
     }
 
+    public function test_admin_can_disable_a_legacy_application_plugin(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plugin = 'LegacyDisableTest' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'type' => 'plugin',
+        ]));
+        File::put($directory . '/enabled.flag', '');
+
+        Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
+        Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
+        Artisan::shouldReceive('call')->once()->with('view:clear')->andReturn(0);
+
+        try {
+            $this->actingAs($admin)
+                ->post(route('admin.plugins.toggle', $plugin))
+                ->assertRedirect();
+
+            self::assertFileDoesNotExist($directory . '/enabled.flag');
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
     public function test_admin_can_toggle_an_installed_plugin(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
