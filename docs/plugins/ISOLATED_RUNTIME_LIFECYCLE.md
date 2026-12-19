@@ -109,6 +109,8 @@ For user-initiated calls, Core authenticates the existing bearer token and appli
 
 Public plugin routes, if supported, must be explicitly declared, independently rate-limited, and must not inherit authenticated user context. A plugin cannot make a route public merely by declaring it in its own manifest.
 
+Removed plugin database configurations remain encrypted and plugin-owned database data is preserved. The admin plugin manager surfaces configurations whose plugin code is absent as orphaned records for operator visibility; it does not expose credentials or connect to those databases.
+
 ## Core package upload and removal safeguards
 
 The Core upload endpoint accepts a ZIP package only as inert data; it does not execute plugin PHP or run plugin migrations. Before extraction it validates a single top-level plugin directory, a matching `plugin.json` name and `type: plugin`, normalized relative paths, duplicate/case-colliding paths, Unix special-file and symlink modes, entry count, per-file and aggregate expanded size, and a compression-ratio ceiling.
