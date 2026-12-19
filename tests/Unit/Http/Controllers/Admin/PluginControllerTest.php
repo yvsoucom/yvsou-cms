@@ -205,6 +205,39 @@ final class PluginControllerTest extends TestCase
         }
     }
 
+    public function test_configured_database_does_not_enable_plugin_without_isolated_runtime(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plugin = 'RuntimeBlockedTest' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+        $databasePath = storage_path('app/private/plugin-databases/' . $plugin . '.sqlite');
+
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+
+        try {
+            app(\App\Services\Plugins\PluginDatabaseManager::class)->configureSqlite($plugin);
+
+            $this->actingAs($admin)
+                ->post(route('admin.plugins.toggle', $plugin))
+                ->assertStatus(409)
+                ->assertSee('isolated plugin runtime is not implemented');
+
+            self::assertFileDoesNotExist($directory . '/enabled.flag');
+        } finally {
+            File::deleteDirectory($directory);
+            foreach ([$databasePath, $databasePath . '-wal', $databasePath . '-shm'] as $file) {
+                if (File::exists($file)) {
+                    File::delete($file);
+                }
+            }
+        }
+    }
+
     public function test_admin_can_disable_a_legacy_application_plugin(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
