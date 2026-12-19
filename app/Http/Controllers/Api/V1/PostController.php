@@ -133,7 +133,7 @@ class PostController extends Controller
                     return ['outcome' => 'forbidden'];
                 }
 
-                $hasActiveAssociation = app(\\App\\Services\\PostAccessService::class)
+                $hasActiveAssociation = app(\App\Services\PostAccessService::class)
                     ->hasActiveDomainAssociation($post);
 
                 if (!$hasActiveAssociation) {
