@@ -18,6 +18,17 @@ return [
     |
     */
     'signing_keys_file' => env('PLUGIN_SUPERVISOR_SIGNING_KEYS_FILE'),
+
+    /*
+    | Runtime-owned SQLite storage
+    |
+    | This absolute directory is provisioned outside the application tree by
+    | the host administrator. The supervisor creates per-plugin directories
+    | beneath it and assigns ownership to the matching isolated runtime UID.
+    | Core only validates and stores the resulting path; it never creates,
+    | opens, or changes permissions on plugin database files or directories.
+    */
+    'sqlite_root' => env('PLUGIN_RUNTIME_SQLITE_ROOT'),
     // Must match the administrator-owned key file and its parent directory.
     'trusted_owner_uid' => env('PLUGIN_SUPERVISOR_TRUSTED_OWNER_UID'),
 ];
