@@ -10,7 +10,7 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
 This document defines the implementation contract. It does not claim that a process supervisor, runtime gateway, credential broker, or isolated migration runner already exists.
 
-Until every activation prerequisite below is implemented and verified, application-plugin activation must remain blocked. A database registry entry or successful database connection is not runtime verification.
+Until every activation prerequisite below is implemented and verified, application-plugin activation must remain blocked. A database registry entry or successful database connection is not runtime verification. Core stores encrypted connection settings but must not open plugin database connections; connectivity verification belongs to the isolated runtime and its trusted control channel.
 
 ## Security invariants
 
