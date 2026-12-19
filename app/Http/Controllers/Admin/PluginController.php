@@ -28,6 +28,7 @@ class PluginController extends Controller
         $pluginsRoot = base_path('plugins');
         abort_if(is_link($pluginsRoot), 500, 'The plugin directory must not be a symbolic link.');
         $configuredPlugins = $pluginDatabases->configuredPlugins();
+        $allDatabasePlugins = $pluginDatabases->allConfiguredPlugins();
 
         $plugins = collect(File::directories($pluginsRoot))
             ->filter(fn (string $dir): bool => !is_link($dir) && is_file($dir . '/plugin.json') && !is_link($dir . '/plugin.json'))
@@ -52,9 +53,10 @@ class PluginController extends Controller
         // Surface orphaned encrypted configurations so administrators can audit
         // retained records instead of silently hiding them from the manager.
         $installedNames = $plugins->pluck('name')->all();
-        $orphanedDatabasePlugins = array_values(array_diff($configuredPlugins, $installedNames));
+        $orphanedDatabasePlugins = array_values(array_diff($allDatabasePlugins, $installedNames));
+        $databaseReconfirmationPlugins = array_values(array_diff($allDatabasePlugins, $configuredPlugins));
 
-        return view('admin.plugins.index', compact('plugins', 'orphanedDatabasePlugins'));
+        return view('admin.plugins.index', compact('plugins', 'orphanedDatabasePlugins', 'databaseReconfirmationPlugins'));
     }
 
     public function configureDatabase(
