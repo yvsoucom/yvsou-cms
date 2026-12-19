@@ -83,20 +83,39 @@ export function isApiConfigured(): boolean {
 }
 
 export function getApiToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  try {
+    return sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
 }
 
 export function saveApiToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
+  try {
+    sessionStorage.setItem(TOKEN_KEY, token);
+    // Do not retain bearer credentials across browser sessions.
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    throw new Error('The browser session cannot securely store this API session. Check browser storage settings.');
+  }
 }
 
 export function clearApiToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
-  // Remove legacy token keys left by earlier clients; the current client uses one bearer token.
-  localStorage.removeItem('yvsou-cms-write-token-v2');
-  localStorage.removeItem('yvsou-cms-write-token-id-v2');
-  localStorage.removeItem('yvsou-cms-write-token');
-  localStorage.removeItem('yvsou-cms-write-token-id');
+  try {
+    sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Continue clearing legacy persistent credentials if session storage is unavailable.
+  }
+  // Remove persistent bearer tokens and legacy keys left by earlier clients.
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem('yvsou-cms-write-token-v2');
+    localStorage.removeItem('yvsou-cms-write-token-id-v2');
+    localStorage.removeItem('yvsou-cms-write-token');
+    localStorage.removeItem('yvsou-cms-write-token-id');
+  } catch {
+    // Storage can be unavailable in restricted browser contexts.
+  }
 }
 
 
