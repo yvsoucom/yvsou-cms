@@ -229,19 +229,58 @@ class InstallController extends Controller
     {
         $envPath = base_path('.env');
         $directory = dirname($envPath);
+
+        // The environment file contains APP_KEY, database credentials, and other
+        // deployment secrets. Never follow a pre-existing symlink or preserve
+        // permissive modes from an older installer-created file.
+        if (is_link($envPath) || (file_exists($envPath) && !is_file($envPath))) {
+            throw new \RuntimeException('Environment configuration path is unsafe.');
+        }
+
         $temporaryPath = $directory . DIRECTORY_SEPARATOR . '.env.' . bin2hex(random_bytes(8)) . '.tmp';
-        $permissions = is_file($envPath) ? (fileperms($envPath) & 0777) : 0640;
+        $handle = null;
 
         try {
-            if (file_put_contents($temporaryPath, $content, LOCK_EX) === false) {
-                throw new \RuntimeException('Unable to write temporary environment configuration.');
+            // Exclusive creation prevents a pre-created path or symlink from
+            // redirecting the write. Restrict access before writing any secrets.
+            $handle = @fopen($temporaryPath, 'x+b');
+            if ($handle === false) {
+                throw new \RuntimeException('Unable to create temporary environment configuration.');
             }
 
-            @chmod($temporaryPath, $permissions);
+            if (!@chmod($temporaryPath, 0600)) {
+                throw new \RuntimeException('Unable to secure temporary environment configuration.');
+            }
+
+            $length = strlen($content);
+            $offset = 0;
+            while ($offset < $length) {
+                $written = fwrite($handle, substr($content, $offset));
+                if ($written === false || $written === 0) {
+                    throw new \RuntimeException('Unable to write temporary environment configuration.');
+                }
+                $offset += $written;
+            }
+
+            if (!fflush($handle)) {
+                throw new \RuntimeException('Unable to flush temporary environment configuration.');
+            }
+
+            if (function_exists('fsync') && !fsync($handle)) {
+                throw new \RuntimeException('Unable to synchronize temporary environment configuration.');
+            }
+
+            fclose($handle);
+            $handle = null;
+
             if (!@rename($temporaryPath, $envPath)) {
                 throw new \RuntimeException('Unable to replace environment configuration.');
             }
         } finally {
+            if (is_resource($handle)) {
+                fclose($handle);
+            }
+
             if (is_file($temporaryPath)) {
                 @unlink($temporaryPath);
             }
@@ -374,7 +413,7 @@ class InstallController extends Controller
 
             return true;
         } catch (\Throwable $e) {
-            Log::error('Failed to generate first-install APP_KEY: ' . $e->getMessage());
+            Log::error('Failed to generate first-install APP_KEY.', ['exception_class' => get_class($e)]);
             return false;
         }
     }
