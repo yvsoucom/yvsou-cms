@@ -73,7 +73,7 @@ The release publishes three ZIP artifacts:
 
 The release build compiles Vue once and reuses the output for all three packages. The Vue runtime config defaults to same-origin `/api/v1`; for a separately hosted Core API, edit `config.js` to set the full API v1 URL. Cross-origin deployments require an exact CORS allowlist and HTTPS.
 
-Release verification must check that both Core ZIPs contain a non-empty `public/admin-vue/index.html` and its assets, and that the Vue-only ZIP contains `index.html`, `config.js`, and assets but no Core files. 
+Release verification must check that both Core ZIPs contain a non-empty `public/admin-vue/index.html` and its assets, and that the Vue-only ZIP contains `index.html`, `config.js`, and assets but no Core files.
 
 Installation smoke tests must cover all three deployment modes and confirm:
 
@@ -93,7 +93,6 @@ Next work is to:
 1. complete a Core API coverage matrix against every Blade administration capability;
 2. finish missing backend Core API endpoints and OpenAPI contracts before adding dependent Vue controls;
 3. complete each Vue module and remove production placeholder/mock behavior;
-4. complete the Vue frontend modules and runtime deployment configuration;
 5. add release-archive content checks and end-to-end installation tests for Web, Headless, and Both;
 6. migrate `frontend-demo/` to the production path `frontend/` after reference audit;
 7. publish a release only after all Headless acceptance tests pass.
