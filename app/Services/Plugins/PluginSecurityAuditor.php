@@ -48,7 +48,7 @@ final class PluginSecurityAuditor
                 }
             }
 
-            if (preg_match('/\\b(?:DB|\\\\Illuminate\\\\Support\\\\Facades\\\\DB)::(?!table\\s*\\()[A-Za-z_]/i', $source)
+            if (preg_match('/\\b(?:DB|\\\\Illuminate\\\\Support\\\\Facades\\\\DB)::(?!table\\s*\\(|(?:beginTransaction|commit|rollBack|transaction)\\s*\\()[A-Za-z_]/i', $source)
                 || preg_match('/\\b(?:DB|\\\\Illuminate\\\\Support\\\\Facades\\\\DB)::table\\s*\\(\\s*(?![\'\"])/i', $source)) {
                 $findings[] = $this->relative($pluginPath, $path) . ': dynamic or raw database access is prohibited; use plugin-owned repositories and CorePluginApi.';
             }
