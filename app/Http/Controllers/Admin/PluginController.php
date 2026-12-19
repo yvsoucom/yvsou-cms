@@ -115,28 +115,6 @@ class PluginController extends Controller
         }
     }
 
-    function replaceMigrationPrefix(string $pluginName): void
-    {
-        $pluginPath = base_path("plugins/$pluginName");  // e.g., plugins/MoneyPlugin
-        $prefix = strtolower($pluginName) . '_';         // e.g., moneyplugin_
-
-        $migrationPath = $pluginPath . '/database/migrations';
-
-        if (!File::exists($migrationPath)) {
-            return;
-        }
-
-        $files = File::allFiles($migrationPath);
-
-        foreach ($files as $file) {
-            $content = File::get($file);
-            if (strpos($content, '{{prefix}}') !== false) {
-                $updatedContent = str_replace('{{prefix}}', $prefix, $content);
-                File::put($file, $updatedContent);
-            }
-        }
-    }
-
     public function upload(Request $request)
     {
         $request->validate([
