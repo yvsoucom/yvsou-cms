@@ -212,14 +212,24 @@ final class PluginDatabaseManager
         $privateApp = storage_path('app/private');
         $lockDir = $privateApp . DIRECTORY_SEPARATOR . 'plugin-install-locks';
 
-        if (is_link($storageApp) || is_link($privateApp) || is_link($lockDir)) {
+        if (is_link(base_path('storage')) || is_link($storageApp) || is_link($privateApp) || is_link($lockDir)) {
             throw new RuntimeException('Plugin lifecycle lock storage is unsafe.');
         }
 
         File::ensureDirectoryExists($lockDir, 0700, true);
         @chmod($lockDir, 0700);
 
-        $lockPath = $lockDir . DIRECTORY_SEPARATOR . 'install.lock';
+        $realPrivateApp = realpath($privateApp);
+        $realLockDir = realpath($lockDir);
+        if (
+            $realPrivateApp === false
+            || $realLockDir === false
+            || dirname($realLockDir) !== $realPrivateApp
+        ) {
+            throw new RuntimeException('Plugin lifecycle lock storage escaped its private directory.');
+        }
+
+        $lockPath = $realLockDir . DIRECTORY_SEPARATOR . 'install.lock';
         if (is_link($lockPath)) {
             throw new RuntimeException('Plugin lifecycle lock file is unsafe.');
         }
