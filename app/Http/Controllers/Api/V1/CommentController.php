@@ -55,6 +55,11 @@ class CommentController extends Controller
             )->values()->all();
 
             $items->splice(0, $items->count(), $visibleItems);
+
+            // The parent post is an authorization dependency, not part of the
+            // public comment resource representation.
+            $items->each(fn (DomainComment $comment) => $comment->unsetRelation('post'));
+
             return ApiResponse::success($comments, 'Comments fetched');
         } catch (Throwable $e) {
             report($e);
@@ -78,6 +83,8 @@ class CommentController extends Controller
             if (!$post || !app(PostAccessService::class)->canRead(auth()->user(), $post)) {
                 return ApiResponse::error('Comment not found', null, 404);
             }
+
+            $comment->unsetRelation('post');
 
             return ApiResponse::success($comment, 'Comment fetched');
         } catch (Throwable $e) {
