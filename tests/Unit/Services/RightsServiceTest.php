@@ -47,6 +47,19 @@ final class RightsServiceTest extends TestCase
         }
     }
 
+    public function test_it_encodes_permission_values_into_the_legacy_bitmask(): void
+    {
+        self::assertSame(0, (new RightsService())->encodePermissions([
+            'write' => 0, 'read' => 0, 'addchild' => 0, 'showdir' => 0,
+        ]));
+        self::assertSame(15, (new RightsService())->encodePermissions([
+            'write' => 1, 'read' => 1, 'addchild' => 1, 'showdir' => 1,
+        ]));
+        self::assertSame(10, (new RightsService())->encodePermissions([
+            'write' => 1, 'read' => 0, 'addchild' => 1, 'showdir' => 0,
+        ]));
+    }
+
     public function test_unknown_permission_types_are_denied(): void
     {
         self::assertFalse((new RightsService())->checkPermition(15, 'ADMIN'));
