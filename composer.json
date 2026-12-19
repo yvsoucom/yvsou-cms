@@ -46,7 +46,7 @@
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
             "Database\\Seeders\\": "database/seeders/",
-            "App\\Console\\": "app/Console/",
+            "App\\Console\\": "app/Console/"
         },
         "files": [
             "app/helpers.php"
