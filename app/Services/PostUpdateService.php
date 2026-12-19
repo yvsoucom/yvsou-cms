@@ -54,14 +54,24 @@ final class PostUpdateService
 
             if ($requiredGroupId !== null) {
                 $association = $this->mutations->lockAssociation($postId, $requiredGroupId);
-                abort_if($association->isTrash, 404, 'Post not found.');
-            }
+                abort_if($association->isTrash, 409, 'A trashed post association cannot be edited.');
 
-            abort_unless(
-                $this->access->hasActiveDomainAssociation($post, $requiredGroupId),
-                409,
-                'A post without an active domain association cannot be edited.'
-            );
+                // A valid association under an inactive/trashed domain path is
+                // intentionally hidden from Web edit routes as not found.
+                abort_unless(
+                    $this->access->hasActiveDomainAssociation($post, $requiredGroupId),
+                    404,
+                    'Post not found.'
+                );
+            } else {
+                // API callers do not select one association; they may update
+                // only while at least one active domain path remains.
+                abort_unless(
+                    $this->access->hasActiveDomainAssociation($post),
+                    409,
+                    'A post without an active domain association cannot be edited.'
+                );
+            }
             abort_if((int) $post->post_status === 2, 409, 'A post in the legacy non-public workflow state cannot be edited.');
 
             if ($expectedUpdatedAt !== null) {
@@ -113,11 +123,13 @@ final class PostUpdateService
 
             $now = now();
             if ($titleChanged || $contentChanged || $localFileChanged) {
-                $lastVersion = (int) (PostReversion::query()
-                    ->where('postid', $postId)
-                    ->max('version') ?? 0);
+                $revisionQuery = PostReversion::query()->where('postid', $postId);
+                $hasExistingRevisions = (clone $revisionQuery)->exists();
+                $lastVersion = (int) ((clone $revisionQuery)->max('version') ?? 0);
 
-                if ($lastVersion === 0) {
+                // max(version) === 0 is ambiguous: it can mean either no
+                // history or a valid existing baseline revision.
+                if (!$hasExistingRevisions) {
                     PostReversion::query()->create([
                         'postid' => $postId,
                         'post_title' => $oldTitle,
