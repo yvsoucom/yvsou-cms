@@ -52,6 +52,39 @@ final class PluginDatabaseManagerTest extends TestCase
         }
     }
 
+
+    public function test_mysql_credentials_are_saved_without_core_connectivity_check(): void
+    {
+        $plugin = 'UnverifiedMysqlTest' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+
+        try {
+            app(PluginDatabaseManager::class)->configureMysql(
+                $plugin,
+                '127.0.0.1',
+                1,
+                'isolated_plugin_db',
+                'isolated_plugin_user',
+                'test-password'
+            );
+
+            $stored = DB::table('plugin_database_connections')->where('plugin_name', $plugin)->first();
+            self::assertNotNull($stored);
+            self::assertSame('mysql', $stored->driver);
+            self::assertNull($stored->verified_at);
+            self::assertStringNotContainsString('test-password', $stored->encrypted_config);
+        } finally {
+            DB::table('plugin_database_connections')->where('plugin_name', $plugin)->delete();
+            File::deleteDirectory($directory);
+        }
+    }
+
     public function test_database_configuration_rejects_theme_plugins(): void
     {
         $plugin = 'ThemeDbTest' . bin2hex(random_bytes(3));
