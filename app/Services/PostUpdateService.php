@@ -54,7 +54,7 @@ final class PostUpdateService
 
             if ($requiredGroupId !== null) {
                 $association = $this->mutations->lockAssociation($postId, $requiredGroupId);
-                abort_if($association->isTrash, 409, 'A trashed post association cannot be edited.');
+                abort_if($association->isTrash, 404, 'Post not found.');
             }
 
             abort_unless(
