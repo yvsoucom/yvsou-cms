@@ -5,6 +5,8 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
 # Plugin isolation and REST API contract
 
+Implementation specifications: [runtime deployment profiles](./PLUGIN_RUNTIME_DEPLOYMENT.md), [supervisor control protocol](./SUPERVISOR_CONTROL_PROTOCOL.md), and [isolated lifecycle](./ISOLATED_RUNTIME_LIFECYCLE.md). These documents define target contracts; they do not mean the supervisor or runtime is already implemented.
+
 ## Runtime boundary
 
 Application plugins are independent API clients. They must not register Laravel service providers, routes, middleware, event listeners, policies, commands, or bindings in the Core process. Core does not load application-plugin PHP providers or `routes/api.php` files.
