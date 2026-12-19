@@ -225,6 +225,7 @@ export async function listDomains(lang?: number): Promise<ApiDomain[]> {
       data?: ApiDomain[];
       current_page?: number;
       last_page?: number;
+      next_page_url?: string | null;
     } | ApiDomain[]>(`/domains?${params.toString()}`);
 
     if (Array.isArray(result)) {
@@ -234,8 +235,10 @@ export async function listDomains(lang?: number): Promise<ApiDomain[]> {
 
     const items = result.data ?? [];
     domains.push(...items);
-    const lastPage = result.last_page ?? page;
-    if (!items.length || page >= lastPage) break;
+    const hasNextPage = result.last_page !== undefined
+      ? page < result.last_page
+      : Boolean(result.next_page_url);
+    if (!items.length || !hasNextPage) break;
     page += 1;
   }
 
@@ -266,9 +269,8 @@ export function trashDomain(id: string): Promise<{ id: string }> {
   return request<{ id: string }>(`/domains/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-export async function listTrashedDomains(): Promise<ApiDomain[]> {
-  const result = await request<{ data?: ApiDomain[] } | ApiDomain[]>('/domains/trash');
-  return Array.isArray(result) ? result : (result.data ?? []);
+export function listTrashedDomains(): Promise<ApiDomain[]> {
+  return listPaginated<ApiDomain>('/domains/trash');
 }
 
 export function restoreDomain(id: string): Promise<{ id: string }> {
@@ -337,26 +339,8 @@ export function uploadBookingFile(bookingId: number, file: File): Promise<ApiBoo
   return request<ApiBooking>(`/bookings/${bookingId}/upload`, { method: 'POST', body: form });
 }
 
-export async function downloadBookingFile(bookingId: number): Promise<Blob> {
-  if (!isApiConfigured()) throw new ApiError('API is not configured.', 0);
-  const token = getApiToken();
-  if (!token) throw new ApiError('Sign in to download booking files.', 401);
-  let response: Response;
-  try {
-    response = await fetch(`${configuredBase}/bookings/${bookingId}/download`, {
-      headers: { Accept: 'application/octet-stream', Authorization: `Bearer ${token}` },
-    });
-  } catch {
-    throw new ApiError('Cannot reach the API server.', 0);
-  }
-  if (!response.ok) {
-    const contentType = response.headers.get('content-type') ?? '';
-    const payload = contentType.includes('application/json')
-      ? await response.json().catch(() => null) as ApiEnvelope<unknown> | null
-      : null;
-    throw new ApiError(payload?.message || `Download failed (HTTP ${response.status}).`, response.status, payload?.error);
-  }
-  return response.blob();
+export function downloadBookingFile(bookingId: number): Promise<Blob> {
+  return downloadAuthenticatedBlob(`/bookings/${bookingId}/download`, 'Booking download failed');
 }
 
 async function listPaginated<T>(path: string): Promise<T[]> {
@@ -370,6 +354,7 @@ async function listPaginated<T>(path: string): Promise<T[]> {
       data?: T[];
       current_page?: number;
       last_page?: number;
+      next_page_url?: string | null;
     } | T[]>(`${path}${separator}${params.toString()}`);
 
     if (Array.isArray(result)) {
@@ -379,8 +364,10 @@ async function listPaginated<T>(path: string): Promise<T[]> {
 
     const items = result.data ?? [];
     records.push(...items);
-    const lastPage = Math.max(result.last_page ?? page, page);
-    if (!items.length || page >= lastPage) break;
+    const hasNextPage = result.last_page !== undefined
+      ? page < result.last_page
+      : Boolean(result.next_page_url);
+    if (!items.length || !hasNextPage) break;
     page += 1;
   }
 
