@@ -1,3 +1,6 @@
+SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
 # Application encryption-key lifecycle
 
 YVSOU Core uses Laravel's application encryption key for encrypted values such as plugin database connection metadata. Treat APP_KEY as a production secret.
