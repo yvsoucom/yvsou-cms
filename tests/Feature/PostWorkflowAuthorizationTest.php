@@ -1094,6 +1094,33 @@ final class PostWorkflowAuthorizationTest extends TestCase
         self::assertStringNotContainsString('onsubmit="return confirm', $html);
     }
 
+    public function test_revision_restore_requires_an_active_domain_path_not_only_a_non_trashed_mapping(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        $revision = PostReversion::query()->create([
+            'postid' => $post->id,
+            'userid' => $owner->id,
+            'post_title' => 'Restorable title',
+            'version' => 0,
+            'base_content' => '<p>Restorable body</p>',
+            'diff' => null,
+            'ip' => '127.0.0.1',
+            'md5code' => md5('<p>Restorable body</p>'),
+        ]);
+
+        DomainManager::query()->where('domainid', $groupId)->update(['bTrash' => true]);
+
+        $this->actingAs($owner)
+            ->post('/post/restore/' . $revision->id)
+            ->assertStatus(409);
+
+        self::assertSame('Original title', $post->fresh()->post_title);
+        self::assertSame('<p>Original body</p>', $post->fresh()->post_content);
+        self::assertSame(0, (int) PostReversion::query()->where('postid', $post->id)->max('version'));
+        $this->assertDatabaseCount('post_reversions', 1);
+    }
+
     private function makeGroup(array $attributes = []): array
     {
         $owner = User::factory()->create(['role' => 'user']);
