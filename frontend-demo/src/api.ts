@@ -478,6 +478,8 @@ export type ApiComment = {
   comment_content: string;
   comment_date?: string;
   comment_parent?: number | null;
+  post_title?: string | null;
+  comment_approved?: number;
 };
 
 export type ApiTokenRecord = {
@@ -573,6 +575,10 @@ export function deleteMessage(id: number): Promise<{ id: number }> {
 
 export function listComments(): Promise<ApiComment[]> {
   return listPaginated<ApiComment>('/comments');
+}
+
+export function listModerationComments(): Promise<ApiComment[]> {
+  return listPaginated<ApiComment>('/comments/moderation');
 }
 
 export function createComment(payload: { postid: number; comment_content: string; comment_parent?: number }): Promise<ApiComment> {
