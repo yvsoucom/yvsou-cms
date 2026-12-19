@@ -153,10 +153,6 @@ async function loadPublicData(languageId=browserLanguageId()){
   apiConnected.value=true;apiError.value='';
  }catch(error){showApiError(error)}
 }
- if(language.value==='AUTO'){language.value='EN';void loadPublicData(30);return}
- if(language.value==='EN'){language.value='简体中文';void loadPublicData(1);return}
- language.value='AUTO';void loadPublicData();
-}
 async function loadAuthenticatedData(){const [user,permissions]=await Promise.all([currentUser(),currentPermissions()]);apiUser.value=user;permissionSnapshot.value=permissions;apiUsers.value=user.role==='admin'&&permissions.api_scopes.includes('users.read')?await listUsers():[];apiConnected.value=true;await loadMediaFiles();await loadApiTokens();await loadApiUsage();await loadCommunication();await loadModerationComments()}
 async function runContentSearch(){
  const term=search.value.trim();
