@@ -35,11 +35,15 @@ Every request contains:
 Every response contains:
 - `protocol`;
 - `request_id`;
-- `status`: `ok` or a stable machine-readable error code;
+- `status`: one of `ok`, `rejected`, `not_found`, `conflict`, `stale_generation`, `challenge_invalid`, `challenge_expired`, `unavailable`, or `internal_error`;
 - `plugin_id`;
-- `generation`;
+- `generation`: non-negative safe-range integer;
+- `package_digest`: exact request package digest;
 - `supervisor_instance_id`;
-- `observed_at`.
+- `observed_at`;
+- `key_id`: identifier of a pinned signing key;
+- `credential_version`: exact request version when the operation is credential-scoped;
+- `signature`: detached Ed25519 signature over the canonical payload excluding this signature field.
 
 Do not include passwords, private keys, bearer tokens, environment contents, raw command output, or arbitrary filesystem paths in responses or logs. Diagnostics are bounded and redacted.
 
@@ -93,7 +97,7 @@ Common response fields:
 | request_id | Exact request UUID |
 | status | One of `ok`, `rejected`, `not_found`, `conflict`, `stale_generation`, `challenge_invalid`, `challenge_expired`, `unavailable`, `internal_error` |
 | plugin_id | Exact request plugin ID |
-| generation | Exact request generation |
+| generation | Exact request generation (safe-range integer) |
 | package_digest | Exact request digest |
 | credential_version | Exact request credential version when applicable |
 | supervisor_instance_id | Supervisor-generated opaque identifier |
