@@ -161,7 +161,7 @@ class PluginController extends Controller
         }
     }
 
-    public function upload(Request $request)
+    public function upload(Request $request, PluginRuntimeRegistry $runtimeRegistry)
     {
         $request->validate([
             'plugin_zip' => ['required', 'file', 'mimes:zip', 'max:51200'],
@@ -173,114 +173,171 @@ class PluginController extends Controller
             return back()->withErrors(['plugin_zip' => 'The uploaded ZIP archive could not be opened.']);
         }
 
-        $entries = [];
-        $totalUncompressedBytes = 0;
-        $rootName = null;
-        $hasRootFiles = false;
-
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $entryName = $zip->getNameIndex($i);
-            if (!is_string($entryName) || $entryName === '' || str_contains($entryName, "\0")) {
-                $zip->close();
-                return back()->withErrors(['plugin_zip' => 'The archive contains an invalid entry name.']);
-            }
-
-            $normalized = str_replace('\\', '/', $entryName);
-            $trimmed = rtrim($normalized, '/');
-            $segments = explode('/', $trimmed);
-            if (
-                str_starts_with($normalized, '/')
-                || preg_match('/\A[A-Za-z]:/', $normalized) === 1
-                || in_array('..', $segments, true)
-                || in_array('.', $segments, true)
-            ) {
-                $zip->close();
-                return back()->withErrors(['plugin_zip' => 'The archive contains an unsafe path.']);
-            }
-
-            $stat = $zip->statIndex($i);
-            $totalUncompressedBytes += (int) ($stat['size'] ?? 0);
-            if ($totalUncompressedBytes > 104857600 || $zip->numFiles > 2000) {
-                $zip->close();
-                return back()->withErrors(['plugin_zip' => 'The archive exceeds the allowed expanded size or entry count.']);
-            }
-
-            $opsys = 0;
-            $attributes = 0;
-            if ($zip->getExternalAttributesIndex($i, $opsys, $attributes) && $opsys === ZipArchive::OPSYS_UNIX) {
-                $fileType = (($attributes >> 16) & 0170000);
-                if ($fileType === 0120000) {
-                    $zip->close();
-                    return back()->withErrors(['plugin_zip' => 'Symbolic links are not allowed in plugin archives.']);
-                }
-            }
-
-            if (count($segments) > 1) {
-                $rootName ??= $segments[0];
-                if ($segments[0] !== $rootName) {
-                    $hasRootFiles = true;
-                }
-            } elseif (str_ends_with($normalized, '/')) {
-                $rootName ??= $segments[0];
-                if ($segments[0] !== $rootName) {
-                    $hasRootFiles = true;
-                }
-            } else {
-                $hasRootFiles = true;
-            }
-            $entries[] = $normalized;
-        }
-
-        $hasSingleRoot = !$hasRootFiles && $rootName !== null;
-
-        $pluginName = $hasSingleRoot
-            ? $rootName
-            : pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
-
-        if (!is_string($pluginName) || preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $pluginName) !== 1 || $pluginName === 'DefaultTheme') {
-            $zip->close();
-            return back()->withErrors(['plugin_zip' => 'The plugin name must contain only letters, numbers, underscores, or hyphens.']);
-        }
-
         $pluginsDir = base_path('plugins');
         abort_if(is_link($pluginsDir), 500, 'The plugin directory must not be a symbolic link.');
-        $destination = $pluginsDir . DIRECTORY_SEPARATOR . $pluginName;
-        abort_if(is_link($destination), 409, 'A symbolic-link plugin destination is not allowed.');
-        if (File::exists($destination)) {
-            $zip->close();
-            return back()->withErrors(['plugin_zip' => 'A plugin with this name already exists. Disable and remove it before installing a replacement.']);
-        }
-
         File::ensureDirectoryExists($pluginsDir);
-        File::ensureDirectoryExists($destination);
+        $realPluginsDir = realpath($pluginsDir);
+        abort_if($realPluginsDir === false || !is_dir($realPluginsDir), 500, 'The plugin directory is unavailable.');
 
+        $lockDir = storage_path('app/private/plugin-install-locks');
+        abort_if(is_link(storage_path('app')) || is_link(storage_path('app/private')) || is_link($lockDir), 500, 'Plugin installation lock storage is unsafe.');
+        File::ensureDirectoryExists($lockDir, 0700, true);
+        @chmod($lockDir, 0700);
+        $lockPath = $lockDir . DIRECTORY_SEPARATOR . 'install.lock';
+        abort_if(is_link($lockPath), 500, 'Plugin installation lock file is unsafe.');
+        $lock = @fopen($lockPath, 'c');
+        abort_if($lock === false, 500, 'Plugin installation lock is unavailable.');
+
+        $staging = null;
+        $zipClosed = false;
         try {
-            $extracted = $zip->extractTo($hasSingleRoot ? $pluginsDir : $destination, $entries);
+            if (!flock($lock, LOCK_EX)) {
+                throw new \RuntimeException('Unable to acquire the plugin installation lock.');
+            }
+
+            $entries = [];
+            $seenPaths = [];
+            $totalUncompressedBytes = 0;
+            $rootName = null;
+
+            if ($zip->numFiles < 1 || $zip->numFiles > 2000) {
+                throw new \RuntimeException('The archive has an invalid number of entries.');
+            }
+
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $entryName = $zip->getNameIndex($i);
+                if (!is_string($entryName) || $entryName === '' || str_contains($entryName, "\0") || str_contains($entryName, '\\')) {
+                    throw new \RuntimeException('The archive contains an invalid entry name.');
+                }
+
+                $isDirectory = str_ends_with($entryName, '/');
+                $trimmed = rtrim($entryName, '/');
+                $segments = explode('/', $trimmed);
+                if (
+                    $trimmed === ''
+                    || str_starts_with($entryName, '/')
+                    || preg_match('/\A[A-Za-z]:/', $entryName) === 1
+                    || in_array('', $segments, true)
+                    || in_array('.', $segments, true)
+                    || in_array('..', $segments, true)
+                    || preg_match('/[\x00-\x1F\x7F]/', $entryName) === 1
+                ) {
+                    throw new \RuntimeException('The archive contains an unsafe path.');
+                }
+
+                $rootName ??= $segments[0];
+                if ($segments[0] !== $rootName || count($segments) < 2) {
+                    throw new \RuntimeException('The archive must contain exactly one top-level plugin directory.');
+                }
+
+                $canonicalPath = strtolower(implode('/', $segments));
+                if (isset($seenPaths[$canonicalPath])) {
+                    throw new \RuntimeException('The archive contains duplicate or case-colliding paths.');
+                }
+                $seenPaths[$canonicalPath] = true;
+
+                $stat = $zip->statIndex($i);
+                if (!is_array($stat)) {
+                    throw new \RuntimeException('The archive entry metadata is invalid.');
+                }
+                $size = (int) ($stat['size'] ?? -1);
+                $compressedSize = (int) ($stat['comp_size'] ?? -1);
+                if ($size < 0 || $compressedSize < 0) {
+                    throw new \RuntimeException('The archive entry sizes are invalid.');
+                }
+                if (!$isDirectory) {
+                    $totalUncompressedBytes += $size;
+                    if ($size > 52428800 || $totalUncompressedBytes > 104857600) {
+                        throw new \RuntimeException('The archive exceeds the allowed expanded size.');
+                    }
+                    if ($size > 1048576 && ($compressedSize === 0 || $size > max(1048576, $compressedSize * 200))) {
+                        throw new \RuntimeException('The archive contains an excessive compression ratio.');
+                    }
+                }
+
+                $opsys = 0;
+                $attributes = 0;
+                if ($zip->getExternalAttributesIndex($i, $opsys, $attributes) && $opsys === ZipArchive::OPSYS_UNIX) {
+                    $fileType = (($attributes >> 16) & 0170000);
+                    $expectedType = $isDirectory ? 0040000 : 0100000;
+                    if ($fileType !== 0 && $fileType !== $expectedType) {
+                        throw new \RuntimeException('The archive contains a special file or symbolic link.');
+                    }
+                }
+
+                $entries[] = $entryName;
+            }
+
+            if (!is_string($rootName)
+                || preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $rootName) !== 1
+                || $rootName === 'DefaultTheme') {
+                throw new \RuntimeException('The plugin directory name is invalid.');
+            }
+
+            $destination = $realPluginsDir . DIRECTORY_SEPARATOR . $rootName;
+            if (is_link($destination) || file_exists($destination)) {
+                throw new \RuntimeException('A plugin with this name already exists. Remove it before installing a new package.');
+            }
+
+            $staging = $realPluginsDir . DIRECTORY_SEPARATOR . '.install-' . bin2hex(random_bytes(16));
+            if (!mkdir($staging, 0700)) {
+                throw new \RuntimeException('Unable to create a private plugin staging directory.');
+            }
+            $realStaging = realpath($staging);
+            if ($realStaging === false || dirname($realStaging) !== $realPluginsDir || is_link($staging)) {
+                throw new \RuntimeException('The plugin staging directory is unsafe.');
+            }
+
+            if (!$zip->extractTo($realStaging, $entries)) {
+                throw new \RuntimeException('The plugin archive could not be extracted.');
+            }
             $zip->close();
+            $zipClosed = true;
 
-            if (!$extracted || !File::exists($destination . '/plugin.json')) {
-                throw new \RuntimeException('The archive does not contain a valid plugin.json at its plugin root.');
+            $stagedPlugin = $realStaging . DIRECTORY_SEPARATOR . $rootName;
+            $manifestPath = $stagedPlugin . DIRECTORY_SEPARATOR . 'plugin.json';
+            if (is_link($stagedPlugin) || !is_dir($stagedPlugin)
+                || is_link($manifestPath) || !is_file($manifestPath)
+                || dirname(realpath($manifestPath) ?: '') !== realpath($stagedPlugin)) {
+                throw new \RuntimeException('The archive does not contain a safe plugin manifest at its root.');
             }
 
-            $metadata = json_decode((string) File::get($destination . '/plugin.json'), true);
-            if (!is_array($metadata) || !isset($metadata['name'])) {
-                throw new \RuntimeException('The plugin metadata file is invalid.');
+            $metadata = json_decode((string) File::get($manifestPath), true, 32, JSON_THROW_ON_ERROR);
+            if (!is_array($metadata)
+                || ($metadata['name'] ?? null) !== $rootName
+                || ($metadata['type'] ?? null) !== 'plugin') {
+                throw new \RuntimeException('The plugin manifest name and type must match the package directory.');
             }
 
-            // Upload only stages and validates plugin files. Never run plugin migrations
-            // against the Core connection during upload; plugin database provisioning and
-            // migrations require an explicit, isolated lifecycle.
+            // Invalidate any previous runtime identity before publishing new code.
+            // The generation remains disabled; no upload path can activate a plugin.
+            $runtimeRegistry->invalidateForCodeRemoval($rootName);
 
+            if (is_link($destination) || file_exists($destination)) {
+                throw new \RuntimeException('The plugin destination changed during installation.');
+            }
+            if (!@rename($stagedPlugin, $destination)) {
+                throw new \RuntimeException('Unable to atomically publish the validated plugin package.');
+            }
+
+            File::deleteDirectory($realStaging);
+            $staging = null;
             $this->clearPluginCaches();
 
-            return back()->with('success', 'Plugin uploaded successfully.');
+            return back()->with('success', 'Plugin uploaded successfully. The plugin remains disabled until its isolated runtime is deployed and verified.');
         } catch (\Throwable $exception) {
-            $zip->close();
-            File::deleteDirectory($destination);
+            if (!$zipClosed) {
+                $zip->close();
+            }
+            if (is_string($staging) && is_dir($staging) && !is_link($staging)) {
+                File::deleteDirectory($staging);
+            }
             report($exception);
 
             return back()->withErrors(['plugin_zip' => 'Plugin installation failed. Check the application log for details.']);
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
         }
     }
-
 }
