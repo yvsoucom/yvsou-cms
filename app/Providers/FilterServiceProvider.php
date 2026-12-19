@@ -31,7 +31,6 @@ use Illuminate\Support\ServiceProvider;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use App\Services\FilterManager;
-use App\Services\PluginFilterManager;
 class FilterServiceProvider extends ServiceProvider
 {
     public function register(): void
@@ -43,10 +42,6 @@ class FilterServiceProvider extends ServiceProvider
 
         // Optional alias so we can call `app('filter')`
         $this->app->alias(FilterManager::class, 'filter');
-
-        $this->app->singleton(PluginFilterManager::class, function ($app): PluginFilterManager {
-            return new PluginFilterManager();
-        });
 
     }
     protected function loadFiltersFrom(string $dir, ?FilterManager $manager = null): void
