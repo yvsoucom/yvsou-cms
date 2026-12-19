@@ -48,7 +48,13 @@ class PluginController extends Controller
                 ];
             });
 
-        return view('admin.plugins.index', compact('plugins'));
+        // Database configuration and plugin-owned data survive code removal.
+        // Surface orphaned encrypted configurations so administrators can audit
+        // retained records instead of silently hiding them from the manager.
+        $installedNames = $plugins->pluck('name')->all();
+        $orphanedDatabasePlugins = array_values(array_diff($configuredPlugins, $installedNames));
+
+        return view('admin.plugins.index', compact('plugins', 'orphanedDatabasePlugins'));
     }
 
     public function configureDatabase(
