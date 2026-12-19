@@ -160,7 +160,7 @@ async function runContentSearch(){
  try{
   const results=await searchPosts(term);
   const labels=new Map(domainRecords.value.map(domain=>[domain.domainid,domain.title||('Domain '+domain.domainid)]));
-  posts.value=results.map(post=>({id:post.id,title:post.post_title,content:post.post_content||'',domain:post.domain_id?(labels.get(post.domain_id)||'Domain '+post.domain_id):'—',status:'Published',updated:post.updated_at||post.post_date||'—'}));
+  posts.value=results.map(post=>({id:post.id,title:post.post_title,content:post.post_content||'',domain:(post.domain_id||post.domain_ids?.[0])?(labels.get(post.domain_id||post.domain_ids?.[0]||'')||'Domain '+(post.domain_id||post.domain_ids?.[0])):'—',status:'Published',updated:post.updated_at||post.post_date||'—'}));
   notify(results.length+' public result(s) found.');
  }catch(error){showApiError(error)}
 }
