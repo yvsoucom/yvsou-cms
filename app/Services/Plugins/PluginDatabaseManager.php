@@ -198,7 +198,7 @@ final class PluginDatabaseManager
 
         $directory = base_path('plugins/' . $plugin);
         $manifestPath = $directory . DIRECTORY_SEPARATOR . 'plugin.json';
-        if (!is_file($manifestPath) || is_link($manifestPath)) {
+        if (is_link($directory) || !is_file($manifestPath) || is_link($manifestPath)) {
             throw new InvalidArgumentException('The plugin manifest does not exist or is unsafe.');
         }
 
