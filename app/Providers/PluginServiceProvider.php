@@ -14,6 +14,9 @@ class PluginServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // The supported plugin API is intentionally read-only and returns scalar DTOs.
+        $this->app->singleton(CorePluginApi::class, CorePluginApiService::class);
+
         $pluginPath = base_path('plugins');
         if (!is_dir($pluginPath)) {
             return;
@@ -23,6 +26,13 @@ class PluginServiceProvider extends ServiceProvider
             try {
                 $pluginRoot = dirname(dirname($providerPath));
                 if (!is_file($pluginRoot . '/enabled.flag')) {
+                    continue;
+                }
+
+                $pluginName = basename($pluginRoot);
+                $findings = $this->app->make(PluginSecurityAuditor::class)->audit($pluginRoot, $pluginName);
+                if ($findings !== []) {
+                    logger()->error("Plugin [{$pluginName}] failed the Core data access audit.", ['findings' => $findings]);
                     continue;
                 }
 
