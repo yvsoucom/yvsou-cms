@@ -234,7 +234,7 @@ final class PostCommentService
             try {
                 app(DomainService::class)->lockActiveDomainPathForMutation($candidateGroupId);
                 $lockedGroupIds[] = $candidateGroupId;
-            } catch (\\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException) {
+            } catch (\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException) {
                 // A stale/inactive path cannot authorize a comment mutation.
             }
         }
