@@ -11,6 +11,7 @@ namespace Tests\Unit\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\CustomConfigSettingsController;
 use App\Models\User;
+use App\Services\CustomPageSettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
@@ -60,6 +61,6 @@ final class CustomConfigSettingsControllerTest extends TestCase
         app()->setLocale('fr');
 
         $this->expectException(HttpException::class);
-        app(CustomConfigSettingsController::class)->edit();
+        app(CustomConfigSettingsController::class)->edit(app(CustomPageSettingsService::class));
     }
 }

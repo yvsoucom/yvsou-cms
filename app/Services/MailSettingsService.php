@@ -44,10 +44,14 @@ final class MailSettingsService
     {
         MailSetting::updateSettings($validated);
         $settings = MailSetting::getSettings();
+        $port = $settings['port'] ?? null;
+        if ($port !== null && is_numeric($port)) {
+            $port = (int) $port;
+        }
 
         config([
             'mail.mailers.smtp.host' => $settings['host'] ?? null,
-            'mail.mailers.smtp.port' => $settings['port'] ?? null,
+            'mail.mailers.smtp.port' => $port,
             'mail.mailers.smtp.encryption' => $settings['encryption'] ?? null,
             'mail.mailers.smtp.username' => $settings['username'] ?? null,
             'mail.mailers.smtp.password' => $settings['password'] ?? null,

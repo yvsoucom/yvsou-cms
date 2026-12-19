@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Http\Controllers\Admin\CustomConfigSettingsController;
+use App\Services\CustomPageSettingsService;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 use PHPUnit\Framework\Attributes\Test;
@@ -21,7 +22,7 @@ final class CustomConfigSettingsSecurityTest extends TestCase
         app()->setLocale('fr');
 
         $this->expectException(HttpException::class);
-        app(CustomConfigSettingsController::class)->edit();
+        app(CustomConfigSettingsController::class)->edit(app(CustomPageSettingsService::class));
     }
     #[Test]
     public function symlinked_locale_content_file_cannot_escape_the_language_directory(): void
@@ -41,7 +42,7 @@ final class CustomConfigSettingsSecurityTest extends TestCase
             app()->setLocale($locale);
 
             $this->expectException(HttpException::class);
-            app(CustomConfigSettingsController::class)->edit();
+            app(CustomConfigSettingsController::class)->edit(app(CustomPageSettingsService::class));
         } finally {
             @unlink($localeDirectory . DIRECTORY_SEPARATOR . 'pages.php');
             @rmdir($localeDirectory);

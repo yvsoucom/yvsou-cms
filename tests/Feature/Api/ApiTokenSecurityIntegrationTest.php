@@ -58,6 +58,7 @@ class ApiTokenSecurityIntegrationTest extends TestCase
             'messages.read',
             'messages.write',
             'search.read',
+            'settings.manage',
             'tokens.manage',
         ], $token->scopes);
 
