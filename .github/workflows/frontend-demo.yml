@@ -1,4 +1,4 @@
-name: Vue frontend demo
+name: Vue frontend
 
 on:
   push:
@@ -48,7 +48,7 @@ jobs:
           cache: npm
       - name: Install repository Playwright dependencies
         run: npm ci --no-audit --no-fund
-      - name: Install Vue demo dependencies
+      - name: Install Vue frontend dependencies
         run: npm --prefix frontend-demo install --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
