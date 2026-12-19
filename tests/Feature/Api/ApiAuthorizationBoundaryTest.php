@@ -541,6 +541,36 @@ final class ApiAuthorizationBoundaryTest extends TestCase
         self::assertSame('<p>First post</p>', $post->fresh()->post_content);
     }
 
+    public function test_api_comment_edits_and_deletion_are_rejected_when_post_has_no_active_domain_path(): void
+    {
+        [$owner, $commenter, $post] = array_slice($this->createPublicPosts(), 0, 3);
+        $editable = $this->createComment($commenter, $post);
+        $deletable = $this->createComment($commenter, $post);
+        $token = app(ApiTokenService::class)->issue(
+            $commenter,
+            'user',
+            ['comments.write'],
+            'inactive-domain-comment-writer'
+        );
+
+        DomainManager::query()
+            ->where('domainid', 'public-api-comments')
+            ->update(['bTrash' => true]);
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/comments/'.$editable->id, [
+                'comment_content' => 'Must remain unchanged',
+            ])
+            ->assertNotFound();
+
+        $this->withToken($token)
+            ->deleteJson('/api/v1/comments/'.$deletable->id)
+            ->assertNotFound();
+
+        self::assertSame('Existing comment', $editable->fresh()->comment_content);
+        self::assertDatabaseHas('domain_comments', ['id' => $deletable->id]);
+    }
+
     private function createPublicPosts(): array
     {
         $owner = $this->makeUser();
