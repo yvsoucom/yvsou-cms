@@ -11,7 +11,7 @@
 ## API behavior
 
 The current API exposes:
-- `currentUser()`: the authenticated user's safe account summary; no password, token, role, or internal authorization state.
+- `currentUser()`: the authenticated user's ID and display name only; no email, password, token, role, or internal authorization state.
 - `publicUserProfile($id)`: public display identity only; no email or private account fields.
 - `readablePost($id)`: post content only after the shared Core post authorization service permits the current actor.
 - `visibleDomain($id)`: domain identifier only after the shared Core domain authorization service permits the current actor.
