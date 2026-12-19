@@ -56,6 +56,12 @@ A database credential update atomically increments the deployment generation, bi
 The Core registry currently exposes only invalidation and a read-only verification predicate. It has no API or service method that can mark a runtime healthy, populate supervisor identity, or activate a plugin. Those fields must only be populated by a future authenticated supervisor adapter after protocol and challenge verification. The registry is therefore lifecycle bookkeeping, not proof that a supervisor or runtime exists. Plugin activation remains blocked.
 
 
+### Core supervisor adapter boundary (implemented, unavailable by default)
+
+Core now defines a typed supervisor client contract and a request value object that allowlists only fixed lifecycle operations and validates plugin IDs, package digests, generation values, idempotency keys, manifest digests, and verification challenges. The application container binds this contract to an unavailable implementation. Calls return an explicit unavailable outcome; they cannot report success or authorize routing.
+
+Database credential delivery is intentionally excluded from the Core request contract until envelope encryption, pinned supervisor encryption keys, and secret-safe transport are implemented. No Unix-socket transport, signature verification, challenge-consumption ledger, supervisor daemon, or runtime gateway is implemented by this adapter. Replacing the unavailable binding is a security-sensitive change and must not be done until those controls and their integration tests exist.
+
 ### Supervisor trust prerequisites (not yet implemented)
 
 The control protocol's transport and message-authentication requirements are specified in [SUPERVISOR_CONTROL_PROTOCOL.md](./SUPERVISOR_CONTROL_PROTOCOL.md). In particular, Unix peer credentials authenticate the Core caller to the supervisor, while a separately pinned supervisor signing key authenticates responses to Core. Neither check substitutes for the other. Credential payloads require envelope encryption to a separately pinned supervisor encryption key.
