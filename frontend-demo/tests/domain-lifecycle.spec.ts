@@ -23,6 +23,10 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
     host: 'smtp.example.test', port: 587, encryption: 'tls', username: 'mailer',
     from_address: 'noreply@example.test', from_name: 'YVSOU CMS', has_password: true,
   };
+  const pageSettings: Record<string, unknown> = {
+    locale: 'en',
+    pages: { about: 'About', contact: 'Contact', terms: 'Terms', privacy: 'Privacy' },
+  };
   await page.route('**/api/v1/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -32,7 +36,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       method,
       path,
       authorization: request.headers()['authorization'],
-      body: (request.method() === 'POST' && path === '/domains') || (method === 'PUT' && path === '/admin/settings/mail') ? request.postDataJSON() : undefined,
+      body: (request.method() === 'POST' && path === '/domains') || ((method === 'PUT' && path === '/admin/settings/mail') || (method === 'PUT' && path === '/admin/settings/pages')) ? request.postDataJSON() : undefined,
     });
 
     const respond = (data: unknown, status = 200, message = 'OK') =>
@@ -137,6 +141,11 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
       const index = files.findIndex(file => file.id === id);
       if (index >= 0) files.splice(index, 1);
       return respond({ id }, 200, 'File deleted');
+    }
+    if (path === '/admin/settings/pages' && method === 'GET') return respond(pageSettings);
+    if (path === '/admin/settings/pages' && method === 'PUT') {
+      pageSettings.pages = request.postDataJSON();
+      return respond(pageSettings, 200, 'Custom page settings updated');
     }
     if (path === '/admin/settings/mail' && method === 'GET') return respond(mailSettings);
     if (path === '/admin/settings/mail' && method === 'PUT') {
@@ -268,6 +277,12 @@ test('administrator can update SMTP settings from the Vue administration fronten
 
   const update = calls.find(call => call.method === 'PUT' && call.path === '/admin/settings/mail');
   expect(update?.body).toMatchObject({ host: 'smtp.updated.example.test', password: 'new-smtp-secret' });
+
+  await page.getByLabel('About').fill('Updated About page content');
+  await page.getByRole('button', { name: 'Save page content' }).click();
+  await expect(page.getByText('Localized page content saved.')).toBeVisible();
+  const pageUpdate = calls.find(call => call.method === 'PUT' && call.path === '/admin/settings/pages');
+  expect(pageUpdate?.body).toMatchObject({ about: 'Updated About page content' });
 });
 
 test('direct links to private Vue modules require an authenticated session', async ({ page }) => {
