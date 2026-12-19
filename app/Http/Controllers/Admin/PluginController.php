@@ -13,6 +13,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\PluginSecurityAuditor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Log;
 
 class PluginController extends Controller
 {
-    public function index()
+    public function index(PluginSecurityAuditor $auditor)
     {
         $activeTheme = config('theme.active');
 
@@ -37,6 +38,7 @@ class PluginController extends Controller
                     'version' => $meta['version'] ?? 'unknown',
                     'type' => $meta['type'] ?? 'unknown',
                     'dependencies' => $meta['require'] ?? [],
+                    'audit' => $auditor->audit($dir),
                 ];
             });
 
@@ -44,13 +46,18 @@ class PluginController extends Controller
     }
 
 
-    public function toggle(string $plugin)
+    public function toggle(string $plugin, PluginSecurityAuditor $auditor)
     {
         abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
         abort_if($plugin === 'DefaultTheme', 403);
 
         $pluginPath = base_path("plugins/{$plugin}");
         abort_unless(File::isDirectory($pluginPath), 404);
+
+        if (!file_exists($pluginPath . '/enabled.flag')) {
+            $audit = $auditor->audit($pluginPath);
+            abort_unless($audit['passed'], 422, 'Plugin security audit failed. Review the audit findings before enabling this plugin.');
+        }
 
         $flag = $pluginPath . '/enabled.flag';
         $changed = file_exists($flag) ? @unlink($flag) : @touch($flag);
@@ -234,6 +241,11 @@ class PluginController extends Controller
 
             if (!$extracted || !File::exists($destination . '/plugin.json')) {
                 throw new \RuntimeException('The archive does not contain a valid plugin.json at its plugin root.');
+            }
+
+            $audit = app(PluginSecurityAuditor::class)->audit($destination);
+            if (!$audit['passed']) {
+                throw new \\RuntimeException('Plugin security audit failed: ' . json_encode($audit['findings']));
             }
 
             $metadata = json_decode((string) File::get($destination . '/plugin.json'), true);

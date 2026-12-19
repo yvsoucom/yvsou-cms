@@ -7,6 +7,7 @@
 
 namespace App\Providers;
 
+use App\Services\PluginSecurityAuditor;
 use Illuminate\Support\ServiceProvider;
 use Throwable;
 

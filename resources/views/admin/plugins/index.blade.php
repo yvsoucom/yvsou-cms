@@ -33,6 +33,7 @@
                         <th scope="col" class="px-4 py-3">{{ __('plugin.type') }}</th>
                         <th scope="col" class="px-4 py-3">{{ __('plugin.Version') }}</th>
                         <th scope="col" class="px-4 py-3">{{ __('plugin.Status') }}</th>
+                        <th scope="col" class="px-4 py-3">{{ __('Security audit') }}</th>
                         <th scope="col" class="px-4 py-3">{{ __('plugin.Dependencies') }}</th>
                         <th scope="col" class="px-4 py-3">{{ __('plugin.Actions') }}</th>
                     </tr>
@@ -56,6 +57,14 @@
                                         </span>
                                     @endif
                                 </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <span @class(['inline-flex rounded-full px-2 py-1 text-xs font-semibold', 'bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300' => $plugin['audit']['passed'], 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300' => !$plugin['audit']['passed']])>
+                                    {{ $plugin['audit']['passed'] ? __('Passed') : __('Blocked') }}
+                                </span>
+                                @if (!$plugin['audit']['passed'])
+                                    <p class="mt-1 text-xs text-red-600 dark:text-red-300">{{ $plugin['audit']['errors'] }} {{ __('security findings') }}</p>
+                                @endif
                             </td>
                             <td class="px-4 py-4">
                                 <pre class="max-w-xs overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ json_encode($plugin['dependencies'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
@@ -97,7 +106,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+                            <td colspan="7" class="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
                                 {{ __('No plugins are currently installed.') }}
                             </td>
                         </tr>
