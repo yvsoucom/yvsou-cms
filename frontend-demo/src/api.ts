@@ -108,7 +108,7 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init: RequestInit = {}, authToken: string | null | undefined = undefined): Promise<T> {
   if (!isApiConfigured()) {
-    throw new ApiError('Set VITE_API_BASE_URL to connect this demo to a YVSOU-CMS server.', 0);
+    throw new ApiError('Set VITE_API_BASE_URL to connect the Vue frontend to a YVSOU-CMS server.', 0);
   }
 
   const headers = new Headers(init.headers);
@@ -124,10 +124,16 @@ async function request<T>(path: string, init: RequestInit = {}, authToken: strin
     throw new ApiError('Cannot reach the API server. Check its URL and CORS configuration.', 0);
   }
 
-  const payload = await response.json().catch(() => null) as ApiEnvelope<T> | null;
+  if (response.status === 204) return null as T;
+
+  const contentType = response.headers.get('content-type') ?? '';
+  const payload = contentType.includes('application/json')
+    ? await response.json().catch(() => null) as ApiEnvelope<T> | null
+    : null;
+
   if (!response.ok || !payload?.success) {
     const message = payload?.message || `API request failed (HTTP ${response.status}).`;
-    throw new ApiError(message, response.status, payload?.error);
+    throw new ApiError(message, response.status, payload?.error ?? payload);
   }
   return payload.data;
 }
@@ -273,8 +279,32 @@ export type ApiBooking = {
 };
 
 export async function listBookings(): Promise<ApiBooking[]> {
-  const result = await request<{ data?: ApiBooking[] } | ApiBooking[]>('/bookings');
-  return Array.isArray(result) ? result : (result.data ?? []);
+  const bookings: ApiBooking[] = [];
+  let page = 1;
+
+  // BookingController returns a Laravel paginator. Load every authorized page
+  // so the frontend never silently presents a partial booking history.
+  while (true) {
+    const params = new URLSearchParams({ page: String(page), per_page: '100' });
+    const result = await request<{
+      data?: ApiBooking[];
+      current_page?: number;
+      last_page?: number;
+    } | ApiBooking[]>(`/bookings?${params.toString()}`);
+
+    if (Array.isArray(result)) {
+      bookings.push(...result);
+      break;
+    }
+
+    const items = result.data ?? [];
+    bookings.push(...items);
+    const lastPage = Math.max(result.last_page ?? page, page);
+    if (!items.length || page >= lastPage) break;
+    page += 1;
+  }
+
+  return bookings;
 }
 
 export function requestBooking(postId: number): Promise<ApiBooking> {
@@ -300,8 +330,11 @@ export async function downloadBookingFile(bookingId: number): Promise<Blob> {
     throw new ApiError('Cannot reach the API server.', 0);
   }
   if (!response.ok) {
-    const payload = await response.json().catch(() => null) as ApiEnvelope<unknown> | null;
-    throw new ApiError(payload?.message || `Download failed (HTTP ${response.status}).`, response.status);
+    const contentType = response.headers.get('content-type') ?? '';
+    const payload = contentType.includes('application/json')
+      ? await response.json().catch(() => null) as ApiEnvelope<unknown> | null
+      : null;
+    throw new ApiError(payload?.message || `Download failed (HTTP ${response.status}).`, response.status, payload?.error);
   }
   return response.blob();
 }
