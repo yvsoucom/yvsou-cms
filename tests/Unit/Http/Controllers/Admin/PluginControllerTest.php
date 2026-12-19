@@ -100,6 +100,10 @@ final class PluginControllerTest extends TestCase
         $this->actingAs($user)
             ->post(route('admin.plugins.upload'))
             ->assertForbidden();
+
+        $this->actingAs($user)
+            ->post(route('admin.plugins.database', 'AnyPlugin'), ['driver' => 'sqlite'])
+            ->assertForbidden();
     }
 
     public function test_default_theme_cannot_be_disabled_or_deleted(): void
@@ -155,6 +159,49 @@ final class PluginControllerTest extends TestCase
             self::assertSame($activeTheme, config('theme.active'));
         } finally {
             File::deleteDirectory($directory);
+        }
+    }
+
+    public function test_admin_can_configure_a_private_sqlite_database_for_an_application_plugin(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plugin = 'AdminPluginDbTest' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+        $databasePath = storage_path('app/private/plugin-databases/' . $plugin . '.sqlite');
+        $connectionName = 'plugin_' . substr(hash('sha256', $plugin), 0, 24);
+
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+
+        try {
+            $this->actingAs($admin)
+                ->post(route('admin.plugins.database', $plugin), ['driver' => 'sqlite'])
+                ->assertRedirect()
+                ->assertSessionHas('success');
+
+            self::assertFileExists($databasePath);
+            $this->assertDatabaseHas('plugin_database_connections', [
+                'plugin_name' => $plugin,
+                'driver' => 'sqlite',
+            ]);
+
+            $this->actingAs($admin)
+                ->get(route('admin.plugins.index'))
+                ->assertOk()
+                ->assertSee('Dedicated database')
+                ->assertSee('Configured');
+        } finally {
+            \\Illuminate\\Support\\Facades\\DB::purge($connectionName);
+            File::deleteDirectory($directory);
+            foreach ([$databasePath, $databasePath . '-wal', $databasePath . '-shm'] as $file) {
+                if (File::exists($file)) {
+                    File::delete($file);
+                }
+            }
         }
     }
 
