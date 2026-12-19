@@ -28,7 +28,6 @@ use Illuminate\Validation\Rule;
 use App\Services\DomainService;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -184,38 +183,17 @@ class DomainController extends Controller
         }
     }
 
-    public function update(UpdateDomainRequest $request, string $id): JsonResponse
-    {
+    public function update(
+        UpdateDomainRequest $request,
+        string $id,
+        DomainAdministrationService $administration
+    ): JsonResponse {
         try {
-            $result = DB::transaction(function () use ($request, $id): array {
-                // Domain settings must serialize with ancestor trash and
-                // permanent subtree deletion. Recheck activity and authority
-                // only after the complete path is locked root-to-leaf.
-                try {
-                    app(DomainService::class)->lockActiveDomainPathForMutation($id);
-                } catch (NotFoundHttpException) {
-                    return ['outcome' => 'not_found'];
-                }
-
-                $domain = DomainManager::query()
-                    ->where('domainid', $id)
-                    ->where('m_type', 'c')
-                    ->where('bTrash', false)
-                    ->first();
-
-                if ($domain === null) {
-                    return ['outcome' => 'not_found'];
-                }
-
-                if (!$this->canManage($domain)) {
-                    return ['outcome' => 'forbidden'];
-                }
-
-                $domain->fill($request->validated());
-                $domain->save();
-
-                return ['outcome' => 'updated', 'domain' => $domain->fresh()];
-            }, 3);
+            $result = $administration->updateSettings(
+                $request->user(),
+                $id,
+                $request->validated()
+            );
 
             return match ($result['outcome']) {
                 'not_found' => ApiResponse::error('Domain not found', ['id' => $id], 404),
@@ -387,8 +365,4 @@ class DomainController extends Controller
         return $domain;
     }
 
-    private function canManage(DomainManager $domain): bool
-    {
-        return app(DomainAdministrationService::class)->canManage(auth()->user(), $domain);
-    }
 }
