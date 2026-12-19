@@ -12,6 +12,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\DomainPost;
 use App\Services\PostAccessService;
+use App\Services\PostApiResourceService;
 use App\Support\Api\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,6 +40,7 @@ class SearchController extends Controller
         $items = $posts->getCollection();
         $visibleItems = app(PostAccessService::class)->filterReadablePosts(auth()->user(), $items);
         $items->splice(0, $items->count(), $visibleItems->all());
+        app(PostApiResourceService::class)->attachDomainIds($visibleItems);
 
         return ApiResponse::success($posts, 'Search results fetched', 200, [
             'query' => $term,
