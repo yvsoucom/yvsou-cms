@@ -1,3 +1,11 @@
 [submodule "plugins/PurityTheme"]
 	path = plugins/PurityTheme
 	url = git@github.com:yvsoucom/PurityTheme.git
+
+[submodule "plugins/MoneyPlugin"]
+	path = plugins/MoneyPlugin
+	url = https://github.com/yvsoucom/MoneyPlugin.git
+
+[submodule "plugins/EduPlugin"]
+	path = plugins/EduPlugin
+	url = https://github.com/yvsoucom/EduPlugin.git
