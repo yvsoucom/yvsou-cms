@@ -91,6 +91,7 @@ class PluginController extends Controller
     public function toggle(string $plugin, PluginDatabaseManager $pluginDatabases)
     {
         abort_unless(preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) === 1, 404);
+        abort_if($plugin === 'DefaultTheme', 403);
 
         $pluginPath = base_path("plugins/{$plugin}");
         abort_unless(File::isDirectory($pluginPath), 404);
