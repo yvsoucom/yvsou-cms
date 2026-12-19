@@ -92,7 +92,7 @@ export function saveApiToken(token: string): void {
 
 export function clearApiToken(): void {
   localStorage.removeItem(TOKEN_KEY);
-  // Remove tokens created by older demo versions; this demo now uses one bearer token.
+  // Remove legacy token keys left by earlier clients; the current client uses one bearer token.
   localStorage.removeItem('yvsou-cms-write-token-v2');
   localStorage.removeItem('yvsou-cms-write-token-id-v2');
   localStorage.removeItem('yvsou-cms-write-token');
