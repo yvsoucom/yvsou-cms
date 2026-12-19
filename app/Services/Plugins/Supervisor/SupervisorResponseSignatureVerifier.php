@@ -186,7 +186,7 @@ final class SupervisorResponseSignatureVerifier
 
             foreach ($keys as $key) {
                 if (preg_match('/\\A[\\x20-\\x7E]*\\z/D', $key) !== 1) {
-                    throw new \\InvalidArgumentException('Protocol object keys must be ASCII.');
+                    throw new \InvalidArgumentException('Protocol object keys must be ASCII.');
                 }
 
                 $parts[] = json_encode($key, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
