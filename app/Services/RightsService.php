@@ -35,6 +35,20 @@ use App\Models\DomainPost;
  */
 class RightsService
 {
+    /**
+     * Encode the four supported domain permissions into the legacy bitmask.
+     * Unknown keys are ignored by callers through request validation.
+     *
+     * @param array{showdir: int|bool, addchild: int|bool, read: int|bool, write: int|bool} $permissions
+     */
+    public function encodePermissions(array $permissions): int
+    {
+        return ((int) ($permissions['write'] ?? 0) << 3)
+            | ((int) ($permissions['read'] ?? 0) << 2)
+            | ((int) ($permissions['addchild'] ?? 0) << 1)
+            | (int) ($permissions['showdir'] ?? 0);
+    }
+
     public function checkPermition($right, $type): bool
     {
         if (!is_numeric($right)) {
