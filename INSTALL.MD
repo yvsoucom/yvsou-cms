@@ -42,6 +42,10 @@ Open:
 https://your-domain.example/install
 ```
 
+The current setup wizard is a small server-rendered bootstrap interface. It is available in all deployment modes solely to configure the environment, prepare the database, create the first administrator, and finalize installation. In `headless` mode, the normal Blade CMS/public routes are disabled after and during setup as defined by the deployment-mode middleware; the Vue administration app is the post-install administration interface. The bootstrap wizard is not the Blade administration frontend.
+
+A separate Vue installer wizard is a planned improvement. It will use restricted installer/bootstrap API endpoints, not normal administrator APIs (which cannot be authenticated before the first administrator exists), and must be protected against reinstallation, CSRF, brute force, and concurrent setup attempts. Until that wizard is released, the current bootstrap pages remain part of the installer package.
+
 The installer is a multi-step, browser-based workflow:
 
 1. **Choose the site settings.** Select the site language, enter the site name and public URL, and choose a deployment mode:
