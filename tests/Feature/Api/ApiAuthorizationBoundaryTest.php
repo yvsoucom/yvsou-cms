@@ -524,6 +524,23 @@ final class ApiAuthorizationBoundaryTest extends TestCase
             ->assertStatus(409);
     }
 
+    public function test_api_post_edit_is_rejected_when_all_domain_paths_are_trashed(): void
+    {
+        [$owner, , $post] = $this->createPublicPosts();
+        DomainManager::query()->where('domainid', 'public-api-comments')->update(['bTrash' => true]);
+        $token = app(ApiTokenService::class)->issue($owner, 'user', ['posts.write'], 'inactive-domain-post-edit');
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/posts/'.$post->id, [
+                'post_title' => 'Must remain unchanged',
+                'post_content' => '<p>Must remain unchanged</p>',
+            ])
+            ->assertStatus(409);
+
+        self::assertSame('First post', $post->fresh()->post_title);
+        self::assertSame('<p>First post</p>', $post->fresh()->post_content);
+    }
+
     private function createPublicPosts(): array
     {
         $owner = $this->makeUser();
