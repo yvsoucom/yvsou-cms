@@ -509,6 +509,37 @@ export type ApiIssuedToken = {
   expires_in_days: number;
 };
 
+export type ApiMailSettings = {
+  host?: string | null;
+  port?: number | null;
+  encryption?: 'tls' | 'ssl' | null;
+  username?: string | null;
+  from_address?: string | null;
+  from_name?: string | null;
+  has_password: boolean;
+};
+
+export type ApiMailSettingsUpdate = {
+  host?: string | null;
+  port?: number | null;
+  encryption?: 'tls' | 'ssl' | null;
+  username?: string | null;
+  password?: string | null;
+  from_address?: string | null;
+  from_name?: string | null;
+};
+
+export function getMailSettings(): Promise<ApiMailSettings> {
+  return request<ApiMailSettings>('/admin/settings/mail');
+}
+
+export function updateMailSettings(payload: ApiMailSettingsUpdate): Promise<ApiMailSettings> {
+  return request<ApiMailSettings>('/admin/settings/mail', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function createUser(payload: { name: string; alias_name?: string; email: string; password: string }): Promise<ApiUser> {
   return request<ApiUser>('/users', { method: 'POST', body: JSON.stringify(payload) });
 }
