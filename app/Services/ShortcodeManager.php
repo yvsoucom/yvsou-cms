@@ -29,8 +29,6 @@
 // app/Services/ShortcodeManager.php
 namespace App\Services;
 
-use App\Models\Shortcode;
-use Illuminate\Support\Facades\Schema;
 class ShortcodeManager
 {
     protected array $shortcodes = [];
@@ -53,7 +51,6 @@ class ShortcodeManager
 
     public function render(string $content): string
     {
-        logger('debug shortcodes', $this->shortcodes);
         if (empty($this->shortcodes)) {
             return $content;
         }
@@ -61,7 +58,6 @@ class ShortcodeManager
         // Regex for shortcodes with optional content:
         // Matches [tag attr="val"]...[/tag] or self-closing [tag attr="val"]
         $pattern = $this->getShortcodeRegex();
-        logger('debug pattern', [$pattern]);
 
         // Recursively parse shortcodes from inside out
         return preg_replace_callback($pattern, function ($matches) {
