@@ -27,4 +27,7 @@ interface CorePluginApi
 
     /** Return a domain identifier only when Core permits the current actor to see it. */
     public function visibleDomain(string $domainId): ?array;
+
+    /** Check whether the current actor may write to the specified domain. */
+    public function canWriteDomain(string $domainId): bool;
 }
