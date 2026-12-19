@@ -552,6 +552,11 @@ class PostController extends Controller
                 (string) $validated['groupid']
             );
             abort_if($association->isTrash, 409, 'A trashed post association cannot be edited.');
+            abort_unless(
+                app(PostAccessService::class)->hasActiveDomainAssociation($post, (string) $validated['groupid']),
+                404,
+                'The post domain is not active.'
+            );
             abort_if((int) $post->post_status === 2, 409, 'A post in the legacy non-public workflow state cannot be edited.');
 
             // Browser forms submit the timestamp they originally edited.
