@@ -26,9 +26,10 @@ class PluginController extends Controller
     public function index(PluginDatabaseManager $pluginDatabases)
     {
         $activeTheme = config('theme.active');
+        $configuredPlugins = $pluginDatabases->configuredPlugins();
 
         $plugins = collect(File::directories(base_path('plugins')))
-            ->map(function ($dir) use ($activeTheme, $pluginDatabases) {
+            ->map(function ($dir) use ($activeTheme, $configuredPlugins) {
                 $name = basename($dir);
                 $meta = @json_decode(@file_get_contents($dir . '/plugin.json'), true);
 
@@ -40,7 +41,7 @@ class PluginController extends Controller
                     'type' => $meta['type'] ?? 'unknown',
                     'dependencies' => $meta['require'] ?? [],
                     'database_configured' => ($meta['type'] ?? null) === 'plugin'
-                        ? $pluginDatabases->isConfigured($name)
+                        ? in_array($name, $configuredPlugins, true)
                         : false,
                 ];
             });
