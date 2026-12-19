@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 <script setup lang="ts">
 import { reactive, watch } from 'vue';
-import type { ApiMailSettings, ApiMailSettingsUpdate, ApiPermissions, ApiTokenRecord, ApiUsageRecord } from '../api';
+import type { ApiCustomPageSettings, ApiCustomPageSettingsUpdate, ApiMailSettings, ApiMailSettingsUpdate, ApiPermissions, ApiTokenRecord, ApiUsageRecord } from '../api';
 
 const props = defineProps<{
   permissions: ApiPermissions | null;
@@ -20,9 +20,20 @@ const props = defineProps<{
   mailSettingsLoading: boolean;
   mailSettingsSaving: boolean;
   canManageSettings: boolean;
+  pageSettings: ApiCustomPageSettings | null;
+  pageSettingsLoading: boolean;
+  pageSettingsSaving: boolean;
 }>();
 
 const mailForm = reactive({ host: '', port: '', encryption: '', username: '', password: '', from_address: '', from_name: '' });
+const pageForm = reactive({ about: '', contact: '', terms: '', privacy: '' });
+watch(() => props.pageSettings, settings => {
+  pageForm.about = settings?.pages.about ?? '';
+  pageForm.contact = settings?.pages.contact ?? '';
+  pageForm.terms = settings?.pages.terms ?? '';
+  pageForm.privacy = settings?.pages.privacy ?? '';
+}, { immediate: true });
+
 watch(() => props.mailSettings, settings => {
   mailForm.host = settings?.host ?? '';
   mailForm.port = settings?.port == null ? '' : String(settings.port);
@@ -32,6 +43,11 @@ watch(() => props.mailSettings, settings => {
   mailForm.from_address = settings?.from_address ?? '';
   mailForm.from_name = settings?.from_name ?? '';
 }, { immediate: true });
+
+function submitPageSettings() {
+  const payload: ApiCustomPageSettingsUpdate = { ...pageForm };
+  emit('save-page-settings', payload);
+}
 
 function submitMailSettings() {
   const payload: ApiMailSettingsUpdate = {
@@ -51,6 +67,7 @@ const emit = defineEmits<{
   'revoke-token': [token: ApiTokenRecord];
   'refresh-usage': [];
   'save-mail-settings': [payload: ApiMailSettingsUpdate];
+  'save-page-settings': [payload: ApiCustomPageSettingsUpdate];
 }>();
 </script>
 
@@ -145,6 +162,21 @@ const emit = defineEmits<{
       <label>From name<input v-model="mailForm.from_name" /></label>
       <p class="muted">{{ mailSettings?.has_password ? 'A password is saved. It is never returned by the API.' : 'No SMTP password is currently saved.' }}</p>
       <div><button class="primary" type="submit" :disabled="mailSettingsSaving">{{ mailSettingsSaving ? 'Saving…' : 'Save mail settings' }}</button></div>
+    </form>
+  </section>
+
+  <section v-if="canManageSettings" class="panel">
+    <div class="panel-head">
+      <div><h2>Custom public pages</h2><p>About, Contact, Terms and Privacy content for the current site language.</p></div>
+      <span v-if="pageSettings" class="status review">{{ pageSettings.locale }}</span>
+    </div>
+    <p v-if="pageSettingsLoading" class="muted">Loading localized page content…</p>
+    <form v-else class="settings-form settings-form-single" @submit.prevent="submitPageSettings">
+      <label>About<textarea v-model="pageForm.about" rows="4" maxlength="50000" /></label>
+      <label>Contact<textarea v-model="pageForm.contact" rows="4" maxlength="50000" /></label>
+      <label>Terms<textarea v-model="pageForm.terms" rows="4" maxlength="50000" /></label>
+      <label>Privacy<textarea v-model="pageForm.privacy" rows="4" maxlength="50000" /></label>
+      <div><button class="primary" type="submit" :disabled="pageSettingsSaving">{{ pageSettingsSaving ? 'Saving…' : 'Save page content' }}</button></div>
     </form>
   </section>
 
