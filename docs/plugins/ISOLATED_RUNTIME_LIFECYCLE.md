@@ -12,6 +12,8 @@ This document defines the implementation contract. It does not claim that a proc
 
 Until every activation prerequisite below is implemented and verified, application-plugin activation must remain blocked. A database registry entry or successful database connection is not runtime verification. Core stores encrypted connection settings but must not open plugin database connections; connectivity verification belongs to the isolated runtime and its trusted control channel.
 
+Implementation companion specifications: [host deployment profiles](./PLUGIN_RUNTIME_DEPLOYMENT.md) and [supervisor control protocol](./SUPERVISOR_CONTROL_PROTOCOL.md). Both are specifications only; neither claims that the corresponding runtime components are implemented.
+
 ## Security invariants
 
 1. Core executes Core-owned PHP only. It never includes, requires, autoloads, evaluates, or invokes third-party plugin PHP, providers, route files, commands, jobs, event listeners, Blade templates, or migrations.
