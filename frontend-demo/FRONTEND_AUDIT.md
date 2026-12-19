@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 Target branch: `dev-4`
 Current source location: `frontend-demo/` (legacy directory name; rename only after all build, deployment, installer, CI, and documentation references have been audited)
 Product target: a complete, production-capable Vue administration frontend.
-Status: architecture and source audit in progress; existing Playwright domain-lifecycle coverage is present. Unit/component coverage, broad browser workflows, and production verification remain pending.
+Status: active implementation. Dedicated API unit tests and Playwright browser tests are configured. The build, unit tests, and browser suite passed on earlier commits; later commits adding user/media workflows and token management are awaiting their own CI results.
 
 ## Product requirement and operating modes
 
@@ -78,8 +78,18 @@ A visible control must either complete a real backend operation or be explicitly
 
 - Responsive navigation was adjusted so all workspace destinations remain reachable on narrow screens.
 - API request handling now accepts HTTP 204 success responses and handles JSON envelopes without assuming every successful response has a JSON body.
-- Booking listing now follows Laravel paginator pages (up to 100 records per request) instead of silently reading only the first page.
-- Booking download errors now parse JSON error envelopes while preserving successful binary responses.
+- Booking, user, file, and domain membership/grant collections now follow Laravel paginator pages rather than silently reading only the first page.
+- Booking and general file downloads preserve binary responses and parse JSON error envelopes on failure.
+- Local fixture data is disabled by default and is enabled only through the explicit `VITE_ENABLE_DEMO_FIXTURES=true` development setting. Failed or missing API configuration no longer silently displays sample CMS records.
+- Dashboard sample metrics are limited to explicit local preview mode; booking summary counts are derived from the loaded booking collection.
+- Incomplete export, date-filter, invitation, and system-settings controls are visibly disabled rather than implying a successful operation.
+- Domain membership and permission-grant loading errors are now surfaced instead of being swallowed as empty results.
+- Vue user administration now includes API-backed create, edit, and delete operations, subject to the `users.write` scope and Laravel authorization.
+- A first-party Media Library page now supports listing, upload, download, and deletion through the existing `files.*` API scopes.
+- API token management now supports listing, issuing narrowly scoped tokens, one-time token display/copy, and revocation through `tokens.manage`.
+- Vitest API unit tests cover multi-page booking retrieval, HTTP 204 responses, and non-JSON HTTP errors.
+- Existing Playwright domain lifecycle tests remain; user CRUD and media workflows have additional browser coverage.
+- The package and GitHub Actions workflow now expose/run separate unit, typecheck/build, and browser-test stages.
 
 ### Directory naming
 
@@ -102,7 +112,7 @@ The current folder name `frontend-demo/` is legacy naming and does not describe 
 - Source inspection: partial; current Vue app, API client, stylesheet, package configuration, and selected Laravel API controllers/routes have been inspected.
 - Responsive navigation fix: committed on `dev-4`.
 - API response handling and booking pagination: committed on `dev-4`.
-- Production build: not run in this GitHub source-editing session.
-- Unit/component tests: not yet configured or run.
-- Browser-level tests: configured in GitHub Actions; current execution status must be read from the workflow run, not inferred from the presence of the test file.
+- Production build and API unit tests: passed in GitHub Actions on commit `3390602`; later commits require fresh verification.
+- Playwright browser tests: passed on earlier workflow runs; the expanded user/media suite and subsequent token-management changes require fresh verification.
+- Browser tests currently mock API responses; they do not yet prove operation against a real installed CMS or full Headless/ Both installation workflows.
 - Full module parity and headless-mode independence: not yet achieved or verified.
