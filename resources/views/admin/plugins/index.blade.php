@@ -88,6 +88,11 @@
                                             <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
                                                 {{ __('Saving these settings does not start a plugin runtime or verify connectivity. The isolated runtime must create and own the SQLite file. For MySQL, first create a separate database and a restricted database user for this plugin.') }}
                                             </p>
+                                            @if (!empty($plugin['database_reconfirmation_required']))
+                                                <p class="mt-2 rounded-md bg-amber-50 p-2 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                                                    {{ __('Credentials were retained after code removal or replacement, but are not available to the new package until an administrator saves the database configuration again.') }}
+                                                </p>
+                                            @endif
                                             <form action="{{ route('admin.plugins.database', $plugin['name']) }}" method="POST" class="mt-3 space-y-2">
                                                 @csrf
                                                 <label class="block text-xs font-medium" for="plugin-db-driver-{{ $plugin['name'] }}">{{ __('Database driver') }}</label>
