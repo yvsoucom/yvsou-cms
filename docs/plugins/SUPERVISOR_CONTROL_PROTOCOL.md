@@ -150,9 +150,10 @@ Deployment configuration example:
 
 ```dotenv
 PLUGIN_SUPERVISOR_SIGNING_KEYS_FILE=/etc/yvsou/plugin-supervisor/trusted-signing-keys.json
+PLUGIN_SUPERVISOR_TRUSTED_OWNER_UID=0
 ```
 
-The referenced file is administrator-created outside the application tree, owned by the deployment administrator, and not group/world-writable (for example mode `0600`). Its JSON object maps key IDs to unpadded base64url Ed25519 public keys, each exactly 32 bytes:
+The referenced file and its parent directory are administrator-created outside the application tree, owned by the configured trusted UID, and not group/world-writable (for example file mode `0600` and directory mode `0700`). Configure `PLUGIN_SUPERVISOR_TRUSTED_OWNER_UID` to that numeric owner UID (normally `0` for a root-managed deployment). Core rejects a missing owner setting, owner mismatch, symlink in any path component, or group/world-writable file or parent directory. Its JSON object maps key IDs to unpadded base64url Ed25519 public keys, each exactly 32 bytes:
 
 ```json
 {"primary-2026":"BASE64URL_ENCODED_32_BYTE_PUBLIC_KEY"}
