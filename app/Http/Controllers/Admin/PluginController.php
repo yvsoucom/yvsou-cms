@@ -27,6 +27,7 @@ class PluginController extends Controller
         $configuredPlugins = $pluginDatabases->configuredPlugins();
 
         $plugins = collect(File::directories(base_path('plugins')))
+            ->filter(fn (string $dir): bool => !is_link($dir) && is_file($dir . '/plugin.json') && !is_link($dir . '/plugin.json'))
             ->map(function ($dir) use ($configuredPlugins) {
                 $name = basename($dir);
                 $meta = @json_decode(@file_get_contents($dir . '/plugin.json'), true);
@@ -93,7 +94,7 @@ class PluginController extends Controller
         abort_if($plugin === 'DefaultTheme', 403);
 
         $pluginPath = base_path("plugins/{$plugin}");
-        abort_unless(File::isDirectory($pluginPath), 404);
+        abort_unless(File::isDirectory($pluginPath) && !is_link($pluginPath), 404);
 
         $flag = $pluginPath . '/enabled.flag';
         $isEnabled = file_exists($flag);
@@ -126,7 +127,8 @@ class PluginController extends Controller
         abort_if($plugin === 'DefaultTheme', 403);
 
         $pluginPath = base_path("plugins/{$plugin}");
-        abort_unless(File::isDirectory($pluginPath), 404);
+        abort_unless(File::isDirectory($pluginPath) && !is_link($pluginPath), 404);
+        abort_if(is_link($pluginPath . '/enabled.flag'), 403);
         abort_if(file_exists($pluginPath . '/enabled.flag'), 403);
 
         abort_unless(File::deleteDirectory($pluginPath), 500, 'The plugin directory could not be removed.');
@@ -233,7 +235,9 @@ class PluginController extends Controller
         }
 
         $pluginsDir = base_path('plugins');
+        abort_if(is_link($pluginsDir), 500, 'The plugin directory must not be a symbolic link.');
         $destination = $pluginsDir . DIRECTORY_SEPARATOR . $pluginName;
+        abort_if(is_link($destination), 409, 'A symbolic-link plugin destination is not allowed.');
         if (File::exists($destination)) {
             $zip->close();
             return back()->withErrors(['plugin_zip' => 'A plugin with this name already exists. Disable and remove it before installing a replacement.']);
