@@ -23,9 +23,16 @@ const membershipStatus=ref<ApiMembershipStatus|null>(null), domainMembers=ref<Ap
 const domainGrants=ref<{users:ApiDomainGrant[];groups:ApiDomainGrant[]}>({users:[],groups:[]});
 const domainAdministrationErrors=ref<string[]>([]);
 const grantUserId=ref(''), grantGroupId=ref(''), membershipBusy=ref(false), grantsBusy=ref(false);
-const posts=ref([{id:1,title:'Welcome to the new website',content:'Welcome to YVSOU-CMS.',domain:'Newsroom',status:'Published',updated:'Dec 15, 2026'},{id:2,title:'Getting started with YVSOU-CMS',content:'A quick introduction.',domain:'Getting started',status:'Published',updated:'Dec 14, 2026'},{id:3,title:'Editorial guidelines',content:'Editorial guidelines.',domain:'Documentation',status:'Draft',updated:'Dec 12, 2026'},{id:4,title:'Product roadmap',content:'Product roadmap.',domain:'Newsroom',status:'Review',updated:'Dec 10, 2026'}]);
-const bookings=ref<{id:string;customer:string;service:string;date:string;status:string;providerId?:number;requesterId?:number;rawStatus?:string}[]>([{id:'BK-2026-0184',customer:'Olivia Chen',service:'Consultation',date:'Dec 18, 2026',status:'Confirmed'},{id:'BK-2026-0183',customer:'Noah Williams',service:'Demo session',date:'Dec 19, 2026',status:'Pending'},{id:'BK-2026-0182',customer:'Ava Patel',service:'Consultation',date:'Dec 20, 2026',status:'Confirmed'}]);
-const tree=ref<{title:string;domainid:string;depth:number;children:string[]}[]>([{title:'Company',domainid:'',depth:0,children:['About us','Newsroom','Contact']},{title:'Knowledge base',domainid:'',depth:0,children:['Getting started','Documentation']},{title:'Resources',domainid:'',depth:0,children:['Downloads']}]);
+type UiPost={id:number;title:string;content:string;domain:string;status:string;updated:string};
+type UiBooking={id:string;customer:string;service:string;date:string;status:string;providerId?:number;requesterId?:number;rawStatus?:string};
+type UiDomainTreeNode={title:string;domainid:string;depth:number;children:string[]};
+const samplePosts:UiPost[]=[{id:1,title:'Welcome to the new website',content:'Welcome to YVSOU-CMS.',domain:'Company',status:'Published',updated:'Dec 15, 2026'},{id:2,title:'Getting started with YVSOU-CMS',content:'A quick introduction.',domain:'Knowledge base',status:'Published',updated:'Dec 14, 2026'}];
+const sampleBookings:UiBooking[]=[{id:'BK-2026-0184',customer:'Olivia Chen',service:'Consultation',date:'Dec 18, 2026',status:'Confirmed'},{id:'BK-2026-0183',customer:'Noah Williams',service:'Demo session',date:'Dec 19, 2026',status:'Pending'}];
+const sampleDomains=[{domainid:'1',userid:1,title:'Company',original_title:'Company',original_lang:30,title_lang:30,dictionary_id:1},{domainid:'1.2',userid:1,title:'Knowledge base',original_title:'Knowledge base',original_lang:30,title_lang:30,dictionary_id:2}];
+const sampleTree:UiDomainTreeNode[]=[{title:'Company',domainid:'1',depth:0,children:[]},{title:'Knowledge base',domainid:'1.2',depth:1,children:[]}];
+const posts=ref<UiPost[]>([]);
+const bookings=ref<UiBooking[]>([]);
+const tree=ref<UiDomainTreeNode[]>([]);
 const nav=[{group:'WORKSPACE',items:[{id:'overview',label:'Overview',icon:'▦'},{id:'domains',label:'Domains',icon:'⌘'},{id:'media',label:'Media library',icon:'▧'},{id:'content',label:'Content',icon:'▤'},{id:'bookings',label:'Bookings',icon:'▣'}]},{group:'MANAGEMENT',items:[{id:'users',label:'Users & rights',icon:'♙'},{id:'settings',label:'Settings',icon:'⚙'}]}];
 const visibleNav=computed(()=>nav.map(group=>({...group,items:group.items.filter(item=>{
  if(!apiUser.value)return ['overview','domains','content'].includes(item.id);
@@ -74,7 +81,7 @@ function toggleDomainNode(domainId:string){
 }
 const mayManageSelectedDomain=computed(()=>!!selectedDomainRecord.value&&!!selectedDomainPermissions.value?.manage_domain);
 const selectedTrashedDomainRecord=computed(()=>trashedDomainRecords.value.find(item=>('Domain '+item.domainid)===selectedDomain.value));
-const canCreateChildDomain=computed(()=>previewMode||(!!apiUser.value&&hasApiScope('domains.write')&&!!selectedDomainPermissions.value?.add_child));
+const canCreateChildDomain=computed(()=>!!apiUser.value&&hasApiScope('domains.write')&&!!selectedDomainPermissions.value?.add_child);
 const canWriteContent=computed(()=>previewMode||(!!apiUser.value&&hasApiScope('posts.write')&&!!selectedDomainPermissions.value?.write_directory));
 const canManageUsers=computed(()=>!!apiUser.value&&apiUser.value.role==='admin'&&hasApiScope('users.write'));
 let permissionRequestVersion=0;
@@ -317,7 +324,7 @@ async function downloadBooking(bookingId:string){
 }
 function toggleBooking(id:string){if(apiConfigured){loginOpen.value=!apiUser.value;notify(apiUser.value?'Booking changes are handled through the live upload/download workflow.':'Sign in to access live bookings.');return}if(!previewMode){notify('Connect this frontend to a YVSOU-CMS API to manage bookings.');return}const item=bookings.value.find(x=>x.id===id);if(item)item.status=item.status==='Pending'?'Confirmed':'Pending'}
 watch([selectedDomain,domainTrashMode,apiUser],()=>{void loadSelectedDomainPermissions()});
-onMounted(async()=>{if(!apiConfigured){if(!previewMode){posts.value=[];bookings.value=[];tree.value=[];apiError.value='API URL is not configured. Set VITE_API_BASE_URL to connect to a CMS server.';}return;}await loadPublicData();if(getApiToken()){try{await loadAuthenticatedData();await revokeLegacyDemoTokens();await loadBookings()}catch(error){clearApiToken();apiUser.value=null;permissionSnapshot.value=null;showApiError(error)}}});
+onMounted(async()=>{if(!apiConfigured){if(previewMode){posts.value=[...samplePosts];bookings.value=[...sampleBookings];domainRecords.value=sampleDomains;tree.value=[...sampleTree];selectDomain('1');}else{posts.value=[];bookings.value=[];domainRecords.value=[];tree.value=[];apiError.value='API URL is not configured. Set VITE_API_BASE_URL to connect to a CMS server.';}return;}posts.value=[];bookings.value=[];domainRecords.value=[];tree.value=[];await loadPublicData();if(getApiToken()){try{await loadAuthenticatedData();await revokeLegacyDemoTokens();await loadBookings()}catch(error){clearApiToken();apiUser.value=null;permissionSnapshot.value=null;showApiError(error)}}});
 </script>
 
 <template>
