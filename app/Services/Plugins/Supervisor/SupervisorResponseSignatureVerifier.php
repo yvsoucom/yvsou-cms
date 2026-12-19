@@ -29,9 +29,9 @@ final class SupervisorResponseSignatureVerifier
     public function __construct(private readonly SupervisorSigningKeyStore $keys) {}
 
     /**
-     * Verify a detached Ed25519 signature over an RFC-8785-compatible payload.
-     * The accepted protocol payload uses strings, booleans, null, arrays, and
-     * integers only; floating-point values are rejected to avoid number ambiguity.
+     * Verify a detached Ed25519 signature over the restricted JCS profile
+     * currently supported by Core: printable ASCII strings and keys, safe-range
+     * integers, booleans, null, arrays, and objects. Floats are rejected.
      */
     public function verify(string $canonicalPayload, string $keyId, string $signature): bool
     {
@@ -89,6 +89,27 @@ final class SupervisorResponseSignatureVerifier
         string $signature,
         array $expected,
     ): bool {
+        $expectedRequired = ['protocol', 'request_id', 'plugin_id', 'generation', 'package_digest'];
+        $expectedAllowed = [...$expectedRequired, 'credential_version'];
+
+        if (array_diff($expectedRequired, array_keys($expected)) !== []
+            || array_diff(array_keys($expected), $expectedAllowed) !== []
+            || !is_int($expected['protocol'] ?? null)
+            || $expected['protocol'] < 1
+            || !is_string($expected['request_id'] ?? null)
+            || preg_match('/\\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\z/iD', $expected['request_id']) !== 1
+            || !is_string($expected['plugin_id'] ?? null)
+            || preg_match('/\\A[A-Za-z][A-Za-z0-9_-]{0,63}\\z/D', $expected['plugin_id']) !== 1
+            || !is_int($expected['generation'] ?? null)
+            || $expected['generation'] < 0
+            || $expected['generation'] > self::MAX_SAFE_JSON_INTEGER
+            || !is_string($expected['package_digest'] ?? null)
+            || preg_match('/\\A[a-f0-9]{64}\\z/D', $expected['package_digest']) !== 1
+            || (array_key_exists('credential_version', $expected)
+                && (!is_int($expected['credential_version']) || $expected['credential_version'] < 1))) {
+            return false;
+        }
+
         if (!$this->verify($canonicalPayload, $keyId, $signature)) {
             return false;
         }
