@@ -25,18 +25,16 @@ class PluginController extends Controller
 {
     public function index(PluginDatabaseManager $pluginDatabases)
     {
-        $activeTheme = config('theme.active');
         $configuredPlugins = $pluginDatabases->configuredPlugins();
 
         $plugins = collect(File::directories(base_path('plugins')))
-            ->map(function ($dir) use ($activeTheme, $configuredPlugins) {
+            ->map(function ($dir) use ($configuredPlugins) {
                 $name = basename($dir);
                 $meta = @json_decode(@file_get_contents($dir . '/plugin.json'), true);
 
                 return [
                     'name' => $name,
                     'enabled' => file_exists($dir . '/enabled.flag'),
-                    'activated' => ($activeTheme == $name),
                     'version' => $meta['version'] ?? 'unknown',
                     'type' => $meta['type'] ?? 'unknown',
                     'dependencies' => $meta['require'] ?? [],
@@ -90,10 +88,9 @@ class PluginController extends Controller
     }
 
 
-    public function toggle(string $plugin)
+    public function toggle(string $plugin, PluginDatabaseManager $pluginDatabases)
     {
         abort_unless(preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) === 1, 404);
-        abort_if($plugin === 'DefaultTheme', 403);
 
         $pluginPath = base_path("plugins/{$plugin}");
         abort_unless(File::isDirectory($pluginPath), 404);
@@ -110,11 +107,8 @@ class PluginController extends Controller
                 : null;
 
             abort_unless(is_array($metadata), 422, 'The plugin manifest is invalid.');
-            abort_unless(
-                ($metadata['type'] ?? null) === 'theme',
-                409,
-                'Application plugins cannot be enabled until their isolated runtime and dedicated database are configured and audited.'
-            );
+            abort_unless(($metadata['type'] ?? null) === 'plugin', 409, 'Only application plugins with type plugin can be enabled. All plugin PHP must run outside the Core process.');
+            abort_unless($pluginDatabases->isConfigured($plugin), 409, 'The plugin dedicated database must be configured before enabling it.');
         }
 
         $changed = $isEnabled ? @unlink($flag) : @touch($flag);
@@ -125,33 +119,10 @@ class PluginController extends Controller
         return back();
     }
 
-    public function switch(Request $request)
-    {
-        $payload = $request->validate([
-            'theme' => ['required', 'string', 'regex:/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D'],
-        ]);
-        $theme = $payload['theme'];
-        $themePath = base_path("plugins/{$theme}");
-
-        abort_unless(File::isDirectory($themePath), 404);
-        abort_unless(file_exists($themePath . '/enabled.flag'), 403);
-
-        $metadata = json_decode((string) @file_get_contents($themePath . '/plugin.json'), true);
-        abort_unless(is_array($metadata) && ($metadata['type'] ?? null) === 'theme', 422);
-
-        // Serialize the validated value as PHP data; never interpolate request input into code.
-        $config = "<?php\nreturn " . var_export(['active' => $theme], true) . ";\n";
-        abort_unless(file_put_contents(config_path('theme.php'), $config, LOCK_EX) !== false, 500);
-        $this->clearPluginCaches();
-
-        return redirect()->route('admin.plugins.index')
-            ->with('success', 'Theme switched to ' . $theme);
-    }
-
     public function destroy(string $plugin)
     {
         abort_unless(preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) === 1, 404);
-        abort_if($plugin === 'DefaultTheme' || $plugin === (string) config('theme.active'), 403);
+        abort_if($plugin === 'DefaultTheme', 403);
 
         $pluginPath = base_path("plugins/{$plugin}");
         abort_unless(File::isDirectory($pluginPath), 404);
