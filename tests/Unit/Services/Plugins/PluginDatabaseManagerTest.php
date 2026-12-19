@@ -176,7 +176,7 @@ final class PluginDatabaseManagerTest extends TestCase
             try {
                 app(PluginDatabaseManager::class)->configureSqlite($plugin);
                 self::fail('A symlinked runtime root must be rejected.');
-            } catch (\\RuntimeException $exception) {
+            } catch (\RuntimeException $exception) {
                 self::assertStringContainsString('runtime SQLite root', $exception->getMessage());
             }
         } finally {
@@ -235,6 +235,42 @@ final class PluginDatabaseManagerTest extends TestCase
             self::assertNull($runtime->verified_at);
 
             self::assertFileExists(storage_path('app/private/plugin-install-locks/install.lock'));
+        } finally {
+            DB::table('plugin_database_connections')->where('plugin_name', $plugin)->delete();
+            File::deleteDirectory($directory);
+        }
+    }
+
+    public function test_mysql_configuration_rejects_unsafe_host_username_and_empty_password(): void
+    {
+        $plugin = 'InvalidMysqlFields' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+
+        $manager = app(PluginDatabaseManager::class);
+        $invalidConfigurations = [
+            ['db..example.com', 'plugin_user', 'secret'],
+            ['db.example.com.', 'plugin_user', 'secret'],
+            ['999.999.999.999', 'plugin_user', 'secret'],
+            ['db.example.com', "plugin\nuser", 'secret'],
+            ['db.example.com', 'plugin_user', ''],
+            ['db.example.com', 'plugin_user', "bad\0password"],
+        ];
+
+        try {
+            foreach ($invalidConfigurations as [$host, $username, $password]) {
+                try {
+                    $manager->configureMysql($plugin, $host, 3306, 'plugin_db', $username, $password);
+                    self::fail('Unsafe MySQL connection fields must be rejected.');
+                } catch (\\InvalidArgumentException) {
+                    self::assertFalse($manager->isConfigured($plugin));
+                }
+            }
         } finally {
             DB::table('plugin_database_connections')->where('plugin_name', $plugin)->delete();
             File::deleteDirectory($directory);
