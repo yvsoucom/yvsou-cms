@@ -105,78 +105,26 @@ class PostController extends Controller
     {
         try {
             $payload = $request->validated();
-            if ($payload === []) {
-                return ApiResponse::error('At least one field must be provided', null, 422);
-            }
-
-            if (array_key_exists('post_content', $payload)) {
-                $purifier = new \HTMLPurifier(\HTMLPurifier_Config::createDefault());
-                $payload['post_content'] = $purifier->purify($payload['post_content']);
-                $payload['md5code'] = md5($payload['post_content']);
-            }
-
-            // Optional optimistic concurrency protects clients that submit the
-            // timestamp they read; the row lock serializes API writers with the
-            // web editor's post-row lock.
             $expectedUpdatedAt = $payload['expected_updated_at'] ?? null;
             unset($payload['expected_updated_at']);
-            $payload['revised_author'] = (int) auth()->id();
-            $payload['updated_at'] = now();
 
-            $result = DB::transaction(function () use ($id, $payload, $expectedUpdatedAt): array {
-                $post = app(\App\Services\PostMutationService::class)->lockPostOrNull($id);
-                if ($post === null) {
-                    return ['outcome' => 'not_found'];
-                }
+            $actor = auth()->user();
+            abort_unless($actor instanceof \App\Models\User, 401);
 
-                if (!$this->canManage($post)) {
-                    return ['outcome' => 'forbidden'];
-                }
-
-                $hasActiveAssociation = app(\App\Services\PostAccessService::class)
-                    ->hasActiveDomainAssociation($post);
-
-                if (!$hasActiveAssociation) {
-                    return ['outcome' => 'trashed'];
-                }
-
-                if ($expectedUpdatedAt !== null) {
-                    $expected = \Illuminate\Support\Carbon::parse($expectedUpdatedAt);
-                    if ($post->updated_at === null || !$expected->equalTo($post->updated_at)) {
-                        return [
-                            'outcome' => 'conflict',
-                            'current_updated_at' => $post->updated_at?->toISOString(),
-                        ];
-                    }
-                }
-
-                $post->fill($payload);
-                $post->save();
-
-                return ['outcome' => 'updated', 'post' => $post->fresh()];
-            }, 3);
-
-            if ($result['outcome'] === 'not_found') {
-                return ApiResponse::error('Post not found', ['id' => $id], 404);
-            }
-            if ($result['outcome'] === 'forbidden') {
-                return ApiResponse::error('Forbidden', null, 403);
-            }
-            if ($result['outcome'] === 'trashed') {
-                return ApiResponse::error('A trashed post cannot be edited', ['id' => $id], 409);
-            }
-            if ($result['outcome'] === 'conflict') {
-                return ApiResponse::error(
-                    'Post has changed since it was loaded',
-                    ['current_updated_at' => $result['current_updated_at']],
-                    409
-                );
-            }
-
-            $updatedPost = $result['post'];
+            $updatedPost = app(\App\Services\PostUpdateService::class)->update(
+                $actor,
+                $id,
+                $payload,
+                $expectedUpdatedAt,
+                $request->ip(),
+            );
             $updatedPost->makeHidden(['post_author', 'revised_author', 'ip', 'md5code', 'rights', 'comment_rights']);
 
             return ApiResponse::success($updatedPost, 'Post updated');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return ApiResponse::error('Validation failed', $e->errors(), 422);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            return ApiResponse::error($e->getMessage(), null, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
             return ApiResponse::error('Failed to update post', null, 500);
