@@ -97,6 +97,46 @@ class PluginSecurityAuditor
                             }
                         }
 
+                        if ($node instanceof Node\Scalar\String_
+                            && (str_contains(strtolower($node->value), 'plugincoreaccess')
+                                || str_contains(strtolower($node->value), 'plugincoreoperationregistry'))) {
+                            $this->findings[] = [
+                                'file' => $this->path, 'line' => $node->getStartLine(),
+                                'rule' => 'core.access.capability-resolution',
+                                'message' => 'Plugins may not resolve Core access capabilities or the operation registry by service-container string.',
+                            ];
+                        }
+
+                        if ($node instanceof Node\Expr\ClassConstFetch && $node->class instanceof Name
+                            && in_array(strtolower(ltrim($node->class->toString(), '\\')), [
+                                'app\\services\\plugins\\plugincoreaccess',
+                                'app\\services\\plugins\\plugincoreoperationregistry',
+                            ], true)) {
+                            $this->findings[] = [
+                                'file' => $this->path, 'line' => $node->getStartLine(),
+                                'rule' => 'core.access.capability-resolution',
+                                'message' => 'Plugins may not resolve Core access capabilities or the operation registry from the container.',
+                            ];
+                        }
+
+                        if ($node instanceof Node\Param && $node->type instanceof Name
+                            && strtolower(ltrim($node->type->toString(), '\\')) === 'app\\services\\plugins\\plugincoreoperationregistry') {
+                            $this->findings[] = [
+                                'file' => $this->path, 'line' => $node->getStartLine(),
+                                'rule' => 'core.access.registry-injection',
+                                'message' => 'Plugins cannot receive the Core operation registry; they receive only their own Core access capability.',
+                            ];
+                        }
+
+                        if ($node instanceof StaticCall && $node->class instanceof Name
+                            && strtolower(ltrim($node->class->toString(), '\\')) === 'app\\services\\plugins\\plugincoreoperationregistry') {
+                            $this->findings[] = [
+                                'file' => $this->path, 'line' => $node->getStartLine(),
+                                'rule' => 'core.access.registry-access',
+                                'message' => 'Plugins cannot register or invoke Core operation handlers directly.',
+                            ];
+                        }
+
                         if ($node instanceof FuncCall && $node->name instanceof Name
                             && (in_array(strtolower($node->name->toString()), PluginSecurityAuditor::forbiddenFunctions(), true)
                                 || str_ends_with(strtolower($node->name->toString()), '\\db'))) {

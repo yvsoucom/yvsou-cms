@@ -64,6 +64,19 @@ final class PluginSecurityAuditorTest extends TestCase
         self::assertSame('database.container-resolution', $result['findings'][0]['rule']);
     }
 
+    public function test_plugin_cannot_resolve_core_access_registry(): void
+    {
+        file_put_contents(
+            $this->pluginPath . '/Unsafe.php',
+            "<?php\napp(\\App\\Services\\Plugins\\PluginCoreOperationRegistry::class);\n"
+        );
+
+        $result = app(PluginSecurityAuditor::class)->audit($this->pluginPath);
+
+        self::assertFalse($result['passed']);
+        self::assertSame('core.access.capability-resolution', $result['findings'][0]['rule']);
+    }
+
     public function test_unparseable_php_fails_audit(): void
     {
         file_put_contents($this->pluginPath . '/Broken.php', "<?php class {");

@@ -36,3 +36,30 @@ Static AST auditing and in-process storage wrappers are defense-in-depth control
 - Core runs migrations only after a successful full-source audit.
 - Never rewrite migration source files to inject prefixes; use the runtime contract.
 - Existing plugin tables and financial records must be preserved during migrations. Use explicit backfills, reconciliation, backups, and rollback plans.
+
+
+### Provider integration
+
+A plugin provider opts in by implementing the Core interface. Core constructs and supplies the capability before the provider's `register()` method runs:
+
+```php
+final class ExampleServiceProvider extends ServiceProvider implements PluginCoreAccessAware
+{
+    private ?PluginCoreAccess $coreAccess = null;
+
+    public function setPluginCoreAccess(PluginCoreAccess $access): void
+    {
+        $this->coreAccess = $access;
+    }
+
+    public function register(): void
+    {
+        $access = $this->coreAccess;
+        $this->app->singleton(ExampleService::class,
+            fn () => new ExampleService($access)
+        );
+    }
+}
+```
+
+The plugin service should retain this capability rather than resolving the Core registry or constructing a capability itself. The auditor blocks direct construction, registry injection, registry static access, and class-constant/container resolution of these internal capability classes.
