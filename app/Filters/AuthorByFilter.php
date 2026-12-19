@@ -26,7 +26,7 @@
 
 // app/Filters/ExampleFilter.php
 
-use function app\Helpers\add_filter;
+
 
 // Add a filter to modify some output globally
 // Define $lastauthorby and $updated_at before using them in the closure
