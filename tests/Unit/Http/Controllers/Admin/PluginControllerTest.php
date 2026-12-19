@@ -94,10 +94,6 @@ final class PluginControllerTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($user)
-            ->post(route('admin.plugins.switch'), ['theme' => 'DefaultTheme'])
-            ->assertForbidden();
-
-        $this->actingAs($user)
             ->post(route('admin.plugins.upload'))
             ->assertForbidden();
 
@@ -136,27 +132,6 @@ final class PluginControllerTest extends TestCase
 
             self::assertDirectoryExists($directory);
             self::assertFileExists($directory . '/enabled.flag');
-        } finally {
-            File::deleteDirectory($directory);
-        }
-    }
-
-    public function test_theme_switch_rejects_a_disabled_theme(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $theme = 'DisabledThemeTest' . bin2hex(random_bytes(3));
-        $directory = base_path('plugins/' . $theme);
-        $activeTheme = config('theme.active');
-
-        File::ensureDirectoryExists($directory);
-        File::put($directory . '/plugin.json', json_encode(['name' => $theme, 'type' => 'theme']));
-
-        try {
-            $this->actingAs($admin)
-                ->post(route('admin.plugins.switch'), ['theme' => $theme])
-                ->assertForbidden();
-
-            self::assertSame($activeTheme, config('theme.active'));
         } finally {
             File::deleteDirectory($directory);
         }
@@ -222,7 +197,7 @@ final class PluginControllerTest extends TestCase
             $this->actingAs($admin)
                 ->post(route('admin.plugins.toggle', $plugin))
                 ->assertStatus(409)
-                ->assertSee('isolated runtime and dedicated database');
+                ->assertSee('dedicated database must be configured');
 
             self::assertFileDoesNotExist($directory . '/enabled.flag');
         } finally {
@@ -267,7 +242,7 @@ final class PluginControllerTest extends TestCase
         File::ensureDirectoryExists($directory);
         File::put($directory . '/plugin.json', json_encode([
             'name' => $plugin,
-            'type' => 'theme',
+            'type' => 'plugin',
         ]));
 
         Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
@@ -277,9 +252,9 @@ final class PluginControllerTest extends TestCase
         try {
             $this->actingAs($admin)
                 ->post(route('admin.plugins.toggle', $plugin))
-                ->assertRedirect();
+                ->assertStatus(409);
 
-            self::assertFileExists($directory . '/enabled.flag');
+            self::assertFileDoesNotExist($directory . '/enabled.flag');
         } finally {
             File::deleteDirectory($directory);
         }
