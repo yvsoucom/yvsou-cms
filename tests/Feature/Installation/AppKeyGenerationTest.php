@@ -176,4 +176,97 @@ final class AppKeyGenerationTest extends TestCase
         }
     }
 
+
+    public function test_generated_app_key_is_written_to_a_private_env_file(): void
+    {
+        $originalBasePath = base_path();
+        $temporaryBasePath = sys_get_temp_dir() . '/yvsou-private-app-key-' . bin2hex(random_bytes(8));
+        mkdir($temporaryBasePath, 0755, true);
+        file_put_contents($temporaryBasePath . '/.env', "APP_KEY=\n");
+        chmod($temporaryBasePath . '/.env', 0644);
+
+        $previousGetenv = getenv('APP_KEY');
+        $hadEnv = array_key_exists('APP_KEY', $_ENV);
+        $previousEnv = $_ENV['APP_KEY'] ?? null;
+        $hadServer = array_key_exists('APP_KEY', $_SERVER);
+        $previousServer = $_SERVER['APP_KEY'] ?? null;
+        $previousConfig = config('app.key');
+
+        try {
+            app()->setBasePath($temporaryBasePath);
+            putenv('APP_KEY');
+            unset($_ENV['APP_KEY'], $_SERVER['APP_KEY']);
+
+            self::assertTrue(app(InstallController::class)->generateAppKey());
+            clearstatcache(true, $temporaryBasePath . '/.env');
+
+            self::assertSame(0600, fileperms($temporaryBasePath . '/.env') & 0777);
+            self::assertStringContainsString('APP_KEY=base64:', file_get_contents($temporaryBasePath . '/.env'));
+        } finally {
+            app()->setBasePath($originalBasePath);
+
+            if ($previousGetenv === false) {
+                putenv('APP_KEY');
+            } else {
+                putenv('APP_KEY=' . $previousGetenv);
+            }
+
+            if ($hadEnv) {
+                $_ENV['APP_KEY'] = $previousEnv;
+            } else {
+                unset($_ENV['APP_KEY']);
+            }
+
+            if ($hadServer) {
+                $_SERVER['APP_KEY'] = $previousServer;
+            } else {
+                unset($_SERVER['APP_KEY']);
+            }
+
+            config(['app.key' => $previousConfig]);
+            @unlink($temporaryBasePath . '/.env');
+            @rmdir($temporaryBasePath);
+        }
+    }
+
+    public function test_env_writer_rejects_a_symlinked_env_path(): void
+    {
+        $originalBasePath = base_path();
+        $temporaryBasePath = sys_get_temp_dir() . '/yvsou-env-symlink-' . bin2hex(random_bytes(8));
+        $outsidePath = sys_get_temp_dir() . '/yvsou-env-outside-' . bin2hex(random_bytes(8));
+        mkdir($temporaryBasePath, 0755, true);
+        file_put_contents($outsidePath, "APP_KEY=outside\n");
+        $linkPath = $temporaryBasePath . '/.env';
+
+        if (!@symlink($outsidePath, $linkPath)) {
+            @unlink($outsidePath);
+            @rmdir($temporaryBasePath);
+            $this->markTestSkipped('Symbolic links are not available in this test environment.');
+        }
+
+        try {
+            app()->setBasePath($temporaryBasePath);
+            $method = new \ReflectionMethod(InstallController::class, 'writeEnvAtomically');
+
+            try {
+                $method->invoke(app(InstallController::class), "APP_KEY=should-not-write\n");
+                self::fail('A symlinked .env path must be rejected.');
+            } catch (\ReflectionException $exception) {
+                throw $exception;
+            } catch (\Throwable $exception) {
+                self::assertStringContainsString('Environment configuration path is unsafe', $exception->getMessage());
+            }
+
+            self::assertSame("APP_KEY=outside\n", file_get_contents($outsidePath));
+        } finally {
+            app()->setBasePath($originalBasePath);
+            if (is_link($linkPath)) {
+                unlink($linkPath);
+            }
+            @unlink($outsidePath);
+            @rmdir($temporaryBasePath);
+        }
+    }
+
+
 }
