@@ -27,6 +27,9 @@ final class MailSettingsService
         $settings = MailSetting::getSettings();
         $password = $settings['password'] ?? null;
         unset($settings['password']);
+        if (isset($settings['port']) && is_numeric($settings['port'])) {
+            $settings['port'] = (int) $settings['port'];
+        }
 
         $settings['has_password'] = is_string($password) && $password !== '';
 
