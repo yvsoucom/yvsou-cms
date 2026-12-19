@@ -1121,6 +1121,26 @@ final class PostWorkflowAuthorizationTest extends TestCase
         $this->assertDatabaseCount('post_reversions', 1);
     }
 
+    public function test_web_post_edit_is_rejected_when_its_domain_path_is_trashed(): void
+    {
+        [$owner, $groupId] = $this->makeGroup();
+        $post = $this->makePost($owner, $groupId);
+        DomainManager::query()->where('domainid', $groupId)->update(['bTrash' => true]);
+
+        $this->actingAs($owner)
+            ->post(route('post.update'), [
+                'groupid' => $groupId,
+                'postid' => $post->id,
+                'title' => 'Must remain unchanged',
+                'content' => '<p>Must remain unchanged</p>',
+            ])
+            ->assertNotFound();
+
+        self::assertSame('Original title', $post->fresh()->post_title);
+        self::assertSame('<p>Original body</p>', $post->fresh()->post_content);
+        $this->assertDatabaseCount('post_reversions', 0);
+    }
+
     private function makeGroup(array $attributes = []): array
     {
         $owner = User::factory()->create(['role' => 'user']);
