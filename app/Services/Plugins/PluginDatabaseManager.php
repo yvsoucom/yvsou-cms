@@ -26,6 +26,11 @@ final class PluginDatabaseManager
      */
     public function configureSqlite(string $plugin): void
     {
+        $this->withLifecycleLock(fn () => $this->configureSqliteUnlocked($plugin));
+    }
+
+    private function configureSqliteUnlocked(string $plugin): void
+    {
         $this->assertApplicationPlugin($plugin);
 
         $privateRoot = storage_path('app/private');
@@ -78,6 +83,17 @@ final class PluginDatabaseManager
      * must be restricted to that plugin's database by the database operator.
      */
     public function configureMysql(
+        string $plugin,
+        string $host,
+        int $port,
+        string $database,
+        string $username,
+        string $password
+    ): void {
+        $this->withLifecycleLock(fn () => $this->configureMysqlUnlocked($plugin, $host, $port, $database, $username, $password));
+    }
+
+    private function configureMysqlUnlocked(
         string $plugin,
         string $host,
         int $port,
@@ -150,8 +166,9 @@ final class PluginDatabaseManager
         $encryptedConfig = Crypt::encryptString(json_encode($connection, JSON_THROW_ON_ERROR));
 
         DB::transaction(function () use ($plugin, $driver, $encryptedConfig, $now): void {
-            // Insert a placeholder first so concurrent first-time configuration
-            // attempts serialize on the unique plugin_name row.
+            // The unique insert establishes the row. The following single UPDATE
+            // increments the version in the database, avoiding read/increment/write
+            // races even on SQLite where SELECT FOR UPDATE is not a row lock.
             DB::table(self::REGISTRY_TABLE)->insertOrIgnore([
                 'plugin_name' => $plugin,
                 'driver' => $driver,
@@ -162,29 +179,68 @@ final class PluginDatabaseManager
                 'updated_at' => $now,
             ]);
 
-            $record = DB::table(self::REGISTRY_TABLE)
-                ->where('plugin_name', $plugin)
-                ->lockForUpdate()
-                ->first();
-
-            if ($record === null) {
-                throw new RuntimeException('Unable to reserve the plugin database registry record.');
-            }
-
-            $credentialVersion = ((int) $record->credential_version) + 1;
-
-            DB::table(self::REGISTRY_TABLE)
+            $updated = DB::table(self::REGISTRY_TABLE)
                 ->where('plugin_name', $plugin)
                 ->update([
                     'driver' => $driver,
-                    'credential_version' => $credentialVersion,
+                    'credential_version' => DB::raw('credential_version + 1'),
                     'encrypted_config' => $encryptedConfig,
                     'verified_at' => null,
                     'updated_at' => $now,
                 ]);
 
+            if ($updated !== 1) {
+                throw new RuntimeException('Unable to update the plugin database registry record.');
+            }
+
+            $credentialVersion = (int) DB::table(self::REGISTRY_TABLE)
+                ->where('plugin_name', $plugin)
+                ->value('credential_version');
+
             app(PluginRuntimeRegistry::class)->invalidateForCredentialChange($plugin, $credentialVersion);
-        });
+        }, 5);
+    }
+
+    /**
+     * Serialize database configuration with package upload and code removal.
+     * This lock is process-shared and intentionally covers manifest validation
+     * through the database registry update.
+     */
+    private function withLifecycleLock(callable $callback): void
+    {
+        $storageApp = storage_path('app');
+        $privateApp = storage_path('app/private');
+        $lockDir = $privateApp . DIRECTORY_SEPARATOR . 'plugin-install-locks';
+
+        if (is_link($storageApp) || is_link($privateApp) || is_link($lockDir)) {
+            throw new RuntimeException('Plugin lifecycle lock storage is unsafe.');
+        }
+
+        File::ensureDirectoryExists($lockDir, 0700, true);
+        @chmod($lockDir, 0700);
+
+        $lockPath = $lockDir . DIRECTORY_SEPARATOR . 'install.lock';
+        if (is_link($lockPath)) {
+            throw new RuntimeException('Plugin lifecycle lock file is unsafe.');
+        }
+
+        $handle = @fopen($lockPath, 'c');
+        if ($handle === false) {
+            throw new RuntimeException('Plugin lifecycle lock is unavailable.');
+        }
+
+        try {
+            if (!flock($handle, LOCK_EX)) {
+                throw new RuntimeException('Unable to acquire the plugin lifecycle lock.');
+            }
+
+            $callback();
+        } finally {
+            if (is_resource($handle)) {
+                flock($handle, LOCK_UN);
+                fclose($handle);
+            }
+        }
     }
 
     private function assertApplicationPlugin(string $plugin): void
