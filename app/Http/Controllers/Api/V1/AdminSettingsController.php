@@ -21,7 +21,7 @@ final class AdminSettingsController extends Controller
 {
     public function mail(Request $request, MailSettingsService $settings): JsonResponse
     {
-        if (!$request->user() instanceof User || !$request->user()->isAdmin()) {
+        if (!($request->user() instanceof User) || !$request->user()->isAdmin()) {
             return ApiResponse::error('Administrator role required', null, 403);
         }
 
