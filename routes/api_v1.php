@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\ApiTokenController;
+use App\Http\Controllers\Api\V1\AdminSettingsController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\ApiUsageController;
 use App\Http\Controllers\Api\V1\CommentController;
@@ -72,6 +73,11 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::post('/auth/logout', [UserController::class, 'logout']);
 
         // Only primary token-management credentials may mint or revoke scoped tokens.
+        Route::middleware(['scope:settings.manage'])->group(function (): void {
+            Route::get('/admin/settings/mail', [AdminSettingsController::class, 'mail']);
+            Route::put('/admin/settings/mail', [AdminSettingsController::class, 'updateMail']);
+        });
+
         Route::middleware(['scope:tokens.manage'])->group(function (): void {
             Route::get('/tokens', [ApiTokenController::class, 'index']);
             Route::post('/tokens', [ApiTokenController::class, 'store']);
