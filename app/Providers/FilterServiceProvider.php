@@ -80,10 +80,19 @@ class FilterServiceProvider extends ServiceProvider
                 $enabledFlagFile = $pluginPath . DIRECTORY_SEPARATOR . 'enabled.flag';
 
                 if (is_dir($pluginPath) && file_exists($enabledFlagFile)) {
-                    // Load plugin filters only if enabled.flag exists
+                    // Application plugins must never execute PHP inside the Core process.
+                    // Only legacy theme extensions may register in-process filters.
+                    $manifestPath = $pluginPath . DIRECTORY_SEPARATOR . 'plugin.json';
+                    $metadata = is_file($manifestPath)
+                        ? json_decode((string) file_get_contents($manifestPath), true)
+                        : null;
+
+                    if (!is_array($metadata) || ($metadata['type'] ?? null) !== 'theme') {
+                        continue;
+                    }
+
                     $filterDir = $pluginPath . DIRECTORY_SEPARATOR . 'Filters';
                     if (is_dir($filterDir)) {
-                        // Pass plugin's FilterManager instance if needed
                         $pluginFilterManager = app(PluginFilterManager::class)->getManager($pluginName);
                         $this->loadFiltersFrom($filterDir, $pluginFilterManager);
                     }
