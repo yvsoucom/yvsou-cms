@@ -26,6 +26,7 @@ export type ApiPost = {
   updated_at?: string;
   post_status?: number;
   domain_id?: string;
+  domain_ids?: string[];
 };
 
 export type ApiDomain = {
@@ -189,15 +190,40 @@ export function logout(): Promise<null> {
   return request<null>('/auth/logout', { method: 'POST' });
 }
 
-export async function listPosts(): Promise<ApiPost[]> {
-  const result = await publicRequest<{ data?: ApiPost[] } | ApiPost[]>('/posts');
-  return Array.isArray(result) ? result : (result.data ?? []);
+async function listSimplePaginated<T>(path: string, baseParams: URLSearchParams = new URLSearchParams()): Promise<T[]> {
+  const records: T[] = [];
+  let page = 1;
+
+  while (true) {
+    const params = new URLSearchParams(baseParams);
+    params.set('page', String(page));
+    const separator = path.includes('?') ? '&' : '?';
+    const result = await publicRequest<{
+      data?: T[];
+      next_page_url?: string | null;
+    } | T[]>(`${path}${separator}${params.toString()}`);
+
+    if (Array.isArray(result)) {
+      records.push(...result);
+      break;
+    }
+
+    const items = result.data ?? [];
+    records.push(...items);
+    if (!items.length || !result.next_page_url) break;
+    page += 1;
+  }
+
+  return records;
 }
 
-export async function searchPosts(query: string): Promise<ApiPost[]> {
+export function listPosts(): Promise<ApiPost[]> {
+  return listSimplePaginated<ApiPost>('/posts');
+}
+
+export function searchPosts(query: string): Promise<ApiPost[]> {
   const params = new URLSearchParams({ q: query, per_page: '30' });
-  const result = await publicRequest<{ data?: ApiPost[] } | ApiPost[]>(`/search?${params.toString()}`);
-  return Array.isArray(result) ? result : (result.data ?? []);
+  return listSimplePaginated<ApiPost>('/search', params);
 }
 
 export async function listDomains(lang?: number): Promise<ApiDomain[]> {
