@@ -7,6 +7,10 @@
 
 namespace App\Providers;
 
+use App\Contracts\Plugins\CorePluginApi;
+use App\Services\Plugins\CorePluginApiService;
+use App\Services\Plugins\PluginSecurityAuditor;
+
 use Illuminate\Support\ServiceProvider;
 use Throwable;
 
