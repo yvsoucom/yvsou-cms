@@ -46,3 +46,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .root-entry{display:flex;align-items:center;justify-content:space-between;padding:12px 10px;margin:6px 0;background:#f7f7ff;border:1px solid #eeedff;border-radius:7px;color:#5e56c5;font-size:11px}
 .root-entry small{font-size:9px;color:#9995c5}
 .tree-expander{width:13px;color:#7168d8;font-weight:700}
+
+.settings-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 16px}
+.settings-form label{display:block;font-size:10px;color:#686e80}
+.settings-form input,.settings-form select{display:block;width:100%;margin-top:6px;border:1px solid #e6e8ef;border-radius:6px;padding:10px;font-size:11px;color:#4c5164;background:#fff}
+.settings-form>p,.settings-form>div{grid-column:1/-1}
+.settings-form>div{display:flex;justify-content:flex-end}
+@media(max-width:720px){.settings-form{grid-template-columns:1fr}}
