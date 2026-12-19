@@ -37,6 +37,7 @@ final class PostCommentService
         ?string $ip = null,
     ): DomainComment {
         return DB::transaction(function () use ($actor, $postId, $content, $parentId, $groupId, $ip): DomainComment {
+            $lockedGroupIds = $this->lockActiveAssociations($postId, $groupId);
             $post = app(PostMutationService::class)->lockPost($postId);
 
             $parentId = (int) ($parentId ?? 0);
@@ -48,10 +49,11 @@ final class PostCommentService
                 );
             }
 
-            $hasActiveAssociation = $groupId === null
-                ? $this->hasAnyActiveDomainAssociation($postId)
-                : ($this->activeAssociation($postId, $groupId)
-                    && app(DomainService::class)->isActiveDomainPath($groupId));
+            $hasActiveAssociation = DomainPostId::query()
+                ->where('postid', $postId)
+                ->where('isTrash', false)
+                ->whereIn('groupid', $lockedGroupIds)
+                ->exists();
             abort_unless($hasActiveAssociation, 404, 'The post has no active domain association.');
 
             $allowed = $groupId === null
@@ -79,9 +81,11 @@ final class PostCommentService
     {
         return DB::transaction(function () use ($actor, $commentId, $payload): DomainComment {
             $comment = DomainComment::query()->findOrFail($commentId);
+            $lockedGroupIds = $this->lockActiveAssociations((int) $comment->postid);
             $post = app(PostMutationService::class)->lockPost((int) $comment->postid);
             abort_unless(
-                $this->hasAnyActiveDomainAssociation((int) $post->id),
+                DomainPostId::query()->where('postid', $post->id)->where('isTrash', false)
+                    ->whereIn('groupid', $lockedGroupIds)->exists(),
                 404,
                 'The post has no active domain association.'
             );
@@ -119,9 +123,11 @@ final class PostCommentService
     {
         DB::transaction(function () use ($actor, $commentId): void {
             $comment = DomainComment::query()->findOrFail($commentId);
+            $lockedGroupIds = $this->lockActiveAssociations((int) $comment->postid);
             $post = app(PostMutationService::class)->lockPost((int) $comment->postid);
             abort_unless(
-                $this->hasAnyActiveDomainAssociation((int) $post->id),
+                DomainPostId::query()->where('postid', $post->id)->where('isTrash', false)
+                    ->whereIn('groupid', $lockedGroupIds)->exists(),
                 404,
                 'The post has no active domain association.'
             );
@@ -138,11 +144,13 @@ final class PostCommentService
         abort_unless(in_array($status, [DomainComment::STATUS_APPROVED, DomainComment::STATUS_REJECTED], true), 422);
 
         return DB::transaction(function () use ($actor, $groupId, $postId, $commentId, $status): DomainComment {
+            $lockedGroupIds = $this->lockActiveAssociations($postId, $groupId);
             $post = app(PostMutationService::class)->lockPost($postId);
-            $hasActiveAssociation = $groupId === null
-                ? $this->hasAnyActiveDomainAssociation($postId)
-                : ($this->activeAssociation($postId, $groupId)
-                    && app(DomainService::class)->isActiveDomainPath($groupId));
+            $hasActiveAssociation = DomainPostId::query()
+                ->where('postid', $postId)
+                ->where('isTrash', false)
+                ->whereIn('groupid', $lockedGroupIds)
+                ->exists();
             abort_unless($hasActiveAssociation, 404, 'The post has no active domain association.');
             abort_unless($this->access->canManagePost($actor, $post), 403);
             abort_if((int) $post->post_status === 2, 409, 'Comments on a trashed post cannot be moderated.');
@@ -199,21 +207,41 @@ final class PostCommentService
             || $actor->canManagePaper((int) $comment->postid);
     }
 
-    private function hasAnyActiveDomainAssociation(int $postId): bool
+    /**
+     * Lock every eligible domain path before locking the post. This serializes
+     * comment mutations with domain trash and subtree deletion, using the
+     * shared domain -> post -> association lock order.
+     *
+     * @return list<string>
+     */
+    private function lockActiveAssociations(int $postId, ?string $groupId = null): array
     {
-        $domains = app(DomainService::class);
-        $groupIds = DomainPostId::query()
+        $query = DomainPostId::query()
             ->where('postid', $postId)
-            ->where('isTrash', false)
-            ->pluck('groupid');
+            ->where('isTrash', false);
 
-        foreach ($groupIds as $groupId) {
-            if ($domains->isActiveDomainPath((string) $groupId)) {
-                return true;
+        if ($groupId !== null) {
+            $query->where('groupid', $groupId);
+        }
+
+        $groupIds = $query->orderBy('groupid')
+            ->pluck('groupid')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+
+        $lockedGroupIds = [];
+        foreach ($groupIds as $candidateGroupId) {
+            try {
+                app(DomainService::class)->lockActiveDomainPathForMutation($candidateGroupId);
+                $lockedGroupIds[] = $candidateGroupId;
+            } catch (\\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException) {
+                // A stale/inactive path cannot authorize a comment mutation.
             }
         }
 
-        return false;
+        abort_unless($lockedGroupIds !== [], 404, 'The post has no active domain association.');
+
+        return $lockedGroupIds;
     }
 
     private function activeAssociation(int $postId, string $groupId): bool
