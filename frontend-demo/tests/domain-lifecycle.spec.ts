@@ -136,7 +136,7 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
     }
     if (path === '/tokens' && method === 'GET') return respond([{ id: 9, name: 'Vue frontend demo', is_revoked: false, scopes: ['posts.write'] }]);
     if (path === '/tokens/9' && method === 'DELETE') return respond(null);
-    if (path === '/comments/moderation' && method === 'GET') return respond({ data: comments });
+    if (path === '/comments/moderation' && method === 'GET') return respond({ data: comments.filter(item => item.comment_approved === 0 || item.comment_approved === 2) });
     if (/^\/comments\/[0-9]+\/(approve|reject)$/.test(path) && method === 'PATCH') {
       const parts = path.split('/');
       const comment = comments.find(item => item.id === Number(parts[2]));
