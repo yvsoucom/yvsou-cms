@@ -13,7 +13,9 @@ use App\Models\MailSetting;
 use App\Models\User;
 use App\Services\ApiTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -86,6 +88,44 @@ final class AdminSettingsApiTest extends TestCase
         self::assertSame('existing-smtp-secret', Crypt::decryptString($storedPassword));
         self::assertSame('smtp.updated.example.test', config('mail.mailers.smtp.host'));
         self::assertSame(2525, config('mail.mailers.smtp.port'));
+    }
+
+    public function test_administrator_can_read_and_update_custom_pages_for_the_current_locale(): void
+    {
+        $locale = 'zz';
+        $directory = resource_path('lang/'.$locale);
+        File::makeDirectory($directory, 0755, true, true);
+        $previousLocale = App::getLocale();
+        config(['yvsou_config.LANGUAGESET' => [$locale]]);
+        App::setLocale($locale);
+
+        try {
+            $token = $this->tokenFor($this->makeUser('admin'), ['settings.manage']);
+
+            $this->withToken($token)
+                ->getJson('/api/v1/admin/settings/pages')
+                ->assertOk()
+                ->assertJsonPath('data.locale', $locale)
+                ->assertJsonPath('data.pages', []);
+
+            $payload = [
+                'about' => 'About in test locale',
+                'contact' => 'Contact in test locale',
+                'terms' => 'Terms in test locale',
+                'privacy' => 'Privacy in test locale',
+            ];
+
+            $this->withToken($token)
+                ->putJson('/api/v1/admin/settings/pages', $payload)
+                ->assertOk()
+                ->assertJsonPath('data.locale', $locale)
+                ->assertJsonPath('data.pages.about', $payload['about']);
+
+            self::assertSame($payload, include $directory.'/pages.php');
+        } finally {
+            File::deleteDirectory($directory);
+            App::setLocale($previousLocale);
+        }
     }
 
     public function test_settings_endpoint_requires_the_dedicated_scope(): void
