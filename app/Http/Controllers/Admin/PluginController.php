@@ -284,12 +284,25 @@ class PluginController extends Controller
                     throw new \RuntimeException('The archive contains an unsafe path.');
                 }
 
+                foreach ($segments as $segment) {
+                    if (
+                        str_contains($segment, ':')
+                        || preg_match('/[. ]\\z/', $segment) === 1
+                        || preg_match('/\\A(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?\\z/i', $segment) === 1
+                    ) {
+                        throw new \RuntimeException('The archive contains a path segment that is not portable or safe.');
+                    }
+                }
+
                 $rootName ??= $segments[0];
                 if ($segments[0] !== $rootName || (count($segments) < 2 && !$isDirectory)) {
                     throw new \RuntimeException('The archive must contain exactly one top-level plugin directory.');
                 }
 
                 $canonicalPath = strtolower(implode('/', $segments));
+                if ($canonicalPath === strtolower($rootName . '/enabled.flag')) {
+                    throw new \RuntimeException('Plugin packages cannot include a legacy activation marker.');
+                }
                 if (isset($seenPaths[$canonicalPath])) {
                     throw new \RuntimeException('The archive contains duplicate or case-colliding paths.');
                 }
