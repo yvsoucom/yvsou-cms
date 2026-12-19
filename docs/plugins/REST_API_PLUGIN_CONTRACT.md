@@ -33,7 +33,7 @@ Core now provides an administrator-only database setup form for each application
 
 - SQLite creates one file under `storage/app/private/plugin-databases/`, with restrictive directory/file permissions and symlink checks.
 - MySQL/MariaDB requires a pre-created database and restricted plugin-specific database user. Core validates the submitted configuration and stores it encrypted, but deliberately does not connect to the plugin database. The isolated plugin runtime must verify connectivity from its own execution boundary before activation.
-- Connection details are stored in the Core registry table `plugin_database_connections`; the complete connection payload, including the password, is encrypted with the Laravel application encryption key. `verified_at` remains null until a future isolated runtime verifies the connection. Core never loads these details into a Laravel database connection.
+- Connection details are stored in the Core registry table `plugin_database_connections`; the complete connection payload, including the password, is encrypted with the Laravel application encryption key. `credential_version` increments atomically on every configuration change, and `verified_at` is cleared. It remains null until a future isolated runtime verifies the connection. Core never loads these details into a Laravel database connection.
 - The public manifest contains no database settings. Passwords are never returned to the plugin manager view.
 - The registry is connection metadata only; plugin business data remains in the plugin-owned database.
 - Disabling or deleting plugin code does not delete the plugin database or its registry record.
