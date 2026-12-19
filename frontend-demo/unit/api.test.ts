@@ -153,6 +153,52 @@ describe('Vue API client', () => {
     });
   });
 
+  it('reads administrator mail settings without exposing a password field', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce(jsonResponse({
+      host: 'smtp.example.test',
+      port: 587,
+      encryption: 'tls',
+      username: 'mailer',
+      from_address: 'noreply@example.test',
+      from_name: 'YVSOU',
+      has_password: true,
+    }));
+    const api = await import('../src/api');
+    api.saveApiToken('admin-settings-token');
+
+    const settings = await api.getMailSettings();
+
+    expect(settings.host).toBe('smtp.example.test');
+    expect(settings.has_password).toBe(true);
+    expect('password' in settings).toBe(false);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/admin/settings/mail');
+  });
+
+  it('updates mail settings using PUT and only sends a new password when supplied', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce(jsonResponse({
+      host: 'smtp.updated.example.test',
+      port: 2525,
+      has_password: true,
+    }));
+    const api = await import('../src/api');
+    api.saveApiToken('admin-settings-token');
+
+    await api.updateMailSettings({
+      host: 'smtp.updated.example.test',
+      port: 2525,
+      password: 'new-smtp-secret',
+    });
+
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('PUT');
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      host: 'smtp.updated.example.test',
+      port: 2525,
+      password: 'new-smtp-secret',
+    });
+  });
+
   it('reports non-JSON HTTP errors without trying to parse them as success envelopes', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response('Forbidden', {
       status: 403,
