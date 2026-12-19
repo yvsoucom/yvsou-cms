@@ -83,7 +83,7 @@ class PluginController extends Controller
             return back()->withErrors(['database' => 'The plugin database could not be configured. Check the database settings and server logs.']);
         }
 
-        return back()->with('success', 'The dedicated plugin database connection was verified and saved.');
+        return back()->with('success', 'The encrypted plugin database configuration was saved. Connectivity will be verified by the isolated runtime when available.');
     }
 
 
