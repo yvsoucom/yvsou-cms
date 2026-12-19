@@ -1,4 +1,7 @@
 <?php
+/**
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
 
 declare(strict_types=1);
 
