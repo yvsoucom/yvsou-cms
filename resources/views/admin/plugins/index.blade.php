@@ -121,6 +121,20 @@
         </x-responsive-table>
     </x-ui.panel>
 
+    @if (!empty($orphanedDatabasePlugins))
+        <x-ui.panel class="mt-6">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">{{ __('Preserved database configurations') }}</h2>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                {{ __('These encrypted connection records belong to plugins whose code is no longer installed. Plugin-owned database files and data are preserved; Core does not connect to these databases.') }}
+            </p>
+            <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-300">
+                @foreach ($orphanedDatabasePlugins as $orphanedPlugin)
+                    <li><code>{{ $orphanedPlugin }}</code></li>
+                @endforeach
+            </ul>
+        </x-ui.panel>
+    @endif
+
     <x-ui.panel class="mt-6 max-w-2xl">
         <div class="mb-5">
             <h2 class="text-base font-semibold text-slate-900 dark:text-white">{{ __('plugin.Upload Plugin') }}</h2>
