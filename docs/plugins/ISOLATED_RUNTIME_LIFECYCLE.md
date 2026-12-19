@@ -109,7 +109,7 @@ For user-initiated calls, Core authenticates the existing bearer token and appli
 
 Public plugin routes, if supported, must be explicitly declared, independently rate-limited, and must not inherit authenticated user context. A plugin cannot make a route public merely by declaring it in its own manifest.
 
-Removed plugin database configurations remain encrypted and plugin-owned database data is preserved. The admin plugin manager surfaces configurations whose plugin code is absent as orphaned records for operator visibility; it does not expose credentials or connect to those databases.
+Removed plugin database configurations remain encrypted and plugin-owned database data is preserved. When code is removed or a package is replaced, Core marks the retained credential record as requiring administrator reconfirmation. The encrypted credentials and database data remain stored, but the plugin is reported as not configured and the isolated runtime must not receive those credentials until an administrator saves the database settings again. The admin plugin manager surfaces configurations whose plugin code is absent as orphaned records for operator visibility; it does not expose credentials or connect to those databases.
 
 ## Core package upload and removal safeguards
 
