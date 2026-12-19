@@ -229,9 +229,8 @@ export async function listDomains(lang?: number): Promise<ApiDomain[]> {
   return domains;
 }
 
-export async function listUsers(): Promise<ApiUser[]> {
-  const result = await request<{ data?: ApiUser[] } | ApiUser[]>('/users');
-  return Array.isArray(result) ? result : (result.data ?? []);
+export function listUsers(): Promise<ApiUser[]> {
+  return listPaginated<ApiUser>('/users');
 }
 
 export function createPost(payload: { groupid: string; post_title: string; post_content: string }): Promise<ApiPost> {
@@ -340,8 +339,31 @@ export async function downloadBookingFile(bookingId: number): Promise<Blob> {
 }
 
 async function listPaginated<T>(path: string): Promise<T[]> {
-  const result = await request<{ data?: T[] } | T[]>(path);
-  return Array.isArray(result) ? result : (result.data ?? []);
+  const records: T[] = [];
+  let page = 1;
+
+  while (true) {
+    const separator = path.includes('?') ? '&' : '?';
+    const params = new URLSearchParams({ page: String(page), per_page: '100' });
+    const result = await request<{
+      data?: T[];
+      current_page?: number;
+      last_page?: number;
+    } | T[]>(`${path}${separator}${params.toString()}`);
+
+    if (Array.isArray(result)) {
+      records.push(...result);
+      break;
+    }
+
+    const items = result.data ?? [];
+    records.push(...items);
+    const lastPage = Math.max(result.last_page ?? page, page);
+    if (!items.length || page >= lastPage) break;
+    page += 1;
+  }
+
+  return records;
 }
 
 export function getDomainMembership(domainId: string): Promise<ApiMembershipStatus> {
