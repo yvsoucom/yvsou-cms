@@ -65,6 +65,41 @@ final class AppKeyGenerationTest extends TestCase
             @rmdir($temporaryBasePath);
         }
     }
+    public function test_installer_rejects_an_invalid_external_app_key(): void
+    {
+        $previousGetenv = getenv('APP_KEY');
+        $hadEnv = array_key_exists('APP_KEY', $_ENV);
+        $previousEnv = $_ENV['APP_KEY'] ?? null;
+        $hadServer = array_key_exists('APP_KEY', $_SERVER);
+        $previousServer = $_SERVER['APP_KEY'] ?? null;
+
+        try {
+            putenv('APP_KEY=not-a-valid-encryption-key');
+            $_ENV['APP_KEY'] = 'not-a-valid-encryption-key';
+            $_SERVER['APP_KEY'] = 'not-a-valid-encryption-key';
+
+            self::assertFalse(app(InstallController::class)->generateAppKey());
+        } finally {
+            if ($previousGetenv === false) {
+                putenv('APP_KEY');
+            } else {
+                putenv('APP_KEY=' . $previousGetenv);
+            }
+
+            if ($hadEnv) {
+                $_ENV['APP_KEY'] = $previousEnv;
+            } else {
+                unset($_ENV['APP_KEY']);
+            }
+
+            if ($hadServer) {
+                $_SERVER['APP_KEY'] = $previousServer;
+            } else {
+                unset($_SERVER['APP_KEY']);
+            }
+        }
+    }
+
     public function test_installer_preserves_an_existing_key_in_env_file(): void
     {
         $originalBasePath = base_path();
