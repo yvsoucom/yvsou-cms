@@ -105,6 +105,7 @@ A visible control must either complete a real backend operation or be explicitly
 - Reusable view extraction now also covers `BookingManagement` and `ContentManagement`, in addition to media, messages, users, and comment moderation.
 - The Settings/API access panel has been extracted into `src/components/SettingsManagement.vue`; API-token issuance/revocation and usage refresh remain parent-owned actions, while the component is presentation-only.
 - The domain hierarchy, lifecycle, membership, and grant interface has been extracted into `src/components/DomainManagement.vue`; all mutations remain parent-owned and call the existing Laravel-backed API/service actions. This preserves the domain permission boundary while reducing the main workspace component.
+- Direct links to private Vue modules now pass through a router guard that checks the current Laravel API scopes (and administrator role for user administration) before rendering. Browser tests cover anonymous and insufficient-scope deep links; Laravel still re-authorizes every API request.
 - The package and GitHub Actions workflow now expose/run separate unit, typecheck/build, and browser-test stages.
 
 ### Directory naming
