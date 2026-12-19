@@ -133,10 +133,8 @@ class PostController extends Controller
                     return ['outcome' => 'forbidden'];
                 }
 
-                $hasActiveAssociation = DomainPostId::query()
-                    ->where('postid', $id)
-                    ->where('isTrash', 0)
-                    ->exists();
+                $hasActiveAssociation = app(\\App\\Services\\PostAccessService::class)
+                    ->hasActiveDomainAssociation($post);
 
                 if (!$hasActiveAssociation) {
                     return ['outcome' => 'trashed'];
