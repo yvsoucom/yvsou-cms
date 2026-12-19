@@ -12,6 +12,7 @@ namespace Tests\Unit\Providers;
 use App\Providers\ShortcodeServiceProvider;
 use App\Services\PluginShortcodeManager;
 use App\Services\ShortcodeManager;
+use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
 final class ShortcodeServiceProviderTest extends TestCase
@@ -32,14 +33,14 @@ final class ShortcodeServiceProviderTest extends TestCase
         $pluginRoot = base_path('plugins/' . $pluginName);
         $marker = storage_path('framework/testing/' . $pluginName . '.executed');
 
-        \\Illuminate\\Support\\Facades\\File::ensureDirectoryExists($pluginRoot . '/Shortcodes');
-        \\Illuminate\\Support\\Facades\\File::ensureDirectoryExists(dirname($marker));
-        \\Illuminate\\Support\\Facades\\File::put($pluginRoot . '/enabled.flag', 'enabled');
-        \\Illuminate\\Support\\Facades\\File::put($pluginRoot . '/plugin.json', json_encode([
+        File::ensureDirectoryExists($pluginRoot . '/Shortcodes');
+        File::ensureDirectoryExists(dirname($marker));
+        File::put($pluginRoot . '/enabled.flag', 'enabled');
+        File::put($pluginRoot . '/plugin.json', json_encode([
             'name' => $pluginName,
             'type' => 'plugin',
         ]));
-        \\Illuminate\\Support\\Facades\\File::put(
+        File::put(
             $pluginRoot . '/Shortcodes/execute.php',
             '<?php file_put_contents(' . var_export($marker, true) . ', "executed");'
         );
@@ -49,8 +50,8 @@ final class ShortcodeServiceProviderTest extends TestCase
 
             self::assertFileDoesNotExist($marker);
         } finally {
-            \\Illuminate\\Support\\Facades\\File::deleteDirectory($pluginRoot);
-            \\Illuminate\\Support\\Facades\\File::delete($marker);
+            File::deleteDirectory($pluginRoot);
+            File::delete($marker);
         }
     }
 
