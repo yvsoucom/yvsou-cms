@@ -357,7 +357,7 @@ class InstallController extends Controller
 
             return true;
         } catch (\Exception $e) {
-            logger('Database reload failed: ' . $e->getMessage());
+            logger()->error('Database reload failed.', ['exception_class' => get_class($e)]);
             return false;
         }
 
@@ -624,8 +624,7 @@ class InstallController extends Controller
             }
         } catch (\Throwable $e) {
             Log::error('Unable to persist installer environment configuration.', [
-                'exception' => $e::class,
-                'message' => $e->getMessage(),
+                'exception_class' => $e::class,
             ]);
 
             return back()->withErrors([
@@ -709,7 +708,7 @@ class InstallController extends Controller
                 'redirect' => route('install.step3'),
             ]);
         } catch (\Throwable $e) {
-            logger()->error("Database migration failed: " . $e->getMessage() . "\n" . $e->getTraceAsString());
+            logger()->error('Database migration failed.', ['exception_class' => get_class($e)]);
 
             return response()->json([
                 'success' => false,
@@ -733,7 +732,7 @@ class InstallController extends Controller
 
 
         } catch (\Exception $e) {
-            logger("❌ ClearCache failed: " . $e->getMessage());
+            logger()->error('ClearCache failed.', ['exception_class' => get_class($e)]);
             return false;
         }
         logger("ClearCache complete.");
