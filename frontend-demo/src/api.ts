@@ -515,8 +515,24 @@ export function deleteUser(id: number): Promise<{ id: number }> {
   return request<{ id: number }>(`/users/${id}`, { method: 'DELETE' });
 }
 
-export function listApiUsage(): Promise<ApiUsageRecord[]> {
-  return listSimplePaginated<ApiUsageRecord>('/admin/api-usage', new URLSearchParams({ per_page: '100' }));
+export async function listApiUsage(): Promise<ApiUsageRecord[]> {
+  const records: ApiUsageRecord[] = [];
+  let page = 1;
+
+  while (true) {
+    const params = new URLSearchParams({ page: String(page), per_page: '100' });
+    const result = await request<{
+      data?: ApiUsageRecord[];
+      next_page_url?: string | null;
+    }>(`/admin/api-usage?${params.toString()}`);
+
+    const items = result.data ?? [];
+    records.push(...items);
+    if (!items.length || !result.next_page_url) break;
+    page += 1;
+  }
+
+  return records;
 }
 
 export function listApiTokens(): Promise<ApiTokenRecord[]> {
