@@ -121,4 +121,41 @@ describe('Vue API client', () => {
       status: 403,
     });
   });
+  it('loads all pages for length-aware user and trash endpoints', async () => {
+    const user = { id: 8, name: 'Editor', email: 'editor@example.test', role: 'user' };
+    const domain = { domainid: '12', title: 'Archive' };
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ data: [user], current_page: 1, last_page: 2 }))
+      .mockResolvedValueOnce(jsonResponse({ data: [{ ...user, id: 9 }], current_page: 2, last_page: 2 }))
+      .mockResolvedValueOnce(jsonResponse({ data: [domain], next_page_url: 'http://cms.test/api/v1/domains/trash?page=2' }))
+      .mockResolvedValueOnce(jsonResponse({ data: [{ ...domain, domainid: '13' }], next_page_url: null }));
+
+    const api = await import('../src/api');
+    const users = await api.listUsers();
+    const trashed = await api.listTrashedDomains();
+
+    expect(users.map(item => item.id)).toEqual([8, 9]);
+    expect(trashed.map(item => item.domainid)).toEqual(['12', '13']);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(String(fetchMock.mock.calls[1][0])).toContain('page=2');
+    expect(String(fetchMock.mock.calls[3][0])).toContain('page=2');
+  });
+
+  it('follows simple-paginator pages when listing domains', async () => {
+    const first = { domainid: '1', title: 'Root' };
+    const second = { domainid: '1.2', title: 'Child' };
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ data: [first], next_page_url: 'http://cms.test/api/v1/domains?page=2' }))
+      .mockResolvedValueOnce(jsonResponse({ data: [second], next_page_url: null }));
+
+    const api = await import('../src/api');
+    const result = await api.listDomains(30);
+
+    expect(result.map(item => item.domainid)).toEqual(['1', '1.2']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1][0])).toContain('page=2');
+  });
+
 });
