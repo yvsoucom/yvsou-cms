@@ -153,6 +153,41 @@ final class PluginDatabaseManagerTest extends TestCase
         }
     }
 
+    public function test_sqlite_configuration_rejects_a_symlinked_runtime_root(): void
+    {
+        $plugin = 'SymlinkRuntimeRoot' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+        $realRoot = sys_get_temp_dir() . '/yvsou-plugin-runtime-real-' . bin2hex(random_bytes(6));
+        $linkRoot = sys_get_temp_dir() . '/yvsou-plugin-runtime-link-' . bin2hex(random_bytes(6));
+        File::ensureDirectoryExists($directory);
+        File::ensureDirectoryExists($realRoot, 0700, true);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+
+        try {
+            if (!@symlink($realRoot, $linkRoot)) {
+                $this->markTestSkipped('Symbolic links are not available in this test environment.');
+            }
+
+            config(['plugin_supervisor.sqlite_root' => $linkRoot]);
+            try {
+                app(PluginDatabaseManager::class)->configureSqlite($plugin);
+                self::fail('A symlinked runtime root must be rejected.');
+            } catch (\\RuntimeException $exception) {
+                self::assertStringContainsString('runtime SQLite root', $exception->getMessage());
+            }
+        } finally {
+            if (is_link($linkRoot)) {
+                unlink($linkRoot);
+            }
+            File::deleteDirectory($realRoot);
+            File::deleteDirectory($directory);
+        }
+    }
+
     public function test_mysql_credentials_are_saved_without_core_connectivity_check(): void
     {
         $plugin = 'UnverifiedMysqlTest' . bin2hex(random_bytes(3));
