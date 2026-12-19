@@ -55,8 +55,8 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  'update:domainSearch': [value: string];
-  'update:domainViewMode': [value: 'search' | 'tree'];
+  'update:domain-search': [value: string];
+  'update:domain-view-mode': [value: 'search' | 'tree'];
   'update:grant-user-id': [value: string];
   'update:grant-group-id': [value: string];
   'select-domain': [domainId: string];
@@ -93,14 +93,14 @@ const emit = defineEmits<{
       <div class="panel-head">
         <div><h2>Find a domain</h2><p>Search localized or original titles across all visible domains.</p></div>
         <div class="domain-mode">
-          <button class="secondary" :class="{ active: domainViewMode === 'search' }" @click="emit('update:domainViewMode', 'search')">Search</button>
+          <button class="secondary" :class="{ active: domainViewMode === 'search' }" @click="emit('update:domain-view-mode', 'search')">Search</button>
           <button class="secondary" :class="{ active: domainViewMode === 'tree' }" @click="emit('update:domainViewMode', 'tree')">Root tree</button>
         </div>
       </div>
 
       <template v-if="!domainTrashMode">
         <label v-if="domainViewMode === 'search'" class="search domain-search">⌕
-          <input :value="domainSearch" placeholder="Search domain title or numeric ID..." @input="emit('update:domainSearch', ($event.target as HTMLInputElement).value)" />
+          <input :value="domainSearch" placeholder="Search domain title or numeric ID..." @input="emit('update:domain-search', ($event.target as HTMLInputElement).value)" />
         </label>
         <template v-if="domainViewMode === 'search'">
           <p v-if="!domainSearch.trim()" class="empty">Enter a title to find a domain anywhere in the hierarchy.</p>
