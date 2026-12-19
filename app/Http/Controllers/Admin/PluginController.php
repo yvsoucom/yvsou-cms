@@ -243,6 +243,16 @@ class PluginController extends Controller
 
             $this->replaceMigrationPrefix($pluginName);
 
+            // Reject Core table access and non-owned migration targets before executing plugin PHP.
+            $auditFindings = app(PluginSecurityAuditor::class)->audit($destination, $pluginName);
+            if ($auditFindings !== []) {
+                Log::warning('Plugin rejected by Core data access audit.', [
+                    'plugin' => $pluginName,
+                    'findings' => $auditFindings,
+                ]);
+                throw new \\RuntimeException('Plugin failed the Core data access security audit.');
+            }
+
             if (File::isDirectory($destination . '/database/migrations')) {
                 $migrationExitCode = Artisan::call('migrate', [
                     '--path' => "plugins/{$pluginName}/database/migrations",
