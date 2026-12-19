@@ -15,6 +15,7 @@ use App\Models\DomainGrantUser;
 use App\Models\DomainPost;
 use App\Models\DomainPostId;
 use App\Models\User;
+use Illuminate\Support\Collection;
 
 /**
  * Transport-neutral authorization for post/domain operations.
@@ -64,6 +65,7 @@ final class PostAccessService
      */
     public function canReadInDomain(?User $actor, DomainPost $post, string $groupId): bool
     {
+        $this->ensureAuthorizationAttributes($post, ['rights']);
         if (!DomainPostId::query()
             ->where('postid', $post->id)
             ->where('groupid', $groupId)
@@ -96,6 +98,7 @@ final class PostAccessService
 
     public function canCommentInDomain(?User $actor, DomainPost $post, string $groupId, string $permission = 'WRITE'): bool
     {
+        $this->ensureAuthorizationAttributes($post, ['rights', 'comment_rights', 'post_status']);
         if (!DomainPostId::query()
             ->where('postid', $post->id)
             ->where('groupid', $groupId)
@@ -159,6 +162,7 @@ final class PostAccessService
 
     public function canRead(?User $actor, DomainPost $post): bool
     {
+        $this->ensureAuthorizationAttributes($post, ['rights', 'post_status']);
         $associations = DomainPostId::query()
             ->where('postid', $post->id)
             ->where('isTrash', false)
@@ -203,6 +207,7 @@ final class PostAccessService
 
     public function canComment(?User $actor, DomainPost $post): bool
     {
+        $this->ensureAuthorizationAttributes($post, ['rights', 'comment_rights', 'post_status']);
         if ((int) $post->post_status !== 0 || !$this->canRead($actor, $post)) {
             return false;
         }
@@ -234,6 +239,79 @@ final class PostAccessService
         }
 
         return false;
+    }
+
+
+    /**
+     * Filter a page of posts using shared authorization while hydrating any
+     * omitted permission columns in one query, rather than one query per post.
+     *
+     * @param Collection<int, DomainPost> $posts
+     * @return Collection<int, DomainPost>
+     */
+    public function filterReadablePosts(?User $actor, Collection $posts): Collection
+    {
+        if ($posts->isEmpty()) {
+            return $posts;
+        }
+
+        $missingIds = $posts
+            ->filter(fn (DomainPost $post): bool => !$this->hasLoadedAttributes($post, ['rights', 'post_status']))
+            ->map(fn (DomainPost $post): int => (int) $post->getKey())
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values();
+
+        if ($missingIds->isNotEmpty()) {
+            $rows = DomainPost::query()->select(['id', 'rights', 'post_status'])
+                ->whereIn('id', $missingIds)->get()->keyBy('id');
+
+            foreach ($posts as $post) {
+                $row = $rows->get($post->getKey());
+                if ($row === null) continue;
+                foreach (['rights', 'post_status'] as $attribute) {
+                    if (!array_key_exists($attribute, $post->getAttributes())) {
+                        $post->setAttribute($attribute, $row->getAttribute($attribute));
+                    }
+                }
+            }
+        }
+
+        return $posts->filter(fn (DomainPost $post): bool => $this->canRead($actor, $post))->values();
+    }
+
+    /**
+     * Load authorization-only fields for a single partially selected model.
+     * Batch endpoints should use filterReadablePosts() to avoid N+1 queries.
+     *
+     * @param array<int, string> $attributes
+     */
+    private function ensureAuthorizationAttributes(DomainPost $post, array $attributes): void
+    {
+        $missing = array_values(array_filter(
+            $attributes,
+            fn (string $attribute): bool => !array_key_exists($attribute, $post->getAttributes())
+        ));
+        if ($missing === []) return;
+
+        $row = DomainPost::query()->select(array_merge(['id'], $missing))
+            ->whereKey($post->getKey())->first();
+        if ($row === null) return;
+
+        foreach ($missing as $attribute) {
+            $post->setAttribute($attribute, $row->getAttribute($attribute));
+        }
+    }
+
+    /**
+     * @param array<int, string> $attributes
+     */
+    private function hasLoadedAttributes(DomainPost $post, array $attributes): bool
+    {
+        foreach ($attributes as $attribute) {
+            if (!array_key_exists($attribute, $post->getAttributes())) return false;
+        }
+        return true;
     }
 
     private function canSeeDomain(?User $actor, DomainManager $domain, string $groupId, ?DomainPost $post = null): bool

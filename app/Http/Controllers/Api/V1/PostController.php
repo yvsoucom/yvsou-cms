@@ -27,12 +27,10 @@ class PostController extends Controller
     {
         try {
             /** @var \Illuminate\Pagination\Paginator $posts */
-            $posts = DomainPost::query()->select(['id', 'post_title', 'post_content', 'post_date', 'updated_at', 'post_status', 'rights'])->where('post_status', 0)->orderByDesc('post_date')->simplePaginate(20);
+            $posts = DomainPost::query()->select(['id', 'post_title', 'post_content', 'post_date', 'updated_at', 'post_status'])->where('post_status', 0)->orderByDesc('post_date')->simplePaginate(20);
             $items = $posts->getCollection();
-            $visibleItems = $items->filter(
-                fn (DomainPost $post): bool => app(PostAccessService::class)->canRead(auth()->user(), $post)
-            )->values()->all();
-            $items->splice(0, $items->count(), $visibleItems);
+            $visibleItems = app(PostAccessService::class)->filterReadablePosts(auth()->user(), $items);
+            $items->splice(0, $items->count(), $visibleItems->all());
             return ApiResponse::success($posts, 'Posts fetched');
         } catch (Throwable $e) {
             report($e);

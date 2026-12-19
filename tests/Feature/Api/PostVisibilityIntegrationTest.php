@@ -41,13 +41,31 @@ class PostVisibilityIntegrationTest extends TestCase
         $this->getJson('/api/v1/posts/'.$post->id)->assertNotFound();
     }
 
-    public function test_public_post_with_read_permission_is_included_in_the_api_post_list(): void
+    public function test_public_post_with_read_permission_is_included_in_the_api_post_list_without_controller_loading_rights(): void
     {
         [, $post] = $this->makePostFixture('public-list.example', false);
 
         $this->getJson('/api/v1/posts')
             ->assertOk()
             ->assertJsonFragment(['id' => $post->id, 'post_title' => 'Visibility fixture']);
+    }
+
+    public function test_search_uses_shared_authorization_when_rights_are_not_in_the_controller_projection(): void
+    {
+        [, $post] = $this->makePostFixture('public-search.example', false);
+
+        $this->getJson('/api/v1/search?q=Visibility')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $post->id, 'post_title' => 'Visibility fixture']);
+    }
+
+    public function test_shared_access_service_hydrates_rights_for_a_partially_selected_post(): void
+    {
+        [, $post] = $this->makePostFixture('partial-projection.example', false);
+        $partialPost = DomainPost::query()->select(['id', 'post_title', 'post_content'])->findOrFail($post->id);
+
+        self::assertArrayNotHasKey('rights', $partialPost->getAttributes());
+        self::assertTrue(app(PostAccessService::class)->canRead(null, $partialPost));
     }
 
     public function test_shared_access_service_uses_an_explicit_actor_without_auth_guard_state(): void
