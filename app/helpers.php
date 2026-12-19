@@ -28,17 +28,12 @@ if (!function_exists('do_plugin_shortcode')) {
 if (!function_exists('apply_plugin_filters')) {
     function apply_plugin_filters(string $pluginName, string $tag, $value, ...$args)
     {
-        return \App\Services\PluginFilterManager::class
-            ? app(\App\Services\PluginFilterManager::class)
-                ->getManager($pluginName)
-                ->applyFilters($tag, $value, ...$args)
-            : $value;
+        return app(\App\Services\PluginFilterManager::class)
+            ->getManager($pluginName)
+            ->applyFilters($tag, $value, ...$args);
     }
 }
 
-/**
- * Backwards-compatible helper. Database inspection belongs to a service.
- */
 if (!function_exists('db_server_version')) {
     function db_server_version()
     {
@@ -46,9 +41,6 @@ if (!function_exists('db_server_version')) {
     }
 }
 
-/**
- * Backwards-compatible helper. Plugin discovery belongs to a service.
- */
 if (!function_exists('get_all_plugins')) {
     function get_all_plugins(): array
     {
