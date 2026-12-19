@@ -247,11 +247,11 @@ test('authentication dialog traps keyboard focus and closes with Escape', async 
   const dialog = page.getByRole('dialog', { name: 'Connect your workspace' });
   await expect(dialog).toBeVisible();
   const closeButton = dialog.locator('.close');
-  const submitButton = dialog.locator('.modal-actions button.primary');
+  const cancelButton = dialog.locator('.modal-actions button.secondary');
 
   await expect(closeButton).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(submitButton).toBeFocused();
+  await expect(cancelButton).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(closeButton).toBeFocused();
   await page.keyboard.press('Escape');

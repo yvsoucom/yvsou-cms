@@ -35,7 +35,7 @@ npm install
 npm run dev
 ```
 
-To connect to a Laravel server, copy `.env.example` to `.env`, set `VITE_API_BASE_URL` to the server's `/api/v1` URL (the packaged build defaults to same-origin `/api/v1`), and restart Vite. For a UI-only local preview, explicitly set `VITE_API_BASE_URL=` and `VITE_ENABLE_DEMO_FIXTURES=true`. Fixtures are disabled by default and are never a substitute for production persistence or backend authorization. The release build writes the compiled application to Laravel's `public/admin-vue/` directory.
+For local development, copy `.env.example` to `.env` and set `VITE_API_BASE_URL` to the server's `/api/v1` URL. For a packaged static deployment, edit the public `config.js` next to `index.html`; set `apiBaseUrl` to `/api/v1` for same-origin hosting or to the full remote API v1 URL for a separate Core server. Runtime `config.js` takes precedence over the build-time environment value. For a UI-only local preview, explicitly set `VITE_API_BASE_URL=` and `VITE_ENABLE_DEMO_FIXTURES=true`. Fixtures are disabled by default and are never a substitute for production persistence or backend authorization. The release build writes the compiled application to Laravel's `public/admin-vue/` directory.
 
 ## Build and test
 

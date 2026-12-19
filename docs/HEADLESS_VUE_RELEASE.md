@@ -61,32 +61,28 @@ A visible control is not complete until it performs a real Core API operation, r
 
 The current installer already asks for `web`, `headless`, or `both`, persists `CMS_DEPLOYMENT_MODE`, runs migrations, creates the initial administrator, and writes the installation lock. The installer and health endpoint remain available during setup.
 
-The installation interface itself is a separate bootstrap concern from CMS administration. The long-term target is a Vue-based installer wizard for a consistent headless experience. It must use a narrowly scoped installer/bootstrap API and must not call internal PHP services or database operations from Vue. Installer endpoints must be:
-
-- unavailable after installation is finalized, except explicitly supported recovery/update flows;
-- protected against CSRF/session fixation, brute force, unauthorized reinstallation, and concurrent installer requests;
-- restricted to the exact setup operations and validated input needed by the wizard;
-- independent of normal administrator API tokens, which do not exist before the initial administrator is created.
-
-Until that Vue installer is implemented and tested, the existing server-rendered installer remains a bootstrap UI. This does not make Blade administration a dependency of Headless operation after installation.
+The Laravel installer is the only CMS installer. Vue is a static browser application, not a second installer: it does not configure `.env`, create databases, run migrations, or create the first administrator. When Vue is hosted separately from Core, its public runtime `config.js` identifies the existing Core API v1 URL. The Core API remains responsible for authentication and all privileged operations. No Vue bootstrap API or separate Vue installer wizard is required.
 
 ## Release package requirements
 
-Both supported installer ZIP variants must include the compiled Vue application at `public/admin-vue/`:
+The release publishes three ZIP artifacts:
 
-1. installer package with Composer dependencies installed on the target server;
-2. vendor-inclusive installer package for servers where Composer is unavailable.
+1. Core installer without `vendor/`; Composer dependencies are installed on the target server.
+2. Core installer with `vendor/`; for servers where Composer is unavailable. Both Core packages include the compiled Vue application at `public/admin-vue/`.
+3. Vue frontend-only package; contains only compiled static files, public runtime `config.js`, and deployment instructions. It contains no Laravel Core, PHP, Composer dependencies, migrations, or installer.
 
-The release build must compile Vue before packaging. The production server must not need Node.js or npm to run the compiled application. The Vue runtime bundle must use same-origin `/api/v1` by default; any external API deployment must be explicitly configured and use a deliberate CORS/HTTPS policy.
+The release build compiles Vue once and reuses the output for all three packages. The Vue runtime config defaults to same-origin `/api/v1`; for a separately hosted Core API, edit `config.js` to set the full API v1 URL. Cross-origin deployments require an exact CORS allowlist and HTTPS.
 
-Release verification must check that each ZIP contains a non-empty `public/admin-vue/index.html` and its referenced assets. Installation smoke tests must cover all three deployment modes and confirm:
+Release verification must check that both Core ZIPs contain a non-empty `public/admin-vue/index.html` and its assets, and that the Vue-only ZIP contains `index.html`, `config.js`, and assets but no Core files.
+
+Installation smoke tests must cover all three deployment modes and confirm:
 
 - Web: Blade routes work; API routes are disabled.
 - Headless: API and `/admin-vue/` work; Blade administration routes are disabled.
 - Both: both administration clients and the API work.
 - The installer and health endpoint remain available during initial setup in every mode.
 
-The release workflow currently builds `frontend-demo/` into `public/admin-vue/` and copies `public/` into the common package tree. The folder name is legacy and must be renamed only after all workflow, documentation, test, Vite, and installer references have been migrated together.
+The release workflow builds `frontend-demo/` into `public/admin-vue/`, includes that output in both Core packages, and creates a separate static Vue-only archive. The folder name is legacy and must be renamed only after all workflow, documentation, test, Vite, and installer references have been migrated together.
 
 ## Current status and next work
 
@@ -97,7 +93,6 @@ Next work is to:
 1. complete a Core API coverage matrix against every Blade administration capability;
 2. finish missing backend Core API endpoints and OpenAPI contracts before adding dependent Vue controls;
 3. complete each Vue module and remove production placeholder/mock behavior;
-4. complete installer Vue bootstrap API and wizard;
 5. add release-archive content checks and end-to-end installation tests for Web, Headless, and Both;
 6. migrate `frontend-demo/` to the production path `frontend/` after reference audit;
 7. publish a release only after all Headless acceptance tests pass.

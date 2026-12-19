@@ -75,7 +75,8 @@ export type ApiLogin = {
   user: ApiUser;
 };
 
-const configuredBase = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').trim().replace(/\/$/, '');
+const runtimeApiBase = typeof window !== 'undefined' ? window.YVSOU_CMS_CONFIG?.apiBaseUrl : undefined;
+const configuredBase = (runtimeApiBase ?? import.meta.env.VITE_API_BASE_URL ?? '/api/v1').trim().replace(/\/$/, '');
 const TOKEN_KEY = 'yvsou-cms-api-token';
 
 export function isApiConfigured(): boolean {
@@ -128,7 +129,7 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init: RequestInit = {}, authToken: string | null | undefined = undefined): Promise<T> {
   if (!isApiConfigured()) {
-    throw new ApiError('Set VITE_API_BASE_URL to connect the Vue frontend to a YVSOU-CMS server.', 0);
+    throw new ApiError('Set apiBaseUrl in config.js or VITE_API_BASE_URL to connect the Vue frontend to a YVSOU-CMS server.', 0);
   }
 
   const headers = new Headers(init.headers);

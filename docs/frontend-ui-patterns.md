@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2025-2026 Lican Huang
+SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+-->
+
 # Laravel frontend UI patterns
 
 Copyright (c) 2025-2026 Lican Huang
