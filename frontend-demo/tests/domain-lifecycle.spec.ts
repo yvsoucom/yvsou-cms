@@ -11,6 +11,10 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
   const calls: Array<{ method: string; path: string; authorization: string | undefined; body?: unknown }> = [];
   const users = [{ id: 1, name: 'Domain Owner', alias_name: 'Owner', email: 'owner@example.test', role: options.admin ? 'admin' : 'user' }];
   const files = [{ id: 1, download_name: 'manual.pdf', extension: 'pdf' }];
+  const comments = [
+    { id: 41, postid: 12, post_title: 'Commented post', comment_content: 'A pending comment', comment_date: '2026-12-18T09:00:00Z', comment_parent: 0, comment_approved: 0 },
+    { id: 42, postid: 13, post_title: 'Another post', comment_content: 'A second comment', comment_date: '2026-12-18T09:30:00Z', comment_parent: 0, comment_approved: 0 },
+  ];
   const bookings = [
     { id: 30, post_id: 12, post_title: 'Provider request', provider_id: 1, requester_id: 2, status: 'pending', created_at: '2026-12-18T10:00:00Z', updated_at: '2026-12-18T10:00:00Z' },
     { id: 31, post_id: 13, post_title: 'Requester request', provider_id: 2, requester_id: 1, status: 'pending', created_at: '2026-12-18T11:00:00Z', updated_at: '2026-12-18T11:00:00Z' },
@@ -132,6 +136,20 @@ async function mockCmsApi(page: Page, options: MockOptions = {}) {
     }
     if (path === '/tokens' && method === 'GET') return respond([{ id: 9, name: 'Vue frontend demo', is_revoked: false, scopes: ['posts.write'] }]);
     if (path === '/tokens/9' && method === 'DELETE') return respond(null);
+    if (path === '/comments/moderation' && method === 'GET') return respond({ data: comments });
+    if (/^\/comments\/[0-9]+\/(approve|reject)$/.test(path) && method === 'PATCH') {
+      const parts = path.split('/');
+      const comment = comments.find(item => item.id === Number(parts[2]));
+      if (!comment) return respond(null, 404, 'Comment not found');
+      comment.comment_approved = parts[3] === 'approve' ? 1 : 2;
+      return respond(comment, 200, 'Comment moderated');
+    }
+    if (/^\/comments\/[0-9]+$/.test(path) && method === 'DELETE') {
+      const id = Number(path.split('/').pop());
+      const index = comments.findIndex(item => item.id === id);
+      if (index >= 0) comments.splice(index, 1);
+      return respond({ id }, 200, 'Comment deleted');
+    }
     if (path === '/bookings' && method === 'GET') return respond({ data: bookings });
     if (path.startsWith('/bookings/') && method === 'PATCH') {
       const id = Number(path.split('/')[2]);
@@ -462,4 +480,30 @@ test('booking participants can cancel or reject pending requests with correct st
   await requesterRequest.getByRole('button', { name: 'Cancel request' }).click();
   await expect(page.getByText('Booking request cancelled.')).toBeVisible();
   await expect(requesterRequest.getByText('Cancelled')).toBeVisible();
+});
+
+test('post owners can moderate pending comments and remove rejected comments', async ({ page }) => {
+  await mockCmsApi(page, {
+    scopes: ['domains.read', 'domains.write', 'domains.members', 'domains.permissions', 'posts.read', 'posts.write', 'comments.write', 'tokens.manage'],
+  });
+  await signIn(page);
+  await page.locator('.nav-item').filter({ hasText: 'Comments' }).click();
+  await expect(page.getByRole('heading', { name: 'Comment moderation' })).toBeVisible();
+  await expect(page.getByText('A pending comment')).toBeVisible();
+
+  const first = page.locator('.moderation-item').filter({ hasText: 'A pending comment' });
+  await first.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByText('Comment approved.')).toBeVisible();
+  await expect(page.getByText('A pending comment')).toHaveCount(0);
+
+  const second = page.locator('.moderation-item').filter({ hasText: 'A second comment' });
+  page.once('dialog', dialog => void dialog.accept());
+  await second.getByRole('button', { name: 'Reject' }).click();
+  await expect(page.getByText('Comment rejected.')).toBeVisible();
+  await expect(second.getByText('Rejected')).toBeVisible();
+
+  page.once('dialog', dialog => void dialog.accept());
+  await second.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('Comment deleted.')).toBeVisible();
+  await expect(page.getByText('A second comment')).toHaveCount(0);
 });
