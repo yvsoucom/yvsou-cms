@@ -3,7 +3,7 @@
  * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: MIT
  */
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHashHistory } from 'vue-router';
 
 const pages = [
   'overview',
@@ -19,7 +19,7 @@ const pages = [
 ] as const;
 
 export const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  history: createWebHashHistory(),
   routes: [
     ...pages.map(page => ({
       path: page === 'overview' ? '/' : `/${page}`,
