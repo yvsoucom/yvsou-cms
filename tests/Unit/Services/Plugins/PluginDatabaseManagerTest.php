@@ -29,7 +29,10 @@ final class PluginDatabaseManagerTest extends TestCase
             'type' => 'plugin',
         ]));
 
-        $path = storage_path('app/private/plugin-databases/' . $plugin . '.sqlite');
+        $runtimeRoot = sys_get_temp_dir() . '/yvsou-plugin-runtime-' . bin2hex(random_bytes(6));
+        File::ensureDirectoryExists($runtimeRoot, 0700, true);
+        config(['plugin_supervisor.sqlite_root' => $runtimeRoot]);
+        $path = $runtimeRoot . '/' . $plugin . '/database.sqlite';
         $manager = app(PluginDatabaseManager::class);
 
         try {
@@ -77,6 +80,7 @@ final class PluginDatabaseManagerTest extends TestCase
             self::assertFalse((bool) $reconfirmed->requires_reconfirmation);
         } finally {
             File::deleteDirectory($directory);
+            File::deleteDirectory($runtimeRoot);
             foreach ([$path, $path . '-wal', $path . '-shm'] as $file) {
                 if (File::exists($file)) {
                     File::delete($file);
@@ -90,12 +94,14 @@ final class PluginDatabaseManagerTest extends TestCase
     {
         $plugin = 'LinkedPluginDbTest' . bin2hex(random_bytes(3));
         $directory = base_path('plugins/' . $plugin);
-        $databaseDirectory = storage_path('app/private/plugin-databases');
-        $databasePath = $databaseDirectory . '/' . $plugin . '.sqlite';
-        $outsidePath = storage_path('app/' . $plugin . '-outside.sqlite');
+        $runtimeRoot = sys_get_temp_dir() . '/yvsou-plugin-runtime-' . bin2hex(random_bytes(6));
+        $databaseDirectory = $runtimeRoot . '/' . $plugin;
+        $databasePath = $databaseDirectory . '/database.sqlite';
+        $outsidePath = sys_get_temp_dir() . '/' . $plugin . '-outside.sqlite';
 
         File::ensureDirectoryExists($directory);
-        File::ensureDirectoryExists($databaseDirectory);
+        File::ensureDirectoryExists($databaseDirectory, 0700, true);
+        config(['plugin_supervisor.sqlite_root' => $runtimeRoot]);
         File::put($directory . '/plugin.json', json_encode([
             'name' => $plugin,
             'version' => '1.0.0',
@@ -122,6 +128,27 @@ final class PluginDatabaseManagerTest extends TestCase
                 unlink($databasePath);
             }
             File::delete($outsidePath);
+            File::deleteDirectory($runtimeRoot);
+            File::deleteDirectory($directory);
+        }
+    }
+
+    public function test_sqlite_configuration_fails_closed_without_runtime_owned_root(): void
+    {
+        $plugin = 'NoRuntimeRoot' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+        config(['plugin_supervisor.sqlite_root' => null]);
+
+        try {
+            $this->expectException(\RuntimeException::class);
+            app(PluginDatabaseManager::class)->configureSqlite($plugin);
+        } finally {
             File::deleteDirectory($directory);
         }
     }
