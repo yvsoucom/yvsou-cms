@@ -144,7 +144,11 @@ class PluginController extends Controller
         return back();
     }
 
-    public function destroy(string $plugin, PluginRuntimeRegistry $runtimeRegistry)
+    public function destroy(
+        string $plugin,
+        PluginRuntimeRegistry $runtimeRegistry,
+        PluginDatabaseManager $pluginDatabases
+    )
     {
         abort_unless(preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) === 1, 404);
         abort_if($plugin === 'DefaultTheme', 403);
@@ -168,9 +172,12 @@ class PluginController extends Controller
             abort_if(is_link($pluginPath . '/enabled.flag'), 403);
             abort_if(file_exists($pluginPath . '/enabled.flag'), 403);
 
+            // Preserve encrypted credentials and plugin-owned data, but require an
+            // administrator to reconfirm credentials before future code can use them.
+            $pluginDatabases->markCredentialsForReconfirmation($plugin);
+
             // Revoke all prior runtime verification before removing code. If deletion
-            // subsequently fails, the plugin remains safely disabled. Plugin-owned
-            // database configuration and data are intentionally preserved.
+            // subsequently fails, the plugin remains safely disabled.
             $runtimeRegistry->invalidateForCodeRemoval($plugin);
 
             abort_unless(File::deleteDirectory($pluginPath), 500, 'The plugin directory could not be removed.');
@@ -229,7 +236,7 @@ class PluginController extends Controller
         }
     }
 
-    public function upload(Request $request, PluginRuntimeRegistry $runtimeRegistry)
+    public function upload(Request $request, PluginRuntimeRegistry $runtimeRegistry, PluginDatabaseManager $pluginDatabases)
     {
         $request->validate([
             'plugin_zip' => ['required', 'file', 'mimes:zip', 'max:51200'],
@@ -392,6 +399,10 @@ class PluginController extends Controller
                 || ($metadata['type'] ?? null) !== 'plugin') {
                 throw new \RuntimeException('The plugin manifest name and type must match the package directory.');
             }
+
+            // Require explicit credential reconfirmation before different code can
+            // inherit any database credentials retained under this plugin name.
+            $pluginDatabases->markCredentialsForReconfirmation($rootName);
 
             // Invalidate any previous runtime identity before publishing new code.
             // The generation remains disabled; no upload path can activate a plugin.
