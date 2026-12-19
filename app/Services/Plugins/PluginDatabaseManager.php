@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use InvalidArgumentException;
 use RuntimeException;
-use Throwable;
 
 final class PluginDatabaseManager
 {
@@ -24,7 +23,7 @@ final class PluginDatabaseManager
      * Configure an application plugin with a private SQLite database.
      * The database file is never placed below public/.
      */
-    public function configureSqlite(string $plugin): string
+    public function configureSqlite(string $plugin): void
     {
         $this->assertApplicationPlugin($plugin);
 
@@ -69,7 +68,7 @@ final class PluginDatabaseManager
             'synchronous' => 'NORMAL',
         ];
 
-        return $this->verifyAndStore($plugin, 'sqlite', $connection);
+        $this->storeConfiguration($plugin, 'sqlite', $connection);
     }
 
     /**
@@ -83,7 +82,7 @@ final class PluginDatabaseManager
         string $database,
         string $username,
         string $password
-    ): string {
+    ): void {
         $this->assertApplicationPlugin($plugin);
 
         if (
@@ -115,35 +114,7 @@ final class PluginDatabaseManager
             'options' => [],
         ];
 
-        return $this->verifyAndStore($plugin, 'mysql', $connection);
-    }
-
-    /**
-     * Return the deterministic Laravel connection name after loading its
-     * encrypted configuration from Core's private registry.
-     */
-    public function connectionName(string $plugin): string
-    {
-        $this->assertPluginName($plugin);
-
-        $record = DB::table(self::REGISTRY_TABLE)
-            ->where('plugin_name', $plugin)
-            ->first();
-
-        if ($record === null) {
-            throw new RuntimeException('No dedicated database is configured for this plugin.');
-        }
-
-        $connection = json_decode(Crypt::decryptString($record->encrypted_config), true);
-        if (!is_array($connection) || ($connection['driver'] ?? null) !== $record->driver) {
-            throw new RuntimeException('The stored plugin database configuration is invalid.');
-        }
-
-        $name = $this->connectionNameFor($plugin);
-        config(['database.connections.' . $name => $connection]);
-        DB::purge($name);
-
-        return $name;
+        $this->storeConfiguration($plugin, 'mysql', $connection);
     }
 
     /** @return array<int, string> */
@@ -164,36 +135,29 @@ final class PluginDatabaseManager
             ->exists();
     }
 
-    private function verifyAndStore(string $plugin, string $driver, array $connection): string
+    /**
+     * Store credentials for later delivery to the isolated plugin runtime.
+     *
+     * Core deliberately does not open plugin database connections. A future
+     * runtime credential broker must verify connectivity from the plugin's
+     * isolated execution boundary and report that verification separately.
+     */
+    private function storeConfiguration(string $plugin, string $driver, array $connection): void
     {
-        $name = $this->connectionNameFor($plugin);
-        config(['database.connections.' . $name => $connection]);
-        DB::purge($name);
+        $createdAt = DB::table(self::REGISTRY_TABLE)
+            ->where('plugin_name', $plugin)
+            ->value('created_at') ?? now();
 
-        try {
-            DB::connection($name)->getPdo();
-
-            $createdAt = DB::table(self::REGISTRY_TABLE)
-                ->where('plugin_name', $plugin)
-                ->value('created_at') ?? now();
-
-            DB::table(self::REGISTRY_TABLE)->updateOrInsert(
-                ['plugin_name' => $plugin],
-                [
-                    'driver' => $driver,
-                    'encrypted_config' => Crypt::encryptString(json_encode($connection, JSON_THROW_ON_ERROR)),
-                    'verified_at' => now(),
-                    'updated_at' => now(),
-                    'created_at' => $createdAt,
-                ]
-            );
-        } catch (Throwable $exception) {
-            DB::purge($name);
-            config(['database.connections.' . $name => null]);
-            throw new RuntimeException('The dedicated plugin database could not be verified; its configuration was not saved.', 0, $exception);
-        }
-
-        return $name;
+        DB::table(self::REGISTRY_TABLE)->updateOrInsert(
+            ['plugin_name' => $plugin],
+            [
+                'driver' => $driver,
+                'encrypted_config' => Crypt::encryptString(json_encode($connection, JSON_THROW_ON_ERROR)),
+                'verified_at' => null,
+                'updated_at' => now(),
+                'created_at' => $createdAt,
+            ]
+        );
     }
 
     private function assertApplicationPlugin(string $plugin): void
