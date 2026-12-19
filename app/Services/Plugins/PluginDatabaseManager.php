@@ -55,11 +55,17 @@ final class PluginDatabaseManager
         }
 
         $path = $realDirectory . DIRECTORY_SEPARATOR . $plugin . '.sqlite';
-        // The runtime must create the file itself. Refuse every pre-existing
-        // filesystem object (including regular files and hard links), rather than
-        // allowing Core to bless an object whose ownership/provenance it cannot prove.
-        if (file_exists($path) || is_link($path)) {
-            throw new RuntimeException('The plugin SQLite database path must not exist before isolated runtime provisioning.');
+        // Core never creates or opens this file. Reconfiguration may occur after
+        // the runtime has provisioned it, but symlinks and multiply-linked files
+        // are rejected so a path cannot alias another plugin or host-owned file.
+        if (is_link($path)) {
+            throw new RuntimeException('Plugin database path must not be a symbolic link.');
+        }
+        if (file_exists($path)) {
+            $stat = @lstat($path);
+            if (!is_file($path) || !is_array($stat) || (int) ($stat['nlink'] ?? 0) !== 1) {
+                throw new RuntimeException('The plugin SQLite database path is not a safe, singly-linked regular file.');
+            }
         }
 
         $connection = [
