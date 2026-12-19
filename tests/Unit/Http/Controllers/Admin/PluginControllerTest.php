@@ -511,4 +511,35 @@ final class PluginControllerTest extends TestCase
         }
     }
 
+
+    public function test_preserved_database_configuration_for_removed_plugin_is_visible(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plugin = 'OrphanedDatabaseTest' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+
+        try {
+            app(\App\Services\Plugins\PluginDatabaseManager::class)->configureSqlite($plugin);
+            File::deleteDirectory($directory);
+
+            $this->actingAs($admin)
+                ->get(route('admin.plugins.index'))
+                ->assertOk()
+                ->assertSee('Preserved database configurations')
+                ->assertSee($plugin)
+                ->assertSee('Plugin-owned database files and data are preserved');
+        } finally {
+            File::deleteDirectory($directory);
+            \Illuminate\Support\Facades\DB::table('plugin_database_connections')->where('plugin_name', $plugin)->delete();
+            \Illuminate\Support\Facades\DB::table('plugin_runtime_deployments')->where('plugin_name', $plugin)->delete();
+        }
+    }
+
 }
