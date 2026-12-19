@@ -50,6 +50,36 @@ describe('Vue API client', () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain('per_page=100');
   });
 
+  it('follows Laravel simple-paginator next_page_url links for posts', async () => {
+    const first = { id: 10, post_title: 'First page', post_content: 'A', domain_id: '101' };
+    const second = { id: 11, post_title: 'Second page', post_content: 'B', domain_ids: ['102', '103'] };
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: true,
+        message: 'OK',
+        data: { data: [first], next_page_url: 'http://cms.test/api/v1/posts?page=2', current_page: 1 },
+        error: null,
+        meta: null,
+      }), { status: 200, headers: { 'content-type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: true,
+        message: 'OK',
+        data: { data: [second], next_page_url: null, current_page: 2 },
+        error: null,
+        meta: null,
+      }), { status: 200, headers: { 'content-type': 'application/json' } }));
+
+    const api = await import('../src/api');
+    const result = await api.listPosts();
+
+    expect(result.map(item => item.id)).toEqual([10, 11]);
+    expect(result[1].domain_ids).toEqual(['102', '103']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('page=1');
+    expect(String(fetchMock.mock.calls[1][0])).toContain('page=2');
+  });
+
   it('treats HTTP 204 as a successful empty response', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
     const api = await import('../src/api');
