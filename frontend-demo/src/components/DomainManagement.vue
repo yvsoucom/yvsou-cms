@@ -57,8 +57,8 @@ defineProps<{
 const emit = defineEmits<{
   'update:domainSearch': [value: string];
   'update:domainViewMode': [value: 'search' | 'tree'];
-  'update:grantUserId': [value: string];
-  'update:grantGroupId': [value: string];
+  'update:grant-user-id': [value: string];
+  'update:grant-group-id': [value: string];
   'select-domain': [domainId: string];
   'select-trashed-domain': [domainId: string];
   'toggle-domain-node': [domainId: string];
@@ -75,7 +75,7 @@ const emit = defineEmits<{
   'approve-member': [userId: number];
   'add-user-grant': [];
   'add-group-grant': [];
-  'delete-grant': [type: 'user' | 'group', grantId: number];
+  'delete-grant': [payload: { type: 'user' | 'group'; grantId: number }];
 }>();
 </script>
 
@@ -209,19 +209,19 @@ const emit = defineEmits<{
 
         <section v-if="canManagePermissions" class="admin-subsection">
           <div class="panel-head"><div><h3>Permission grants</h3><p>Direct user and domain-group grants.</p></div></div>
-          <label>User ID<input :value="grantUserId" inputmode="numeric" placeholder="Numeric user ID" @input="emit('update:grantUserId', ($event.target as HTMLInputElement).value)" /></label>
+          <label>User ID<input :value="grantUserId" inputmode="numeric" placeholder="Numeric user ID" @input="emit('update:grant-user-id', ($event.target as HTMLInputElement).value)" /></label>
           <button class="secondary" :disabled="grantsBusy" @click="emit('add-user-grant')">＋ Add user grant</button>
-          <label>Group domain path<input :value="grantGroupId" placeholder="e.g. 12.34" @input="emit('update:grantGroupId', ($event.target as HTMLInputElement).value)" /></label>
+          <label>Group domain path<input :value="grantGroupId" placeholder="e.g. 12.34" @input="emit('update:grant-group-id', ($event.target as HTMLInputElement).value)" /></label>
           <button class="secondary" :disabled="grantsBusy" @click="emit('add-group-grant')">＋ Add group grant</button>
           <h4>User grants</h4>
           <div v-for="grant in domainGrants.users" :key="grant.id" class="grant-row">
             <span>User #{{ grant.userid }}</span>
-            <button class="link-button" :disabled="grantsBusy" @click="emit('delete-grant', 'user', grant.id)">Remove</button>
+            <button class="link-button" :disabled="grantsBusy" @click="emit('delete-grant', { type: 'user', grantId: grant.id })">Remove</button>
           </div>
           <h4>Group grants</h4>
           <div v-for="grant in domainGrants.groups" :key="grant.id" class="grant-row">
             <span>Domain {{ grant.grant_domain }}</span>
-            <button class="link-button" :disabled="grantsBusy" @click="emit('delete-grant', 'group', grant.id)">Remove</button>
+            <button class="link-button" :disabled="grantsBusy" @click="emit('delete-grant', { type: 'group', grantId: grant.id })">Remove</button>
           </div>
           <p v-if="!domainGrants.users.length && !domainGrants.groups.length" class="muted">No direct grants configured.</p>
         </section>
