@@ -47,6 +47,48 @@ final class PluginRuntimeRegistry
     }
 
     /**
+     * Revoke any prior runtime identity before plugin code is removed.
+     * Database configuration and plugin-owned data are deliberately preserved.
+     */
+    public function invalidateForCodeRemoval(string $plugin): void
+    {
+        if (preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) !== 1) {
+            throw new \\InvalidArgumentException('The plugin name is invalid.');
+        }
+
+        DB::transaction(function () use ($plugin): void {
+            DB::table(self::TABLE)->insertOrIgnore([
+                'plugin_name' => $plugin,
+                'desired_state' => 'disabled',
+                'observed_state' => 'absent',
+                'generation' => 0,
+                'credential_version' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            DB::table(self::TABLE)
+                ->where('plugin_name', $plugin)
+                ->lockForUpdate()
+                ->first();
+
+            DB::table(self::TABLE)
+                ->where('plugin_name', $plugin)
+                ->update([
+                    'desired_state' => 'disabled',
+                    'observed_state' => 'unknown',
+                    'generation' => DB::raw('generation + 1'),
+                    'supervisor_instance_id' => null,
+                    'protocol_version' => null,
+                    'runtime_identity' => null,
+                    'verified_at' => null,
+                    'verification_expires_at' => null,
+                    'updated_at' => now(),
+                ]);
+        });
+    }
+
+    /**
      * Read-only eligibility hint. Final routing must also consult the trusted
      * supervisor/gateway; this Core registry cannot establish runtime trust.
      */
