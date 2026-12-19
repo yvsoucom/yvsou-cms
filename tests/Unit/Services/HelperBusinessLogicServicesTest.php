@@ -25,7 +25,7 @@ final class HelperBusinessLogicServicesTest extends TestCase
 
     public function test_plugin_catalog_reads_metadata_without_executing_plugin_php(): void
     {
-        $plugin = '__catalog_service_' . bin2hex(random_bytes(4));
+        $plugin = 'CatalogServiceTest' . bin2hex(random_bytes(4));
         $directory = base_path('plugins/' . $plugin);
         $marker = storage_path('framework/testing/' . $plugin . '.executed');
 
