@@ -70,9 +70,15 @@ final readonly class SupervisorRequest
             throw new InvalidArgumentException('A positive credential version is required.');
         }
 
-        if ($operation === 'verify'
-            && ($challenge === null || preg_match('/\A[A-Za-z0-9_-]{43}\z/D', $challenge) !== 1)) {
-            throw new InvalidArgumentException('A 32-byte base64url challenge is required.');
+        if ($operation === 'verify') {
+            $decodedChallenge = $challenge === null
+                ? false
+                : base64_decode(strtr($challenge, '-_', '+/'), true);
+
+            if ($decodedChallenge === false || strlen($decodedChallenge) !== 32
+                || rtrim(strtr(base64_encode($decodedChallenge), '+/', '-_'), '=') !== $challenge) {
+                throw new InvalidArgumentException('A canonical 32-byte base64url challenge is required.');
+            }
         }
 
         if ($operation === 'provision'
