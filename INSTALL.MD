@@ -34,7 +34,19 @@ You do **not** need to create CMS tables manually. You do **not** need to import
 
 Do not expose the project root, `.env`, `vendor/`, or other application source directories directly through the web server. Only the `public/` directory should be web-accessible.
 
-## Optional: deploy the Vue frontend separately\n\nThe release includes `yvsou-cms-<version>-vue-frontend-only.zip` for deployments where the Vue frontend and Laravel Core API are hosted separately. Extract the archive to a static web host and edit `config.js` next to `index.html`:\n\n```js\nwindow.YVSOU_CMS_CONFIG = {\n  apiBaseUrl: 'https://api.example.com/api/v1',\n};\n```\n\nFor same-origin hosting, use `/api/v1`. For cross-origin hosting, allow the exact frontend origin in Laravel CORS configuration and use HTTPS for both sites. This file is public; never place credentials or tokens in it. The frontend authenticates users through the Core API. No Vue installer, PHP runtime, Composer dependencies, or database setup is needed on the static host. See `frontend-demo/DEPLOYMENT.md` for details.\n\n## 4. Run the browser installer
+## Optional: deploy the Vue frontend separately
+
+The release includes `yvsou-cms-<version>-vue-frontend-only.zip` for deployments where the Vue frontend and Laravel Core API are hosted separately. Extract the archive to a static web host and edit `config.js` next to `index.html`:
+
+```js
+window.YVSOU_CMS_CONFIG = {
+  apiBaseUrl: 'https://api.example.com/api/v1',
+};
+```
+
+For same-origin hosting, use `/api/v1`. For cross-origin hosting, allow the exact frontend origin in Laravel CORS configuration and use HTTPS for both sites. This file is public; never place credentials or tokens in it. The frontend authenticates users through the Core API. No Vue installer, PHP runtime, Composer dependencies, or database setup is needed on the static host. See `frontend-demo/DEPLOYMENT.md` for details.
+
+## 4. Run the browser installer
 
 Open:
 
