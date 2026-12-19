@@ -50,6 +50,7 @@ class FilterServiceProvider extends ServiceProvider
             return;
         }
 
+        $filterManager = $manager ?? app(FilterManager::class);
         $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir));
 
         foreach ($iterator as $file) {
