@@ -48,6 +48,20 @@ final class PluginSecurityAuditorTest extends TestCase
         self::assertNotSame([], $this->auditor->audit($this->pluginPath, 'MoneyPlugin'));
     }
 
+    public function test_plugin_model_cannot_map_to_a_core_table(): void
+    {
+        $this->write('src/Models/Account.php', "<?php class Account { protected \$table = 'users'; }");
+
+        self::assertNotSame([], $this->auditor->audit($this->pluginPath, 'MoneyPlugin'));
+    }
+
+    public function test_plugin_cannot_read_core_actor_properties_directly(): void
+    {
+        $this->write('src/Feature.php', "<?php \$email = Auth::user()->email;");
+
+        self::assertNotSame([], $this->auditor->audit($this->pluginPath, 'MoneyPlugin'));
+    }
+
     public function test_migration_cannot_create_a_core_owned_table(): void
     {
         $this->write(
