@@ -78,7 +78,8 @@ class ShortcodeServiceProvider extends ServiceProvider
                         $pluginShortcodeManager = app(PluginShortcodeManager::class)->getManager($pluginName);
                         $this->loadShortcodesFrom($shortcodeDir, $pluginShortcodeManager);
                     }
-                }            }
+                }
+            }
         }
     }
 
