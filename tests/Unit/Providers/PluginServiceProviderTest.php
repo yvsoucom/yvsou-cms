@@ -15,7 +15,7 @@ use Tests\TestCase;
 
 final class PluginServiceProviderTest extends TestCase
 {
-    public function test_enabled_theme_provider_is_discovered_and_registered(): void
+    public function test_enabled_theme_provider_is_not_loaded_into_core(): void
     {
         $pluginRoot = base_path('plugins/__test_enabled_fixture');
         File::ensureDirectoryExists($pluginRoot . '/src');
@@ -23,13 +23,13 @@ final class PluginServiceProviderTest extends TestCase
         File::put($pluginRoot . '/plugin.json', json_encode(['name' => '__test_enabled_fixture', 'type' => 'theme']));
         File::put($pluginRoot . '/src/FixtureServiceProvider.php', <<<'PHP'
 <?php
-namespace Tests\Fixtures\Plugins;
-use Illuminate\Support\ServiceProvider;
+namespace Tests\\Fixtures\\Plugins;
+use Illuminate\\Support\\ServiceProvider;
 class FixtureServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->instance('plugin.fixture.enabled', 'loaded');
+        $this->app->instance('plugin.fixture.enabled', 'must-not-load');
     }
 }
 PHP);
@@ -37,7 +37,7 @@ PHP);
         try {
             (new PluginServiceProvider($this->app))->register();
 
-            self::assertSame('loaded', $this->app->make('plugin.fixture.enabled'));
+            self::assertFalse($this->app->bound('plugin.fixture.enabled'));
         } finally {
             File::deleteDirectory($pluginRoot);
         }
