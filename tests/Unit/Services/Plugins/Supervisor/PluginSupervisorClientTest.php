@@ -1,0 +1,100 @@
+<?php
+/**
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+
+declare(strict_types=1);
+
+namespace Tests\\Unit\\Services\\Plugins\\Supervisor;
+
+use App\\Services\\Plugins\\Supervisor\\PluginSupervisorClient;
+use App\\Services\\Plugins\\Supervisor\\SupervisorOutcome;
+use App\\Services\\Plugins\\Supervisor\\SupervisorRequest;
+use App\\Services\\Plugins\\Supervisor\\UnavailablePluginSupervisorClient;
+use InvalidArgumentException;
+use Tests\\TestCase;
+
+final class PluginSupervisorClientTest extends TestCase
+{
+    public function test_core_binds_supervisor_client_to_fail_closed_implementation(): void
+    {
+        $client = app(PluginSupervisorClient::class);
+
+        self::assertInstanceOf(UnavailablePluginSupervisorClient::class, $client);
+
+        $request = SupervisorRequest::make(
+            'inspect',
+            'ExamplePlugin',
+            1,
+            str_repeat('a', 64),
+        );
+
+        $result = $client->send($request);
+
+        self::assertSame(SupervisorOutcome::UNAVAILABLE, $result->outcome);
+        self::assertFalse($result->succeeded());
+        self::assertFalse($result->isRoutable());
+    }
+
+    public function test_request_rejects_unknown_operations_and_untrusted_identifiers(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        SupervisorRequest::make('exec', 'ExamplePlugin', 1, str_repeat('a', 64));
+    }
+
+    public function test_state_changing_request_requires_uuid_v4_idempotency_key(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        SupervisorRequest::make(
+            'stop',
+            'ExamplePlugin',
+            1,
+            str_repeat('a', 64),
+        );
+    }
+
+    public function test_provision_requires_manifest_digest_and_idempotency_key(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        SupervisorRequest::make(
+            'provision',
+            'ExamplePlugin',
+            1,
+            str_repeat('a', 64),
+            '123e4567-e89b-42d3-a456-426614174000',
+        );
+    }
+
+    public function test_verify_requires_positive_credential_version_and_32_byte_challenge(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        SupervisorRequest::make(
+            'verify',
+            'ExamplePlugin',
+            1,
+            str_repeat('a', 64),
+            credentialVersion: 2,
+            challenge: 'too-short',
+        );
+    }
+
+    public function test_valid_verify_request_is_accepted_by_contract(): void
+    {
+        $request = SupervisorRequest::make(
+            'verify',
+            'ExamplePlugin',
+            1,
+            str_repeat('a', 64),
+            credentialVersion: 2,
+            challenge: rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '='),
+        );
+
+        self::assertSame('verify', $request->operation);
+        self::assertSame(2, $request->credentialVersion);
+    }
+}
