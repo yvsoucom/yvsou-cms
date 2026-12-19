@@ -86,6 +86,46 @@ final class PluginDatabaseManagerTest extends TestCase
     }
 
 
+    public function test_sqlite_database_path_rejects_symbolic_links_and_hard_links(): void
+    {
+        $plugin = 'LinkedPluginDbTest' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+        $databaseDirectory = storage_path('app/private/plugin-databases');
+        $databasePath = $databaseDirectory . '/' . $plugin . '.sqlite';
+        $outsidePath = storage_path('app/' . $plugin . '-outside.sqlite');
+
+        File::ensureDirectoryExists($directory);
+        File::ensureDirectoryExists($databaseDirectory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+        File::put($outsidePath, 'outside-owned-data');
+
+        try {
+            if (!@link($outsidePath, $databasePath)) {
+                $this->markTestSkipped('Hard links are not available in this test environment.');
+            }
+
+            try {
+                app(PluginDatabaseManager::class)->configureSqlite($plugin);
+                self::fail('A multiply-linked database path must be rejected.');
+            } catch (\RuntimeException $exception) {
+                self::assertStringContainsString('singly-linked regular file', $exception->getMessage());
+            }
+
+            self::assertSame('outside-owned-data', File::get($outsidePath));
+            self::assertFileExists($databasePath);
+        } finally {
+            if (file_exists($databasePath) || is_link($databasePath)) {
+                unlink($databasePath);
+            }
+            File::delete($outsidePath);
+            File::deleteDirectory($directory);
+        }
+    }
+
     public function test_mysql_credentials_are_saved_without_core_connectivity_check(): void
     {
         $plugin = 'UnverifiedMysqlTest' . bin2hex(random_bytes(3));
