@@ -58,6 +58,7 @@ class ShortcodeServiceProvider extends ServiceProvider
             return;
         }
 
+        $shortcodeManager = $manager ?? app(ShortcodeManager::class);
         $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir));
 
         foreach ($iterator as $file) {
