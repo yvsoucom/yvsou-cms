@@ -347,6 +347,15 @@ paths:
         '201': { description: Comment created }
         '403': { description: Caller cannot comment on this post }
         '422': { description: Invalid post or parent comment }
+  /comments/moderation:
+    get:
+      security:
+        - bearerAuth: []
+      summary: List pending and rejected comments on posts the authenticated user can manage (comments.write)
+      responses:
+        '200': { description: Paginated authorized moderation queue }
+        '401': { description: Authentication required }
+        '403': { description: comments.write scope required }
   /comments/{id}:
     get:
       security:
