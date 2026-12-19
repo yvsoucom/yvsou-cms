@@ -74,6 +74,34 @@ final class SupervisorResponseSignatureVerifierTest extends TestCase
         );
     }
 
+
+    public function test_signed_response_must_match_the_exact_request_context(): void
+    {
+        if (!extension_loaded('sodium')) {
+            self::markTestSkipped('The sodium extension is required.');
+        }
+
+        [$secretKey] = $this->writePinnedKey();
+        $payload = '{"generation":4,"key_id":"primary-2026","observed_at":"2026-12-20T00:00:00Z",'
+            . '"package_digest":"' . str_repeat('a', 64)
+            . '","plugin_id":"SignedPlugin","protocol":1,'
+            . '"request_id":"123e4567-e89b-42d3-a456-426614174000","status":"ok",'
+            . '"supervisor_instance_id":"runtime-1"}';
+        $signature = rtrim(strtr(base64_encode(sodium_crypto_sign_detached($payload, $secretKey)), '+/', '-_'), '=');
+        $expected = [
+            'protocol' => 1,
+            'request_id' => '123e4567-e89b-42d3-a456-426614174000',
+            'plugin_id' => 'SignedPlugin',
+            'generation' => 4,
+            'package_digest' => str_repeat('a', 64),
+        ];
+        $verifier = app(SupervisorResponseSignatureVerifier::class);
+
+        self::assertTrue($verifier->verifyResponse($payload, 'primary-2026', $signature, $expected));
+        $expected['generation'] = 3;
+        self::assertFalse($verifier->verifyResponse($payload, 'primary-2026', $signature, $expected));
+    }
+
     private function writePinnedKey(): array
     {
         $pair = sodium_crypto_sign_keypair();
