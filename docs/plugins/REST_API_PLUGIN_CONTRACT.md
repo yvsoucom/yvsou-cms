@@ -27,6 +27,19 @@ Each plugin backend must use a dedicated database and dedicated credentials:
 
 Database provisioning must use credentials supplied by the administrator/installer. Do not assume the Core database account has permission to create databases or users.
 
+## Core-side database registry
+
+Core now provides an administrator-only database setup form for each application plugin:
+
+- SQLite creates one file under `storage/app/private/plugin-databases/`, with restrictive directory/file permissions and symlink checks.
+- MySQL/MariaDB requires a pre-created database and restricted plugin-specific database user. Core tests the connection before saving it.
+- Connection details are stored in the Core registry table `plugin_database_connections`; the complete connection payload, including the password, is encrypted with the Laravel application encryption key.
+- The public manifest contains no database settings. Passwords are never returned to the plugin manager view.
+- The registry is connection metadata only; plugin business data remains in the plugin-owned database.
+- Disabling or deleting plugin code does not delete the plugin database or its registry record.
+
+This is database provisioning/configuration, not runtime isolation. Core does not yet launch plugin services or safely execute plugin migrations. Do not run uploaded plugin migration PHP inside the Core process: a migration is executable code and could explicitly open the Core connection. Plugin migrations must be applied by the plugin's isolated runtime/deployment process before that plugin can be enabled.
+
 ## Manifest
 
 The public `plugin.json` is descriptive metadata only. It may declare name, version, type, compatibility, and required capabilities. It must never contain database passwords, API tokens, or other secrets. A manifest declaration does not grant access to Core data.
