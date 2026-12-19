@@ -35,7 +35,7 @@ npm install
 npm run dev
 ```
 
-To connect to a Laravel server, copy `.env.example` to `.env`, set `VITE_API_BASE_URL` to the server's `/api/v1` URL, and restart Vite. Without an API URL, the current application retains local fixture behavior for development; fixture behavior is not a substitute for production persistence or backend authorization.
+To connect to a Laravel server, copy `.env.example` to `.env`, set `VITE_API_BASE_URL` to the server's `/api/v1` URL (the packaged build defaults to same-origin `/api/v1`), and restart Vite. For a UI-only local preview, explicitly set `VITE_API_BASE_URL=` and `VITE_ENABLE_DEMO_FIXTURES=true`. Fixtures are disabled by default and are never a substitute for production persistence or backend authorization. The release build writes the compiled application to Laravel's `public/admin-vue/` directory.
 
 ## Build and test
 
