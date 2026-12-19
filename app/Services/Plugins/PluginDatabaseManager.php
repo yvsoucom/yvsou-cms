@@ -53,10 +53,11 @@ final class PluginDatabaseManager
             throw new RuntimeException('Plugin database path must not be a symbolic link.');
         }
 
-        if (!File::exists($path) && !touch($path)) {
-            throw new RuntimeException('Unable to create the plugin SQLite database.');
+        // Core reserves the path but never creates, opens, or chmods the database.
+        // The isolated runtime must create and own the file under its plugin OS identity.
+        if (file_exists($path) && (!is_file($path) || is_link($path))) {
+            throw new RuntimeException('The plugin SQLite database path is not a safe regular file.');
         }
-        @chmod($path, 0600);
 
         $connection = [
             'driver' => 'sqlite',
