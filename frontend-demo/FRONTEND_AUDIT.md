@@ -95,6 +95,14 @@ A visible control must either complete a real backend operation or be explicitly
 - Post and search API responses now include active `domain_id` / `domain_ids` metadata; Vue post/search clients follow Laravel simple-paginator pages.
 - A shared `PostApiResourceService` attaches active domain associations without per-post queries.
 - A scoped comment moderation endpoint and Vue moderation queue have been added; OpenAPI documentation was updated.
+- The Vue Vite build now writes its production bundle to Laravel's `public/admin-vue/`; the release-installer workflow builds this bundle before copying `public/` into both installer packages.
+- The packaged frontend defaults to the same-origin `/api/v1` API and uses hash-based routing, so static Headless deployments do not require server-side SPA rewrite rules.
+- The installer guide and CMS deployment-mode documentation now identify `/admin-vue/` as the Headless administration URL and describe Vue/Blade parity in Both mode.
+- API usage audit logs are now visible to administrators through the existing scoped `/admin/api-usage` endpoint.
+- The Messages/Notifications view now respects the distinction between `messages.read` and `messages.write`; read-only tokens cannot see mutation controls.
+- The top-bar notification shortcut opens the Messages/Notifications view. Unimplemented help and UI-language controls are disabled rather than presented as working.
+- Public website preview actions are explicitly disabled; the preview is not represented as a published website.
+- Reusable view extraction now also covers `BookingManagement` and `ContentManagement`, in addition to media, messages, users, and comment moderation.
 - The package and GitHub Actions workflow now expose/run separate unit, typecheck/build, and browser-test stages.
 
 ### Directory naming
@@ -134,6 +142,6 @@ These are backend parity tasks, not reasons to duplicate business logic in Vue. 
 - Responsive navigation fix: committed on `dev-4`.
 - API response handling and booking pagination: committed on `dev-4`.
 - Production build, Vitest API unit tests, and the expanded Playwright suite passed in GitHub Actions on commit `a56ade1` (before the latest comment moderation additions).
-- The latest comment moderation frontend and backend changes have separate GitHub Actions runs in progress; do not treat them as verified until those runs complete.
+- The Vue build, unit tests, and expanded browser suite passed on commit `7b8aa8c`; that run includes the packaged Vue output verification and user/media/booking/comment workflows. Subsequent content-view extraction and API usage refinements are undergoing a fresh run. The Laravel PHPUnit suite for the new comment moderation API is still pending a completed run.
 - Browser tests currently mock API responses; they do not yet prove operation against a real installed CMS or full Headless/ Both installation workflows.
 - Full module parity and headless-mode independence: not yet achieved or verified.
