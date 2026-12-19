@@ -33,19 +33,16 @@ final class PluginDatabaseManagerTest extends TestCase
         $manager = app(PluginDatabaseManager::class);
 
         try {
-            $connectionName = $manager->configureSqlite($plugin);
+            $manager->configureSqlite($plugin);
 
-            self::assertStringStartsWith('plugin_', $connectionName);
             self::assertFileExists($path);
             self::assertFalse(str_starts_with($path, public_path()));
             self::assertTrue($manager->isConfigured($plugin));
-            self::assertSame(1, (int) DB::connection($connectionName)->selectOne('select 1 as result')->result);
-
             $stored = DB::table('plugin_database_connections')->where('plugin_name', $plugin)->first();
             self::assertNotNull($stored);
             self::assertStringNotContainsString($path, $stored->encrypted_config);
+            self::assertNull($stored->verified_at, 'Core must not claim that plugin database connectivity was verified.');
         } finally {
-            DB::purge('plugin_' . substr(hash('sha256', $plugin), 0, 24));
             File::deleteDirectory($directory);
             foreach ([$path, $path . '-wal', $path . '-shm'] as $file) {
                 if (File::exists($file)) {
