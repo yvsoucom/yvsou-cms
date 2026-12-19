@@ -55,6 +55,13 @@ A database credential update atomically increments the deployment generation, bi
 
 The Core registry currently exposes only invalidation and a read-only verification predicate. It has no API or service method that can mark a runtime healthy, populate supervisor identity, or activate a plugin. Those fields must only be populated by a future authenticated supervisor adapter after protocol and challenge verification. The registry is therefore lifecycle bookkeeping, not proof that a supervisor or runtime exists. Plugin activation remains blocked.
 
+
+### Supervisor trust prerequisites (not yet implemented)
+
+The control protocol's transport and message-authentication requirements are specified in [SUPERVISOR_CONTROL_PROTOCOL.md](./SUPERVISOR_CONTROL_PROTOCOL.md). In particular, Unix peer credentials authenticate the Core caller to the supervisor, while a separately pinned supervisor signing key authenticates responses to Core. Neither check substitutes for the other. Credential payloads require envelope encryption to a separately pinned supervisor encryption key.
+
+The Core runtime registry does not currently persist consumed verification challenges, pinned supervisor key versions, or signed supervisor response evidence. Consequently, the protocol specification must not be interpreted as an implemented trust path. A future adapter must add durable replay protection and key-version binding before it can submit any verification result to the registry. It must reject unknown keys, invalid signatures, stale generations, mismatched request correlation, expired/replayed challenges, and ambiguous supervisor outcomes.
+
 ## Runtime deployment boundary
 
 The runtime supervisor is a Core-host control-plane component, not plugin code. It must:
