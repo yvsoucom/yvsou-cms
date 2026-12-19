@@ -132,6 +132,15 @@ final class BookingService
         $bookingId = (int) $booking->id;
         $postId = (int) $booking->post_id;
 
+        // Reject non-providers before consuming upload bandwidth or writing
+        // temporary data. This is only an early guard; ownership is checked
+        // again against the locked post inside the transaction below.
+        $currentOwnerId = DomainPost::query()->whereKey($postId)->value('post_author');
+        abort_unless(
+            $currentOwnerId !== null && (int) $currentOwnerId === (int) $provider->id,
+            403
+        );
+
         // Stage the file outside the database transaction. The transaction
         // below rechecks every mutable precondition under the same locks used
         // by post/domain deletion; failures compensate by removing this file.
