@@ -692,14 +692,14 @@ class PostController extends Controller
         $this->authorizePostManagement($post);
 
         try {
-            app(\\App\\Services\\PostRevisionService::class)->restore(
+            app(\App\Services\PostRevisionService::class)->restore(
                 Auth::user(),
                 (int) $post->id,
                 (int) $reversion->id,
             );
-        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface $exception) {
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception) {
             throw $exception;
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             Log::error('Post revision restore error: ' . $exception->getMessage());
             return redirect()->route('error.attachedfile', ['errorno' => '2']);
         }
