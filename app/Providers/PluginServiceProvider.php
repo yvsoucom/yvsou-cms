@@ -6,9 +6,9 @@
 
 declare(strict_types=1);
 
-namespace App\\Providers;
+namespace App\Providers;
 
-use Illuminate\\Support\\ServiceProvider;
+use Illuminate\Support\ServiceProvider;
 
 /**
  * Plugin code is never bootstrapped in the Core PHP process.
