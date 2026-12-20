@@ -337,9 +337,12 @@ func (j *operationJournal) Complete(key, status string) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.closed || j.failed { return errors.New("journal is unavailable") }
-	allowed := map[string]bool{"ok": true, "rejected": true, "conflict": true, "stale_generation": true, "unavailable": true, "internal_error": true}
+	// No operation may be marked successful until a real host driver can
+	// supply independently verified completion evidence. The current
+	// supervisor is intentionally a protocol scaffold, so "ok" is forbidden.
+	allowed := map[string]bool{"rejected": true, "conflict": true, "stale_generation": true, "unavailable": true, "internal_error": true}
 	if !allowed[status] {
-		return errors.New("invalid terminal journal status")
+		return errors.New("invalid or unverified terminal journal status")
 	}
 	record, ok := j.state.Records[key]
 	if !ok || record.Status != "in_progress" {
