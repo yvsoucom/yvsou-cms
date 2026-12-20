@@ -76,7 +76,6 @@ type server struct {
 	keyID      string
 	privateKey ed25519.PrivateKey
 	instanceID string
-	credentialKeyID string
 	credentialPrivateKeys map[string]*ecdh.PrivateKey
 	journal *operationJournal
 	connSlots chan struct{}
@@ -130,7 +129,7 @@ func main() {
 		fatal("cannot open supervisor operation journal")
 	}
 	defer journal.Close()
-	s := &server{allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID), keyID: *keyID, privateKey: key, instanceID: instanceID, credentialKeyID: *credentialKeyID, credentialPrivateKeys: credentialPrivateKeys, journal: journal, connSlots: make(chan struct{}, 32)}
+	s := &server{allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID), keyID: *keyID, privateKey: key, instanceID: instanceID, credentialPrivateKeys: credentialPrivateKeys, journal: journal, connSlots: make(chan struct{}, 32)}
 
 	if err := s.serve(*socket, uint32(*allowedGID)); err != nil {
 		fatal("supervisor stopped")
