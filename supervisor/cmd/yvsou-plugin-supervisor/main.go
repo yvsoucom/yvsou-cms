@@ -162,8 +162,6 @@ func (s *server) handle(conn net.Conn) {
 	log.Printf("control request request_id=%q operation=%q result=%q", req.RequestID, req.Operation, resp.Code)
 }
 
-}
-
 // readRequestFrame reads exactly one newline-terminated request without waiting
 // for the peer to close or half-close the connection. The newline is not part
 // of the JSON payload and the frame is bounded before it is returned.
