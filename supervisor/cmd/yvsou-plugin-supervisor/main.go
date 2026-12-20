@@ -23,10 +23,10 @@ import (
 )
 
 const (
-	controlSocketName = "@yvsou-plugin-supervisor-control"
-	maxMessageBytes   = 64 * 1024
+	controlSocketName        = "@yvsou-plugin-supervisor-control"
+	maxMessageBytes          = 64 * 1024
 	maxConcurrentConnections = 32
-	protocolVersion   = 1
+	protocolVersion          = 1
 
 	heartbeatFreshness     = 90 * time.Second
 	maxHeartbeatFutureSkew = 5 * time.Second
