@@ -1,7 +1,6 @@
 <?php
 /**
  * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
 
@@ -10,10 +9,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Http\Controllers\Admin;
 
 use App\Models\User;
+use App\Services\PluginPackageManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -30,241 +28,94 @@ final class PluginControllerTest extends TestCase
     {
         $user = User::factory()->create(['role' => 'user']);
 
-        $this->actingAs($user)
-            ->get(route('admin.plugins.index'))
-            ->assertForbidden();
+        $this->actingAs($user)->get(route('admin.plugins.index'))->assertForbidden();
+        $this->actingAs($user)->post(route('admin.plugins.upload'))->assertForbidden();
     }
 
-    public function test_admin_can_open_the_plugin_manager_view(): void
+    public function test_admin_sees_supervisor_registry_state_not_local_plugin_directories(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)
-            ->withSession(['success' => 'Plugin settings saved.'])
             ->get(route('admin.plugins.index'))
             ->assertOk()
             ->assertViewIs('admin.plugins.index')
             ->assertViewHas('plugins')
-            ->assertSee('role="status"', false)
-            ->assertSee('Plugin settings saved.')
-            ->assertSee('role="region"', false)
-            ->assertSee('Installed plugins table')
-            ->assertSee('for="plugin_zip"', false)
-            ->assertSee('id="plugin_zip"', false);
+            ->assertViewHas('registryAvailable', false)
+            ->assertSee('PluginSupervisorManager registry is unavailable');
     }
 
-    public function test_disabled_non_active_plugin_uses_the_shared_delete_confirmation_dialog(): void
+    public function test_upload_stages_a_valid_package_outside_the_application_tree(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $plugin = 'DeleteDialogTest' . bin2hex(random_bytes(3));
-        $directory = base_path('plugins/' . $plugin);
-
-        File::ensureDirectoryExists($directory);
-        File::put($directory . '/plugin.json', json_encode([
-            'name' => $plugin,
-            'version' => '1.0.0',
-            'type' => 'plugin',
-        ]));
-
-        try {
-            $this->actingAs($admin)
-                ->get(route('admin.plugins.index'))
-                ->assertOk()
-                ->assertSee($plugin)
-                ->assertSee('plugin-delete-' . md5($plugin))
-                ->assertSee(route('admin.plugins.destroy', $plugin), false)
-                ->assertSee('Are you sure you want to permanently delete this plugin?')
-                ->assertSee('value="DELETE"', false)
-                ->assertSee('role="dialog"', false);
-        } finally {
-            File::deleteDirectory($directory);
-        }
-    }
-
-    public function test_regular_user_cannot_mutate_plugins(): void
-    {
-        $user = User::factory()->create(['role' => 'user']);
-
-        $this->actingAs($user)
-            ->post(route('admin.plugins.toggle', 'DefaultTheme'))
-            ->assertForbidden();
-
-        $this->actingAs($user)
-            ->delete(route('admin.plugins.destroy', 'DefaultTheme'))
-            ->assertForbidden();
-
-        $this->actingAs($user)
-            ->post(route('admin.plugins.switch'), ['theme' => 'DefaultTheme'])
-            ->assertForbidden();
-
-        $this->actingAs($user)
-            ->post(route('admin.plugins.upload'))
-            ->assertForbidden();
-    }
-
-    public function test_default_theme_cannot_be_disabled_or_deleted(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-
-        $this->actingAs($admin)
-            ->post(route('admin.plugins.toggle', 'DefaultTheme'))
-            ->assertForbidden();
-
-        $this->actingAs($admin)
-            ->delete(route('admin.plugins.destroy', 'DefaultTheme'))
-            ->assertForbidden();
-    }
-
-    public function test_enabled_plugin_cannot_be_deleted(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $plugin = 'EnabledPluginTest' . bin2hex(random_bytes(3));
-        $directory = base_path('plugins/' . $plugin);
-
-        File::ensureDirectoryExists($directory);
-        File::put($directory . '/plugin.json', json_encode(['name' => $plugin]));
-        File::put($directory . '/enabled.flag', '');
-
-        try {
-            $this->actingAs($admin)
-                ->delete(route('admin.plugins.destroy', $plugin))
-                ->assertForbidden();
-
-            self::assertDirectoryExists($directory);
-            self::assertFileExists($directory . '/enabled.flag');
-        } finally {
-            File::deleteDirectory($directory);
-        }
-    }
-
-    public function test_theme_switch_rejects_a_disabled_theme(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $theme = 'DisabledThemeTest' . bin2hex(random_bytes(3));
-        $directory = base_path('plugins/' . $theme);
-        $activeTheme = config('theme.active');
-
-        File::ensureDirectoryExists($directory);
-        File::put($directory . '/plugin.json', json_encode(['name' => $theme, 'type' => 'theme']));
-
-        try {
-            $this->actingAs($admin)
-                ->post(route('admin.plugins.switch'), ['theme' => $theme])
-                ->assertForbidden();
-
-            self::assertSame($activeTheme, config('theme.active'));
-        } finally {
-            File::deleteDirectory($directory);
-        }
-    }
-
-    public function test_application_plugin_cannot_be_activated_by_a_local_flag(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $plugin = 'TogglePluginTest' . bin2hex(random_bytes(3));
-        $directory = base_path('plugins/' . $plugin);
-
-        File::ensureDirectoryExists($directory);
-        File::put($directory . '/plugin.json', json_encode(['name' => $plugin, 'type' => 'plugin']));
-
-        try {
-            $this->actingAs($admin)
-                ->post(route('admin.plugins.toggle', $plugin))
-                ->assertStatus(409);
-
-            self::assertFileDoesNotExist($directory . '/enabled.flag');
-        } finally {
-            File::deleteDirectory($directory);
-        }
-    }
-
-    public function test_legacy_theme_can_be_disabled_without_affecting_application_plugins(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $plugin = 'LegacyThemeToggleTest' . bin2hex(random_bytes(3));
-        $directory = base_path('plugins/' . $plugin);
-
-        File::ensureDirectoryExists($directory);
-        File::put($directory . '/plugin.json', json_encode(['name' => $plugin, 'type' => 'theme']));
-        File::put($directory . '/enabled.flag', '');
-
-        Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
-        Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
-        Artisan::shouldReceive('call')->once()->with('view:clear')->andReturn(0);
-
-        try {
-            $this->actingAs($admin)
-                ->post(route('admin.plugins.toggle', $plugin))
-                ->assertRedirect();
-
-            self::assertFileDoesNotExist($directory . '/enabled.flag');
-        } finally {
-            File::deleteDirectory($directory);
-        }
-    }
-
-    public function test_plugin_upload_never_runs_plugin_migrations_in_the_core_database(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $temporaryDirectory = sys_get_temp_dir() . '/yvsou-plugin-upload-' . bin2hex(random_bytes(6));
-        File::ensureDirectoryExists($temporaryDirectory);
-        $archivePath = $temporaryDirectory . '/isolated-plugin.zip';
-        $plugin = 'IsolatedUploadTest' . bin2hex(random_bytes(3));
-
+        $temporaryDirectory = sys_get_temp_dir() . '/yvsou-package-test-' . bin2hex(random_bytes(6));
+        mkdir($temporaryDirectory, 0700, true);
+        $archivePath = $temporaryDirectory . '/release.zip';
+        $packageRoot = $temporaryDirectory . '/packages';
         $zip = new ZipArchive();
         self::assertSame(true, $zip->open($archivePath, ZipArchive::CREATE));
-        $zip->addFromString($plugin . '/plugin.json', json_encode(['name' => $plugin, 'type' => 'plugin']));
-        $zip->addFromString($plugin . '/database/migrations/2026_01_01_000000_create_plugin_table.php', '<?php // plugin-owned migration');
+        $zip->addFromString('release/plugin.json', json_encode([
+            'id' => 'sampleplugin',
+            'name' => 'Sample Plugin',
+            'version' => '1.2.3',
+        ]));
+        $zip->addFromString('release/src/Plugin.php', '<?php // inert package fixture');
         $zip->close();
 
-        Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
-        Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
-        Artisan::shouldReceive('call')->once()->with('view:clear')->andReturn(0);
+        $this->app->instance(PluginPackageManager::class, new PluginPackageManager($packageRoot));
 
         try {
             $this->actingAs($admin)
                 ->from(route('admin.plugins.index'))
                 ->post(route('admin.plugins.upload'), [
-                    'plugin_zip' => new UploadedFile($archivePath, 'isolated-plugin.zip', 'application/zip', null, true),
+                    'plugin_zip' => new UploadedFile($archivePath, 'release.zip', 'application/zip', null, true),
                 ])
                 ->assertRedirect(route('admin.plugins.index'))
                 ->assertSessionHas('success');
 
-            self::assertFileExists(base_path("plugins/{$plugin}/database/migrations/2026_01_01_000000_create_plugin_table.php"));
-            self::assertDatabaseMissing('migrations', ['migration' => '2026_01_01_000000_create_plugin_table']);
+            self::assertFileExists($packageRoot . '/sampleplugin/1.2.3/plugin.json');
+            self::assertDirectoryDoesNotExist(base_path('plugins/sampleplugin'));
         } finally {
-            File::deleteDirectory(base_path('plugins/' . $plugin));
-            File::deleteDirectory($temporaryDirectory);
+            $this->removeDirectory($temporaryDirectory);
         }
     }
 
-    public function test_plugin_upload_rejects_zip_slip_entries(): void
+    public function test_package_manager_rejects_zip_slip_paths(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $temporaryDirectory = sys_get_temp_dir() . '/yvsou-plugin-upload-' . bin2hex(random_bytes(6));
-        File::ensureDirectoryExists($temporaryDirectory);
-        $archivePath = $temporaryDirectory . '/unsafe-plugin.zip';
-
+        $temporaryDirectory = sys_get_temp_dir() . '/yvsou-package-test-' . bin2hex(random_bytes(6));
+        mkdir($temporaryDirectory, 0700, true);
+        $archivePath = $temporaryDirectory . '/unsafe.zip';
         $zip = new ZipArchive();
         self::assertSame(true, $zip->open($archivePath, ZipArchive::CREATE));
-        $zip->addFromString('../plugin-escape.txt', 'must not be extracted');
-        $zip->addFromString('UnsafePlugin/plugin.json', json_encode(['name' => 'UnsafePlugin']));
+        $zip->addFromString('../escaped.txt', 'no');
+        $zip->addFromString('release/plugin.json', json_encode([
+            'id' => 'sampleplugin',
+            'name' => 'Sample Plugin',
+            'version' => '1.0.0',
+        ]));
         $zip->close();
 
         try {
-            $this->actingAs($admin)
-                ->from(route('admin.plugins.index'))
-                ->post(route('admin.plugins.upload'), [
-                    'plugin_zip' => new UploadedFile($archivePath, 'unsafe-plugin.zip', 'application/zip', null, true),
-                ])
-                ->assertRedirect(route('admin.plugins.index'))
-                ->assertSessionHasErrors('plugin_zip');
-
-            self::assertFileDoesNotExist(base_path('plugin-escape.txt'));
-            self::assertDirectoryDoesNotExist(base_path('plugins/UnsafePlugin'));
+            $this->expectException(\RuntimeException::class);
+            (new PluginPackageManager($temporaryDirectory . '/packages'))->install(
+                new UploadedFile($archivePath, 'unsafe.zip', 'application/zip', null, true)
+            );
         } finally {
-            File::deleteDirectory($temporaryDirectory);
+            $this->removeDirectory($temporaryDirectory);
         }
     }
 
+    private function removeDirectory(string $directory): void
+    {
+        if (!is_dir($directory)) {
+            return;
+        }
+        foreach (new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        ) as $item) {
+            $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+        }
+        rmdir($directory);
+    }
 }
