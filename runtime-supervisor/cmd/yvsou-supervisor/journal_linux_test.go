@@ -56,9 +56,10 @@ func TestJournalCompletesOnlyKnownIntentAndStatus(t *testing.T) {
 	j,err:=openOperationJournal(t.TempDir()); if err!=nil { t.Fatal(err) }; defer j.Close()
 	req:=journalRequest("provision","123e4567-e89b-42d3-a456-426614174006",1)
 	if _,_,err:=j.Begin(req); err!=nil { t.Fatal(err) }
-	if err:=j.Complete(req.IdempotencyKey,"ok"); err!=nil { t.Fatal(err) }
-	if err:=j.Complete(req.IdempotencyKey,"ok"); err==nil { t.Fatal("expected duplicate completion to fail") }
+	if err:=j.Complete(req.IdempotencyKey,"ok"); err==nil { t.Fatal("unverified success acknowledgement must be rejected") }
 	if err:=j.Complete(req.IdempotencyKey,"secret-bearing-diagnostic"); err==nil { t.Fatal("expected arbitrary status to fail") }
+	if err:=j.Complete(req.IdempotencyKey,"unavailable"); err!=nil { t.Fatal(err) }
+	if err:=j.Complete(req.IdempotencyKey,"unavailable"); err==nil { t.Fatal("expected duplicate completion to fail") }
 }
 
 // Test concurrent duplicate requests against the same journal instance. Exactly
@@ -105,7 +106,7 @@ func TestJournalConcurrentBeginIsSerialized(t *testing.T) {
 	}
 }
 
-func TestJournalCommitsCredentialVersionOnlyAfterAcknowledgedSuccess(t *testing.T) {
+func TestJournalCannotCommitStateWithoutVerifiedDriverSuccess(t *testing.T) {
 	if os.Geteuid() != 0 {
 		t.Skip("journal ownership tests require root")
 	}
@@ -119,49 +120,17 @@ func TestJournalCommitsCredentialVersionOnlyAfterAcknowledgedSuccess(t *testing.
 	if _, _, err := j.Begin(provision); err != nil {
 		t.Fatal(err)
 	}
+	if err := j.Complete(provision.IdempotencyKey, "ok"); err == nil {
+		t.Fatal("provision must not be committed without verified driver success")
+	}
 	if state, exists := j.Lookup(provision.PluginID); exists {
-		t.Fatal("in-progress provision must not establish a generation")
+		t.Fatalf("unverified provision established a generation: %#v", state)
 	}
-	if err := j.Complete(provision.IdempotencyKey, "ok"); err != nil {
+	if err := j.Complete(provision.IdempotencyKey, "unavailable"); err != nil {
 		t.Fatal(err)
 	}
-	if state, exists := j.Lookup(provision.PluginID); !exists || state.Generation != 2 {
-		t.Fatalf("successful provision did not commit generation: %#v %v", state, exists)
-	}
-
-	delivery := request{
-		Protocol: 1,
-		RequestID: "123e4567-e89b-42d3-a456-426614174101",
-		IdempotencyKey: "123e4567-e89b-42d3-a456-426614174102",
-		Operation: "deliver_database_credential",
-		PluginID: provision.PluginID,
-		Generation: 2,
-		PackageDigest: provision.PackageDigest,
-		CredentialVersion: 7,
-		CredentialKeyID: "credential-2026",
-		CredentialEnc: "ephemeral-public-key",
-		CredentialCiphertext: "encrypted-payload",
-	}
-	if _, _, err := j.Begin(delivery); err != nil {
-		t.Fatal(err)
-	}
-	if state, _ := j.Lookup(provision.PluginID); state.CredentialVersion != 0 {
-		t.Fatal("in-progress delivery must not advance credential version")
-	}
-	if err := j.Complete(delivery.IdempotencyKey, "ok"); err != nil {
-		t.Fatal(err)
-	}
-	state, _ := j.Lookup(provision.PluginID)
-	if state.CredentialVersion != 7 || state.CredentialDigest == "" {
-		t.Fatalf("successful delivery did not commit credential version: %#v", state)
-	}
-
-	conflict := delivery
-	conflict.RequestID = "123e4567-e89b-42d3-a456-426614174103"
-	conflict.IdempotencyKey = "123e4567-e89b-42d3-a456-426614174104"
-	conflict.CredentialCiphertext = "different-ciphertext"
-	if _, _, err := j.Begin(conflict); err == nil {
-		t.Fatal("same credential version with different ciphertext must conflict")
+	if state, exists := j.Lookup(provision.PluginID); exists {
+		t.Fatalf("unavailable provision established a generation: %#v", state)
 	}
 }
 
