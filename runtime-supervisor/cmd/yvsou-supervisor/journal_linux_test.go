@@ -237,3 +237,38 @@ func TestJournalRejectsGroupOrWorldAccessibleDirectory(t *testing.T) {
 		if _, err := openOperationJournal(dir); err == nil { t.Fatalf("journal accepted directory mode %04o", mode) }
 	}
 }
+
+func TestJournalRejectsUnknownPersistedTerminalStatusAfterRestart(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("journal ownership tests require root")
+	}
+	dir := t.TempDir()
+	j, err := openOperationJournal(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := journalRequest("provision", "123e4567-e89b-42d3-a456-426614174210", 1)
+	if _, _, err := j.Begin(req); err != nil {
+		t.Fatal(err)
+	}
+	if err := j.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(dir, "journal.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const valid = `"status":"in_progress"`
+	if !bytes.Contains(raw, []byte(valid)) {
+		t.Fatal("expected persisted in-progress record")
+	}
+	raw = bytes.Replace(raw, []byte(valid), []byte(`"status":"success-ish"`), 1)
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := openOperationJournal(dir); err == nil {
+		t.Fatal("journal accepted an unknown persisted status")
+	}
+}
