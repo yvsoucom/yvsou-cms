@@ -72,6 +72,7 @@ type server struct {
 	keyID      string
 	privateKey ed25519.PrivateKey
 	instanceID string
+	connSlots chan struct{}
 }
 
 func main() {
@@ -94,7 +95,7 @@ func main() {
 	if err != nil {
 		fatal("cannot load supervisor state")
 	}
-	s := &server{allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID), keyID: *keyID, privateKey: key, instanceID: instanceID}
+	s := &server{allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID), keyID: *keyID, privateKey: key, instanceID: instanceID, connSlots: make(chan struct{}, 32)}
 
 	if err := s.serve(*socket, uint32(*allowedGID)); err != nil {
 		fatal("supervisor stopped")
@@ -241,12 +242,18 @@ func (s *server) serve(path string, socketGID uint32) error {
 			}
 			continue
 		}
-		go s.handle(conn)
+		select {
+		case s.connSlots <- struct{}{}:
+			go s.handle(conn)
+		default:
+			_ = conn.Close()
+		}
 	}
 }
 
 func (s *server) handle(conn net.Conn) {
 	defer conn.Close()
+	defer func() { <-s.connSlots }()
 	unixConn, ok := conn.(*net.UnixConn)
 	if !ok {
 		return
