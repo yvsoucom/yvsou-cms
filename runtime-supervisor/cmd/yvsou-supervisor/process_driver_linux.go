@@ -18,7 +18,7 @@ type processDriverCapabilities struct {
 	CPUController    bool
 	MemoryController bool
 	PIDsController   bool
-	Ready            bool
+	PreliminaryPrerequisitesPresent bool
 }
 
 // rejectSymlinkComponents checks every existing component, not just the leaf.
@@ -102,7 +102,8 @@ func inspectProcessDriver(root string) (processDriverCapabilities, error) {
 	} else if err != nil && !os.IsNotExist(err) {
 		return result, err
 	}
-	result.Ready = result.SystemdAvailable && result.CgroupV2 &&
+	// This field reports only static prerequisite observations. It is not runtime readiness.
+	result.PreliminaryPrerequisitesPresent = result.SystemdAvailable && result.CgroupV2 &&
 		result.CPUController && result.MemoryController && result.PIDsController
 	return result, nil
 }
