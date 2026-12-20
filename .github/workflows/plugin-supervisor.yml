@@ -17,6 +17,10 @@ on:
       - "feature/plugin-rest-api-isolation"
     paths:
       - "runtime-supervisor/**"
+      - "app/Services/Plugins/Supervisor/**"
+      - "tests/Unit/Services/Plugins/Supervisor/**"
+      - "docs/plugins/SUPERVISOR_CONTROL_PROTOCOL.md"
+      - "config/plugin_supervisor.php"
       - ".github/workflows/plugin-supervisor.yml"
 
 permissions:
