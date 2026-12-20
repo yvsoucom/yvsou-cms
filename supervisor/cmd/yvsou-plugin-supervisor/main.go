@@ -23,8 +23,8 @@ import (
 )
 
 const (
-	maxMessageBytes  = 64 * 1024
-	protocolVersion  = 1
+	maxMessageBytes = 64 * 1024
+	protocolVersion = 1
 )
 
 var (
@@ -64,9 +64,9 @@ type runtimeRegistry struct {
 }
 
 type server struct {
-	registry    *runtimeRegistry
-	allowedUID  uint32
-	allowedGID  uint32
+	registry   *runtimeRegistry
+	allowedUID uint32
+	allowedGID uint32
 }
 
 func main() {
