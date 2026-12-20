@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -79,7 +80,7 @@ func TestSafeInstanceDoesNotExposeCredentialsOrEndpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, forbidden := range []string{"private_key", "client_key", "endpoint", "token", "password", "dsn"} {
-		if string(encoded) == forbidden {
+		if strings.Contains(string(encoded), forbidden) {
 			t.Fatalf("unexpected sensitive field %q", forbidden)
 		}
 	}
