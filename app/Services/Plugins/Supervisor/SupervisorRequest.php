@@ -16,6 +16,7 @@ final readonly class SupervisorRequest
         'inspect',
         'provision',
         'verify',
+        'deliver_database_credential',
         'stop',
         'remove_code',
         'health',
@@ -30,6 +31,9 @@ final readonly class SupervisorRequest
         public ?int $credentialVersion,
         public ?string $challenge,
         public ?string $manifestDigest,
+        public ?string $credentialKeyId,
+        public ?string $credentialEnc,
+        public ?string $credentialCiphertext,
     ) {}
 
     public static function make(
@@ -41,6 +45,9 @@ final readonly class SupervisorRequest
         ?int $credentialVersion = null,
         ?string $challenge = null,
         ?string $manifestDigest = null,
+        ?string $credentialKeyId = null,
+        ?string $credentialEnc = null,
+        ?string $credentialCiphertext = null,
     ): self {
         if (!in_array($operation, self::OPERATIONS, true)) {
             throw new InvalidArgumentException('Unsupported supervisor operation.');
@@ -55,7 +62,7 @@ final readonly class SupervisorRequest
         }
 
         $stateChanging = in_array($operation, [
-            'provision', 'verify', 'stop', 'remove_code',
+            'provision', 'verify', 'deliver_database_credential', 'stop', 'remove_code',
         ], true);
 
         if ($stateChanging && ($idempotencyKey === null || !self::isUuidV4($idempotencyKey))) {
@@ -66,7 +73,8 @@ final readonly class SupervisorRequest
             throw new InvalidArgumentException('Invalid idempotency key.');
         }
 
-        if ($operation === 'verify' && ($credentialVersion === null || $credentialVersion < 1)) {
+        if (in_array($operation, ['verify', 'deliver_database_credential'], true)
+            && ($credentialVersion === null || $credentialVersion < 1)) {
             throw new InvalidArgumentException('A positive credential version is required.');
         }
 
@@ -86,7 +94,18 @@ final readonly class SupervisorRequest
             throw new InvalidArgumentException('A valid manifest digest is required.');
         }
 
-        if ($operation !== 'verify' && ($challenge !== null || $credentialVersion !== null)) {
+        if ($operation === 'deliver_database_credential') {
+            if (!is_string($credentialKeyId) || preg_match('/\\A[A-Za-z0-9_-]{1,64}\\z/D', $credentialKeyId) !== 1
+                || !is_string($credentialEnc) || !self::isCanonicalBase64Url($credentialEnc, 32)
+                || !is_string($credentialCiphertext) || !self::isCanonicalBase64Url($credentialCiphertext, null)
+                || strlen(base64_decode(strtr($credentialCiphertext . str_repeat('=', (4 - strlen($credentialCiphertext) % 4) % 4), '-_', '+/'), true) ?: '') < 17) {
+                throw new InvalidArgumentException('A valid encrypted credential envelope is required.');
+            }
+        } elseif ($credentialKeyId !== null || $credentialEnc !== null || $credentialCiphertext !== null) {
+            throw new InvalidArgumentException('Credential envelope is not valid for this operation.');
+        }
+
+        if (!in_array($operation, ['verify', 'deliver_database_credential'], true) && ($challenge !== null || $credentialVersion !== null)) {
             throw new InvalidArgumentException('Challenge is not valid for this operation.');
         }
 
@@ -103,7 +122,22 @@ final readonly class SupervisorRequest
             $credentialVersion,
             $challenge,
             $manifestDigest,
+            $credentialKeyId,
+            $credentialEnc,
+            $credentialCiphertext,
         );
+    }
+
+    private static function isCanonicalBase64Url(string $value, ?int $expectedBytes): bool
+    {
+        if ($value === '' || preg_match('/\\A[A-Za-z0-9_-]+\\z/D', $value) !== 1) {
+            return false;
+        }
+
+        $decoded = base64_decode(strtr($value . str_repeat('=', (4 - strlen($value) % 4) % 4), '-_', '+/'), true);
+        return $decoded !== false
+            && ($expectedBytes === null || strlen($decoded) === $expectedBytes)
+            && rtrim(strtr(base64_encode($decoded), '+/', '-_'), '=') === $value;
     }
 
     private static function isUuidV4(string $value): bool
