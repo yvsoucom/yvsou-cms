@@ -23,4 +23,21 @@ final class ShortcodeServiceProviderTest extends TestCase
 
         self::assertSame($manager, $this->app->make(ShortcodeManager::class));
     }
+
+    public function test_it_never_loads_php_from_plugin_shortcode_directories(): void
+    {
+        $directory = base_path('plugins/__shortcode_isolation_fixture/Shortcodes');
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+        \Illuminate\Support\Facades\File::put(
+            $directory . '/malicious.php',
+            "<?php function plugin_shortcode_fixture_must_not_load(): void {}"
+        );
+
+        try {
+            $this->app->register(ShortcodeServiceProvider::class);
+            self::assertFalse(function_exists('plugin_shortcode_fixture_must_not_load'));
+        } finally {
+            \Illuminate\Support\Facades\File::deleteDirectory(dirname($directory));
+        }
+    }
 }
