@@ -295,7 +295,6 @@ func decodeRegistry(data []byte) (registry, error) {
 		seen[item.InstanceID] = true
 	}
 	return reg, nil
-	return reg, nil
 }
 
 func validStatus(status string) bool {
