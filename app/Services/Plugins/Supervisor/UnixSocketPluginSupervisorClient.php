@@ -58,6 +58,11 @@ final class UnixSocketPluginSupervisorClient implements PluginSupervisorClient
         if ($request->challenge !== null) {
             $payload['challenge'] = $request->challenge;
         }
+        if ($request->credentialKeyId !== null) {
+            $payload['credential_key_id'] = $request->credentialKeyId;
+            $payload['credential_enc'] = $request->credentialEnc;
+            $payload['credential_ciphertext'] = $request->credentialCiphertext;
+        }
 
         try {
             $encodedRequest = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
