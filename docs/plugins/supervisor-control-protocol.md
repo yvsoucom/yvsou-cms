@@ -10,9 +10,10 @@ caller-supplied executable paths or arguments.
 
 The current implementation supports only authenticated `list` and `status`
 requests. No custom systemd observer or `/proc` process verifier is included.
-When lifecycle management is implemented, systemd will remain responsible for
-starting, stopping, restarting, sandboxing, and reporting basic unit state; the
-Supervisor will use a small fixed-command status adapter rather than duplicate
+systemd remains responsible for starting, stopping, restarting, sandboxing,
+and reporting basic unit state. A minimal fixed-command status adapter is now
+implemented but not wired into the control server; it queries one trusted
+instance-derived unit and returns only basic status rather than duplicating
 systemd's process supervision. Unit state or PID is informational only and
 never proves plugin identity or readiness. Trusted runtime reconciliation,
 lifecycle mutation, package verification, systemd provisioning, certificate
