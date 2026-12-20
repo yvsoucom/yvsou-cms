@@ -126,6 +126,15 @@ func semanticRequestDigest(req request) string {
 	raw,_:=json.Marshal(semantic); sum:=sha256.Sum256(raw); return hex.EncodeToString(sum[:])
 }
 
+// Lookup returns only the durable generation binding; it never claims a
+// workload is running or healthy.
+func (j *operationJournal) Lookup(pluginID string) (journalPluginState, bool) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	state, ok := j.state.Plugins[pluginID]
+	return state, ok
+}
+
 // Begin persists an intent before any external side effect. A retry with the
 // same key and semantic request returns the existing record; key reuse with a
 // different request, stale generations, and generation rebinding are rejected.
