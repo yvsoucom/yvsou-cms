@@ -19,6 +19,29 @@ must reject a mismatched audience or missing operation scope. It must not accept
 a browser's personal Core token or a user ID from the request payload as proof
 of identity.
 
+## Plugin instance authentication gap
+
+The one-time delegation credential proves the initiating Core user and limits
+the credential to one plugin audience and one successful introspection. It
+does **not** authenticate which network caller is performing that first
+introspection. A party that steals the credential before the legitimate plugin
+uses it could win the first-use race. One-time consumption limits replay after
+that point; it does not solve first-use theft.
+
+Therefore, the current bearer-only introspection exchange is not a complete
+plugin-instance authentication protocol. Do not enable
+`EDUPLUGIN_ENABLED` or `MONEYPLUGIN_ENABLED` in production. Before activation,
+both directions must authenticate the peer instance (for example, with
+per-instance mTLS identities or a request-signing protocol with timestamps,
+nonces, replay storage, and securely provisioned per-instance keys). Any
+identity asserted through proxy headers must be stripped at the public edge and
+re-injected only by a trusted ingress that the application explicitly
+authenticates. A client-supplied plugin ID or forwarded-certificate header is
+not proof of instance identity.
+
+The isolated plugin repositories currently fail closed for plugin-to-Core
+API calls until that protocol and runtime identity provisioning exist.
+
 ## Core-to-plugin operations
 
 Core calls only endpoints resolved from `config/plugins.php`:
