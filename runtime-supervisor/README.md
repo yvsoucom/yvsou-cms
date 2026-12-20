@@ -26,8 +26,12 @@ socket. It is an early, fail-closed control boundary, **not a plugin runtime**.
   process-wide file lock, strict file ownership/mode checks, atomic replacement
   with file and directory fsync, semantic request digests, persisted operation
   intents, idempotency conflict detection, and monotonic per-plugin generations.
-  Journal intents are infrastructure only: no mutation handler invokes the
-  journal or performs host side effects, and all mutations remain unavailable.
+  Every state-changing request is now journaled before a response. The journal
+  binds retries to the exact semantic request (including encrypted credential
+  envelope bytes), rejects stale generations and conflicting credential-version
+  reuse, and commits generation/credential state only after an explicit `ok`
+  completion. Current handlers record `unavailable` and perform no host side
+  effects; no mutation is acknowledged as successful.
 - Uses a 4-byte big-endian length prefix and a 64 KiB maximum JSON frame.
 - Rejects duplicate JSON keys, unknown JSON fields, trailing JSON values,
   malformed identifiers, unsupported operations, and invalid operation fields.
