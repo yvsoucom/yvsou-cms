@@ -706,7 +706,7 @@ final class PluginControllerTest extends TestCase
                 ->assertSee('Instance status: unavailable');
         } finally {
             File::deleteDirectory($directory);
-            \\Illuminate\\Support\\Facades\\DB::table('plugin_runtime_deployments')->where('plugin_name', $plugin)->delete();
+            \Illuminate\Support\Facades\DB::table('plugin_runtime_deployments')->where('plugin_name', $plugin)->delete();
         }
     }
 
