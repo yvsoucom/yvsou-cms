@@ -125,7 +125,7 @@ func validateJournalState(state journalState) error {
 		if !uuidV4.MatchString(key) || record.IdempotencyKey != key ||
 			!pluginID.MatchString(record.PluginID) || record.Generation < 0 || record.Generation > maxSafeInteger ||
 			!digest.MatchString(record.PackageDigest) || !digest.MatchString(record.SemanticDigest) ||
-			!terminal[record.Status] {
+			record.Result != "" || !terminal[record.Status] {
 			return errors.New("invalid journal operation record")
 		}
 		if _, err := time.Parse(time.RFC3339, record.UpdatedAt); err != nil {
