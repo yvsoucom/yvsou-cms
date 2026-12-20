@@ -11,6 +11,7 @@ namespace Tests\Unit\Services\Plugins;
 use App\Services\Plugins\PluginRuntimeRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use Tests\TestCase;
 
 final class PluginRuntimeRegistryTest extends TestCase
