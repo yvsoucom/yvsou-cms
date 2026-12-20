@@ -186,6 +186,58 @@ show` command exit status alone is insufficient.
 This verification contract is not implemented. The current supervisor must
 not create units, start workloads, or report a plugin healthy.
 
+
+## Durable deployment state and idempotency contract (planned)
+
+The current daemon persists only its supervisor instance ID. It does **not**
+persist deployment generations, mutation outcomes, idempotency keys, or
+verification challenges. UUID validation in the request decoder is input
+validation only; it is not replay protection or an idempotency implementation.
+All mutations therefore remain `unavailable`.
+
+Before any mutation is implemented, the supervisor needs a root-owned,
+single-writer durable journal with these invariants:
+
+- Scope every idempotency record to the Core installation identity, plugin ID,
+  deployment generation, and operation. Store a digest of the canonical
+  semantic request (including package and manifest digests and relevant
+  credential version); exclude transport-only request IDs. Reusing a key with
+  the same semantic digest returns the recorded outcome. Reusing it with a
+  different digest is a hard conflict.
+- Persist an operation intent before the first external side effect, and
+  persist its terminal outcome only after verifying the resulting host state.
+  A crash leaving an intent in progress must trigger reconciliation against
+  the actual unit/container, cgroup, staged package, and generation state.
+  Never blindly repeat a side effect merely because the client timed out.
+- Maintain a durable highest-accepted generation per plugin. Reject lower
+  generations. A generation already bound to a different package or manifest
+  digest is a conflict. Advancing a generation must be an explicit serialized
+  transition; do not let a request silently replace a running deployment.
+- Serialize all state transitions for a plugin and enforce a single supervisor
+  writer (for example, an exclusive process lock plus transactional storage).
+  Atomic file replacement, if used, must include file fsync, rename, and
+  parent-directory fsync; SQLite, if used, must have explicit durability and
+  locking settings. State files and directories must be root-owned and
+  inaccessible to Core and plugin workloads.
+- Treat `stop` as repeatable only after inspecting and confirming the actual
+  runtime is stopped. `remove_code` may remove only the exact code generation
+  named by the request after it is stopped and verified. It must never delete
+  plugin databases, persistent state, backups, or credentials. Data destruction
+  requires a separate, explicit administrator-authorized lifecycle operation.
+- Challenge verification must use a durable one-time challenge ledger. Store
+  only a cryptographic hash of the challenge, bind it to plugin, generation,
+  and credential version, and atomically consume it so concurrent/replayed
+  verification cannot succeed twice.
+- Define bounded retention and compaction without deleting records while a
+  request can still be replayed. Core and supervisor must share a documented
+  retry horizon; requests outside that horizon must fail closed rather than
+  be treated as new operations.
+
+The journal format, migration/versioning strategy, crash-recovery algorithm,
+and Core retry contract must be implemented and tested together before any
+operation can return success. Until then, the protocol's mutating operations
+must remain unavailable and Core plugin activation must remain blocked.
+
 ## Not production-ready
 
 This daemon does not implement registered-plugin authorization, durable
