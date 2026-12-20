@@ -63,7 +63,12 @@ func loadCredentialPrivateKey(path, keyID string) (*ecdh.PrivateKey, error) {
 	if err != nil || len(raw) != 32 {
 		return nil, errors.New("invalid X25519 credential encryption key")
 	}
-	return ecdh.X25519().NewPrivateKey(raw)
+	key, err := ecdh.X25519().NewPrivateKey(raw)
+	zeroCredentialBytes(raw)
+	if err != nil {
+		return nil, errors.New("invalid X25519 credential encryption key")
+	}
+	return key
 }
 
  
