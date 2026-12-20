@@ -89,6 +89,36 @@ final class SupervisorCredentialEnvelopeTest extends TestCase
         }
     }
 
+
+    public function test_it_rejects_low_order_recipient_keys_without_exposing_crypto_errors(): void
+    {
+        if (!extension_loaded('sodium') || !function_exists('openssl_encrypt')) {
+            self::markTestSkipped('Sodium and OpenSSL are required.');
+        }
+
+        $context = [
+            'protocol' => 1,
+            'request_id' => '123e4567-e89b-42d3-a456-426614174010',
+            'idempotency_key' => '123e4567-e89b-42d3-a456-426614174011',
+            'plugin_id' => 'EduPlugin',
+            'generation' => 8,
+            'package_digest' => str_repeat('a', 64),
+            'credential_version' => 3,
+        ];
+
+        try {
+            (new SupervisorCredentialEnvelope())->seal(
+                ['driver' => 'sqlite'],
+                'credential-2026',
+                str_repeat("\\0", SODIUM_CRYPTO_BOX_PUBLICKEYBYTES),
+                $context,
+            );
+            self::fail('Expected low-order recipient key to be rejected.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('Credential envelope creation failed.', $exception->getMessage());
+        }
+    }
+
     private static function decodeBase64Url(string $value): string
     {
         $decoded = base64_decode(strtr($value, '-_', '+/'), true);
