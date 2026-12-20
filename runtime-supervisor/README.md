@@ -27,6 +27,10 @@ socket. It is an early, fail-closed control boundary, **not a plugin runtime**.
 - Includes a read-only Process Driver preflight for systemd and cgroup v2
   cpu, memory, and pids controllers. This probe does not change host
   configuration or launch a process.
+- The selected Process Driver identity model is systemd `DynamicUser=yes`;
+  no persistent per-plugin Linux accounts or manually allocated UID/GID
+  assignments are planned. This is an architecture decision, not an
+  implemented launcher or proof that a unit is sandboxed.
 - Returns `not_found` for `inspect`; returns `unavailable` for every
   state-changing or health operation. No workload is provisioned, started,
   stopped, deleted, or routed.
@@ -47,25 +51,46 @@ not be group/world writable. The socket is assigned to the configured group
 with mode 0660. The Core process must use the configured primary GID; the Core
 service account should receive only the socket group access.
 
-## Plugin OS identity planning (not provisioning)
+## Process Driver identity model (planned)
 
-The supervisor now contains a pure identity planner for administrator-reserved
-numeric UID/GID ranges. It validates plugin identifiers, range boundaries,
-persisted assignment uniqueness, host-account conflicts, and exhaustion. It
-reuses a valid persisted assignment and never chooses IDs outside the
-configured ranges.
+The default lightweight Process Driver will use a dedicated system service unit
+per plugin with `DynamicUser=yes`. systemd allocates a transient unprivileged
+UID/GID for the service lifetime and releases it when the service stops. The
+supervisor will not create permanent plugin users or groups and will not edit
+`/etc/passwd` or `/etc/group`.
 
-This is planning logic only. It does **not** edit `/etc/passwd` or
-`/etc/group`, create accounts, set passwords, create home directories, or
-invoke `useradd`/shell commands. It is not yet connected to the request
-protocol or a durable registry. Before use, a privileged provisioner must
-atomically persist assignments and re-check host account databases while
-excluding only accounts it can prove are supervisor-managed. Plugin accounts
-must have no login shell, no usable password, no home directory, and no
-supplementary groups; those host changes are not implemented here.
+The eventual fixed unit template must use systemd-managed directories:
+- `RuntimeDirectory=` only for disposable runtime files, removed at stop.
+- `StateDirectory=` for plugin-owned persistent state, protected against
+  dynamic UID reuse.
+- `CacheDirectory=` and `LogsDirectory=` only when required.
 
-A numeric UID/GID assignment by itself is not a sandbox and does not authorize
-a workload launch.
+Plugin code and runtime assets must be staged read-only outside writable state.
+Do not grant arbitrary `ReadWritePaths=`, `BindPaths=`, host directory mounts,
+or directory file descriptors. Do not expose Core files, Core secrets, host
+control sockets, container sockets, or unrelated plugin data.
+
+`DynamicUser=yes` implies important systemd protections, including
+`NoNewPrivileges=`, `RestrictSUIDSGID=`, `ProtectSystem=strict`,
+`ProtectHome=read-only`, and a disconnected private temporary directory.
+These defaults are useful but are not a complete sandbox. The final fixed unit
+policy must additionally enforce and verify filesystem visibility, private
+devices, kernel/control-group protections, process visibility, syscall and
+address-family restrictions, explicit network policy, CPU/memory/process/file
+descriptor limits, and service hardening appropriate to the supported
+systemd version.
+
+The supervisor must verify that the system manager actually accepted the
+required unit properties and that the resulting service has the expected
+identity, cgroup limits, mounts, and restrictions. A successful `systemd-run`
+or a reported `DynamicUser=yes` setting alone is not proof of isolation.
+Persistent plugin data must never be left in arbitrary paths owned only by a
+recyclable numeric UID.
+
+This is an architecture decision only. No systemd unit is created or launched
+by the current supervisor, and no host account files are modified. Activation
+remains blocked until the fixed launcher and its host-level verification tests
+exist.
 
 ## Not production-ready
 
