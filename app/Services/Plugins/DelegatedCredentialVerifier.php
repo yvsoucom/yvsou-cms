@@ -14,6 +14,9 @@ final class DelegatedCredentialVerifier
      */
     public function verify(string $token, string $expectedPluginId, ?string $requiredScope = null): ?array
     {
+        if (!extension_loaded('sodium')) {
+            return null;
+        }
         if (preg_match('/\A[a-z][a-z0-9-]{1,62}\z/D', $expectedPluginId) !== 1) {
             return null;
         }
