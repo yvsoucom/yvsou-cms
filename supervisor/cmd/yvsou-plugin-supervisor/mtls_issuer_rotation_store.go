@@ -94,6 +94,50 @@ func (s *durableIssuerRotationStore) save(set *issuerTrustSet) error {
 
 // load reconstructs the trust set from one validated snapshot. An expired
 // previous issuer is discarded; malformed or partially populated state fails.
+// rotate persists the complete replacement trust snapshot before publishing it
+// in memory. A failed write leaves the currently active issuer unchanged.
+// A second rotation is rejected while an earlier overlap is still active so
+// no peer loses a trust anchor before its advertised deadline.
+func (s *durableIssuerRotationStore) rotate(set *issuerTrustSet, certificate *x509.Certificate, signer crypto.Signer, overlap time.Duration) error {
+	if set == nil {
+		return errors.New("issuer trust set is required")
+	}
+	if overlap <= 0 || overlap > maximumIssuerOverlap {
+		return errors.New("issuer overlap is outside the permitted range")
+	}
+	set.mu.Lock()
+	defer set.mu.Unlock()
+	now := set.now()
+	if set.previous != nil && now.Before(set.previousUntil) {
+		return errors.New("an issuer overlap is already active")
+	}
+	if err := validateIssuerIdentity(set.trustDomain, certificate, signer, now); err != nil {
+		return err
+	}
+	if publicKeysEqual(set.active.certificate.PublicKey, certificate.PublicKey) ||
+		set.active.certificate.SerialNumber.Cmp(certificate.SerialNumber) == 0 {
+		return errors.New("replacement issuer must have a distinct key and serial")
+	}
+	until := now.Add(overlap)
+	if until.After(set.active.certificate.NotAfter) {
+		return errors.New("issuer overlap exceeds the active issuer validity")
+	}
+	candidate := &issuerTrustSet{
+		trustDomain: set.trustDomain,
+		active: issuerIdentity{certificate: certificate, signer: signer},
+		previous: &issuerIdentity{certificate: set.active.certificate, signer: set.active.signer},
+		previousUntil: until,
+		now: set.now,
+	}
+	if err := s.save(candidate); err != nil {
+		return fmt.Errorf("persist replacement issuer before activation: %w", err)
+	}
+	set.active = candidate.active
+	set.previous = candidate.previous
+	set.previousUntil = candidate.previousUntil
+	return nil
+}
+
 func (s *durableIssuerRotationStore) load(trustDomain string, now time.Time) (*issuerTrustSet, error) {
 	data, err := readRevocationFile(s.path, s.expectedUID)
 	if err != nil {
