@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -289,27 +290,61 @@ func (s *server) dispatch(req request) response {
 	return response{ProtocolVersion: protocolVersion, Status: "error", Code: "instance_not_found", Message: "instance was not found"}
 }
 
+func openTrustedParent(path string) (int, string, error) {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path || path == "/" {
+		return -1, "", errors.New("path must be absolute, clean, and name a file")
+	}
+	parts := strings.Split(strings.TrimPrefix(path, "/"), "/")
+	name := parts[len(parts)-1]
+	if name == "" || name == "." || name == ".." {
+		return -1, "", errors.New("invalid file name")
+	}
+
+	fd, err := syscall.Open("/", syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return -1, "", err
+	}
+	for _, part := range parts[:len(parts)-1] {
+		next, openErr := syscall.Openat(fd, part, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
+		if openErr != nil {
+			_ = syscall.Close(fd)
+			return -1, "", openErr
+		}
+		var st syscall.Stat_t
+		statErr := syscall.Fstat(next, &st)
+		_ = syscall.Close(fd)
+		if statErr != nil {
+			_ = syscall.Close(next)
+			return -1, "", statErr
+		}
+		if st.Uid != 0 || st.Mode&0022 != 0 {
+			_ = syscall.Close(next)
+			return -1, "", errors.New("every parent directory must be root-owned and not group/world-writable")
+		}
+		fd = next
+	}
+	return fd, name, nil
+}
+
 func readRegistry(path string) (registry, error) {
 	var reg registry
-	info, err := os.Lstat(path)
+	parentFD, name, err := openTrustedParent(path)
 	if err != nil {
 		return reg, err
 	}
-	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0022 != 0 {
-		return reg, errors.New("registry file permissions or type are unsafe")
-	}
-	if st, ok := info.Sys().(*syscall.Stat_t); !ok || st.Uid != 0 {
-		return reg, errors.New("registry must be root-owned")
-	}
-	fd, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
+	defer syscall.Close(parentFD)
+
+	// Resolve the final component relative to the already-validated directory
+	// descriptor. O_NOFOLLOW prevents a final-component symlink substitution.
+	fd, err := syscall.Openat(parentFD, name, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return reg, err
 	}
 	file := os.NewFile(uintptr(fd), path)
 	defer file.Close()
 
-	// Validate the opened inode, not only the path observed by Lstat. This
-	// closes the replacement race between the path check and open.
+	// Validate the opened inode itself; path-based checks are deliberately
+	// avoided so a rename cannot redirect this read to an unchecked object.
 	openedInfo, err := file.Stat()
 	if err != nil {
 		return reg, err
