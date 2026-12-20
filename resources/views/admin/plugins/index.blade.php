@@ -63,12 +63,16 @@
                             <td class="px-4 py-4">
                                 <div class="flex min-w-28 flex-col items-start gap-2">
                                     @if ($plugin['name'] !== 'DefaultTheme')
-                                        <form action="{{ route('admin.plugins.toggle', $plugin['name']) }}" method="POST">
-                                            @csrf
-                                            <button type="submit" class="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">
-                                                {{ $plugin['enabled'] ? __('Disable') : __('Enable') }}
-                                            </button>
-                                        </form>
+                                        @if ($plugin['enabled'] || $plugin['type'] === 'theme')
+                                            <form action="{{ route('admin.plugins.toggle', $plugin['name']) }}" method="POST">
+                                                @csrf
+                                                <button type="submit" class="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">
+                                                    {{ $plugin['enabled'] ? __('Disable') : __('Enable') }}
+                                                </button>
+                                            </form>
+                                        @else
+                                            <span class="text-xs text-slate-500 dark:text-slate-400">{{ __('Requires isolated runtime') }}</span>
+                                        @endif
                                     @endif
 
                                     @if ($plugin['enabled'] && $plugin['type'] === 'theme' && !$plugin['activated'])

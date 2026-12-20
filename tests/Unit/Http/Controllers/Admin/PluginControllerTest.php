@@ -203,6 +203,41 @@ final class PluginControllerTest extends TestCase
         }
     }
 
+    public function test_plugin_upload_never_runs_plugin_migrations_in_the_core_database(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $temporaryDirectory = sys_get_temp_dir() . '/yvsou-plugin-upload-' . bin2hex(random_bytes(6));
+        File::ensureDirectoryExists($temporaryDirectory);
+        $archivePath = $temporaryDirectory . '/isolated-plugin.zip';
+        $plugin = 'IsolatedUploadTest' . bin2hex(random_bytes(3));
+
+        $zip = new ZipArchive();
+        self::assertSame(true, $zip->open($archivePath, ZipArchive::CREATE));
+        $zip->addFromString($plugin . '/plugin.json', json_encode(['name' => $plugin, 'type' => 'plugin']));
+        $zip->addFromString($plugin . '/database/migrations/2026_01_01_000000_create_plugin_table.php', '<?php // plugin-owned migration');
+        $zip->close();
+
+        Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
+        Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
+        Artisan::shouldReceive('call')->once()->with('view:clear')->andReturn(0);
+
+        try {
+            $this->actingAs($admin)
+                ->from(route('admin.plugins.index'))
+                ->post(route('admin.plugins.upload'), [
+                    'plugin_zip' => new UploadedFile($archivePath, 'isolated-plugin.zip', 'application/zip', null, true),
+                ])
+                ->assertRedirect(route('admin.plugins.index'))
+                ->assertSessionHas('success');
+
+            self::assertFileExists(base_path("plugins/{$plugin}/database/migrations/2026_01_01_000000_create_plugin_table.php"));
+            self::assertDatabaseMissing('migrations', ['migration' => '2026_01_01_000000_create_plugin_table']);
+        } finally {
+            File::deleteDirectory(base_path('plugins/' . $plugin));
+            File::deleteDirectory($temporaryDirectory);
+        }
+    }
+
     public function test_plugin_upload_rejects_zip_slip_entries(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
