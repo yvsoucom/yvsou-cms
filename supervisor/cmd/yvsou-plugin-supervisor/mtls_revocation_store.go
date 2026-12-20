@@ -8,6 +8,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -164,7 +165,7 @@ func readRevocationFile(path string, expectedUID uint32) ([]byte, error) {
 	if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 || !ownedByUID(info, expectedUID) {
 		return nil, errors.New("revocation store must be a regular service-owned file with mode 0600")
 	}
-	data, err := os.ReadFile(path)
+	data, err := io.ReadAll(io.LimitReader(file, maximumRevocationStoreSize+1))
 	if err != nil {
 		return nil, err
 	}
