@@ -7,6 +7,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/x509"
+	"encoding/pem"
 	"os"
 	"path/filepath"
 	"testing"
@@ -40,6 +42,14 @@ func TestIssuerRotationRetainsPreviousTrustAnchorDuringOverlap(t *testing.T) {
 	if len(subjects) != 2 || !containsSubject(subjects, oldCert.RawSubject) || !containsSubject(subjects, newCert.RawSubject) {
 		t.Fatalf("overlap roots do not contain both issuers: got %d roots", len(subjects))
 	}
+	bundle, err := set.trustBundlePEM()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundleSerials := parseBundleSerials(t, bundle)
+	if len(bundleSerials) != 2 || bundleSerials[0] != newCert.SerialNumber.Text(16) || bundleSerials[1] != oldCert.SerialNumber.Text(16) {
+		t.Fatalf("overlap trust bundle has unexpected issuer serials: %v", bundleSerials)
+	}
 	activeSerial, previousSerial, previousUntil := set.status()
 	if activeSerial != newCert.SerialNumber.Text(16) || previousSerial != oldCert.SerialNumber.Text(16) ||
 		!previousUntil.Equal(now.Add(overlap)) {
@@ -49,6 +59,14 @@ func TestIssuerRotationRetainsPreviousTrustAnchorDuringOverlap(t *testing.T) {
 	now = now.Add(overlap + time.Second)
 	if got := len(set.roots().Subjects()); got != 1 {
 		t.Fatalf("expired overlap retained %d roots, want 1", got)
+	}
+	bundle, err = set.trustBundlePEM()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundleSerials = parseBundleSerials(t, bundle)
+	if len(bundleSerials) != 1 || bundleSerials[0] != newCert.SerialNumber.Text(16) {
+		t.Fatalf("expired trust bundle retained an old issuer: %v", bundleSerials)
 	}
 	if !set.retirePrevious() {
 		t.Fatal("expired previous issuer was not retired")
@@ -92,4 +110,22 @@ func containsSubject(subjects [][]byte, want []byte) bool {
 		}
 	}
 	return false
+}
+
+func parseBundleSerials(t *testing.T, bundle []byte) []string {
+	t.Helper()
+	var serials []string
+	for len(bundle) > 0 {
+		block, rest := pem.Decode(bundle)
+		if block == nil || block.Type != "CERTIFICATE" {
+			t.Fatal("trust bundle contains invalid PEM data")
+		}
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			t.Fatalf("parse trust bundle certificate: %v", err)
+		}
+		serials = append(serials, cert.SerialNumber.Text(16))
+		bundle = rest
+	}
+	return serials
 }
