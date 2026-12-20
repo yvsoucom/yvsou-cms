@@ -78,6 +78,57 @@ final class SupervisorResponseSignatureVerifier
 
 
     /**
+     * Verify a complete canonical wire response, including its detached signature.
+     * Requiring canonical wire bytes also rejects duplicate keys and alternate
+     * encodings before any response field is used.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function verifyResponseFrame(string $wirePayload, array $expected): ?array
+    {
+        if (strlen($wirePayload) < 2 || strlen($wirePayload) > 65536) {
+            return null;
+        }
+
+        try {
+            $decoded = json_decode($wirePayload, false, 32, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return null;
+        }
+
+        if (!$decoded instanceof \\stdClass || !$this->hasSafeJsonValues($decoded)
+            || !property_exists($decoded, 'signature') || !is_string($decoded->signature)
+            || !property_exists($decoded, 'key_id') || !is_string($decoded->key_id)) {
+            return null;
+        }
+
+        try {
+            $canonicalWire = $this->canonicalize($decoded);
+            if (!hash_equals($canonicalWire, $wirePayload)) {
+                return null;
+            }
+            $signature = $decoded->signature;
+            $keyId = $decoded->key_id;
+            unset($decoded->signature);
+            $canonicalUnsigned = $this->canonicalize($decoded);
+        } catch (\\InvalidArgumentException|JsonException) {
+            return null;
+        }
+
+        if (!$this->verifyResponse($canonicalUnsigned, $keyId, $signature, $expected)) {
+            return null;
+        }
+
+        try {
+            $response = json_decode($wirePayload, true, 32, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return null;
+        }
+
+        return is_array($response) ? $response : null;
+    }
+
+    /**
      * Verify signature and bind the signed response to the exact outstanding request.
      *
      * Expected fields: protocol, request_id, plugin_id, generation,
