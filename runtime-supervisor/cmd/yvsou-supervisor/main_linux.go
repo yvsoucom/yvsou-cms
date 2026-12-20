@@ -120,48 +120,66 @@ func loadOrCreateInstanceID(dir string) (string, error) {
 	if !ok || stat.Uid != 0 || info.Mode().Perm()&0022 != 0 {
 		return "", errors.New("state directory must be root-owned and not group/world writable")
 	}
+
 	path := filepath.Join(dir, "instance-id")
-	if info, err := os.Lstat(path); err == nil {
-		if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm() != 0600 {
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	if err == nil {
+		defer file.Close()
+		openedInfo, statErr := file.Stat()
+		if statErr != nil || !openedInfo.Mode().IsRegular() || openedInfo.Mode().Perm() != 0600 ||
+			openedInfo.Size() < 32 || openedInfo.Size() > 33 {
 			return "", errors.New("unsafe supervisor identity file")
 		}
-		stat, ok := info.Sys().(*syscall.Stat_t)
-		if !ok || stat.Uid != 0 || stat.Nlink != 1 {
+		openedStat, ok := openedInfo.Sys().(*syscall.Stat_t)
+		if !ok || openedStat.Uid != 0 || openedStat.Nlink != 1 {
 			return "", errors.New("supervisor identity file ownership or link count invalid")
 		}
-		value, err := os.ReadFile(path)
-		if err != nil {
-			return "", err
+		value, readErr := io.ReadAll(io.LimitReader(file, 34))
+		if readErr != nil {
+			return "", readErr
 		}
-		id := strings.TrimSpace(string(value))
+		id := strings.TrimSuffix(string(value), "\n")
 		if !regexp.MustCompile(`\A[a-f0-9]{32}\z`).MatchString(id) {
 			return "", errors.New("invalid persisted supervisor identity")
 		}
 		return id, nil
-	} else if !os.IsNotExist(err) {
+	}
+	if !os.IsNotExist(err) {
 		return "", err
 	}
+
 	random := make([]byte, 16)
 	if _, err := rand.Read(random); err != nil {
 		return "", err
 	}
 	id := hex.EncodeToString(random)
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	created, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0600)
 	if err != nil {
 		return "", err
 	}
-	if _, err := file.WriteString(id+"\n"); err != nil {
-		file.Close()
+	if _, err := created.WriteString(id + "\n"); err != nil {
+		created.Close()
 		_ = os.Remove(path)
 		return "", err
 	}
-	if err := file.Sync(); err != nil {
-		file.Close()
+	if err := created.Sync(); err != nil {
+		created.Close()
 		_ = os.Remove(path)
 		return "", err
 	}
-	if err := file.Close(); err != nil {
+	if err := created.Close(); err != nil {
 		_ = os.Remove(path)
+		return "", err
+	}
+
+	// Persist the directory entry as well as the file contents so a sudden
+	// power loss cannot silently discard the newly created identity.
+	dirHandle, err := os.Open(dir)
+	if err != nil {
+		return "", err
+	}
+	defer dirHandle.Close()
+	if err := dirHandle.Sync(); err != nil {
 		return "", err
 	}
 	return id, nil
