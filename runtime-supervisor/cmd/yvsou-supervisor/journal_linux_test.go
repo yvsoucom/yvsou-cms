@@ -161,3 +161,26 @@ func TestJournalCommitsCredentialVersionOnlyAfterAcknowledgedSuccess(t *testing.
 		t.Fatal("same credential version with different ciphertext must conflict")
 	}
 }
+
+func TestJournalRejectsOperationsAfterClose(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("journal ownership tests require root")
+	}
+	j, err := openOperationJournal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := j.Close(); err != nil {
+		t.Fatal(err)
+	}
+	req := journalRequest("provision", "123e4567-e89b-42d3-a456-426614174150", 1)
+	if _, _, err := j.Begin(req); err == nil {
+		t.Fatal("closed journal accepted a new intent")
+	}
+	if err := j.Complete(req.IdempotencyKey, "unavailable"); err == nil {
+		t.Fatal("closed journal accepted completion")
+	}
+	if _, exists := j.Lookup(req.PluginID); exists {
+		t.Fatal("closed journal returned state")
+	}
+}
