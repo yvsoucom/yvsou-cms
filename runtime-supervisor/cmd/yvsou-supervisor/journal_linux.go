@@ -73,6 +73,10 @@ func openOperationJournal(dir string) (*operationJournal, error) {
 	lst, ok := li.Sys().(*syscall.Stat_t)
 	if !ok || lst.Uid != 0 || lst.Nlink != 1 { lock.Close(); return nil, errors.New("invalid journal lock ownership") }
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil { lock.Close(); return nil, errors.New("journal already has a writer") }
+	// A crash may leave the exclusive temporary file behind. The committed
+	// journal.json is authoritative; discard only a private, root-owned regular
+	// orphan while holding the writer lock. Never follow or unlink an unsafe path.
+	if err := removeStaleJournalTemp(dir); err != nil { _ = lock.Close(); return nil, err }
 	j := &operationJournal{dir:dir, path:filepath.Join(dir,"journal.json"), lock:lock}
 	f, err := os.OpenFile(j.path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
 	if err == nil {
@@ -89,6 +93,23 @@ func openOperationJournal(dir string) (*operationJournal, error) {
 		if err := j.persist(); err != nil { j.Close(); return nil, err }
 	} else { j.Close(); return nil, errors.New("cannot open journal") }
 	return j,nil
+}
+
+func removeStaleJournalTemp(dir string) error {
+	path := filepath.Join(dir, ".journal.tmp")
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) { return nil }
+	if err != nil { return errors.New("cannot inspect stale journal temporary file") }
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 || st.Uid != 0 || st.Nlink != 1 {
+		return errors.New("unsafe stale journal temporary file")
+	}
+	if err := os.Remove(path); err != nil { return errors.New("cannot remove stale journal temporary file") }
+	d, err := os.Open(dir)
+	if err != nil { return err }
+	defer d.Close()
+	if err := d.Sync(); err != nil { return err }
+	return nil
 }
 
 func (j *operationJournal) Close() error {
