@@ -76,6 +76,7 @@ type server struct {
 func main() {
 	allowedUID := flag.Uint("allowed-uid", 0, "exact Core peer UID allowed to connect")
 	allowedGID := flag.Uint("allowed-gid", 0, "exact Core peer GID allowed to connect")
+	flag.Parse()
 	if os.Geteuid() != 0 {
 		log.Fatal("supervisor must run as root")
 	}
