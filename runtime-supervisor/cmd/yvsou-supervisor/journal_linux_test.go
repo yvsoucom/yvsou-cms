@@ -7,6 +7,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -204,4 +205,26 @@ func TestJournalRejectsUnsafeOrphanedTemporaryFile(t *testing.T) {
 	if err := os.Symlink(target, filepath.Join(dir, ".journal.tmp")); err != nil { t.Fatal(err) }
 	if _, err := openOperationJournal(dir); err == nil { t.Fatal("symlinked orphan temp must fail closed") }
 	if raw, err := os.ReadFile(target); err != nil || string(raw) != "do not unlink target" { t.Fatal("unsafe temp cleanup affected target") }
+}
+
+func TestJournalFencesPluginAfterInterruptedOperationAcrossRestart(t *testing.T) {
+	if os.Geteuid() != 0 { t.Skip("journal ownership tests require root") }
+	dir := t.TempDir()
+	j, err := openOperationJournal(dir)
+	if err != nil { t.Fatal(err) }
+	first := journalRequest("provision", "123e4567-e89b-42d3-a456-426614174201", 1)
+	if _, retry, err := j.Begin(first); err != nil || retry { t.Fatalf("begin failed: retry=%v err=%v", retry, err) }
+	if err := j.Close(); err != nil { t.Fatal(err) }
+
+	j, err = openOperationJournal(dir)
+	if err != nil { t.Fatal(err) }
+	defer j.Close()
+	stop := journalRequest("stop", "123e4567-e89b-42d3-a456-426614174202", 1)
+	if _, _, err := j.Begin(stop); err == nil { t.Fatal("stop overtook interrupted provision") }
+	next := journalRequest("provision", "123e4567-e89b-42d3-a456-426614174203", 2)
+	if _, _, err := j.Begin(next); err == nil { t.Fatal("new generation overtook interrupted provision") }
+
+	// An exact retry remains observable but is never treated as completed work.
+	got, retry, err := j.Begin(first)
+	if err != nil || !retry || got.Status != "in_progress" { t.Fatalf("interrupted intent retry mismatch: %#v retry=%v err=%v", got, retry, err) }
 }
