@@ -108,6 +108,24 @@ func TestVerifiedMTLSPeerRequiresTrustedExactURIAndUsage(t *testing.T) {
 	}
 }
 
+func TestVerifiedMTLSPeerRequiresSPIFFEURI(t *testing.T) {
+	roots := x509.NewCertPool()
+	invalid := []string{
+		"https://yvsou/prod/plugins/eduplugin/instances/instance-1",
+		"spiffe://yvsou",
+		"spiffe://yvsou/",
+		"spiffe://user@yvsou/prod/plugins/eduplugin/instances/instance-1",
+		"spiffe://yvsou:8443/prod/plugins/eduplugin/instances/instance-1",
+		"spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1?debug=1",
+		"spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1#fragment",
+	}
+	for _, uri := range invalid {
+		if _, err := verifiedMTLSPeerConfig(roots, uri, x509.ExtKeyUsageServerAuth); err == nil {
+			t.Errorf("accepted invalid peer identity URI %q", uri)
+		}
+	}
+}
+
 func TestVerifiedMTLSPeerRejectsMissingExpiredAndUntrustedCertificates(t *testing.T) {
 	ca, caKey, roots := testMTLSAuthority(t)
 	const expected = "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1"
