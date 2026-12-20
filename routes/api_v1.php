@@ -62,6 +62,11 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
     // Public search is restricted to published content.
     Route::get('/search', [SearchController::class, 'index'])->middleware('optional-api:search.read');
 
+    // Plugins validate short-lived, audience-bound credentials with Core.
+    Route::post('/plugins/{plugin}/introspect', [\App\Http\Controllers\Api\V1\PluginDelegationController::class, 'introspect'])
+        ->where('plugin', '[a-z][a-z0-9_-]{1,63}')
+        ->middleware('throttle:120,1');
+
     // Public authentication endpoints.
     Route::post('/auth/register', [UserController::class, 'register'])->middleware('throttle:5,1');
     Route::post('/auth/login', [UserController::class, 'login'])->middleware('throttle:10,1');
@@ -181,12 +186,6 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::delete('/demo/tasks/{id}', [DemoTaskController::class, 'destroy'])->whereNumber('id');
     });
 
-    foreach (glob(base_path('plugins/*/routes/api.php')) ?: [] as $file) {
-        $pluginRoot = dirname(dirname($file));
-        if (!is_file($pluginRoot . '/enabled.flag')) {
-            continue;
-        }
-
-        require $file;
-    }
+    // Plugin routes are not included into Core. Each plugin exposes its own
+    // REST service and is reached through the Core-managed plugin gateway.
 });

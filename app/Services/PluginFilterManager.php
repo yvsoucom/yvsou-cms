@@ -1,42 +1,58 @@
 <?php
 /**
-* SPDX-FileCopyrightText: (c) 2025  Hangzhou Domain Zones Technology Co., Ltd.
-* SPDX-FileContributor: Lican Huang
-* @created 2025-08-13
-*
-* SPDX-License-Identifier: GPL-3.0-or-later
-* License: Dual Licensed – GPLv3 or Commercial
-*
-* This program is free software: you can redistribute it and/or modify
-* it under the terms of the GNU General Public License as published by
-* the Free Software Foundation, either version 3 of the License, or
-* (at your option) any later version.
-*
-* This program is distributed in the hope that it will be useful,
-* but WITHOUT ANY WARRANTY; without even the implied warranty of
-* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-* GNU General Public License for more details.
-*
-* As an alternative to GPLv3, commercial licensing is available for organizations
-* or individuals requiring proprietary usage, private modifications, or support.
-*
-* Contact: yvsoucom@gmail.com
-* GPL License: https://www.gnu.org/licenses/gpl-3.0.html
-*/
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+ */
+declare(strict_types=1);
 
- 
-// app/Services/PluginFilterManager.php
 namespace App\Services;
 
-class PluginFilterManager
-{
-    protected array $managers = [];
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 
-    public function getManager(string $pluginName): FilterManager
+final class PluginFilterManager
+{
+    public function __construct(
+        private readonly PluginServiceGateway $gateway,
+        private readonly ApiTokenService $tokens,
+    ) {
+    }
+
+    public function apply(string $plugin, string $tag, mixed $value, array $arguments = []): mixed
     {
-        if (!isset($this->managers[$pluginName])) {
-            $this->managers[$pluginName] = new FilterManager();
+        $user = Auth::user();
+        if (!$user instanceof User || !preg_match('/^[a-z][a-z0-9_-]{1,63}$/', $plugin)) {
+            return $value;
         }
-        return $this->managers[$pluginName];
+
+        $token = null;
+        try {
+            $token = $this->tokens->issueDelegation($user, $plugin, ['filters.apply']);
+            $result = $this->gateway->post($plugin, 'filters/apply', [
+                'tag' => $tag,
+                'value' => $value,
+                'arguments' => $arguments,
+            ], $token);
+
+            if (!array_key_exists('value', $result)) {
+                return $value;
+            }
+
+            $filtered = $result['value'];
+            if (is_string($filtered)) {
+                return (new \HTMLPurifier())->purify($filtered);
+            }
+
+            return is_scalar($filtered) || is_array($filtered) || $filtered === null
+                ? $filtered
+                : $value;
+        } catch (\Throwable $exception) {
+            report($exception);
+            return $value;
+        } finally {
+            if (is_string($token)) {
+                $this->tokens->revoke($token);
+            }
+        }
     }
 }

@@ -171,7 +171,7 @@ class AutoUpdaterService
                     Log::error('Post-update command failed.', [
                         'command' => $command,
                         'exit_code' => $exitCode,
-                        'output' => $output,
+                        'output' => '[REDACTED]',
                     ]);
 
                     return false;
@@ -184,7 +184,7 @@ class AutoUpdaterService
         } catch (Throwable $exception) {
             Log::error('Post-update processing failed.', [
                 'exception_class' => get_class($exception),
-                'message' => $exception->getMessage(),
+                'message' => '[REDACTED]',
             ]);
 
             return false;
@@ -250,6 +250,7 @@ class AutoUpdaterService
         $config = $connection->getConfig();
         $databaseBackup = $backupDirectory . DIRECTORY_SEPARATOR . 'database-backup';
         File::ensureDirectoryExists($databaseBackup);
+        @chmod($databaseBackup, 0700);
 
         if ($driver === 'sqlite') {
             $databasePath = $config['database'] ?? null;
@@ -274,6 +275,7 @@ class AutoUpdaterService
             if (!is_file($targetPath) || filesize($targetPath) === 0) {
                 throw new RuntimeException('SQLite database backup could not be verified.');
             }
+            @chmod($targetPath, 0600);
 
             return ['driver' => 'sqlite', 'path' => $targetPath, 'database_path' => $sourcePath];
         }
@@ -302,8 +304,9 @@ class AutoUpdaterService
             ], null, 600);
             $process->run();
             if (!$process->isSuccessful() || !is_file($targetPath) || filesize($targetPath) === 0) {
-                throw new RuntimeException('MySQL database backup failed: ' . trim($process->getErrorOutput() . ' ' . $process->getOutput()));
+                throw new RuntimeException('MySQL database backup failed; inspect the redacted application log.');
             }
+            @chmod($targetPath, 0600);
 
             return ['driver' => 'mysql', 'path' => $targetPath, 'restore_binary' => $restoreBinary, 'config' => $config];
         }
@@ -331,8 +334,9 @@ class AutoUpdaterService
             ], null, 600);
             $process->run();
             if (!$process->isSuccessful() || !is_file($targetPath) || filesize($targetPath) === 0) {
-                throw new RuntimeException('PostgreSQL database backup failed: ' . trim($process->getErrorOutput() . ' ' . $process->getOutput()));
+                throw new RuntimeException('PostgreSQL database backup failed; inspect the redacted application log.');
             }
+            @chmod($targetPath, 0600);
 
             return ['driver' => 'pgsql', 'path' => $targetPath, 'restore_binary' => $restoreBinary, 'config' => $config];
         }
@@ -395,7 +399,7 @@ class AutoUpdaterService
             ], base_path(), ['PGPASSWORD' => (string) ($config['password'] ?? '')], null, 600);
             $process->run();
             if (!$process->isSuccessful()) {
-                throw new RuntimeException('PostgreSQL database restore failed: ' . trim($process->getErrorOutput() . ' ' . $process->getOutput()));
+                throw new RuntimeException('PostgreSQL database restore failed; inspect the redacted application log.');
             }
             return;
         } else {
@@ -415,11 +419,11 @@ class AutoUpdaterService
         }
 
         if (!$process->isSuccessful()) {
-            throw new RuntimeException('MySQL database restore failed: ' . trim($process->getErrorOutput() . ' ' . $process->getOutput()));
+            throw new RuntimeException('MySQL database restore failed; inspect the redacted application log.');
         }
     }
 
-    private function copyTree(string $source, string $destination, array $exclude = []): void
+    private function copyTree(string $source, string $destination, array $exclude = [], bool $private = false): void
     {
         if (!is_dir($source)) {
             throw new RuntimeException('Backup source directory is missing: ' . $source);
@@ -445,12 +449,15 @@ class AutoUpdaterService
             }
             if ($item->isDir()) {
                 File::ensureDirectoryExists($target);
+                if ($private) {
+                    @chmod($target, 0700);
+                }
             } else {
                 File::ensureDirectoryExists(dirname($target));
                 if (!copy($item->getPathname(), $target)) {
                     throw new RuntimeException('Could not back up application file: ' . $relative);
                 }
-                @chmod($target, fileperms($item->getPathname()) & 0777);
+                @chmod($target, $private ? 0600 : (fileperms($item->getPathname()) & 0777));
             }
         }
     }
@@ -510,10 +517,12 @@ class AutoUpdaterService
             $backupParent = dirname($backupDir);
             File::ensureDirectoryExists($backupParent);
             File::makeDirectory($backupDir, 0700, true);
+            @chmod($backupParent, 0700);
+            @chmod($backupDir, 0700);
 
             // Database backup must succeed before application files are touched.
             $databaseBackup = $this->backupDatabase($backupDir);
-            $this->copyTree(base_path(), $backupDir, ['storage', 'node_modules']);
+            $this->copyTree(base_path(), $backupDir, ['storage', 'node_modules'], true);
             File::ensureDirectoryExists($backupDir . DIRECTORY_SEPARATOR . 'database');
             File::put($backupDir . DIRECTORY_SEPARATOR . 'backup-manifest.json', json_encode([
                 'created_at' => now()->toIso8601String(),
@@ -521,6 +530,7 @@ class AutoUpdaterService
                 'target_version' => basename($zipPath),
                 'database_driver' => $databaseBackup['driver'],
             ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+            @chmod($backupDir . DIRECTORY_SEPARATOR . 'backup-manifest.json', 0600);
 
             $downCode = Artisan::call('down', ['--retry' => 60]);
             if ($downCode !== 0) {
@@ -549,7 +559,7 @@ class AutoUpdaterService
                 'files_changed' => $filesChanged,
                 'database_backup_created' => $databaseBackup !== null,
                 'exception_class' => get_class($exception),
-                'message' => $exception->getMessage(),
+                'message' => '[REDACTED]',
             ]);
 
             if ($databaseBackup !== null) {
@@ -568,7 +578,7 @@ class AutoUpdaterService
                     Log::critical('[Updater] Automatic rollback failed; manual recovery is required.', [
                         'backup' => $backupDir,
                         'exception_class' => get_class($rollbackException),
-                        'message' => $rollbackException->getMessage(),
+                        'message' => '[REDACTED]',
                     ]);
                 }
             }

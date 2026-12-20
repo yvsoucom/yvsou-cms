@@ -1,29 +1,60 @@
 <?php
 /**
  * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
-
 declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
-use App\Services\FilterManager;
+use App\Models\User;
+use App\Services\ApiTokenService;
 use App\Services\PluginFilterManager;
-use PHPUnit\Framework\TestCase;
+use App\Services\PluginServiceGateway;
+use Illuminate\Support\Facades\Auth;
+use Tests\TestCase;
 
 final class PluginFilterManagerTest extends TestCase
 {
-    public function test_each_plugin_gets_a_stable_but_isolated_manager_instance(): void
+    public function test_filter_returns_original_value_without_authenticated_user(): void
     {
-        $registry = new PluginFilterManager();
+        Auth::shouldReceive('user')->once()->andReturn(null);
 
-        $alpha = $registry->getManager('alpha');
-        $beta = $registry->getManager('beta');
+        $manager = new PluginFilterManager(
+            $this->createMock(PluginServiceGateway::class),
+            $this->createMock(ApiTokenService::class),
+        );
 
-        self::assertInstanceOf(FilterManager::class, $alpha);
-        self::assertSame($alpha, $registry->getManager('alpha'));
-        self::assertNotSame($alpha, $beta);
+        self::assertSame('original', $manager->apply('eduplugin', 'course-card', 'original'));
+    }
+
+    public function test_namespaced_filter_is_dispatched_with_user_scoped_delegation(): void
+    {
+        $user = new User();
+        $user->id = 42;
+        Auth::shouldReceive('user')->once()->andReturn($user);
+
+        $tokens = $this->createMock(ApiTokenService::class);
+        $tokens->expects(self::once())
+            ->method('issueDelegation')
+            ->with($user, 'eduplugin', ['filters.apply'])
+            ->willReturn('opaque-filter-token');
+        $tokens->expects(self::once())
+            ->method('revoke')
+            ->with('opaque-filter-token');
+
+        $gateway = $this->createMock(PluginServiceGateway::class);
+        $gateway->expects(self::once())
+            ->method('post')
+            ->with(
+                'eduplugin',
+                'filters/apply',
+                ['tag' => 'course-count', 'value' => 2, 'arguments' => []],
+                'opaque-filter-token'
+            )
+            ->willReturn(['success' => true, 'value' => 3]);
+
+        $manager = new PluginFilterManager($gateway, $tokens);
+        self::assertSame(3, $manager->apply('eduplugin', 'course-count', 2));
     }
 }

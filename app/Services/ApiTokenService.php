@@ -57,11 +57,83 @@ class ApiTokenService
         return $plain;
     }
 
+    /**
+     * Issue a short-lived opaque credential restricted to one plugin instance.
+     *
+     * @param array<int, string> $scopes
+     */
+    public function issueDelegation(User $user, string $plugin, array $scopes, int $ttlSeconds = 60): string
+    {
+        if (!preg_match('/^[a-z][a-z0-9_-]{1,63}$/', $plugin)) {
+            throw new \InvalidArgumentException('Invalid plugin audience.');
+        }
+
+        if ($ttlSeconds < 10 || $ttlSeconds > 300 || $scopes === []) {
+            throw new \InvalidArgumentException('Invalid delegation lifetime or scopes.');
+        }
+
+        foreach ($scopes as $scope) {
+            if (!is_string($scope) || !in_array($scope, ['shortcodes.render', 'filters.apply'], true)) {
+                throw new \InvalidArgumentException('Unsupported plugin delegation scope.');
+            }
+        }
+
+        $plain = Str::random(64);
+        ApiToken::create([
+            'user_id' => $user->id,
+            'name' => 'Plugin delegation: ' . $plugin,
+            'type' => 'plugin_delegation',
+            'audience' => $plugin,
+            'scopes' => array_values(array_unique($scopes)),
+            'token_hash' => hash('sha256', $plain),
+            'ip' => request()->ip(),
+            'user_agent' => substr((string) request()->userAgent(), 0, 255),
+            'expires_at' => now()->addSeconds($ttlSeconds),
+        ]);
+
+        return $plain;
+    }
+
+    /**
+     * Resolve a plugin delegation credential only for its exact audience.
+     *
+     * @return array{subject_id:int,audience:string,scopes:array<int,string>,expires_at:string}|null
+     */
+    public function resolveDelegation(string $plainToken, string $plugin): ?array
+    {
+        if ($plainToken === '' || !preg_match('/^[a-z][a-z0-9_-]{1,63}$/', $plugin)) {
+            return null;
+        }
+
+        $token = ApiToken::query()
+            ->where('token_hash', hash('sha256', $plainToken))
+            ->where('type', 'plugin_delegation')
+            ->where('audience', $plugin)
+            ->where('is_revoked', false)
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '>', now())
+            ->first();
+
+        if ($token === null || !is_array($token->scopes)) {
+            return null;
+        }
+
+        $token->update(['last_used_at' => now()]);
+
+        return [
+            'subject_id' => (int) $token->user_id,
+            'audience' => (string) $token->audience,
+            'scopes' => array_values(array_filter($token->scopes, 'is_string')),
+            'expires_at' => $token->expires_at->toISOString(),
+        ];
+    }
+
     public function resolve(string $plainToken): ?ApiToken
     {
         $hash = hash('sha256', $plainToken);
 
         $token = ApiToken::where('token_hash', $hash)
+            ->whereIn('type', ['admin', 'user', 'api'])
             ->where('is_revoked', false)
             ->first();
 
@@ -101,6 +173,7 @@ class ApiTokenService
     {
         $token = ApiToken::query()
             ->where('token_hash', hash('sha256', $plainToken))
+            ->whereIn('type', ['admin', 'user', 'api'])
             ->where('is_revoked', false)
             ->where(function ($query): void {
                 $query->whereNull('expires_at')
@@ -120,8 +193,17 @@ class ApiTokenService
 
     public function revoke(string $plainToken): void
     {
-        ApiToken::where('token_hash', hash('sha256', $plainToken))
-            ->update(['is_revoked' => true]);
+        $token = ApiToken::where('token_hash', hash('sha256', $plainToken))->first();
+        if ($token === null) {
+            return;
+        }
+
+        if ($token->type === 'plugin_delegation') {
+            $token->delete();
+            return;
+        }
+
+        $token->update(['is_revoked' => true]);
     }
 
     public function revokeAll(User $user): void

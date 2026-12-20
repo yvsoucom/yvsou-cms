@@ -1,48 +1,81 @@
 <?php
 /**
  * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
-
 declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
+use App\Models\User;
+use App\Services\ApiTokenService;
+use App\Services\PluginServiceGateway;
 use App\Services\PluginShortcodeManager;
+use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 final class PluginShortcodeManagerTest extends TestCase
 {
-    public function test_plugin_shortcode_is_rendered_with_parsed_attributes_and_inner_content(): void
+    public function test_plugin_shortcode_fails_closed_without_an_authenticated_user(): void
     {
-        $registry = new PluginShortcodeManager();
-        $manager = $registry->getManager('alpha');
-        $manager->register('greet', static fn (array $attributes, string $content): string =>
-            'Hello ' . $attributes['name'] . ': ' . trim($content)
+        Auth::shouldReceive('user')->once()->andReturn(null);
+
+        $manager = new PluginShortcodeManager(
+            $this->createMock(PluginServiceGateway::class),
+            $this->createMock(ApiTokenService::class),
         );
 
         self::assertSame(
-            'Hello Ada: welcome',
-            $registry->render('[alpha:greet name="Ada"]welcome[/alpha:greet]')
+            '<span class="plugin-unavailable" data-plugin="alpha">Plugin unavailable</span>',
+            $manager->render('[alpha/greet name="Ada"]welcome[/alpha/greet]')
         );
     }
 
-    public function test_unknown_plugin_shortcode_is_preserved_verbatim(): void
+    public function test_slash_namespaced_shortcode_is_dispatched_to_its_plugin(): void
     {
-        $registry = new PluginShortcodeManager();
-        $registry->getManager('alpha');
+        $user = new User();
+        $user->id = 42;
+        Auth::shouldReceive('user')->once()->andReturn($user);
 
-        $input = '[beta:greet name="Ada"]welcome[/beta:greet]';
+        $tokens = $this->createMock(ApiTokenService::class);
+        $tokens->expects(self::once())
+            ->method('issueDelegation')
+            ->with($user, 'eduplugin', ['shortcodes.render'])
+            ->willReturn('opaque-one-shot-token');
+        $tokens->expects(self::once())
+            ->method('revoke')
+            ->with('opaque-one-shot-token');
 
-        self::assertSame($input, $registry->render($input));
+        $gateway = $this->createMock(PluginServiceGateway::class);
+        $gateway->expects(self::once())
+            ->method('post')
+            ->with(
+                'eduplugin',
+                'shortcodes/render',
+                [
+                    'tag' => 'course-list',
+                    'attributes' => [],
+                    'content' => '',
+                ],
+                'opaque-one-shot-token'
+            )
+            ->willReturn(['success' => true, 'html' => '<strong>My courses</strong>']);
+
+        $manager = new PluginShortcodeManager($gateway, $tokens);
+        $rendered = $manager->render('[eduplugin/course-list]');
+
+        self::assertStringContainsString('My courses', $rendered);
+        self::assertStringContainsString('strong', $rendered);
     }
 
-    public function test_each_plugin_uses_a_separate_shortcode_manager(): void
+    public function test_legacy_colon_namespace_is_not_dispatched(): void
     {
-        $registry = new PluginShortcodeManager();
+        $manager = new PluginShortcodeManager(
+            $this->createMock(PluginServiceGateway::class),
+            $this->createMock(ApiTokenService::class),
+        );
+        $legacy = '[alpha:greet name="Ada"]';
 
-        self::assertSame($registry->getManager('alpha'), $registry->getManager('alpha'));
-        self::assertNotSame($registry->getManager('alpha'), $registry->getManager('beta'));
+        self::assertSame($legacy, $manager->render($legacy));
     }
 }

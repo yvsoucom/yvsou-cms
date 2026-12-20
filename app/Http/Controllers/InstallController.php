@@ -230,7 +230,7 @@ class InstallController extends Controller
         $envPath = base_path('.env');
         $directory = dirname($envPath);
         $temporaryPath = $directory . DIRECTORY_SEPARATOR . '.env.' . bin2hex(random_bytes(8)) . '.tmp';
-        $permissions = is_file($envPath) ? (fileperms($envPath) & 0777) : 0640;
+        $permissions = 0600;
 
         try {
             if (file_put_contents($temporaryPath, $content, LOCK_EX) === false) {
@@ -318,7 +318,7 @@ class InstallController extends Controller
 
             return true;
         } catch (\Exception $e) {
-            logger('Database reload failed: ' . $e->getMessage());
+            logger()->error('Database reload failed.', ['exception_class' => $e::class]);
             return false;
         }
 
@@ -326,6 +326,15 @@ class InstallController extends Controller
 
 
 
+
+    protected function isValidAppKey(string $key): bool
+    {
+        $rawKey = str_starts_with($key, 'base64:')
+            ? base64_decode(substr($key, 7), true)
+            : $key;
+
+        return is_string($rawKey) && strlen($rawKey) === 32;
+    }
 
     public function generateAppKey(): bool
     {
@@ -336,6 +345,10 @@ class InstallController extends Controller
             }
 
             if (is_string($runtimeAppKey) && trim($runtimeAppKey) !== '') {
+                if (!$this->isValidAppKey($runtimeAppKey)) {
+                    Log::error('Configured APP_KEY is invalid; refusing to continue installation.');
+                    return false;
+                }
                 Config::set('app.key', $runtimeAppKey);
                 return true;
             }
@@ -349,6 +362,10 @@ class InstallController extends Controller
             if (preg_match('/^APP_KEY\s*=\s*([^#\r\n]*?)(?:\s+#.*)?$/m', $contents, $matches) === 1) {
                 $existingKey = trim($matches[1], " \t\n\r\0\x0B\"'");
                 if ($existingKey !== '') {
+                    if (!$this->isValidAppKey($existingKey)) {
+                        Log::error('Configured APP_KEY is invalid; refusing to continue installation.');
+                        return false;
+                    }
                     putenv('APP_KEY=' . $existingKey);
                     $_ENV['APP_KEY'] = $existingKey;
                     $_SERVER['APP_KEY'] = $existingKey;
@@ -374,7 +391,7 @@ class InstallController extends Controller
 
             return true;
         } catch (\Throwable $e) {
-            Log::error('Failed to generate first-install APP_KEY: ' . $e->getMessage());
+            Log::error('Failed to generate first-install APP_KEY.', ['exception_class' => $e::class]);
             return false;
         }
     }

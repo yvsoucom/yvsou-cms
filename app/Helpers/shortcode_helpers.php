@@ -39,7 +39,10 @@ use App\Services\PluginShortcodeManager;
 function do_shortcodes(string $content, array $context = []): string
 {
     $manager = app(ShortcodeManager::class);
-    return $manager->process($content, $context);
+    $content = $manager->process($content, $context);
+
+    // Namespaced plugin shortcodes are dispatched only after Core shortcodes.
+    return app(PluginShortcodeManager::class)->render($content, $context);
 }
 
 /**
@@ -66,8 +69,7 @@ function add_shortcode(string $tag, callable $callback): void
 function do_plugin_shortcodes(string $pluginName, string $content, array $context = []): string
 {
     $pluginManagers = app(PluginShortcodeManager::class);
-    $manager = $pluginManagers->getManager($pluginName);
-    return $manager->process($content, $context);
+    return $pluginManagers->render($content, $context);
 }
 
 /**
@@ -80,7 +82,5 @@ function do_plugin_shortcodes(string $pluginName, string $content, array $contex
  */
 function add_plugin_shortcode(string $pluginName, string $tag, callable $callback): void
 {
-    $pluginManagers = app(PluginShortcodeManager::class);
-    $manager = $pluginManagers->getManager($pluginName);
-    $manager->register($tag, $callback);
+    throw new \LogicException('Plugin shortcode callbacks must run in the isolated plugin service, not inside Core.');
 }
