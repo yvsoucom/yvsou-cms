@@ -69,4 +69,13 @@ PHP);
             File::deleteDirectory($pluginRoot);
         }
     }
+    public function test_core_api_routes_do_not_load_plugin_route_files(): void
+    {
+        $routes = file_get_contents(base_path('routes/api_v1.php'));
+
+        self::assertIsString($routes);
+        self::assertStringNotContainsString("glob(base_path('plugins/", $routes);
+        self::assertStringNotContainsString("require $file", $routes);
+    }
+
 }
