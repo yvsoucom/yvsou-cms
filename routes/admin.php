@@ -54,6 +54,7 @@ Route::middleware(['auth',  'role:admin'])->prefix('admin')->name('admin.')->gro
         Route::get('/', [PluginController::class, 'index'])->name('index');
         Route::post('/upload', [PluginController::class, 'upload'])->name('upload');
         Route::post('/database/{plugin}', [PluginController::class, 'configureDatabase'])->where('plugin', '[A-Za-z0-9][A-Za-z0-9_-]{0,63}')->name('database');
+        Route::post('/runtime/{plugin}', [PluginController::class, 'configureRuntime'])->where('plugin', '[A-Za-z0-9][A-Za-z0-9_-]{0,63}')->name('runtime');
         Route::post('/toggle/{plugin}', [PluginController::class, 'toggle'])->where('plugin', '[A-Za-z0-9][A-Za-z0-9_-]{0,63}')->name('toggle');
         Route::delete('/delete/{plugin}', [PluginController::class, 'destroy'])->where('plugin', '[A-Za-z0-9][A-Za-z0-9_-]{0,63}')->name('destroy');
 
