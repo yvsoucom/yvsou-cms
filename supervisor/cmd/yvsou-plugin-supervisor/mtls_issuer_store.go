@@ -15,6 +15,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
 	"net/url"
 	"os"
@@ -209,7 +210,7 @@ func readSecureIssuerFile(path string, expectedUID uint32) ([]byte, error) {
 	}
 	data := make([]byte, 64*1024+1)
 	n, err := file.Read(data)
-	if err != nil && !errors.Is(err, os.ErrClosed) {
+	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, err
 	}
 	data = data[:n]
