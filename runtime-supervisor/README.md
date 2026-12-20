@@ -51,10 +51,12 @@ yvsou-supervisor \
   --core-uid NUMERIC_CORE_UID \
   --core-gid NUMERIC_SOCKET_GROUP_GID \
   --signing-key /etc/yvsou/plugin-supervisor/signing-key \
+  --credential-key /etc/yvsou/plugin-supervisor/credential-x25519-key \
+  --credential-key-id credential-2026 \
   --state-dir /var/lib/yvsou-plugin-supervisor
 ```
 
-The state directory and socket parent must already exist, be root-owned, and
+When the optional X25519 key is provisioned, the administrator can export only its public half for out-of-band Core pinning with `--credential-key`, `--credential-key-id`, and `--print-credential-public-key`. The command prints the key ID and unpadded base64url public key, then exits; it does not start the socket. The private key remains root-owned and is never printed. This key loader/export is not yet a credential-delivery implementation.\n\nThe state directory and socket parent must already exist, be root-owned, and
 not be group/world writable. The socket is assigned to the configured group
 with mode 0660. The Core process must use the configured primary GID; the Core
 service account should receive only the socket group access.
