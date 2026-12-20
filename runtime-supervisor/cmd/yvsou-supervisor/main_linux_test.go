@@ -1,0 +1,85 @@
+// SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
+//go:build linux
+
+package main
+
+import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func validRequest() request {
+	return request{
+		Protocol: protocolVersion,
+		RequestID: "123e4567-e89b-42d3-a456-426614174000",
+		Operation: "inspect",
+		PluginID: "DemoPlugin",
+		Generation: 2,
+		PackageDigest: strings.Repeat("a", 64),
+	}
+}
+
+func TestDecodeRequestAcceptsBoundedInspect(t *testing.T) {
+	raw, err := json.Marshal(validRequest())
+	if err != nil { t.Fatal(err) }
+	got, err := decodeRequest(raw)
+	if err != nil { t.Fatalf("expected valid request: %v", err) }
+	if got.PluginID != "DemoPlugin" || got.Generation != 2 { t.Fatalf("unexpected request: %#v", got) }
+}
+
+func TestDecodeRequestRejectsUnknownFieldsAndTrailingJSON(t *testing.T) {
+	base := `{"protocol":1,"request_id":"123e4567-e89b-42d3-a456-426614174000","operation":"inspect","plugin_id":"DemoPlugin","generation":2,"package_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`
+	for _, raw := range []string{
+		strings.TrimSuffix(base, "}") + `,"shell":"id"}`,
+		base + `{}`,
+	} {
+		if _, err := decodeRequest([]byte(raw)); err == nil { t.Fatalf("accepted invalid request: %s", raw) }
+	}
+}
+
+func TestDecodeRequestRejectsMutatingOperationWithoutIdempotency(t *testing.T) {
+	req := validRequest()
+	req.Operation = "provision"
+	req.ManifestDigest = strings.Repeat("b", 64)
+	raw, _ := json.Marshal(req)
+	if _, err := decodeRequest(raw); err == nil { t.Fatal("provision without idempotency key was accepted") }
+}
+
+func TestDecodeRequestRejectsInvalidChallenge(t *testing.T) {
+	req := validRequest()
+	req.Operation = "verify"
+	req.IdempotencyKey = "123e4567-e89b-42d3-a456-426614174001"
+	req.CredentialVersion = 1
+	req.Challenge = base64.RawURLEncoding.EncodeToString([]byte("too short"))
+	raw, _ := json.Marshal(req)
+	if _, err := decodeRequest(raw); err == nil { t.Fatal("invalid challenge was accepted") }
+}
+
+func TestSupervisorSignsFailClosedResponse(t *testing.T) {
+	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil { t.Fatal(err) }
+	s := &server{allowedUID: 1000, keyID: "test-key", privateKey: privateKey, instanceID: "test-instance"}
+	resp := s.respond(validRequest())
+	if resp.Status != "not_found" { t.Fatalf("inspect must not imply an existing runtime: %s", resp.Status) }
+	sig, err := base64.RawURLEncoding.DecodeString(resp.Signature)
+	if err != nil { t.Fatal(err) }
+	unsigned := resp
+	unsigned.Signature = ""
+	raw, err := json.Marshal(unsigned)
+	if err != nil { t.Fatal(err) }
+	var fields map[string]any
+	if err := json.Unmarshal(raw, &fields); err != nil { t.Fatal(err) }
+	delete(fields, "signature")
+	canonical, err := json.Marshal(fields)
+	if err != nil { t.Fatal(err) }
+	if !ed25519.Verify(publicKey, canonical, sig) { t.Fatal("response signature did not verify") }
+
+	resp = s.respond(validRequest())
+	if resp.Status == "ok" { t.Fatal("supervisor must not claim runtime success") }
+}
