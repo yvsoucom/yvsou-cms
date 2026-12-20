@@ -13,10 +13,9 @@ use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
- * Calls only Core-registered plugin instances. Callers must supply a short-lived
- * token minted specifically for the target plugin; Core user tokens and service
- * credentials are deliberately not substituted. Delegation tokens are one-shot
- * and are revoked by the caller immediately after the plugin response.
+ * Calls only Core-registered plugin instances. Calls authenticate Core with a
+ * per-instance client certificate and verify the plugin server against the
+ * configured private CA. User delegation remains a separate, one-shot token.
  */
 class PluginServiceGateway
 {
@@ -58,13 +57,18 @@ class PluginServiceGateway
             throw new RuntimeException('Plugin instance URL must be a trusted HTTPS origin.');
         }
 
+        $tls = $this->clientTlsOptions($instance);
+
         try {
             $response = Http::acceptJson()
                 ->asJson()
                 ->withToken($delegationToken)
                 ->connectTimeout(2)
                 ->timeout(5)
-                ->withOptions(['allow_redirects' => false])
+                ->withOptions([
+                    'allow_redirects' => false,
+                    ...$tls,
+                ])
                 ->post($baseUrl . '/api/v1/core/' . $operation, $payload);
         } catch (ConnectionException $exception) {
             report($exception);
@@ -85,5 +89,48 @@ class PluginServiceGateway
         }
 
         return $data;
+    }
+
+    /**
+     * Require an instance-specific client identity and private trust bundle.
+     *
+     * @param array<string, mixed> $instance
+     * @return array{cert:string,ssl_key:string,verify:string}
+     */
+    private function clientTlsOptions(array $instance): array
+    {
+        $certificate = $this->readableAbsoluteFile($instance['client_cert'] ?? null);
+        $privateKey = $this->readableAbsoluteFile($instance['client_key'] ?? null);
+        $caBundle = $this->readableAbsoluteFile($instance['ca_bundle'] ?? null);
+
+        // A client key must not be readable by group or other users on POSIX.
+        // Operators should provision it as 0400 or 0600 in a protected secret mount.
+        if (PHP_OS_FAMILY !== 'Windows') {
+            $permissions = fileperms($privateKey);
+            if ($permissions === false || ($permissions & 0077) !== 0) {
+                throw new RuntimeException('Plugin client private key permissions are too broad.');
+            }
+        }
+
+        return [
+            'cert' => $certificate,
+            'ssl_key' => $privateKey,
+            'verify' => $caBundle,
+        ];
+    }
+
+    private function readableAbsoluteFile(mixed $path): string
+    {
+        if (
+            !is_string($path) ||
+            $path === '' ||
+            $path[0] !== DIRECTORY_SEPARATOR ||
+            !is_file($path) ||
+            !is_readable($path)
+        ) {
+            throw new RuntimeException('Plugin mTLS certificate, key, and CA bundle must be readable absolute files.');
+        }
+
+        return $path;
     }
 }

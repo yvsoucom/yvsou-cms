@@ -15,11 +15,25 @@ use Tests\TestCase;
 
 final class PluginServiceGatewayTest extends TestCase
 {
-    public function test_gateway_posts_to_core_registered_instance_with_explicit_delegation_token(): void
+    /** @var array<int, string> */
+    private array $temporaryFiles = [];
+
+    protected function tearDown(): void
     {
+        foreach ($this->temporaryFiles as $file) {
+            @unlink($file);
+        }
+
+        parent::tearDown();
+    }
+
+    public function test_gateway_posts_with_instance_mtls_and_explicit_delegation_token(): void
+    {
+        $tls = $this->tlsFiles();
         config()->set('plugins.instances.eduplugin', [
             'enabled' => true,
             'base_url' => 'https://edu.example.test',
+            ...$tls,
         ]);
 
         Http::fake([
@@ -55,7 +69,7 @@ final class PluginServiceGatewayTest extends TestCase
 
         app(PluginServiceGateway::class)->post(
             'eduplugin',
-            'shortcodes/render',
+            'filters/apply',
             [],
             'short-lived-plugin-audience-token',
         );
@@ -85,5 +99,67 @@ final class PluginServiceGatewayTest extends TestCase
             [],
             'short-lived-plugin-audience-token',
         );
+    }
+
+    public function test_gateway_fails_closed_when_mtls_material_is_missing(): void
+    {
+        config()->set('plugins.instances.eduplugin', [
+            'enabled' => true,
+            'base_url' => 'https://edu.example.test',
+        ]);
+
+        Http::fake();
+
+        $this->expectException(RuntimeException::class);
+
+        app(PluginServiceGateway::class)->post(
+            'eduplugin',
+            'filters/apply',
+            [],
+            'short-lived-plugin-audience-token',
+        );
+    }
+
+    public function test_gateway_rejects_group_or_world_readable_client_private_key(): void
+    {
+        $tls = $this->tlsFiles();
+        chmod($tls['client_key'], 0644);
+        config()->set('plugins.instances.eduplugin', [
+            'enabled' => true,
+            'base_url' => 'https://edu.example.test',
+            ...$tls,
+        ]);
+
+        $this->expectException(RuntimeException::class);
+
+        app(PluginServiceGateway::class)->post(
+            'eduplugin',
+            'filters/apply',
+            [],
+            'short-lived-plugin-audience-token',
+        );
+    }
+
+    /**
+     * @return array{client_cert:string,client_key:string,ca_bundle:string}
+     */
+    private function tlsFiles(): array
+    {
+        $directory = sys_get_temp_dir() . '/yvsou-mtls-' . bin2hex(random_bytes(6));
+        mkdir($directory, 0700, true);
+
+        $files = [
+            'client_cert' => $directory . '/client.crt',
+            'client_key' => $directory . '/client.key',
+            'ca_bundle' => $directory . '/ca.crt',
+        ];
+
+        foreach ($files as $path) {
+            file_put_contents($path, 'test-only-placeholder');
+            chmod($path, $path === $files['client_key'] ? 0600 : 0644);
+            $this->temporaryFiles[] = $path;
+        }
+
+        return $files;
     }
 }

@@ -23,6 +23,37 @@ of identity.
 
 The required instance identity, private-PKI, provisioning, renewal, rotation, revocation, compromise recovery, auditing, and activation requirements are defined in [mTLS identity and certificate lifecycle](mtls-lifecycle.md). This lifecycle is a prerequisite, not a claim that certificate automation or mTLS deployment is already complete.
 
+## Core-to-plugin mTLS client
+
+The Core gateway now requires a distinct client certificate, private key, and
+CA bundle for each configured plugin instance. It presents the client
+certificate on every HTTPS connection and validates the plugin server
+certificate against the configured CA bundle. Normal hostname verification
+remains enabled. Redirects are disabled, so credentials cannot be forwarded to
+a different origin.
+
+Configure these paths through deployment secrets, not committed files:
+
+- `EDUPLUGIN_MTLS_CLIENT_CERT`
+- `EDUPLUGIN_MTLS_CLIENT_KEY`
+- `EDUPLUGIN_MTLS_CA_BUNDLE`
+- `MONEYPLUGIN_MTLS_CLIENT_CERT`
+- `MONEYPLUGIN_MTLS_CLIENT_KEY`
+- `MONEYPLUGIN_MTLS_CA_BUNDLE`
+
+The private key must be readable by the Core runtime user only (mode `0400`
+or `0600` on POSIX). Certificate and CA files must be readable absolute file
+paths. The gateway fails closed if any file is missing or unreadable. Never
+reuse one client certificate across plugin instances. The configured CA bundle
+must be the trust anchor set for the intended plugin server identity; do not
+use a broad system trust bundle as a substitute for the private plugin PKI.
+
+This implements only Core's outbound mTLS client behavior. It does not create
+a CA, issue certificates, provision plugin keys, or configure the inbound
+Core listener. It also does not make the current plugin runtimes mTLS-capable.
+Keep both plugin enable flags false until the full bidirectional lifecycle and
+end-to-end identity checks are deployed.
+
 ## Plugin instance authentication gap
 
 The one-time delegation credential proves the initiating Core user and limits
@@ -63,9 +94,9 @@ JSON-compatible scalar, array, or null values; returned strings are sanitized.
 Slash-namespaced filters such as `eduplugin/course-count` are routed to the
 isolated plugin filter endpoint. Unqualified filters remain Core-owned.
 
-The gateway requires HTTPS, disables redirects, uses short connect/total
-timeouts, rejects non-JSON or oversized responses, and never reads endpoints
-from shortcode attributes or request data.
+The gateway requires HTTPS, mutual TLS client credentials, disables redirects,
+uses short connect/total timeouts, rejects non-JSON or oversized responses,
+and never reads endpoints from shortcode attributes or request data.
 
 ## Current functional slice
 
@@ -79,20 +110,20 @@ MoneyPlugin currently implements:
   own account codes, currencies, and statuses.
 - `moneyplugin/account-count`: returns that same user's account count.
 
-Both runtimes initialize only the minimum plugin-owned tables needed for these
-read operations. HTML values are escaped in the plugin and sanitized again by
-Core. The isolated repositories' PHP syntax/unit checks pass. Core's latest
-complete PHP, PHPUnit, frontend unit, build, and browser test run passed before
-the final namespaced-filter test addition; that latest change is being checked
-by CI.
+Both runtimes initialize only the minimum plugin-owned tables needed for
+those read operations. HTML values are escaped in the plugin and sanitized
+again by Core. The isolated repositories' PHP syntax/unit checks pass. Core's
+latest complete PHP, PHPUnit, frontend unit, build, and browser test run passed
+before the final namespaced-filter test addition; that latest change is being
+checked by CI.
 
 ## Explicitly not enabled
 
-The current vertical slices are read-only. Course creation/editing, Core domain
-membership-dependent EduPlugin operations, exam authoring, question banks,
-attempts, grading, MoneyPlugin account provisioning, ledger posting, balance
-calculation, payment orders, callbacks, settlement, refunds, and legacy
-financial-data import remain disabled.
+The current vertical slices are read-only. Course creation/editing, Core
+domain membership-dependent EduPlugin operations, exam authoring, question
+banks, attempts, grading, MoneyPlugin account provisioning, ledger posting,
+balance calculation, payment orders, callbacks, settlement, refunds, and
+legacy financial-data import remain disabled.
 
 The plugin-to-Core delegated API exchange and authenticated domain-membership
 client are not implemented yet. Do not infer domain membership from ownership
@@ -103,6 +134,7 @@ are complete.
 ## Local configuration
 
 Set `EDUPLUGIN_BASE_URL` and `MONEYPLUGIN_BASE_URL` to trusted HTTPS service
-origins. Keep both `*_ENABLED` flags false until their complete activation
+origins. Configure the six per-instance mTLS paths above through deployment
+secrets. Keep both `*_ENABLED` flags false until their complete activation
 gates pass. Each plugin's isolated development compose file also requires
 `CORE_API_BASE_URL` pointing to the HTTPS Core origin for token introspection.
