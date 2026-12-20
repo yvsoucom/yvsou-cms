@@ -75,7 +75,7 @@ PHP);
 
         self::assertIsString($routes);
         self::assertStringNotContainsString("glob(base_path('plugins/", $routes);
-        self::assertStringNotContainsString("require $file", $routes);
+        self::assertStringNotContainsString('require $file', $routes);
     }
 
 }
