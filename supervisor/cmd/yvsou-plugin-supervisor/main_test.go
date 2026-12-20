@@ -32,6 +32,16 @@ func TestReadRequestFrameRejectsMissingDelimiter(t *testing.T) {
 	}
 }
 
+func TestReadRequestFrameAcceptsMaximumFrameIncludingDelimiter(t *testing.T) {
+	frame, err := readRequestFrame(strings.NewReader(strings.Repeat("x", maxMessageBytes-1) + "\n"))
+	if err != nil {
+		t.Fatalf("maximum valid frame rejected: %v", err)
+	}
+	if len(frame) != maxMessageBytes-1 {
+		t.Fatalf("unexpected payload length: got %d", len(frame))
+	}
+}
+
 func TestReadRequestFrameRejectsOversizedFrame(t *testing.T) {
 	oversized := strings.Repeat("x", maxMessageBytes+1) + "\n"
 	if _, err := readRequestFrame(strings.NewReader(oversized)); err == nil {
