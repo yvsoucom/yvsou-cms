@@ -65,16 +65,16 @@ class ApiTokenService
     public function issueDelegation(User $user, string $plugin, array $scopes, int $ttlSeconds = 60): string
     {
         if (!preg_match('/^[a-z][a-z0-9_-]{1,63}$/', $plugin)) {
-            throw new \\InvalidArgumentException('Invalid plugin audience.');
+            throw new \InvalidArgumentException('Invalid plugin audience.');
         }
 
         if ($ttlSeconds < 10 || $ttlSeconds > 300 || $scopes === []) {
-            throw new \\InvalidArgumentException('Invalid delegation lifetime or scopes.');
+            throw new \InvalidArgumentException('Invalid delegation lifetime or scopes.');
         }
 
         foreach ($scopes as $scope) {
             if (!is_string($scope) || !in_array($scope, ['shortcodes.render', 'filters.apply'], true)) {
-                throw new \\InvalidArgumentException('Unsupported plugin delegation scope.');
+                throw new \InvalidArgumentException('Unsupported plugin delegation scope.');
             }
         }
 
