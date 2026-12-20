@@ -25,6 +25,7 @@ import (
 const (
 	controlSocketName = "@yvsou-plugin-supervisor-control"
 	maxMessageBytes   = 64 * 1024
+	maxConcurrentConnections = 32
 	protocolVersion   = 1
 
 	heartbeatFreshness     = 90 * time.Second
@@ -94,6 +95,7 @@ func main() {
 	defer listener.Close()
 
 	s := &server{registry: newRuntimeRegistry(), allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID)}
+	connections := make(chan struct{}, maxConcurrentConnections)
 	log.Printf("control socket ready; only configured Core UID/GID may connect")
 	for {
 		conn, err := listener.Accept()
@@ -105,7 +107,16 @@ func main() {
 			}
 			log.Fatalf("accept: %v", err)
 		}
-		go s.handle(conn)
+		select {
+		case connections <- struct{}{}:
+			go func() {
+				defer func() { <-connections }()
+				s.handle(conn)
+			}()
+		default:
+			_ = conn.Close()
+			log.Printf("rejected control connection: concurrency limit reached")
+		}
 	}
 }
 
