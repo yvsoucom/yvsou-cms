@@ -39,7 +39,10 @@ use App\Services\PluginShortcodeManager;
 function do_shortcodes(string $content, array $context = []): string
 {
     $manager = app(ShortcodeManager::class);
-    return $manager->process($content, $context);
+    $content = $manager->process($content, $context);
+
+    // Namespaced plugin shortcodes are dispatched only after Core shortcodes.
+    return app(PluginShortcodeManager::class)->render($content, $context);
 }
 
 /**
