@@ -190,12 +190,21 @@ func loadPrivateKey(path string) (ed25519.PrivateKey, error) {
 }
 
 func (s *server) serve(path string) error {
-	if !filepath.IsAbs(path) {
-		return errors.New("socket path must be absolute")
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return errors.New("socket path must be a clean absolute path")
 	}
 	parent := filepath.Dir(path)
-	if info, err := os.Lstat(parent); err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+	resolvedParent, resolveErr := filepath.EvalSymlinks(parent)
+	if resolveErr != nil || resolvedParent != parent {
+		return errors.New("socket parent must not traverse symlinks")
+	}
+	parentInfo, parentErr := os.Lstat(parent)
+	if parentErr != nil || !parentInfo.IsDir() || parentInfo.Mode()&os.ModeSymlink != 0 {
 		return errors.New("socket parent must be a real administrator-created directory")
+	}
+	parentStat, parentOK := parentInfo.Sys().(*syscall.Stat_t)
+	if !parentOK || parentStat.Uid != 0 || parentInfo.Mode().Perm()&0022 != 0 {
+		return errors.New("socket parent must be root-owned and not group/world writable")
 	}
 	if info, err := os.Lstat(path); err == nil {
 		if info.Mode()&os.ModeSocket == 0 {
