@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
+use App\Models\User;
 use App\Services\ApiTokenService;
 use App\Services\PluginFilterManager;
 use App\Services\PluginServiceGateway;
@@ -25,5 +26,35 @@ final class PluginFilterManagerTest extends TestCase
         );
 
         self::assertSame('original', $manager->apply('eduplugin', 'course-card', 'original'));
+    }
+
+    public function test_namespaced_filter_is_dispatched_with_user_scoped_delegation(): void
+    {
+        $user = new User();
+        $user->id = 42;
+        Auth::shouldReceive('user')->once()->andReturn($user);
+
+        $tokens = $this->createMock(ApiTokenService::class);
+        $tokens->expects(self::once())
+            ->method('issueDelegation')
+            ->with($user, 'eduplugin', ['filters.apply'])
+            ->willReturn('opaque-filter-token');
+        $tokens->expects(self::once())
+            ->method('revoke')
+            ->with('opaque-filter-token');
+
+        $gateway = $this->createMock(PluginServiceGateway::class);
+        $gateway->expects(self::once())
+            ->method('post')
+            ->with(
+                'eduplugin',
+                'filters/apply',
+                ['tag' => 'course-count', 'value' => 2, 'arguments' => []],
+                'opaque-filter-token'
+            )
+            ->willReturn(['success' => true, 'value' => 3]);
+
+        $manager = new PluginFilterManager($gateway, $tokens);
+        self::assertSame(3, $manager->apply('eduplugin', 'course-count', 2));
     }
 }
