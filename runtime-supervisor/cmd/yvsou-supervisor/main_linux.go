@@ -96,7 +96,7 @@ func main() {
 	}
 	s := &server{allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID), keyID: *keyID, privateKey: key, instanceID: instanceID}
 
-	if err := s.serve(*socket); err != nil {
+	if err := s.serve(*socket, uint32(*allowedGID)); err != nil {
 		fatal("supervisor stopped")
 	}
 }
@@ -190,7 +190,7 @@ func loadPrivateKey(path string) (ed25519.PrivateKey, error) {
 	return nil, errors.New("invalid Ed25519 private key length")
 }
 
-func (s *server) serve(path string) error {
+func (s *server) serve(path string, socketGID uint32) error {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
 		return errors.New("socket path must be a clean absolute path")
 	}
@@ -222,7 +222,7 @@ func (s *server) serve(path string) error {
 	}
 	defer listener.Close()
 	defer os.Remove(path)
-	if err := os.Chown(path, 0, int(*allowedGID)); err != nil {
+	if err := os.Chown(path, 0, int(socketGID)); err != nil {
 		return err
 	}
 	if err := os.Chmod(path, 0660); err != nil {
