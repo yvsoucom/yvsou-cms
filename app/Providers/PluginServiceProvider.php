@@ -7,6 +7,8 @@
 
 namespace App\Providers;
 
+use App\Services\Plugins\PluginSecurityAuditor;
+
 use Illuminate\Support\ServiceProvider;
 use Throwable;
 
@@ -23,6 +25,13 @@ class PluginServiceProvider extends ServiceProvider
             try {
                 $pluginRoot = dirname(dirname($providerPath));
                 if (!is_file($pluginRoot . '/enabled.flag')) {
+                    continue;
+                }
+
+                $pluginName = basename($pluginRoot);
+                $findings = $this->app->make(PluginSecurityAuditor::class)->audit($pluginRoot, $pluginName);
+                if ($findings !== []) {
+                    logger()->error("Plugin [{$pluginName}] failed the Core data access audit.", ['findings' => $findings]);
                     continue;
                 }
 

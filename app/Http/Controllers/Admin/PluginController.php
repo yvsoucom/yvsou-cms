@@ -13,6 +13,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\Plugins\PluginSecurityAuditor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -53,7 +54,14 @@ class PluginController extends Controller
         abort_unless(File::isDirectory($pluginPath), 404);
 
         $flag = $pluginPath . '/enabled.flag';
-        $changed = file_exists($flag) ? @unlink($flag) : @touch($flag);
+        $currentlyEnabled = file_exists($flag);
+
+        if (!$currentlyEnabled) {
+            $findings = app(PluginSecurityAuditor::class)->audit($pluginPath, $plugin);
+            abort_if($findings !== [], 422, 'Plugin failed the Core data access security audit.');
+        }
+
+        $changed = $currentlyEnabled ? @unlink($flag) : @touch($flag);
         abort_unless($changed, 500, 'The plugin enabled state could not be changed.');
 
         $this->clearPluginCaches();
@@ -242,6 +250,16 @@ class PluginController extends Controller
             }
 
             $this->replaceMigrationPrefix($pluginName);
+
+            // Reject Core table access and non-owned migration targets before executing plugin PHP.
+            $auditFindings = app(PluginSecurityAuditor::class)->audit($destination, $pluginName);
+            if ($auditFindings !== []) {
+                Log::warning('Plugin rejected by Core data access audit.', [
+                    'plugin' => $pluginName,
+                    'findings' => $auditFindings,
+                ]);
+                throw new \RuntimeException('Plugin failed the Core data access security audit.');
+            }
 
             if (File::isDirectory($destination . '/database/migrations')) {
                 $migrationExitCode = Artisan::call('migrate', [
