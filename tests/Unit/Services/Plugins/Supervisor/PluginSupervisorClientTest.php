@@ -100,7 +100,29 @@ final class PluginSupervisorClientTest extends TestCase
         );
     }
 
-    public function test_credential_delivery_is_rejected_until_transport_and_secret_broker_are_implemented(): void
+    public function test_credential_delivery_request_accepts_only_a_complete_encrypted_envelope(): void
+    {
+        $key = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $ciphertext = rtrim(strtr(base64_encode(random_bytes(64)), '+/', '-_'), '=');
+        $request = SupervisorRequest::make(
+            'deliver_database_credential',
+            'ExamplePlugin',
+            1,
+            str_repeat('a', 64),
+            '123e4567-e89b-42d3-a456-426614174000',
+            credentialVersion: 2,
+            credentialKeyId: 'credential-2026',
+            credentialEnc: $key,
+            credentialCiphertext: $ciphertext,
+        );
+
+        self::assertSame('deliver_database_credential', $request->operation);
+        self::assertSame(2, $request->credentialVersion);
+        self::assertSame($key, $request->credentialEnc);
+        self::assertSame($ciphertext, $request->credentialCiphertext);
+    }
+
+    public function test_credential_delivery_rejects_missing_or_plaintext_fields(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
@@ -111,6 +133,9 @@ final class PluginSupervisorClientTest extends TestCase
             str_repeat('a', 64),
             '123e4567-e89b-42d3-a456-426614174000',
             credentialVersion: 2,
+            credentialKeyId: 'credential-2026',
+            credentialEnc: 'plaintext-password',
+            credentialCiphertext: 'plaintext-password',
         );
     }
 
