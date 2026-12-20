@@ -123,11 +123,11 @@ func (s *durableIssuerRotationStore) rotate(set *issuerTrustSet, certificate *x5
 		return errors.New("issuer overlap exceeds the active issuer validity")
 	}
 	candidate := &issuerTrustSet{
-		trustDomain: set.trustDomain,
-		active: issuerIdentity{certificate: certificate, signer: signer},
-		previous: &issuerIdentity{certificate: set.active.certificate, signer: set.active.signer},
+		trustDomain:   set.trustDomain,
+		active:        issuerIdentity{certificate: certificate, signer: signer},
+		previous:      &issuerIdentity{certificate: set.active.certificate, signer: set.active.signer},
 		previousUntil: until,
-		now: set.now,
+		now:           set.now,
 	}
 	if err := s.save(candidate); err != nil {
 		return fmt.Errorf("persist replacement issuer before activation: %w", err)
