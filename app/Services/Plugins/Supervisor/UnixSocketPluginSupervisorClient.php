@@ -25,6 +25,13 @@ final class UnixSocketPluginSupervisorClient implements PluginSupervisorClient
 
     public function send(SupervisorRequest $request): SupervisorResult
     {
+        // Enforce the opt-in switch here as well as in the service-container
+        // binding. Direct construction in a test, command, or future service
+        // must never bypass the administrator's disabled-by-default setting.
+        if (config('plugin_supervisor.transport_enabled') !== true) {
+            return SupervisorResult::unavailable();
+        }
+
         $path = config('plugin_supervisor.socket_path');
         $ownerUid = config('plugin_supervisor.socket_owner_uid');
         $groupGid = config('plugin_supervisor.socket_group_gid');
