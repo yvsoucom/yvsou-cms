@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
 
-namespace App\\Providers;
+namespace App\Providers;
 
-use App\\Services\\FilterManager;
-use App\\Services\\PluginFilterManager;
-use Illuminate\\Support\\ServiceProvider;
+use App\Services\FilterManager;
+use App\Services\PluginFilterManager;
+use Illuminate\Support\ServiceProvider;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
