@@ -47,8 +47,8 @@ final class PluginControllerTest extends TestCase
             ->assertSee('Plugin settings saved.')
             ->assertSee('role="region"', false)
             ->assertSee('Installed plugins table')
-            ->assertSee('for="plugin_zip"', false)
-            ->assertSee('id="plugin_zip"', false);
+            ->assertSee('Plugin package installation is disabled until isolated runtime deployment is available.')
+            ->assertDontSee('id="plugin_zip"', false);
     }
 
     public function test_disabled_non_active_plugin_uses_the_shared_delete_confirmation_dialog(): void
