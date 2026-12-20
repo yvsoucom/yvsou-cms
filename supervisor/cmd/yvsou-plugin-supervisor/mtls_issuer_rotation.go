@@ -131,4 +131,3 @@ func (s *issuerTrustSet) status() (activeSerial string, previousSerial string, p
 	}
 	return activeSerial, previousSerial, previousUntil
 }
-
