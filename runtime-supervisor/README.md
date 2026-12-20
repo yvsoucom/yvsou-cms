@@ -251,12 +251,14 @@ are implemented and tested together.
 
 ## Not production-ready
 
-This daemon does not implement registered-plugin authorization, durable
-deployment generations, idempotency records, challenge consumption, package
-staging, a Process Driver launcher, runtime identity policy, systemd
-unit policy, filesystem or network isolation, database credential delivery,
-plugin migration execution, or the Core-side socket transport. The capability
-probe is necessary but not sufficient proof of isolation.
+This daemon does not implement registered-plugin authorization, host-state
+reconciliation, challenge consumption, package staging, a Process Driver
+launcher, runtime identity policy, systemd unit policy, filesystem or network
+isolation, protected database-credential brokering, or plugin migration
+execution. Core has an opt-in signed Unix-socket transport and HPKE envelope
+producer, but the daemon only decrypts and erases credential plaintext before
+returning `unavailable`; this is not credential delivery or runtime identity
+proof. The capability probe is necessary but not sufficient proof of isolation.
 
 Do not expose it as a working plugin supervisor and do not enable plugin
 activation. The Core must continue binding `PluginSupervisorClient` to
