@@ -54,6 +54,7 @@ type operationJournal struct {
 	dir string
 	path string
 	lock *os.File
+	closed bool
 	state journalState
 }
 
@@ -91,9 +92,19 @@ func openOperationJournal(dir string) (*operationJournal, error) {
 }
 
 func (j *operationJournal) Close() error {
-	if j == nil || j.lock == nil { return nil }
+	if j == nil {
+		return nil
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.lock == nil {
+		return nil
+	}
+	j.closed = true
 	_ = syscall.Flock(int(j.lock.Fd()), syscall.LOCK_UN)
-	err := j.lock.Close(); j.lock=nil; return err
+	err := j.lock.Close()
+	j.lock = nil
+	return err
 }
 
 func (j *operationJournal) persist() error {
@@ -133,6 +144,7 @@ func semanticRequestDigest(req request) string {
 func (j *operationJournal) Lookup(pluginID string) (journalPluginState, bool) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	if j.closed { return journalPluginState{}, false }
 	state, ok := j.state.Plugins[pluginID]
 	return state, ok
 }
@@ -143,6 +155,7 @@ func (j *operationJournal) Lookup(pluginID string) (journalPluginState, bool) {
 func (j *operationJournal) Begin(req request) (journalRecord, bool, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	if j.closed { return journalRecord{}, false, errors.New("journal is closed") }
 	if req.IdempotencyKey == "" || req.Operation == "inspect" || req.Operation == "health" {
 		return journalRecord{}, false, errors.New("journal requires a state-changing request")
 	}
@@ -223,6 +236,7 @@ func (j *operationJournal) Begin(req request) (journalRecord, bool, error) {
 func (j *operationJournal) Complete(key, status string) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	if j.closed { return errors.New("journal is closed") }
 	allowed := map[string]bool{"ok": true, "rejected": true, "conflict": true, "stale_generation": true, "unavailable": true, "internal_error": true}
 	if !allowed[status] {
 		return errors.New("invalid terminal journal status")
