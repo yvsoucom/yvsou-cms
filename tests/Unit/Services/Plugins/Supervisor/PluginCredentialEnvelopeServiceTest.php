@@ -11,7 +11,7 @@ namespace Tests\Unit\Services\Plugins\Supervisor;
 use App\Services\Plugins\Supervisor\PluginCredentialEnvelopeService;
 use App\Services\Plugins\Supervisor\SupervisorCredentialEnvelope;
 use App\Services\Plugins\Supervisor\SupervisorCredentialKeyStore;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 use RuntimeException;
 
 final class PluginCredentialEnvelopeServiceTest extends TestCase
