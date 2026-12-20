@@ -9,7 +9,6 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
-use RuntimeException;
 
 final class PluginShortcodeManager
 {
@@ -21,7 +20,7 @@ final class PluginShortcodeManager
 
     public function render(string $content, array $context = []): string
     {
-        $pattern = '/\[([a-z][a-z0-9_-]{1,63})\/([a-z][a-z0-9_-]{1,63})([^\]]*)\](?:(.*?)\[\/\1\/\2\])?/si';
+        $pattern = '/\\[([a-z][a-z0-9_-]{1,63})\\/([a-z][a-z0-9_-]{1,63})([^\\]]*)\\](?:(.*?)\\[\\/\\1\\/\\2\\])?/si';
 
         return preg_replace_callback($pattern, function (array $matches): string {
             $plugin = $matches[1];
@@ -32,6 +31,7 @@ final class PluginShortcodeManager
                 return $this->unavailable($plugin);
             }
 
+            $token = null;
             try {
                 $token = $this->tokens->issueDelegation($user, $plugin, ['shortcodes.render']);
                 $result = $this->gateway->post($plugin, 'shortcodes/render', [
@@ -44,11 +44,14 @@ final class PluginShortcodeManager
                     return $this->unavailable($plugin);
                 }
 
-                // Plugin HTML is untrusted. Allow only HTMLPurifier's safe default policy.
-                return (new \HTMLPurifier())->purify($result['html']);
-            } catch (\Throwable $exception) {
+                return (new \\HTMLPurifier())->purify($result['html']);
+            } catch (\\Throwable $exception) {
                 report($exception);
                 return $this->unavailable($plugin);
+            } finally {
+                if (is_string($token)) {
+                    $this->tokens->revoke($token);
+                }
             }
         }, $content) ?? $content;
     }
