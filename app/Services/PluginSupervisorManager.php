@@ -6,7 +6,7 @@
 
 declare(strict_types=1);
 
-namespace App\\Services;
+namespace App\Services;
 
 use Closure;
 use RuntimeException;
@@ -152,7 +152,7 @@ final class PluginSupervisorManager
             }
 
             // Linux abstract namespace addresses are NUL-prefixed in PHP.
-            if (!@socket_connect($socket, "\\0" . substr(self::CONTROL_SOCKET, 1))) {
+            if (!@socket_connect($socket, "\0" . substr(self::CONTROL_SOCKET, 1))) {
                 throw new RuntimeException('Plugin Supervisor control socket is unavailable.');
             }
 
