@@ -53,7 +53,7 @@ final class PluginRuntimeRegistry
      */
     public function invalidateForCodeRemoval(string $plugin): void
     {
-        if (preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) !== 1) {
+        if (preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) !== 1) {
             throw new InvalidArgumentException('The plugin name is invalid.');
         }
 
@@ -120,7 +120,7 @@ final class PluginRuntimeRegistry
      */
     public function setRequestedDriver(string $plugin, string $driver): void
     {
-        if (preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) !== 1) {
+        if (preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) !== 1) {
             throw new InvalidArgumentException('The plugin name is invalid.');
         }
 
