@@ -88,6 +88,14 @@ The supervisor must verify that the system manager actually accepted the
 required unit properties and that the resulting service has the expected
 identity, cgroup limits, mounts, and restrictions. A successful `systemd-run`
 or a reported `DynamicUser=yes` setting alone is not proof of isolation.
+
+The current read-only probe checks only that systemd is present and that the
+cgroup v2 root advertises the CPU, memory, and pids controllers. It does not
+verify controller delegation to the eventual plugin unit/slice, effective
+resource limits, systemd property support, namespace setup, or sandbox policy.
+Its `Ready` result means only that these preliminary host prerequisites were
+observed; it must never be used as permission to provision or activate a plugin.
+
 ### Podman and Docker drivers
 
 `DynamicUser=yes` is not a Podman or Docker option and must not be described as
