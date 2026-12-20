@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Auth;
 final class PluginFilterManager
 {
     public function __construct(
-        private readonly PluginServiceGateway $gateway,
+        private readonly PluginServiceGatewayContract $gateway,
         private readonly ApiTokenService $tokens,
     ) {
     }
@@ -40,13 +40,13 @@ final class PluginFilterManager
 
             $filtered = $result['value'];
             if (is_string($filtered)) {
-                return (new \HTMLPurifier())->purify($filtered);
+                return (new \\HTMLPurifier())->purify($filtered);
             }
 
             return is_scalar($filtered) || is_array($filtered) || $filtered === null
                 ? $filtered
                 : $value;
-        } catch (\Throwable $exception) {
+        } catch (\\Throwable $exception) {
             report($exception);
             return $value;
         } finally {
