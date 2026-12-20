@@ -368,7 +368,7 @@ func (s *server) handle(conn net.Conn) {
 		return
 	}
 	resp := s.respond(req)
-	encoded, err := json.Marshal(resp)
+	encoded, err := canonicalResponseBytes(resp)
 	if err != nil || len(encoded) > maxFrame {
 		return
 	}
@@ -587,6 +587,22 @@ func (s *server) respond(req request) response {
 	}
 	r.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(s.privateKey, canonical))
 	return r
+}
+
+// canonicalResponseBytes serializes the signed response with lexicographically
+// sorted object keys. This is the restricted canonical JSON representation
+// verified by Core; the wire frame is canonical too, making duplicate keys and
+// alternate encodings detectable by the client.
+func canonicalResponseBytes(resp response) ([]byte, error) {
+	raw, err := json.Marshal(resp)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, err
+	}
+	return json.Marshal(fields)
 }
 
 func fatal(message string) {
