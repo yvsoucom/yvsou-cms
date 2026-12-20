@@ -50,6 +50,7 @@ final class PluginCredentialEnvelopeEncryptor
         $dh = '';
         $key = '';
         $plaintext = '';
+        $eaePrk = $sharedSecret = $secret = $nonce = '';
 
         try {
             $dh = sodium_crypto_scalarmult($ephemeralSecret, $recipientPublicKey);
@@ -94,6 +95,11 @@ final class PluginCredentialEnvelopeEncryptor
             sodium_memzero($ephemeralSecret);
             if ($dh !== '') {
                 sodium_memzero($dh);
+            }
+            foreach (['eaePrk', 'sharedSecret', 'secret', 'nonce'] as $temporary) {
+                if ($temporary !== '') {
+                    sodium_memzero($temporary);
+                }
             }
             if ($key !== '') {
                 sodium_memzero($key);
