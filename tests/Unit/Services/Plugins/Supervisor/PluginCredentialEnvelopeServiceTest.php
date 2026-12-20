@@ -68,7 +68,15 @@ final class PluginCredentialEnvelopeServiceTest extends TestCase
             'credential_version' => 1,
         ];
 
-        $envelope = $service->seal(['driver' => 'sqlite'], 'credential-2026', $context);
+        $envelope = $service->seal([
+            'driver' => 'sqlite',
+            'database' => '/var/lib/yvsou-plugin-runtime/databases/EduPlugin/database.sqlite',
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+            'busy_timeout' => 5000,
+            'journal_mode' => 'WAL',
+            'synchronous' => 'NORMAL',
+        ], 'credential-2026', $context);
 
         self::assertSame('credential-2026', $envelope['key_id']);
         self::assertSame(32, strlen($this->decode($envelope['enc'])));
@@ -83,7 +91,15 @@ final class PluginCredentialEnvelopeServiceTest extends TestCase
         );
 
         $this->expectException(RuntimeException::class);
-        $service->seal(['driver' => 'sqlite'], 'caller-selected-key', [
+        $service->seal([
+            'driver' => 'sqlite',
+            'database' => '/var/lib/yvsou-plugin-runtime/databases/EduPlugin/database.sqlite',
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+            'busy_timeout' => 5000,
+            'journal_mode' => 'WAL',
+            'synchronous' => 'NORMAL',
+        ], 'caller-selected-key', [
             'protocol' => 1,
             'request_id' => '123e4567-e89b-42d3-a456-426614174030',
             'idempotency_key' => '123e4567-e89b-42d3-a456-426614174031',
