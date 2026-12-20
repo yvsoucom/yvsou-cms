@@ -73,4 +73,4 @@ jobs:
           php -l tests/Unit/Services/Plugins/Supervisor/PluginSupervisorClientTest.php
           php -l tests/Unit/Services/Plugins/Supervisor/UnixSocketPluginSupervisorClientTest.php
       - name: Test Core HPKE envelope
-        run: vendor/bin/phpunit tests/Unit/Services/Plugins/Supervisor/SupervisorCredentialEnvelopeTest.php tests/Unit/Services/Plugins/Supervisor/SupervisorCredentialKeyStoreTest.php tests/Unit/Services/Plugins/Supervisor/PluginCredentialEnvelopeServiceTest.php tests/Unit/Services/Plugins/Supervisor/SupervisorResponseSignatureVerifierTest.php tests/Unit/Services/Plugins/Supervisor/PluginSupervisorClientTest.php tests/Unit/Services/Plugins/Supervisor/UnixSocketPluginSupervisorClientTest.php
+        run: vendor/bin/phpunit tests/Unit/Services/Plugins/Supervisor
