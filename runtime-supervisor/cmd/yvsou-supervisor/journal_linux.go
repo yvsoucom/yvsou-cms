@@ -204,14 +204,58 @@ func (j *operationJournal) Begin(req request) (journalRecord, bool, error) {
 
 // Complete records only a bounded protocol status; raw diagnostics are never
 // persisted in the journal.
-func (j *operationJournal) Complete(key,status string) error {
+func (j *operationJournal) Complete(key, status string) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	allowed:=map[string]bool{"ok":true,"rejected":true,"conflict":true,"stale_generation":true,"unavailable":true,"internal_error":true}
-	if !allowed[status] { return errors.New("invalid terminal journal status") }
-	rec,ok:=j.state.Records[key]; if !ok || rec.Status!="in_progress" { return errors.New("journal intent not found or already terminal") }
-	previous:=rec
-	rec.Status=status; rec.UpdatedAt=time.Now().UTC().Format(time.RFC3339); j.state.Records[key]=rec
-	if err:=j.persist(); err!=nil { j.state.Records[key]=previous; return err }
+	allowed := map[string]bool{"ok": true, "rejected": true, "conflict": true, "stale_generation": true, "unavailable": true, "internal_error": true}
+	if !allowed[status] {
+		return errors.New("invalid terminal journal status")
+	}
+	record, ok := j.state.Records[key]
+	if !ok || record.Status != "in_progress" {
+		return errors.New("journal intent not found or already terminal")
+	}
+
+	previousRecord := record
+	previousPlugin, hadPlugin := j.state.Plugins[record.PluginID]
+	if status == "ok" {
+		switch record.Operation {
+		case "provision":
+			next := journalPluginState{
+				Generation: record.Generation,
+				PackageDigest: record.PackageDigest,
+				ManifestDigest: record.ManifestDigest,
+			}
+			if hadPlugin && previousPlugin.Generation == record.Generation {
+				next.CredentialVersion = previousPlugin.CredentialVersion
+				next.CredentialDigest = previousPlugin.CredentialDigest
+			}
+			j.state.Plugins[record.PluginID] = next
+		case "deliver_database_credential":
+			if !hadPlugin || previousPlugin.Generation != record.Generation ||
+				record.CredentialVersion < previousPlugin.CredentialVersion ||
+				(record.CredentialVersion == previousPlugin.CredentialVersion && record.CredentialDigest != previousPlugin.CredentialDigest) {
+				return errors.New("credential state changed before acknowledgement")
+			}
+			previousPlugin.CredentialVersion = record.CredentialVersion
+			previousPlugin.CredentialDigest = record.CredentialDigest
+			j.state.Plugins[record.PluginID] = previousPlugin
+		case "remove_code":
+			delete(j.state.Plugins, record.PluginID)
+		}
+	}
+
+	record.Status = status
+	record.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
+	j.state.Records[key] = record
+	if err := j.persist(); err != nil {
+		j.state.Records[key] = previousRecord
+		if hadPlugin {
+			j.state.Plugins[record.PluginID] = previousPlugin
+		} else {
+			delete(j.state.Plugins, record.PluginID)
+		}
+		return err
+	}
 	return nil
 }
