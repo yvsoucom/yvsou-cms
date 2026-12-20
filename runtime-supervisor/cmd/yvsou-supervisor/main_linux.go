@@ -542,7 +542,7 @@ func (s *server) respond(req request) response {
 			switch err.Error() {
 			case "stale generation", "stale generation or unknown plugin":
 				status = "stale_generation"
-			case "idempotency conflict", "generation digest conflict", "credential version conflict":
+			case "idempotency conflict", "generation digest conflict", "generation already provisioned", "credential version conflict":
 				status = "conflict"
 			default:
 				status = "rejected"
