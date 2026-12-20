@@ -3,67 +3,70 @@
  * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
+declare(strict_types=1);
 
 namespace App\Services;
 
-/**
- * Compatibility registry for Core-owned test adapters.
- *
- * Production plugin callbacks are not registered in this process. Namespaced
- * plugin shortcodes are therefore rendered as unavailable until the REST
- * gateway has a healthy, trusted plugin instance to dispatch to.
- */
-class PluginShortcodeManager
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use RuntimeException;
+
+final class PluginShortcodeManager
 {
-    /** @var ShortcodeManager[] */
-    protected array $managers = [];
-
-    public function getManager(string $pluginName): ShortcodeManager
-    {
-        if (!isset($this->managers[$pluginName])) {
-            $this->managers[$pluginName] = new ShortcodeManager();
-        }
-
-        return $this->managers[$pluginName];
+    public function __construct(
+        private readonly PluginServiceGateway $gateway,
+        private readonly ApiTokenService $tokens,
+    ) {
     }
 
-    public function render(string $content): string
+    public function render(string $content, array $context = []): string
     {
-        $pattern = '/\[([a-z][a-z0-9_-]*)\/([a-z][a-z0-9_-]*)([^\]]*)\](?:(.*?)\[\/\1\/\2\])?/si';
+        $pattern = '/\[([a-z][a-z0-9_-]{1,63})\/([a-z][a-z0-9_-]{1,63})([^\]]*)\](?:(.*?)\[\/\1\/\2\])?/si';
 
         return preg_replace_callback($pattern, function (array $matches): string {
-            $pluginName = $matches[1];
-            $shortcode = $matches[2];
-            $attributes = $this->parseAttributes($matches[3] ?? '');
-            $innerContent = $matches[4] ?? '';
+            $plugin = $matches[1];
+            $tag = $matches[2];
+            $user = Auth::user();
 
-            $manager = $this->managers[$pluginName] ?? null;
-            if ($manager === null || !$manager->hasShortcode($shortcode)) {
-                return '<span class="plugin-unavailable" data-plugin="' .
-                    htmlspecialchars($pluginName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') .
-                    '">Plugin unavailable</span>';
+            if (!$user instanceof User) {
+                return $this->unavailable($plugin);
             }
 
-            $handler = $manager->getShortcodeHandler($shortcode);
-            if (!is_callable($handler)) {
-                return '<span class="plugin-unavailable" data-plugin="' .
-                    htmlspecialchars($pluginName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') .
-                    '">Plugin unavailable</span>';
-            }
+            try {
+                $token = $this->tokens->issueDelegation($user, $plugin, ['shortcodes.render']);
+                $result = $this->gateway->post($plugin, 'shortcodes/render', [
+                    'tag' => $tag,
+                    'attributes' => $this->parseAttributes($matches[3] ?? ''),
+                    'content' => $matches[4] ?? '',
+                ], $token);
 
-            return (string) call_user_func($handler, $attributes, $innerContent);
+                if (!isset($result['html']) || !is_string($result['html']) || strlen($result['html']) > 131072) {
+                    return $this->unavailable($plugin);
+                }
+
+                // Plugin HTML is untrusted. Allow only HTMLPurifier's safe default policy.
+                return (new \HTMLPurifier())->purify($result['html']);
+            } catch (\Throwable $exception) {
+                report($exception);
+                return $this->unavailable($plugin);
+            }
         }, $content) ?? $content;
     }
 
-    protected function parseAttributes(string $text): array
+    private function parseAttributes(string $text): array
     {
         $attributes = [];
         preg_match_all('/([a-zA-Z0-9_-]+)="([^"]*)"/', $text, $matches, PREG_SET_ORDER);
-
         foreach ($matches as $match) {
             $attributes[$match[1]] = $match[2];
         }
-
         return $attributes;
+    }
+
+    private function unavailable(string $plugin): string
+    {
+        return '<span class="plugin-unavailable" data-plugin="' .
+            htmlspecialchars($plugin, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') .
+            '">Plugin unavailable</span>';
     }
 }
