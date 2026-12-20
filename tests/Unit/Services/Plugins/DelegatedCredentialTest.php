@@ -9,8 +9,6 @@ namespace Tests\Unit\Services\Plugins;
 
 use App\Models\User;
 use App\Services\Plugins\DelegatedCredentialIssuer;
-use App\Services\Plugins\DelegatedCredentialVerifier;
-use RuntimeException;
 use Tests\TestCase;
 
 final class DelegatedCredentialTest extends TestCase
@@ -42,6 +40,7 @@ final class DelegatedCredentialTest extends TestCase
         $user = new User();
         $user->setAttribute('id', 42);
         $user->exists = true;
+        $user->exists = true;
 
         $token = (new DelegatedCredentialIssuer())->issue($user, 'eduplugin');
         $claims = (new DelegatedCredentialVerifier())->verify($token, 'eduplugin', 'courses.read');
@@ -58,6 +57,7 @@ final class DelegatedCredentialTest extends TestCase
     {
         $user = new User();
         $user->setAttribute('id', 42);
+        $user->exists = true;
         $token = (new DelegatedCredentialIssuer())->issue($user, 'eduplugin');
         $verifier = new DelegatedCredentialVerifier();
 
@@ -74,6 +74,7 @@ final class DelegatedCredentialTest extends TestCase
         config(['plugin_delegation.enabled' => false]);
         $user = new User();
         $user->setAttribute('id', 42);
+        $user->exists = true;
 
         $this->expectException(RuntimeException::class);
         (new DelegatedCredentialIssuer())->issue($user, 'eduplugin');
@@ -84,6 +85,7 @@ final class DelegatedCredentialTest extends TestCase
         config(['plugin_delegation.plugin_scopes' => ['eduplugin' => []]]);
         $user = new User();
         $user->setAttribute('id', 42);
+        $user->exists = true;
 
         $this->expectException(RuntimeException::class);
         (new DelegatedCredentialIssuer())->issue($user, 'eduplugin');
