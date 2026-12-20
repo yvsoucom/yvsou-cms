@@ -133,6 +133,7 @@ class ApiTokenService
         $hash = hash('sha256', $plainToken);
 
         $token = ApiToken::where('token_hash', $hash)
+            ->whereIn('type', ['admin', 'user', 'api'])
             ->where('is_revoked', false)
             ->first();
 
@@ -172,6 +173,7 @@ class ApiTokenService
     {
         $token = ApiToken::query()
             ->where('token_hash', hash('sha256', $plainToken))
+            ->whereIn('type', ['admin', 'user', 'api'])
             ->where('is_revoked', false)
             ->where(function ($query): void {
                 $query->whereNull('expires_at')
