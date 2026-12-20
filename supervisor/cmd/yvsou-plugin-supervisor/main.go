@@ -295,4 +295,3 @@ func (s *server) write(conn net.Conn, resp response) {
 	data = append(data, '\n')
 	_, _ = conn.Write(data)
 }
-
