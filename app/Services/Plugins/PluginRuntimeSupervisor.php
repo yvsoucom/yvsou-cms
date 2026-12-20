@@ -102,6 +102,31 @@ final class PluginRuntimeSupervisor
         return $status + ['observed_state' => $observed, 'health_ok' => $healthOk];
     }
 
+    /**
+     * Re-probe the runtime before allowing Core to issue traffic credentials.
+     * This is a fail-closed readiness check, not a substitute for request-time
+     * authorization or gateway isolation.
+     */
+    public function isReadyForTraffic(string $pluginId): bool
+    {
+        if (!config('plugin_runtime.enabled', false)
+            || !in_array($pluginId, config('plugin_runtime.allowed_plugins', []), true)
+        ) {
+            return false;
+        }
+
+        $instance = $this->instance($pluginId);
+        if ($instance->desired_state !== 'running') {
+            return false;
+        }
+
+        $status = $this->refresh($pluginId);
+        $current = $this->instance($pluginId);
+
+        return $current->desired_state === 'running'
+            && ($status['observed_state'] ?? null) === 'healthy';
+    }
+
     private function instance(string $pluginId): object
     {
         $this->assertPluginId($pluginId);
