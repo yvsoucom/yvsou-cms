@@ -414,7 +414,11 @@ func TestCredentialRequestDecryptsButNeverAcknowledgesWithoutBroker(t *testing.T
 	if !exists || record.Status != "unavailable" || record.CredentialDigest == "" {
 		t.Fatalf("encrypted request was not durably journaled as unavailable: %#v", record)
 	}
-	if strings.Contains(string(plaintext), "must-not-persist") && strings.Contains(record.CredentialDigest, "must-not-persist") {
-		t.Fatal("plaintext credential appeared in journal")
+	journalBytes, err := os.ReadFile(filepath.Join(dir, "journal.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(journalBytes), "must-not-persist") || strings.Contains(string(journalBytes), string(plaintext)) {
+		t.Fatal("plaintext credential appeared in durable journal")
 	}
 }
