@@ -14,6 +14,9 @@ final class DelegatedCredentialVerifier
      */
     public function verify(string $token, string $expectedPluginId, ?string $requiredScope = null): ?array
     {
+        if (!config('plugin_delegation.enabled', false)) {
+            return null;
+        }
         if (!extension_loaded('sodium')) {
             return null;
         }
