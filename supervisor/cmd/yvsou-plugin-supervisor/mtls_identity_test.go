@@ -64,9 +64,9 @@ func testMTLSLeaf(t *testing.T, ca *x509.Certificate, caKey *ecdsa.PrivateKey, u
 		SerialNumber: big.NewInt(now.UnixNano()),
 		Subject:      pkix.Name{CommonName: "test leaf"},
 		NotBefore:    notBefore, NotAfter: notAfter,
-		KeyUsage:     x509.KeyUsageDigitalSignature,
+		KeyUsage:    x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:  []x509.ExtKeyUsage{usage},
-		URIs:         []*url.URL{parsedURI},
+		URIs:        []*url.URL{parsedURI},
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, ca, &key.PublicKey, caKey)
 	if err != nil {
