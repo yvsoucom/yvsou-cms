@@ -35,7 +35,7 @@ final class SupervisorCredentialEnvelope
 
         if (preg_match('/\A[A-Za-z0-9_-]{1,64}\z/D', $keyId) !== 1
             || strlen($publicKey) !== SODIUM_CRYPTO_BOX_PUBLICKEYBYTES
-            || !self::isSupportedCredentialPayload($credential)
+            || !self::isSupportedCredentialPayload($credential, is_string($context['plugin_id'] ?? null) ? $context['plugin_id'] : '')
             || ($context['protocol'] ?? null) !== 1
             || !is_string($context['request_id'] ?? null)
             || !self::isUuidV4($context['request_id'])
@@ -132,7 +132,7 @@ final class SupervisorCredentialEnvelope
      *
      * @param array<string, mixed> $credential
      */
-    private static function isSupportedCredentialPayload(array $credential): bool
+    private static function isSupportedCredentialPayload(array $credential, string $pluginId): bool
     {
         if (array_is_list($credential)) {
             return false;
@@ -149,6 +149,8 @@ final class SupervisorCredentialEnvelope
                 && str_starts_with($credential['database'], DIRECTORY_SEPARATOR)
                 && $credential['database'] === rtrim($credential['database'], DIRECTORY_SEPARATOR)
                 && !str_contains($credential['database'], DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR)
+                && !str_contains($credential['database'], "\0")
+                && str_ends_with($credential['database'], DIRECTORY_SEPARATOR . $pluginId . DIRECTORY_SEPARATOR . 'database.sqlite')
                 && $credential['prefix'] === ''
                 && $credential['foreign_key_constraints'] === true
                 && $credential['busy_timeout'] === 5000
