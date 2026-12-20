@@ -223,28 +223,8 @@
             <div class="domain-card-heading">
                 <div>
                     <h2 id="domain-applications-heading">{{ __('domain.applications') }}</h2>
-                    <p>{{ __('Tools and applications available in this domain.') }}</p>
+                    <p>{{ __('Isolated applications will appear here when the plugin runtime is available.') }}</p>
                 </div>
-            </div>
-
-            <div class="domain-application-grid">
-                @forelse (get_all_plugins() as $plugin)
-                    @if (!empty($plugin['menus']))
-                        @php
-                            $menu = $plugin['menus'];
-                            $icon = $menu['icon'] ?? '🧩';
-                            $name = __($plugin['slug'] . '::menu.' . $menu['name']);
-                            $routeName = 'plugins.' . $plugin['slug'] . '.index';
-                        @endphp
-                        <a href="{{ route($routeName) }}" class="domain-application-link">
-                            <span class="domain-application-icon" aria-hidden="true">{{ $icon }}</span>
-                            <span>{{ $name }}</span>
-                            <span class="domain-application-arrow" aria-hidden="true">→</span>
-                        </a>
-                    @endif
-                @empty
-                    <p class="domain-muted-text">{{ __('No applications are currently available.') }}</p>
-                @endforelse
             </div>
         </section>
 
