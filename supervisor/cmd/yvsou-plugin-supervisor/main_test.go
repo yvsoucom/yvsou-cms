@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -62,6 +63,17 @@ func TestDecodeRequestRequiresInstanceForStatus(t *testing.T) {
 	body, _ := json.Marshal(req)
 	if _, err := decodeRequest(body); err == nil {
 		t.Fatal("expected missing instance ID rejection")
+	}
+}
+
+func TestOpenTrustedParentResolvesFromRootDescriptor(t *testing.T) {
+	fd, name, err := openTrustedParent("/etc/passwd")
+	if err != nil {
+		t.Fatalf("expected trusted /etc parent, got %v", err)
+	}
+	defer syscall.Close(fd)
+	if name != "passwd" {
+		t.Fatalf("unexpected basename %q", name)
 	}
 }
 
