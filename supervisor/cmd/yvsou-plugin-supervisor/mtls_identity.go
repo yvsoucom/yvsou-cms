@@ -107,7 +107,6 @@ func newMTLSServerConfig(identity tls.Certificate, clientRoots *x509.CertPool, e
 	}, nil
 }
 
-
 // newMTLSClientConfigWithRevocation creates a TLS 1.3 client config that also
 // checks the peer certificate against the lifecycle revocation state.
 func newMTLSClientConfigWithRevocation(identity tls.Certificate, roots *x509.CertPool, expectedServerURI string, isRevoked func(*x509.Certificate) bool) (*tls.Config, error) {
