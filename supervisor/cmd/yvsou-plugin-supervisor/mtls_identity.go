@@ -25,8 +25,11 @@ func verifiedMTLSPeerConfig(roots *x509.CertPool, expectedURI string, usage x509
 		return nil, errors.New("mTLS trust roots are required")
 	}
 	expected, err := url.Parse(expectedURI)
-	if err != nil || expected.Scheme == "" || expected.Host == "" || expected.RawQuery != "" || expected.Fragment != "" {
-		return nil, errors.New("expected peer URI identity is invalid")
+	if err != nil || expected.Scheme != "spiffe" || expected.Host == "" ||
+		expected.User != nil || expected.Port() != "" || expected.Path == "" ||
+		expected.Path == "/" || expected.RawQuery != "" || expected.Fragment != "" ||
+		expected.Opaque != "" {
+		return nil, errors.New("expected peer SPIFFE URI identity is invalid")
 	}
 	if usage != x509.ExtKeyUsageServerAuth && usage != x509.ExtKeyUsageClientAuth {
 		return nil, errors.New("unsupported mTLS peer usage")
