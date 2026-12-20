@@ -5,14 +5,14 @@
  */
 declare(strict_types=1);
 
-namespace Tests\Unit\Services;
+namespace Tests\\Unit\\Services;
 
-use App\Models\User;
-use App\Services\ApiTokenService;
-use App\Services\PluginFilterManager;
-use App\Services\PluginServiceGateway;
-use Illuminate\Support\Facades\Auth;
-use Tests\TestCase;
+use App\\Models\\User;
+use App\\Services\\ApiTokenService;
+use App\\Services\\PluginFilterManager;
+use App\\Services\\PluginServiceGatewayContract;
+use Illuminate\\Support\\Facades\\Auth;
+use Tests\\TestCase;
 
 final class PluginFilterManagerTest extends TestCase
 {
@@ -21,7 +21,7 @@ final class PluginFilterManagerTest extends TestCase
         Auth::shouldReceive('user')->once()->andReturn(null);
 
         $manager = new PluginFilterManager(
-            $this->createMock(PluginServiceGateway::class),
+            $this->createMock(PluginServiceGatewayContract::class),
             $this->createMock(ApiTokenService::class),
         );
 
@@ -43,7 +43,7 @@ final class PluginFilterManagerTest extends TestCase
             ->method('revoke')
             ->with('opaque-filter-token');
 
-        $gateway = $this->createMock(PluginServiceGateway::class);
+        $gateway = $this->createMock(PluginServiceGatewayContract::class);
         $gateway->expects(self::once())
             ->method('post')
             ->with(
