@@ -103,23 +103,13 @@ func main() {
 		fatal("credential key paths and IDs must be configured together")
 	}
 	if *credentialKeyPath != "" {
-		keyPaths := strings.Split(*credentialKeyPath, ",")
-		keyIDs := strings.Split(*credentialKeyID, ",")
-		if len(keyPaths) == 0 || len(keyPaths) > 4 || len(keyPaths) != len(keyIDs) {
-			fatal("configure one to four matching credential key paths and IDs")
-		}
-		for i, path := range keyPaths {
-			id := keyIDs[i]
-			if _, exists := credentialPrivateKeys[id]; exists {
-				fatal("duplicate credential encryption key ID")
-			}
-			loaded, keyErr := loadCredentialPrivateKey(path, id)
-			if keyErr != nil {
-				fatal("cannot load credential encryption key")
-			}
-			credentialPrivateKeys[id] = loaded
+		var keyErr error
+		credentialPrivateKeys, keyErr = loadCredentialPrivateKeyRing(*credentialKeyPath, *credentialKeyID)
+		if keyErr != nil {
+			fatal("cannot load credential key ring")
 		}
 		if *printCredentialPublicKey {
+			keyIDs := strings.Split(*credentialKeyID, ",")
 			for _, id := range keyIDs {
 				fmt.Printf("%s %s\n", id, base64.RawURLEncoding.EncodeToString(credentialPrivateKeys[id].PublicKey().Bytes()))
 			}
