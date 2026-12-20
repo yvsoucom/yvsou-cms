@@ -22,13 +22,13 @@ import (
 )
 
 const (
-	maxMessageBytes = 64 * 1024
-	maxRegistryBytes = 1024 * 1024
-	protocolVersion = 1
+	maxMessageBytes   = 64 * 1024
+	maxRegistryBytes  = 1024 * 1024
+	protocolVersion   = 1
 )
 
 var (
-	idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+	idPattern     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 	pluginPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,63}$`)
 )
 
