@@ -11,6 +11,7 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"testing"
 )
 
@@ -87,5 +88,31 @@ func TestOpenCredentialEnvelopeAuthenticatesBoundContext(t *testing.T) {
 	envelope.KeyID = "other-key"
 	if _, err := openCredentialEnvelope(recipient, req, envelope); err == nil {
 		t.Fatal("expected key ID substitution to fail authentication")
+	}
+}
+
+ 
+// Test the DHKEM(X25519, HKDF-SHA256) decapsulation output against RFC 9180
+// Appendix A.1.1. The production suite uses AES-256-GCM, while this KEM
+// component is identical across the RFC's AEAD suite selections.
+func TestDHKEMX25519MatchesRFC9180AppendixA1(t *testing.T) {
+	recipientSecret, err := hex.DecodeString("4612c550263fc8ad58375df3f557aac531d26850903e55a9f23f21d8534e8ac8")
+	if err != nil { t.Fatal(err) }
+	enc, err := hex.DecodeString("37fda3567bdbd628e88668c3c8d7e97d1d1253b6d4ea6d44c150f741f1bf4431")
+	if err != nil { t.Fatal(err) }
+	expected, err := hex.DecodeString("fe0e18c9f024ce43799ae393c7e8fe8fce9d218875e8227b0187c04e7d2ea1fc")
+	if err != nil { t.Fatal(err) }
+	recipient, err := ecdh.X25519().NewPrivateKey(recipientSecret)
+	if err != nil { t.Fatal(err) }
+	ephemeralPublic, err := ecdh.X25519().NewPublicKey(enc)
+	if err != nil { t.Fatal(err) }
+	dh, err := recipient.ECDH(ephemeralPublic)
+	if err != nil { t.Fatal(err) }
+	eaePRK := hpkeLabeledExtract(hpkeKEMSuiteID(), nil, "eae_prk", dh)
+	kemContext := append(append([]byte{}, enc...), recipient.PublicKey().Bytes()...)
+	actual, err := hpkeLabeledExpand(hpkeKEMSuiteID(), eaePRK, "shared_secret", kemContext, 32)
+	if err != nil { t.Fatal(err) }
+	if string(actual) != string(expected) {
+		t.Fatalf("DHKEM shared secret mismatch: got %x, want %x", actual, expected)
 	}
 }
