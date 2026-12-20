@@ -26,6 +26,9 @@ import (
 const (
 	maxMessageBytes = 64 * 1024
 	protocolVersion = 1
+
+	heartbeatFreshness = 90 * time.Second
+	maxHeartbeatFutureSkew = 5 * time.Second
 )
 
 var (
@@ -357,9 +360,15 @@ func validStatus(status string) bool {
 }
 
 func safeInstance(item instance) map[string]interface{} {
+	status := item.Status
+	heartbeatAge := time.Since(time.Unix(item.HeartbeatAt, 0))
+	if (status == "running" || status == "starting") &&
+		(heartbeatAge > heartbeatFreshness || heartbeatAge < -maxHeartbeatFutureSkew) {
+		status = "stale"
+	}
 	return map[string]interface{}{
 		"instance_id": item.InstanceID, "plugin": item.Plugin,
-		"status": item.Status, "heartbeat_at": item.HeartbeatAt,
+		"status": status, "heartbeat_at": item.HeartbeatAt,
 	}
 }
 
