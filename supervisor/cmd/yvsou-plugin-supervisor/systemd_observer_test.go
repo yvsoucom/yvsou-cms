@@ -142,7 +142,7 @@ func TestSystemdObserverMarksWeakUnitNotHardened(t *testing.T) {
 func TestSystemdObserverRejectsInvalidPIDAndCgroup(t *testing.T) {
 	unit := "yvsou-plugin@instance-1.service"
 	for name, replacement := range map[string][2]string{
-		"pid": {"MainPID=4321", "MainPID=not-a-pid"},
+		"pid":    {"MainPID=4321", "MainPID=not-a-pid"},
 		"cgroup": {"ControlGroup=/system.slice/" + unit, "ControlGroup=/system.slice/../../escape"},
 	} {
 		t.Run(name, func(t *testing.T) {
