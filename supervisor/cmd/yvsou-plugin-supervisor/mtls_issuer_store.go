@@ -194,13 +194,25 @@ func secureIssuerFileExists(path string, expectedUID uint32) (bool, error) {
 }
 
 func readSecureIssuerFile(path string, expectedUID uint32) ([]byte, error) {
-	if _, err := secureIssuerFileExists(path, expectedUID); err != nil {
-		return nil, err
-	}
-	data, err := os.ReadFile(path)
+	fd, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, err
 	}
+	file := os.NewFile(uintptr(fd), path)
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 || !ownedByUID(info, expectedUID) {
+		return nil, errors.New("issuer files must be regular, service-owned files with mode 0600")
+	}
+	data := make([]byte, 64*1024+1)
+	n, err := file.Read(data)
+	if err != nil && !errors.Is(err, os.ErrClosed) {
+		return nil, err
+	}
+	data = data[:n]
 	if len(data) == 0 || len(data) > 64*1024 {
 		return nil, errors.New("issuer file has an invalid size")
 	}
