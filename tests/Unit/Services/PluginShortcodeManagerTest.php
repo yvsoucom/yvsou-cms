@@ -1,7 +1,6 @@
 <?php
 /**
  * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
 
@@ -14,7 +13,7 @@ use Tests\TestCase;
 
 final class PluginShortcodeManagerTest extends TestCase
 {
-    public function test_plugin_shortcode_is_rendered_with_parsed_attributes_and_inner_content(): void
+    public function test_plugin_shortcode_uses_slash_namespace_and_parsed_attributes(): void
     {
         $registry = new PluginShortcodeManager();
         $manager = $registry->getManager('alpha');
@@ -24,18 +23,18 @@ final class PluginShortcodeManagerTest extends TestCase
 
         self::assertSame(
             'Hello Ada: welcome',
-            $registry->render('[alpha:greet name="Ada"]welcome[/alpha:greet]')
+            $registry->render('[alpha/greet name="Ada"]welcome[/alpha/greet]')
         );
     }
 
-    public function test_unknown_plugin_shortcode_is_preserved_verbatim(): void
+    public function test_unavailable_plugin_shortcode_fails_closed_with_placeholder(): void
     {
         $registry = new PluginShortcodeManager();
-        $registry->getManager('alpha');
 
-        $input = '[beta:greet name="Ada"]welcome[/beta:greet]';
-
-        self::assertSame($input, $registry->render($input));
+        self::assertSame(
+            '<span class="plugin-unavailable" data-plugin="beta">Plugin unavailable</span>',
+            $registry->render('[beta/greet name="Ada"]welcome[/beta/greet]')
+        );
     }
 
     public function test_each_plugin_uses_a_separate_shortcode_manager(): void
@@ -44,5 +43,13 @@ final class PluginShortcodeManagerTest extends TestCase
 
         self::assertSame($registry->getManager('alpha'), $registry->getManager('alpha'));
         self::assertNotSame($registry->getManager('alpha'), $registry->getManager('beta'));
+    }
+
+    public function test_legacy_colon_namespace_is_not_dispatched(): void
+    {
+        $registry = new PluginShortcodeManager();
+        $legacy = '[alpha:greet name="Ada"]';
+
+        self::assertSame($legacy, $registry->render($legacy));
     }
 }
