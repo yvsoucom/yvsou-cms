@@ -526,12 +526,45 @@ func decodeRequest(frame []byte) (request, error) {
 
 func (s *server) respond(req request) response {
 	status := "unavailable"
-	// This first cut is intentionally observation-only. There is no workload
-	// backend, package staging, DB credential broker, or challenge ledger here.
-	// Never acknowledge a mutation until those controls are implemented.
 	if req.Operation == "inspect" {
-		status = "not_found"
+		if s.journal == nil {
+			status = "unavailable"
+		} else if state, exists := s.journal.Lookup(req.PluginID); !exists {
+			status = "not_found"
+		} else if req.Generation != state.Generation || req.PackageDigest != state.PackageDigest {
+			status = "stale_generation"
+		}
+	} else if req.Operation == "health" {
+		status = "unavailable"
+	} else if s.journal != nil {
+		record, retry, err := s.journal.Begin(req)
+		if err != nil {
+			switch err.Error() {
+			case "stale generation", "stale generation or unknown plugin":
+				status = "stale_generation"
+			case "idempotency conflict", "generation digest conflict", "credential version conflict":
+				status = "conflict"
+			default:
+				status = "rejected"
+			}
+		} else if retry {
+			if record.Status == "in_progress" {
+				// Interrupted intents are never replayed as successful work.
+				// Reconciliation requires a real driver and host-state inspection.
+				status = "unavailable"
+			} else {
+				status = record.Status
+			}
+		} else {
+			// The journal records the attempt, but no operation is acknowledged
+			// until a fixed host driver, credential broker, and post-action
+			// verification are installed. This implementation remains fail-closed.
+			if err := s.journal.Complete(req.IdempotencyKey, "unavailable"); err != nil {
+				status = "internal_error"
+			}
+		}
 	}
+
 	r := response{
 		Protocol: protocolVersion, RequestID: req.RequestID, Status: status,
 		PluginID: req.PluginID, Generation: req.Generation, PackageDigest: req.PackageDigest,
@@ -551,8 +584,7 @@ func (s *server) respond(req request) response {
 	if err != nil {
 		return response{}
 	}
-	sig := ed25519.Sign(s.privateKey, canonical)
-	r.Signature = base64.RawURLEncoding.EncodeToString(sig)
+	r.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(s.privateKey, canonical))
 	return r
 }
 
