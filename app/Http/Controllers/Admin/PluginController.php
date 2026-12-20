@@ -1,271 +1,65 @@
 <?php
-// SPDX-FileCopyrightText: 2025 Hangzhou Domain Zones Technology Co., Ltd.
-// SPDX-FileContributor: Lican Huang
-//
-// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
-
 /**
- * This program is dual-licensed under GPLv3 or a commercial license.
- * See the GPLv3 license at: https://www.gnu.org/licenses/gpl-3.0.html
- * For commercial use, contact: yvsoucom@gmail.com
+ * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
+
+declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\PluginPackageManager;
+use App\Services\PluginSupervisorManager;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
-use ZipArchive;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
-class PluginController extends Controller
+final class PluginController extends Controller
 {
-    public function index()
+    public function index(PluginSupervisorManager $supervisor)
     {
-        $activeTheme = config('theme.active');
-
-        $plugins = collect(File::directories(base_path('plugins')))
-            ->map(function ($dir) use ($activeTheme) { // pass activeTheme into closure
-                $meta = @json_decode(@file_get_contents($dir . '/plugin.json'), true);
-
-                return [
-                    'name' => basename($dir),
-                    'enabled' => file_exists($dir . '/enabled.flag'),
-                    'activated' => ($activeTheme == basename($dir)),
-                    'version' => $meta['version'] ?? 'unknown',
-                    'type' => $meta['type'] ?? 'unknown',
-                    'dependencies' => $meta['require'] ?? [],
-                ];
-            });
-
-        return view('admin.plugins.index', compact('plugins'));
-    }
-
-
-    public function toggle(string $plugin)
-    {
-        abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
-        abort_if($plugin === 'DefaultTheme', 403);
-
-        $pluginPath = base_path("plugins/{$plugin}");
-        abort_unless(File::isDirectory($pluginPath), 404);
-
-        $flag = $pluginPath . '/enabled.flag';
-        $isEnabled = file_exists($flag);
-
-        // Application plugins are remote services, never activated by a local
-        // filesystem flag. Keep the legacy theme compatibility path separate.
-        if (!$isEnabled) {
-            $metadata = json_decode((string) @file_get_contents($pluginPath . '/plugin.json'), true);
-            abort_unless(is_array($metadata) && ($metadata['type'] ?? null) === 'theme', 409,
-                'Application plugins must be activated through an isolated service runtime.');
+        try {
+            $instances = $supervisor->instances();
+            $registryAvailable = true;
+        } catch (RuntimeException $exception) {
+            report($exception);
+            $instances = [];
+            $registryAvailable = false;
         }
 
-        $changed = $isEnabled ? @unlink($flag) : @touch($flag);
-        abort_unless($changed, 500, 'The plugin enabled state could not be changed.');
-
-        $this->clearPluginCaches();
-
-        return back();
-    }
-
-    public function switch(Request $request)
-    {
-        $payload = $request->validate([
-            'theme' => ['required', 'string', 'regex:/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D'],
+        $plugins = collect($instances)->map(static fn (array $instance): array => [
+            'name' => $instance['plugin'] . ' · ' . $instance['instance_id'],
+            'plugin' => $instance['plugin'],
+            'instance_id' => $instance['instance_id'],
+            'enabled' => $instance['status'] === 'running',
+            'status' => $instance['status'],
+            'version' => $instance['version'] ?? 'managed by supervisor',
+            'type' => 'application',
+            'dependencies' => [],
+            'activated' => false,
         ]);
-        $theme = $payload['theme'];
-        $themePath = base_path("plugins/{$theme}");
 
-        abort_unless(File::isDirectory($themePath), 404);
-        abort_unless(file_exists($themePath . '/enabled.flag'), 403);
-
-        $metadata = json_decode((string) @file_get_contents($themePath . '/plugin.json'), true);
-        abort_unless(is_array($metadata) && ($metadata['type'] ?? null) === 'theme', 422);
-
-        // Serialize the validated value as PHP data; never interpolate request input into code.
-        $config = "<?php\nreturn " . var_export(['active' => $theme], true) . ";\n";
-        abort_unless(file_put_contents(config_path('theme.php'), $config, LOCK_EX) !== false, 500);
-        $this->clearPluginCaches();
-
-        return redirect()->route('admin.plugins.index')
-            ->with('success', 'Theme switched to ' . $theme);
+        return view('admin.plugins.index', compact('plugins', 'registryAvailable'));
     }
 
-    public function destroy(string $plugin)
-    {
-        abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
-        abort_if($plugin === 'DefaultTheme' || $plugin === (string) config('theme.active'), 403);
-
-        $pluginPath = base_path("plugins/{$plugin}");
-        abort_unless(File::isDirectory($pluginPath), 404);
-        abort_if(file_exists($pluginPath . '/enabled.flag'), 403);
-
-        abort_unless(File::deleteDirectory($pluginPath), 500, 'The plugin directory could not be removed.');
-        $this->clearPluginCaches();
-
-        return back();
-    }
-
-
-
-    private function clearPluginCaches(): void
-    {
-        foreach (['config:clear', 'route:clear', 'view:clear'] as $command) {
-            $exitCode = Artisan::call($command);
-            if ($exitCode !== 0) {
-                Log::error('Plugin cache refresh failed.', [
-                    'command' => $command,
-                    'output' => Artisan::output(),
-                ]);
-                throw new \RuntimeException("Unable to run {$command} after changing plugin state.");
-            }
-        }
-    }
-
-    function replaceMigrationPrefix(string $pluginName): void
-    {
-        $pluginPath = base_path("plugins/$pluginName");  // e.g., plugins/MoneyPlugin
-        $prefix = strtolower($pluginName) . '_';         // e.g., moneyplugin_
-
-        $migrationPath = $pluginPath . '/database/migrations';
-
-        if (!File::exists($migrationPath)) {
-            return;
-        }
-
-        $files = File::allFiles($migrationPath);
-
-        foreach ($files as $file) {
-            $content = File::get($file);
-            if (strpos($content, '{{prefix}}') !== false) {
-                $updatedContent = str_replace('{{prefix}}', $prefix, $content);
-                File::put($file, $updatedContent);
-            }
-        }
-    }
-
-    public function upload(Request $request)
+    public function upload(Request $request, PluginPackageManager $packages)
     {
         $request->validate([
             'plugin_zip' => ['required', 'file', 'mimes:zip', 'max:51200'],
         ]);
 
-        $file = $request->file('plugin_zip');
-        $zip = new ZipArchive();
-        if ($zip->open($file->getRealPath()) !== true) {
-            return back()->withErrors(['plugin_zip' => 'The uploaded ZIP archive could not be opened.']);
-        }
-
-        $entries = [];
-        $totalUncompressedBytes = 0;
-        $rootName = null;
-        $hasRootFiles = false;
-
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $entryName = $zip->getNameIndex($i);
-            if (!is_string($entryName) || $entryName === '' || str_contains($entryName, "\\0")) {
-                $zip->close();
-                return back()->withErrors(['plugin_zip' => 'The archive contains an invalid entry name.']);
-            }
-
-            $normalized = str_replace('\\', '/', $entryName);
-            $trimmed = rtrim($normalized, '/');
-            $segments = explode('/', $trimmed);
-            if (
-                str_starts_with($normalized, '/')
-                || preg_match('/\\A[A-Za-z]:/', $normalized) === 1
-                || in_array('..', $segments, true)
-                || in_array('.', $segments, true)
-            ) {
-                $zip->close();
-                return back()->withErrors(['plugin_zip' => 'The archive contains an unsafe path.']);
-            }
-
-            $stat = $zip->statIndex($i);
-            $totalUncompressedBytes += (int) ($stat['size'] ?? 0);
-            if ($totalUncompressedBytes > 104857600 || $zip->numFiles > 2000) {
-                $zip->close();
-                return back()->withErrors(['plugin_zip' => 'The archive exceeds the allowed expanded size or entry count.']);
-            }
-
-            $opsys = 0;
-            $attributes = 0;
-            if ($zip->getExternalAttributesIndex($i, $opsys, $attributes) && $opsys === ZipArchive::OPSYS_UNIX) {
-                $fileType = (($attributes >> 16) & 0170000);
-                if ($fileType === 0120000) {
-                    $zip->close();
-                    return back()->withErrors(['plugin_zip' => 'Symbolic links are not allowed in plugin archives.']);
-                }
-            }
-
-            if (count($segments) > 1) {
-                $rootName ??= $segments[0];
-                if ($segments[0] !== $rootName) {
-                    $hasRootFiles = true;
-                }
-            } elseif (str_ends_with($normalized, '/')) {
-                $rootName ??= $segments[0];
-                if ($segments[0] !== $rootName) {
-                    $hasRootFiles = true;
-                }
-            } else {
-                $hasRootFiles = true;
-            }
-            $entries[] = $normalized;
-        }
-
-        $hasSingleRoot = !$hasRootFiles && $rootName !== null;
-
-        $pluginName = $hasSingleRoot
-            ? $rootName
-            : pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
-
-        if (!is_string($pluginName) || preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $pluginName) !== 1 || $pluginName === 'DefaultTheme') {
-            $zip->close();
-            return back()->withErrors(['plugin_zip' => 'The plugin name must contain only letters, numbers, underscores, or hyphens.']);
-        }
-
-        $pluginsDir = base_path('plugins');
-        $destination = $pluginsDir . DIRECTORY_SEPARATOR . $pluginName;
-        if (File::exists($destination)) {
-            $zip->close();
-            return back()->withErrors(['plugin_zip' => 'A plugin with this name already exists. Disable and remove it before installing a replacement.']);
-        }
-
-        File::ensureDirectoryExists($pluginsDir);
-        File::ensureDirectoryExists($destination);
-
         try {
-            $extracted = $zip->extractTo($hasSingleRoot ? $pluginsDir : $destination, $entries);
-            $zip->close();
-
-            if (!$extracted || !File::exists($destination . '/plugin.json')) {
-                throw new \RuntimeException('The archive does not contain a valid plugin.json at its plugin root.');
-            }
-
-            $metadata = json_decode((string) File::get($destination . '/plugin.json'), true);
-            if (!is_array($metadata) || !isset($metadata['name'])) {
-                throw new \RuntimeException('The plugin metadata file is invalid.');
-            }
-
-            $this->replaceMigrationPrefix($pluginName);
-
-            // Plugin-owned migrations must run against the isolated plugin database.
-            // Never execute an uploaded plugin migration against Core's database.
-
-            $this->clearPluginCaches();
-
-            return back()->with('success', 'Plugin uploaded successfully.');
-        } catch (\Throwable $exception) {
-            $zip->close();
-            File::deleteDirectory($destination);
+            $package = $packages->install($request->file('plugin_zip'));
+        } catch (RuntimeException|\\JsonException $exception) {
             report($exception);
-
-            return back()->withErrors(['plugin_zip' => 'Plugin installation failed. Check the application log for details.']);
+            return back()->withErrors([
+                'plugin_zip' => 'Plugin package validation or installation failed: ' . $exception->getMessage(),
+            ]);
         }
-    }
 
+        return redirect()->route('admin.plugins.index')->with(
+            'success',
+            'Plugin package ' . $package['id'] . ' ' . $package['version'] . ' was securely staged. The host PluginSupervisorManager must provision and health-check an instance before Core can call it.'
+        );
+    }
 }
