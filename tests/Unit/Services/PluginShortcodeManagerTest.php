@@ -5,14 +5,14 @@
  */
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Services;
+namespace Tests\Unit\Services;
 
-use App\\Models\\User;
-use App\\Services\\ApiTokenService;
-use App\\Services\\PluginServiceGatewayContract;
-use App\\Services\\PluginShortcodeManager;
-use Illuminate\\Support\\Facades\\Auth;
-use Tests\\TestCase;
+use App\Models\User;
+use App\Services\ApiTokenService;
+use App\Services\PluginServiceGatewayContract;
+use App\Services\PluginShortcodeManager;
+use Illuminate\Support\Facades\Auth;
+use Tests\TestCase;
 
 final class PluginShortcodeManagerTest extends TestCase
 {
