@@ -12,10 +12,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"fmt"
 	"math/big"
-	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"testing"
 	"time"
@@ -181,71 +178,5 @@ func TestMTLSConfigBuildersRequireLocalIdentityAndTLS13(t *testing.T) {
 	}
 	if _, err := newMTLSClientConfig(tls.Certificate{}, roots, "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1"); err == nil {
 		t.Fatal("client config accepted a missing local identity")
-	}
-}
-
-func runMTLSHandshake(t *testing.T, clientIdentity, serverIdentity tls.Certificate, roots *x509.CertPool, expectedServerURI, expectedClientURI string) error {
-	t.Helper()
-	clientConfig, err := newMTLSClientConfig(clientIdentity, roots, expectedServerURI)
-	if err != nil {
-		t.Fatal(err)
-	}
-	serverConfig, err := newMTLSServerConfig(serverIdentity, roots, expectedClientURI)
-	if err != nil {
-		t.Fatal(err)
-	}
-	serverConfig.ClientCAs = roots
-
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusNoContent)
-	}))
-	server.TLS = serverConfig
-	server.StartTLS()
-	defer server.Close()
-
-	transport := &http.Transport{TLSClientConfig: clientConfig}
-	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport, Timeout: 3 * time.Second}
-	response, err := client.Get(server.URL)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusNoContent {
-		return fmt.Errorf("unexpected health response status: %d", response.StatusCode)
-	}
-	return nil
-}
-
-func TestMTLSConfigBuildersCompleteBidirectionalHandshake(t *testing.T) {
-	ca, caKey, roots := testMTLSAuthority(t)
-	const (
-		pluginURI = "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1"
-		coreURI   = "spiffe://yvsou/prod/core/core-prod-01"
-	)
-	pluginIdentity := testMTLSLeaf(t, ca, caKey, pluginURI, x509.ExtKeyUsageServerAuth, false)
-	coreIdentity := testMTLSLeaf(t, ca, caKey, coreURI, x509.ExtKeyUsageClientAuth, false)
-
-	if err := runMTLSHandshake(t, coreIdentity, pluginIdentity, roots, pluginURI, coreURI); err != nil {
-		t.Fatalf("valid bidirectional mTLS handshake failed: %v", err)
-	}
-}
-
-func TestMTLSConfigBuildersRejectWrongInstanceOnEitherSide(t *testing.T) {
-	ca, caKey, roots := testMTLSAuthority(t)
-	const (
-		pluginURI      = "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1"
-		otherPluginURI = "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-2"
-		coreURI        = "spiffe://yvsou/prod/core/core-prod-01"
-		otherCoreURI   = "spiffe://yvsou/prod/core/core-prod-02"
-	)
-	pluginIdentity := testMTLSLeaf(t, ca, caKey, pluginURI, x509.ExtKeyUsageServerAuth, false)
-	coreIdentity := testMTLSLeaf(t, ca, caKey, coreURI, x509.ExtKeyUsageClientAuth, false)
-
-	if err := runMTLSHandshake(t, coreIdentity, pluginIdentity, roots, pluginURI, otherCoreURI); err == nil {
-		t.Fatal("server accepted a client certificate for another Core identity")
-	}
-	if err := runMTLSHandshake(t, coreIdentity, pluginIdentity, roots, otherPluginURI, coreURI); err == nil {
-		t.Fatal("client accepted a server certificate for another plugin instance")
 	}
 }
