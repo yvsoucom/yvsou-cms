@@ -15,8 +15,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Log;
 
 class PluginController extends Controller
 {
@@ -37,20 +35,6 @@ class PluginController extends Controller
         return view('admin.plugins.index', compact('plugins'));
     }
 
-
-    private function clearPluginCaches(): void
-    {
-        foreach (['config:clear', 'route:clear', 'view:clear'] as $command) {
-            $exitCode = Artisan::call($command);
-            if ($exitCode !== 0) {
-                Log::error('Plugin cache refresh failed.', [
-                    'command' => $command,
-                    'output' => Artisan::output(),
-                ]);
-                throw new \RuntimeException("Unable to run {$command} after changing plugin state.");
-            }
-        }
-    }
 
     public function upload(Request $request)
     {
