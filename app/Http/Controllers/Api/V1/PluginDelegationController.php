@@ -23,12 +23,12 @@ final class PluginDelegationController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid, expired, revoked, or wrong-audience delegation token.',
-            ], 401);
+            ], 401)->header('Cache-Control', 'no-store, private')->header('Pragma', 'no-cache');
         }
 
         return response()->json([
             'success' => true,
             'data' => $delegation,
-        ]);
+        ])->header('Cache-Control', 'no-store, private')->header('Pragma', 'no-cache');
     }
 }

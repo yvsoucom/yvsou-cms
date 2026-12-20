@@ -35,7 +35,9 @@ final class PluginDelegationIntrospectionTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.subject_id', $user->id)
             ->assertJsonPath('data.audience', 'eduplugin')
-            ->assertJsonPath('data.scopes.0', 'shortcodes.render');
+            ->assertJsonPath('data.scopes.0', 'shortcodes.render')
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeader('Pragma', 'no-cache');
 
         // Introspection is one-shot: a replay cannot recover the user claims.
         $this->withToken($credential)
