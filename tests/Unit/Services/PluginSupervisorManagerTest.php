@@ -6,42 +6,40 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Services;
+namespace Tests\\Unit\\Services;
 
-use App\Services\PluginSupervisorManager;
+use App\\Services\\PluginSupervisorManager;
 use RuntimeException;
-use Tests\TestCase;
+use Tests\\TestCase;
 
 final class PluginSupervisorManagerTest extends TestCase
 {
-    private string $directory;
-    private string $registry;
-
-    protected function setUp(): void
+    public function test_discovers_only_fresh_running_instances_from_supervisor_ipc(): void
     {
-        parent::setUp();
-        $this->directory = sys_get_temp_dir() . '/yvsou-supervisor-' . bin2hex(random_bytes(6));
-        mkdir($this->directory, 0700, true);
-        $this->registry = $this->directory . '/instances.json';
-    }
+        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response([
+            $this->makeInstance('eduplugin', 'running'),
+        ]));
 
-    protected function tearDown(): void
-    {
-        foreach (glob($this->directory . '/*') ?: [] as $file) {
-            @unlink($file);
-        }
-        @rmdir($this->directory);
-        parent::tearDown();
-    }
-
-    public function test_discovers_only_fresh_running_instances_from_supervisor_registry(): void
-    {
-        $this->writeRegistry([ $this->makeInstance('eduplugin', 'running') ]);
-
-        $instance = (new PluginSupervisorManager($this->registry))->getRunningInstance('eduplugin');
+        $instance = $manager->getRunningInstance('eduplugin');
 
         self::assertSame('eduplugin', $instance['plugin']);
         self::assertSame('instance-edu-0001', $instance['instance_id']);
+        self::assertArrayNotHasKey('endpoint', $instance);
+        self::assertArrayNotHasKey('client_key', $instance);
+    }
+
+    public function test_requests_only_read_only_list_operation(): void
+    {
+        $manager = new PluginSupervisorManager(function (array $request): array {
+            self::assertSame(1, $request['protocol_version']);
+            self::assertSame('list', $request['operation']);
+            self::assertStringStartsWith('core-', $request['request_id']);
+            self::assertStringStartsWith('read-', $request['idempotency_key']);
+
+            return $this->response([]);
+        });
+
+        self::assertSame([], $manager->instances());
     }
 
     public function test_multiple_running_instances_fail_closed_until_pool_routing_is_configured(): void
@@ -49,65 +47,89 @@ final class PluginSupervisorManagerTest extends TestCase
         $first = $this->makeInstance('eduplugin', 'running');
         $second = $this->makeInstance('eduplugin', 'running');
         $second['instance_id'] = 'instance-edu-0002';
-        $this->writeRegistry([$first, $second]);
+        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response([$first, $second]));
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Multiple running instances require an explicit routing policy.');
-        (new PluginSupervisorManager($this->registry))->getRunningInstance('eduplugin');
+        $manager->getRunningInstance('eduplugin');
     }
 
     public function test_stopped_instance_is_not_discoverable(): void
     {
-        $this->writeRegistry([ $this->makeInstance('eduplugin', 'stopped') ]);
+        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response([
+            $this->makeInstance('eduplugin', 'stopped'),
+        ]));
 
         $this->expectException(RuntimeException::class);
-        (new PluginSupervisorManager($this->registry))->getRunningInstance('eduplugin');
+        $manager->getRunningInstance('eduplugin');
     }
 
-    public function test_stale_supervisor_heartbeat_fails_closed(): void
+    public function test_stale_supervisor_snapshot_fails_closed(): void
     {
-        $this->writeRegistry([ $this->makeInstance('eduplugin', 'running', time() - 60) ], time() - 60);
+        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response(
+            [],
+            time() - 2 * 90
+        ));
 
         $this->expectException(RuntimeException::class);
-        (new PluginSupervisorManager($this->registry))->instances();
+        $this->expectExceptionMessage('Plugin Supervisor runtime snapshot is stale.');
+        $manager->instances();
     }
 
     public function test_duplicate_instance_ids_are_rejected(): void
     {
         $instance = $this->makeInstance('eduplugin', 'running');
-        $this->writeRegistry([$instance, $instance]);
+        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response([$instance, $instance]));
 
         $this->expectException(RuntimeException::class);
-        (new PluginSupervisorManager($this->registry))->instances();
+        $manager->instances();
+    }
+
+    public function test_invalid_supervisor_envelope_is_rejected(): void
+    {
+        $manager = new PluginSupervisorManager(fn (array $request): array => [
+            'protocol_version' => 2,
+            'status' => 'ok',
+            'code' => 'ok',
+            'data' => ['generation' => 1, 'updated_at' => time(), 'instances' => []],
+        ]);
+
+        $this->expectException(RuntimeException::class);
+        $manager->instances();
+    }
+
+    public function test_stale_instance_is_not_discoverable_as_running(): void
+    {
+        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response([
+            $this->makeInstance('eduplugin', 'stale'),
+        ]));
+
+        $this->expectException(RuntimeException::class);
+        $manager->getRunningInstance('eduplugin');
     }
 
     private function makeInstance(string $plugin, string $status, ?int $heartbeat = null): array
     {
-        $heartbeat ??= time();
-        foreach (['cert.pem', 'key.pem', 'ca.pem'] as $name) {
-            file_put_contents($this->directory . '/' . $name, 'test-fixture');
-            chmod($this->directory . '/' . $name, $name === 'key.pem' ? 0600 : 0644);
-        }
-
         return [
             'instance_id' => 'instance-edu-0001',
             'plugin' => $plugin,
             'status' => $status,
-            'endpoint' => 'https://127.0.0.1:9443',
-            'heartbeat_at' => $heartbeat,
-            'client_cert' => $this->directory . '/cert.pem',
-            'client_key' => $this->directory . '/key.pem',
-            'ca_bundle' => $this->directory . '/ca.pem',
+            'heartbeat_at' => $heartbeat ?? time(),
         ];
     }
 
-    private function writeRegistry(array $instances, ?int $generatedAt = null): void
+    private function response(array $instances, ?int $updatedAt = null): array
     {
-        file_put_contents($this->registry, json_encode([
-            'schema_version' => 1,
-            'generated_at' => $generatedAt ?? time(),
-            'instances' => $instances,
-        ], JSON_THROW_ON_ERROR));
-        chmod($this->registry, 0640);
+        return [
+            'protocol_version' => 1,
+            'request_id' => 'core-test',
+            'status' => 'ok',
+            'code' => 'ok',
+            'data' => [
+                'generation' => 1,
+                'updated_at' => $updatedAt ?? time(),
+                'instances' => $instances,
+            ],
+        ];
     }
 }
