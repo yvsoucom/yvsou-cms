@@ -1,0 +1,96 @@
+// SPDX-FileCopyrightText: 2024-2026 Lican Huang
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
+//go:build linux
+
+package main
+
+import (
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"fmt"
+	"net/url"
+	"time"
+)
+
+const minimumMTLSVersion = tls.VersionTLS13
+
+// verifiedMTLSPeerConfig builds a TLS configuration whose peer is accepted
+// only when its chain validates against roots and its sole URI SAN matches
+// the Supervisor-selected identity. The caller must provide the expected
+// identity from trusted instance state, never from the connecting peer.
+func verifiedMTLSPeerConfig(roots *x509.CertPool, expectedURI string, usage x509.ExtKeyUsage) (func(tls.ConnectionState) error, error) {
+	if roots == nil {
+		return nil, errors.New("mTLS trust roots are required")
+	}
+	expected, err := url.Parse(expectedURI)
+	if err != nil || expected.Scheme == "" || expected.Host == "" || expected.RawQuery != "" || expected.Fragment != "" {
+		return nil, errors.New("expected peer URI identity is invalid")
+	}
+	if usage != x509.ExtKeyUsageServerAuth && usage != x509.ExtKeyUsageClientAuth {
+		return nil, errors.New("unsupported mTLS peer usage")
+	}
+
+	verify := func(state tls.ConnectionState) error {
+		if !state.HandshakeComplete || len(state.PeerCertificates) == 0 {
+			return errors.New("mTLS peer certificate is missing")
+		}
+		leaf := state.PeerCertificates[0]
+		intermediates := x509.NewCertPool()
+		for _, cert := range state.PeerCertificates[1:] {
+			intermediates.AddCert(cert)
+		}
+		_, err := leaf.Verify(x509.VerifyOptions{
+			Roots: roots, Intermediates: intermediates,
+			KeyUsages: []x509.ExtKeyUsage{usage},
+			CurrentTime: time.Now(),
+		})
+		if err != nil {
+			return fmt.Errorf("mTLS peer certificate chain rejected: %w", err)
+		}
+		if len(leaf.URIs) != 1 || leaf.URIs[0].String() != expectedURI {
+			return errors.New("mTLS peer URI identity mismatch")
+		}
+		return nil
+	}
+	return verify, nil
+}
+
+// newMTLSClientConfig creates a TLS 1.3 client config. Server certificate
+// verification is performed by the explicit chain-and-URI verifier above;
+// InsecureSkipVerify disables only Go's default DNS-name check, not trust
+// validation. Do not use this without the returned verifier.
+func newMTLSClientConfig(identity tls.Certificate, roots *x509.CertPool, expectedServerURI string) (*tls.Config, error) {
+	if len(identity.Certificate) == 0 || identity.PrivateKey == nil {
+		return nil, errors.New("local mTLS identity certificate and key are required")
+	}
+	verify, err := verifiedMTLSPeerConfig(roots, expectedServerURI, x509.ExtKeyUsageServerAuth)
+	if err != nil {
+		return nil, err
+	}
+	return &tls.Config{
+		MinVersion: minimumMTLSVersion,
+		Certificates: []tls.Certificate{identity},
+		InsecureSkipVerify: true, // verified completely by VerifyConnection
+		VerifyConnection: verify,
+	}, nil
+}
+
+// newMTLSServerConfig requires a client certificate and verifies both its
+// issuing chain and its exact URI SAN before the handshake is accepted.
+func newMTLSServerConfig(identity tls.Certificate, clientRoots *x509.CertPool, expectedClientURI string) (*tls.Config, error) {
+	if len(identity.Certificate) == 0 || identity.PrivateKey == nil {
+		return nil, errors.New("local mTLS identity certificate and key are required")
+	}
+	verify, err := verifiedMTLSPeerConfig(clientRoots, expectedClientURI, x509.ExtKeyUsageClientAuth)
+	if err != nil {
+		return nil, err
+	}
+	return &tls.Config{
+		MinVersion: minimumMTLSVersion,
+		Certificates: []tls.Certificate{identity},
+		ClientAuth: tls.RequireAnyClientCert,
+		VerifyConnection: verify,
+	}, nil
+}
