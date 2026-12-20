@@ -87,12 +87,69 @@ func openOperationJournal(dir string) (*operationJournal, error) {
 		if !ok || fs.Uid != 0 || fs.Nlink != 1 { j.Close(); return nil, errors.New("invalid journal file ownership") }
 		dec := json.NewDecoder(f); dec.DisallowUnknownFields()
 		if err := dec.Decode(&j.state); err != nil { j.Close(); return nil, errors.New("cannot decode journal") }
-		if dec.Decode(new(any)) != io.EOF || j.state.Version != 1 || j.state.Plugins == nil || j.state.Records == nil { j.Close(); return nil, errors.New("invalid journal state") }
+		if dec.Decode(new(any)) != io.EOF || j.state.Version != 1 || j.state.Plugins == nil || j.state.Records == nil || validateJournalState(j.state) != nil { j.Close(); return nil, errors.New("invalid journal state") }
 	} else if os.IsNotExist(err) {
 		j.state = journalState{Version:1, Plugins:map[string]journalPluginState{}, Records:map[string]journalRecord{}}
 		if err := j.persist(); err != nil { j.Close(); return nil, err }
 	} else { j.Close(); return nil, errors.New("cannot open journal") }
 	return j,nil
+}
+
+// validateJournalState rejects records that could otherwise be replayed as a
+// terminal response or used to establish a generation after restart.
+func validateJournalState(state journalState) error {
+	if state.Version != 1 || state.Plugins == nil || state.Records == nil || len(state.Records) > maxJournalRecords {
+		return errors.New("invalid journal state envelope")
+	}
+	for plugin, current := range state.Plugins {
+		if !pluginID.MatchString(plugin) || current.Generation < 0 || current.Generation > maxSafeInteger ||
+			!digest.MatchString(current.PackageDigest) || !digest.MatchString(current.ManifestDigest) ||
+			current.CredentialVersion < 0 || current.CredentialVersion > maxSafeInteger {
+			return errors.New("invalid journal plugin state")
+		}
+		if current.CredentialVersion == 0 && current.CredentialDigest != "" {
+			return errors.New("credential digest without a credential version")
+		}
+		if current.CredentialVersion > 0 && !digest.MatchString(current.CredentialDigest) {
+			return errors.New("invalid journal credential digest")
+		}
+	}
+	terminal := map[string]bool{
+		"in_progress": true, "ok": true, "rejected": true, "conflict": true,
+		"stale_generation": true, "unavailable": true, "internal_error": true,
+	}
+	for key, record := range state.Records {
+		if !uuidV4.MatchString(key) || record.IdempotencyKey != key ||
+			!pluginID.MatchString(record.PluginID) || record.Generation < 0 || record.Generation > maxSafeInteger ||
+			!digest.MatchString(record.PackageDigest) || !digest.MatchString(record.SemanticDigest) ||
+			!terminal[record.Status] {
+			return errors.New("invalid journal operation record")
+		}
+		if _, err := time.Parse(time.RFC3339, record.UpdatedAt); err != nil {
+			return errors.New("invalid journal operation timestamp")
+		}
+		switch record.Operation {
+		case "provision":
+			if !digest.MatchString(record.ManifestDigest) || record.CredentialVersion != 0 || record.CredentialDigest != "" {
+				return errors.New("invalid provision journal record")
+			}
+		case "deliver_database_credential":
+			if record.CredentialVersion < 1 || record.CredentialVersion > maxSafeInteger || !digest.MatchString(record.CredentialDigest) || record.ManifestDigest != "" {
+				return errors.New("invalid credential journal record")
+			}
+		case "verify":
+			if record.CredentialVersion < 1 || record.CredentialVersion > maxSafeInteger || record.ManifestDigest != "" || record.CredentialDigest != "" {
+				return errors.New("invalid verification journal record")
+			}
+		case "stop", "remove_code":
+			if record.ManifestDigest != "" || record.CredentialVersion != 0 || record.CredentialDigest != "" {
+				return errors.New("invalid lifecycle journal record")
+			}
+		default:
+			return errors.New("unknown journal operation")
+		}
+	}
+	return nil
 }
 
 func removeStaleJournalTemp(dir string) error {
