@@ -64,6 +64,7 @@ type response struct {
 	PluginID             string `json:"plugin_id"`
 	Generation           int64  `json:"generation"`
 	PackageDigest        string `json:"package_digest"`
+	CredentialVersion    int64  `json:"credential_version,omitempty"`
 	SupervisorInstanceID string `json:"supervisor_instance_id"`
 	ObservedAt           string `json:"observed_at"`
 	KeyID                string `json:"key_id"`
@@ -567,6 +568,7 @@ func (s *server) respond(req request) response {
 	r := response{
 		Protocol: protocolVersion, RequestID: req.RequestID, Status: status,
 		PluginID: req.PluginID, Generation: req.Generation, PackageDigest: req.PackageDigest,
+		CredentialVersion: req.CredentialVersion,
 		SupervisorInstanceID: s.instanceID, ObservedAt: time.Now().UTC().Format("2006-01-02T15:04:05Z"),
 		KeyID: s.keyID,
 	}
