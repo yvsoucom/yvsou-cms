@@ -194,6 +194,51 @@ final class SupervisorResponseSignatureVerifierTest extends TestCase
         }
     }
 
+
+    public function test_canonical_wire_frame_verification_rejects_duplicate_or_reordered_fields(): void
+    {
+        if (!extension_loaded('sodium')) {
+            self::markTestSkipped('The sodium extension is required.');
+        }
+
+        [$secretKey] = $this->writePinnedKey();
+        $payload = [
+            'generation' => 4,
+            'key_id' => 'primary-2026',
+            'observed_at' => '2026-12-20T00:00:00Z',
+            'package_digest' => str_repeat('a', 64),
+            'plugin_id' => 'SignedPlugin',
+            'protocol' => 1,
+            'request_id' => '123e4567-e89b-42d3-a456-426614174000',
+            'status' => 'not_found',
+            'supervisor_instance_id' => 'runtime-1',
+        ];
+        ksort($payload, SORT_STRING);
+        $unsigned = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $payload['signature'] = rtrim(strtr(base64_encode(sodium_crypto_sign_detached($unsigned, $secretKey)), '+/', '-_'), '=');
+        ksort($payload, SORT_STRING);
+        $wire = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+
+        $expected = [
+            'protocol' => 1,
+            'request_id' => '123e4567-e89b-42d3-a456-426614174000',
+            'plugin_id' => 'SignedPlugin',
+            'generation' => 4,
+            'package_digest' => str_repeat('a', 64),
+        ];
+        $verifier = app(SupervisorResponseSignatureVerifier::class);
+
+        self::assertSame('not_found', $verifier->verifyResponseFrame($wire, $expected)['status'] ?? null);
+        self::assertNull($verifier->verifyResponseFrame(
+            str_replace('"status":"not_found"', '"status":"not_found","status":"ok"', $wire),
+            $expected,
+        ));
+        self::assertNull($verifier->verifyResponseFrame(
+            str_replace('"generation":4,', '"plugin_id":"SignedPlugin","generation":4,', $wire),
+            $expected,
+        ));
+    }
+
     private function writePinnedKey(): array
     {
         $pair = sodium_crypto_sign_keypair();
