@@ -85,7 +85,7 @@ The runtime supervisor is a Core-host control-plane component, not plugin code. 
 - expose the plugin service only on a private transport reachable by the Core gateway;
 - record deployment generation, package digest, runtime identity, start/stop outcome, and health transitions without recording secrets.
 
-For remote runtimes, use mutually authenticated transport and bind each runtime identity to one plugin ID and deployment generation. A public URL or self-reported plugin name is not proof of identity.
+The first supported deployment is a single Core installation with a supervisor on the same host, reached through a protected Unix socket. Do not implement remote runtime federation or a distributed identity protocol in this phase. If remote plugin hosting becomes a real requirement later, add authenticated transport as a separate, explicitly scoped extension.
 
 The supervisor must not execute a plugin-provided shell command or arbitrary deployment script with Core privileges. Runtime launch configuration is generated from Core-owned policy and validated manifest metadata.
 
@@ -105,7 +105,7 @@ A restart, package update, credential rotation, runtime replacement, or generati
 
 The gateway resolves destinations from Core's trusted runtime registry, never from a URL supplied by a browser, plugin manifest, request header, or plugin response. It must prevent SSRF, arbitrary host/port selection, path traversal, and forwarding of Core cookies or unrelated authorization headers.
 
-For user-initiated calls, Core authenticates the existing bearer token and applies its normal authorization policy before proxying only the explicitly allowed request contract. Do not blindly forward the bearer token to arbitrary plugin URLs. Define a narrow, versioned user-context exchange for the isolated plugin and ensure the plugin cannot use it to impersonate another user.
+For user-initiated calls, Core remains the authentication and authorization authority. Preserve the authenticated user identity across the Core-to-plugin request and plugin-to-Core REST calls, but do not expose Core administrator credentials, the application key, or unrestricted service credentials to plugin code. Core must validate the user and the calling plugin for each Core API operation and apply its normal object-level authorization. Use a short-lived, plugin-scoped request credential or an equivalent trusted gateway context rather than forwarding an unrestricted Core credential.
 
 Public plugin routes, if supported, must be explicitly declared, independently rate-limited, and must not inherit authenticated user context. A plugin cannot make a route public merely by declaring it in its own manifest.
 
