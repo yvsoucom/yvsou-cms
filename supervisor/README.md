@@ -72,7 +72,7 @@ mTLS issuance/revocation, and end-to-end delegation checks are not implemented y
 - Responses expose only instance ID, plugin slug, status, and heartbeat timestamp;
   endpoints, certificate paths, private keys, credentials, tokens, and DSNs are
   never returned.
-- The process refuses to replace an existing socket path.
+- The process refuses to start if the abstract socket name is already bound; it never displaces another listener.
 
 ## Build and test
 
@@ -87,18 +87,19 @@ CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" ./cmd/yvsou-plugin-supervisor
 
 ## Run
 
-Provision the socket parent directory through trusted host installation
-automation first. Run as root and supply the exact non-root Core service UID/GID:
+Run as root and supply the exact non-root Core service UID/GID. The abstract socket name is part of trusted startup configuration and defaults to `@yvsou-plugin-supervisor-control`:
 
 ```sh
 ./yvsou-plugin-supervisor \
-  --socket /run/yvsou/plugin-supervisor/control.sock \
+  --socket-name @yvsou-plugin-supervisor-control \
   --allowed-uid 1001 \
   --allowed-gid 1001
 ```
 
 The numeric identity above is an example only; deployment must resolve the actual
-Core service identity. Do not grant the socket group to plugin workloads.
+Core service identity. Abstract socket names are not secrets and are not access
+controls. Do not treat knowledge of the name as authentication or grant Core
+service credentials to plugin workloads.
 
 This implementation is an initial control-plane foundation, not production
 activation approval. Runtime discovery/reconciliation, lifecycle engine, package
