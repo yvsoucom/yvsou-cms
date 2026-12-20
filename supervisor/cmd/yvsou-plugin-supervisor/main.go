@@ -16,15 +16,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
-	"syscall"
+		"syscall"
+	"sync"
 	"time"
 	"unicode/utf8"
 )
 
 const (
 	maxMessageBytes  = 64 * 1024
-	maxRegistryBytes = 1024 * 1024
 	protocolVersion  = 1
 )
 
@@ -63,15 +62,21 @@ type instance struct {
 	HeartbeatAt int64  `json:"heartbeat_at"`
 }
 
+type runtimeRegistry struct {
+	mu         sync.RWMutex
+	generation uint64
+	updatedAt  int64
+	instances  map[string]instance
+}
+
 type server struct {
-	registryPath string
-	allowedUID   uint32
-	allowedGID   uint32
+	registry    *runtimeRegistry
+	allowedUID  uint32
+	allowedGID  uint32
 }
 
 func main() {
 	socketPath := flag.String("socket", "/run/yvsou/plugin-supervisor/control.sock", "control socket path")
-	registryPath := flag.String("registry", "/run/yvsou/plugin-supervisor/instances.json", "read-only runtime registry path")
 	allowedUID := flag.Uint("allowed-uid", 0, "exact Core peer UID allowed to connect")
 	allowedGID := flag.Uint("allowed-gid", 0, "exact Core peer GID allowed to connect")
 	flag.Parse()
@@ -104,7 +109,7 @@ func main() {
 	}
 	defer os.Remove(*socketPath)
 
-	s := &server{registryPath: *registryPath, allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID)}
+	s := &server{registry: newRuntimeRegistry(), allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID)}
 	log.Printf("control socket ready; only configured Core UID/GID may connect")
 	for {
 		conn, err := listener.Accept()
@@ -268,129 +273,68 @@ func consumeJSONValue(decoder *json.Decoder) error {
 	}
 }
 
-func (s *server) dispatch(req request) response {
-	reg, err := readRegistry(s.registryPath)
-	if err != nil {
-		return response{ProtocolVersion: protocolVersion, Status: "error", Code: "registry_unavailable", Message: "runtime registry is unavailable or invalid"}
+func newRuntimeRegistry() *runtimeRegistry {
+	return &runtimeRegistry{instances: make(map[string]instance)}
+}
+
+// rebuild validates a complete observed runtime snapshot before publishing it.
+// The swap is atomic: readers see either the old complete snapshot or the new one.
+func (r *runtimeRegistry) rebuild(items []instance) error {
+	if len(items) > 256 {
+		return errors.New("runtime snapshot exceeds instance limit")
 	}
+	next := make(map[string]instance, len(items))
+	for _, item := range items {
+		if !idPattern.MatchString(item.InstanceID) || !pluginPattern.MatchString(item.Plugin) ||
+			!validStatus(item.Status) || item.HeartbeatAt <= 0 {
+			return errors.New("runtime instance is invalid")
+		}
+		if _, exists := next[item.InstanceID]; exists {
+			return errors.New("runtime snapshot contains duplicate instance IDs")
+		}
+		next[item.InstanceID] = item
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.instances = next
+	r.generation++
+	r.updatedAt = time.Now().Unix()
+	return nil
+}
+
+func (r *runtimeRegistry) snapshot() (uint64, int64, []instance) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	items := make([]instance, 0, len(r.instances))
+	for _, item := range r.instances {
+		items = append(items, item)
+	}
+	return r.generation, r.updatedAt, items
+}
+
+func (r *runtimeRegistry) get(id string) (instance, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	item, ok := r.instances[id]
+	return item, ok
+}
+
+func (s *server) dispatch(req request) response {
+	generation, updatedAt, instances := s.registry.snapshot()
 	if req.Operation == "list" {
-		items := make([]map[string]interface{}, 0, len(reg.Instances))
-		for _, item := range reg.Instances {
+		items := make([]map[string]interface{}, 0, len(instances))
+		for _, item := range instances {
 			items = append(items, safeInstance(item))
 		}
 		return response{ProtocolVersion: protocolVersion, Status: "ok", Code: "ok", Data: map[string]interface{}{
-			"schema_version": reg.SchemaVersion, "generated_at": reg.GeneratedAt, "instances": items,
+			"generation": generation, "updated_at": updatedAt, "instances": items,
 		}}
 	}
-	for _, item := range reg.Instances {
-		if item.InstanceID == req.InstanceID {
-			return response{ProtocolVersion: protocolVersion, Status: "ok", Code: "ok", Data: safeInstance(item)}
-		}
+	item, ok := s.registry.get(req.InstanceID)
+	if ok {
+		return response{ProtocolVersion: protocolVersion, Status: "ok", Code: "ok", Data: safeInstance(item)}
 	}
 	return response{ProtocolVersion: protocolVersion, Status: "error", Code: "instance_not_found", Message: "instance was not found"}
-}
-
-func openTrustedParent(path string) (int, string, error) {
-	if !filepath.IsAbs(path) || filepath.Clean(path) != path || path == "/" {
-		return -1, "", errors.New("path must be absolute, clean, and name a file")
-	}
-	parts := strings.Split(strings.TrimPrefix(path, "/"), "/")
-	name := parts[len(parts)-1]
-	if name == "" || name == "." || name == ".." {
-		return -1, "", errors.New("invalid file name")
-	}
-
-	fd, err := syscall.Open("/", syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC, 0)
-	if err != nil {
-		return -1, "", err
-	}
-	for _, part := range parts[:len(parts)-1] {
-		next, openErr := syscall.Openat(fd, part, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
-		if openErr != nil {
-			_ = syscall.Close(fd)
-			return -1, "", openErr
-		}
-		var st syscall.Stat_t
-		statErr := syscall.Fstat(next, &st)
-		_ = syscall.Close(fd)
-		if statErr != nil {
-			_ = syscall.Close(next)
-			return -1, "", statErr
-		}
-		if st.Uid != 0 || st.Mode&0022 != 0 {
-			_ = syscall.Close(next)
-			return -1, "", errors.New("every parent directory must be root-owned and not group/world-writable")
-		}
-		fd = next
-	}
-	return fd, name, nil
-}
-
-func readRegistry(path string) (registry, error) {
-	var reg registry
-	parentFD, name, err := openTrustedParent(path)
-	if err != nil {
-		return reg, err
-	}
-	defer syscall.Close(parentFD)
-
-	// Resolve the final component relative to the already-validated directory
-	// descriptor. O_NOFOLLOW prevents a final-component symlink substitution.
-	fd, err := syscall.Openat(parentFD, name, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return reg, err
-	}
-	file := os.NewFile(uintptr(fd), path)
-	defer file.Close()
-
-	// Validate the opened inode itself; path-based checks are deliberately
-	// avoided so a rename cannot redirect this read to an unchecked object.
-	openedInfo, err := file.Stat()
-	if err != nil {
-		return reg, err
-	}
-	if !openedInfo.Mode().IsRegular() || openedInfo.Mode().Perm()&0022 != 0 {
-		return reg, errors.New("opened registry file permissions or type are unsafe")
-	}
-	if st, ok := openedInfo.Sys().(*syscall.Stat_t); !ok || st.Uid != 0 {
-		return reg, errors.New("opened registry must be root-owned")
-	}
-
-	data, err := io.ReadAll(io.LimitReader(file, maxRegistryBytes+1))
-	if err != nil || len(data) > maxRegistryBytes {
-		return reg, errors.New("registry exceeds size limit")
-	}
-	return decodeRegistry(data)
-}
-
-func decodeRegistry(data []byte) (registry, error) {
-	var reg registry
-	if !utf8.Valid(data) {
-		return reg, errors.New("registry is not valid UTF-8")
-	}
-	if err := rejectDuplicateJSONKeys(data); err != nil {
-		return reg, err
-	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&reg); err != nil {
-		return reg, err
-	}
-	if err := decoder.Decode(new(interface{})); err != io.EOF {
-		return reg, errors.New("registry contains trailing JSON")
-	}
-	if reg.SchemaVersion != 1 || reg.GeneratedAt <= 0 || reg.Instances == nil || len(reg.Instances) > 256 {
-		return reg, errors.New("registry schema is invalid")
-	}
-	seen := make(map[string]bool, len(reg.Instances))
-	for _, item := range reg.Instances {
-		if !idPattern.MatchString(item.InstanceID) || !pluginPattern.MatchString(item.Plugin) ||
-			!validStatus(item.Status) || item.HeartbeatAt <= 0 || seen[item.InstanceID] {
-			return reg, errors.New("registry instance is invalid")
-		}
-		seen[item.InstanceID] = true
-	}
-	return reg, nil
 }
 
 func validStatus(status string) bool {
