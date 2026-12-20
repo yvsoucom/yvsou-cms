@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
 
-namespace App\\Providers;
+namespace App\Providers;
 
-use Illuminate\\Support\\ServiceProvider;
+use Illuminate\Support\ServiceProvider;
 
 /**
  * Plugin code is never bootstrapped inside the Core PHP process.
