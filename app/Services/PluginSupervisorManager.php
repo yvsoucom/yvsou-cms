@@ -138,14 +138,18 @@ final class PluginSupervisorManager
         }
 
         try {
-            socket_set_option($socket, SOL_SOCKET, SO_RCVTIMEO, [
-                'sec' => self::SOCKET_TIMEOUT_SECONDS,
-                'usec' => 0,
-            ]);
-            socket_set_option($socket, SOL_SOCKET, SO_SNDTIMEO, [
-                'sec' => self::SOCKET_TIMEOUT_SECONDS,
-                'usec' => 0,
-            ]);
+            if (
+                !socket_set_option($socket, SOL_SOCKET, SO_RCVTIMEO, [
+                    'sec' => self::SOCKET_TIMEOUT_SECONDS,
+                    'usec' => 0,
+                ]) ||
+                !socket_set_option($socket, SOL_SOCKET, SO_SNDTIMEO, [
+                    'sec' => self::SOCKET_TIMEOUT_SECONDS,
+                    'usec' => 0,
+                ])
+            ) {
+                throw new RuntimeException('Unable to enforce Supervisor IPC timeouts.');
+            }
 
             // Linux abstract namespace addresses are NUL-prefixed in PHP.
             if (!@socket_connect($socket, "\\0" . substr(self::CONTROL_SOCKET, 1))) {
