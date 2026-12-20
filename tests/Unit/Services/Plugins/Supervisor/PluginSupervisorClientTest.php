@@ -114,12 +114,14 @@ final class PluginSupervisorClientTest extends TestCase
             credentialKeyId: 'credential-2026',
             credentialEnc: $key,
             credentialCiphertext: $ciphertext,
+            requestId: '123e4567-e89b-42d3-a456-426614174001',
         );
 
         self::assertSame('deliver_database_credential', $request->operation);
         self::assertSame(2, $request->credentialVersion);
         self::assertSame($key, $request->credentialEnc);
         self::assertSame($ciphertext, $request->credentialCiphertext);
+        self::assertSame('123e4567-e89b-42d3-a456-426614174001', $request->requestId);
     }
 
     public function test_credential_delivery_rejects_missing_or_plaintext_fields(): void
