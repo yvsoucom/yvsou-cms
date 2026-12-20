@@ -79,6 +79,5 @@ function do_plugin_shortcodes(string $pluginName, string $content, array $contex
  */
 function add_plugin_shortcode(string $pluginName, string $tag, callable $callback): void
 {
-    $pluginManagers = app(PluginShortcodeManager::class);
-    throw new \\LogicException('Plugin shortcode callbacks must run in the isolated plugin service, not inside Core.');
+    throw new \LogicException('Plugin shortcode callbacks must run in the isolated plugin service, not inside Core.');
 }
