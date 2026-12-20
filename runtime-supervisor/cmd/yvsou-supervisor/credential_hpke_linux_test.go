@@ -69,6 +69,7 @@ func TestOpenCredentialEnvelopeAuthenticatesBoundContext(t *testing.T) {
 		Generation: 8,
 		PackageDigest: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		CredentialVersion: 3,
+		CredentialKeyID: "credential-2026",
 	}
 	plaintext := []byte(`{"database":"edu","password":"never-log-this"}`)
 	envelope := sealTestCredentialEnvelope(t, recipient, req, "credential-2026", plaintext)
