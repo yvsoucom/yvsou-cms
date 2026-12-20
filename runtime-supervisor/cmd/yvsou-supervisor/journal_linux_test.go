@@ -57,3 +57,47 @@ func TestJournalCompletesOnlyKnownIntentAndStatus(t *testing.T) {
 	if err:=j.Complete(req.IdempotencyKey,"ok"); err==nil { t.Fatal("expected duplicate completion to fail") }
 	if err:=j.Complete(req.IdempotencyKey,"secret-bearing-diagnostic"); err==nil { t.Fatal("expected arbitrary status to fail") }
 }
+
+// Test concurrent duplicate requests against the same journal instance. Exactly
+// one caller creates the intent; all others observe the same durable record.
+func TestJournalConcurrentBeginIsSerialized(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("journal ownership tests require root")
+	}
+	j, err := openOperationJournal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer j.Close()
+
+	req := journalRequest("provision", "123e4567-e89b-42d3-a456-426614174099", 1)
+	const callers = 24
+	type outcome struct {
+		retry bool
+		err error
+		record journalRecord
+	}
+	results := make(chan outcome, callers)
+	for i := 0; i < callers; i++ {
+		go func() {
+			record, retry, err := j.Begin(req)
+			results <- outcome{retry: retry, err: err, record: record}
+		}()
+	}
+	created := 0
+	for i := 0; i < callers; i++ {
+		got := <-results
+		if got.err != nil {
+			t.Fatalf("concurrent Begin failed: %v", got.err)
+		}
+		if got.record.Status != "in_progress" || got.record.SemanticDigest != semanticRequestDigest(req) {
+			t.Fatalf("unexpected concurrent journal record: %#v", got.record)
+		}
+		if !got.retry {
+			created++
+		}
+	}
+	if created != 1 {
+		t.Fatalf("expected exactly one new intent, got %d", created)
+	}
+}
