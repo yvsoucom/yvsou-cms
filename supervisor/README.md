@@ -67,24 +67,44 @@ the deadline and can then be retired. The caller must distribute the expanded
 trust bundle before issuing identities from the replacement CA; otherwise
 peers that have not received the new root will reject those identities.
 
+A durable revocation-store primitive now persists revoked certificate serials
+in a bounded, canonical text format. It validates serial encoding, ordering,
+timestamps, file ownership and mode; reads through a no-follow file descriptor;
+and writes a replacement snapshot using a private temporary file, file sync,
+atomic rename, and directory sync. A corrupt or inaccessible store is a startup
+error, never an empty denylist. Revocation decisions are added to the in-memory
+denylist before persistence is attempted, so a persistence failure still denies
+the serial in the current process and must be treated as a control-plane failure.
+
 **Important limitations:** issuer storage is protected filesystem storage, not
 an HSM, TPM, encrypted keystore, or protection against host/root compromise.
 The issuer store and rotation set are not wired into process startup, issuance,
 or peer verification. Rotation state and trust-bundle distribution are
-in-memory only; a restart loses the overlap state. Leaf identity records,
-issued private keys, and revocation state also remain in memory. Durable
-rotation transactions, durable revocation distribution, renewal scheduling,
-secure private-key delivery, and authenticated health-check wiring remain
-outstanding. None of these primitives makes instances routable or eligible
-for activation.
+in-memory only; a restart loses the overlap state. Leaf identity records and
+issued private keys remain in memory. The durable revocation store is currently
+a standalone primitive and is not yet wired into certificate renewal, revocation,
+or peer verification. Durable rotation transactions, trust-bundle distribution,
+renewal scheduling, secure private-key delivery, and authenticated health-check
+wiring remain outstanding. None of these primitives makes instances routable
+or eligible for activation.
 
-A minimal read-only systemd status adapter now exists as a separate component. It queries one Supervisor-derived unit name using the fixed `/usr/bin/systemctl` executable, fixed `show` properties, a short timeout, and bounded output. It returns only basic unit state. It does not infer instance identity, authenticate health, create heartbeats, or publish registry entries, and it is not wired into the control server.
+A minimal read-only systemd status adapter now exists as a separate component.
+It queries one Supervisor-derived unit name using the fixed `/usr/bin/systemctl`
+executable, fixed `show` properties, a short timeout, and bounded output. It
+returns only basic unit state. It does not infer instance identity, authenticate
+health, create heartbeats, or publish registry entries, and it is not wired into
+the control server.
 
-Lifecycle mutations and trusted runtime reconciliation remain unimplemented. The service still starts with an empty in-memory registry and reports no instances. Plugin activation remains blocked.
+Lifecycle mutations and trusted runtime reconciliation remain unimplemented.
+The service still starts with an empty in-memory registry and reports no
+instances. Plugin activation remains blocked.
 
 ## Current control API
 
-The control socket uses newline-delimited JSON framing: clients send one complete JSON object followed by a newline, then read one newline-terminated response. Each connection carries exactly one request. The client does not need to close its write side before receiving the response.
+The control socket uses newline-delimited JSON framing: clients send one complete
+JSON object followed by a newline, then read one newline-terminated response.
+Each connection carries exactly one request. The client does not need to close
+its write side before receiving the response.
 
 The control socket currently exposes only:
 
@@ -93,30 +113,52 @@ The control socket currently exposes only:
 
 All lifecycle mutations (`provision`, `start`, `stop`, `remove`,
 `rotate_identity`) and arbitrary execution are rejected. This is intentional:
-package signature verification, systemd provisioning, secret delivery, per-instance
-mTLS issuance/revocation, and end-to-end delegation checks are not implemented yet.
+package signature verification, systemd provisioning, secret delivery,
+per-instance mTLS issuance/revocation, and end-to-end delegation checks are not
+implemented yet.
 
 ## Security properties
 
-- Linux abstract Unix-domain socket only; the default name is `@yvsou-plugin-supervisor-control` and is held in process memory.
-- Exact UID and GID authorization using `SO_PEERCRED` for every accepted connection. Abstract sockets have no filesystem ACL, so this check is mandatory and is never bypassed.
-- Core's PHP client now connects to the same abstract socket, verifies the server peer credentials (`SO_PEERCRED`) require UID 0 before sending any request, and verifies that the response request ID matches the request. The Supervisor independently checks Core's exact configured UID/GID. This prevents a local process that pre-binds the public abstract name from impersonating the Supervisor. The socket name is not a secret or proof of server identity.
-- Core requires PHP's `sockets` extension and fails closed if authenticated Linux IPC or `SO_PEERCRED` is unavailable.
-- No socket file, parent directory, `chmod`, `chown`, stale-file cleanup, or filesystem path traversal is involved. The kernel releases the abstract socket name when the last reference closes.
-- The abstract socket name must begin with `@`, fit the Linux `sun_path` limit, and contain only ASCII letters, digits, dot, underscore, or hyphen. A name collision causes startup to fail; the Supervisor never attempts to displace an existing listener.
-- One newline-terminated JSON request frame per connection; the server responds without waiting for client EOF or half-close.
-- Request frames are bounded to 64 KiB before JSON decoding; missing delimiters, empty frames, oversized frames, and invalid UTF-8 are rejected.
+- Linux abstract Unix-domain socket only; the default name is
+  `@yvsou-plugin-supervisor-control` and is held in process memory.
+- Exact UID and GID authorization using `SO_PEERCRED` for every accepted
+  connection. Abstract sockets have no filesystem ACL, so this check is mandatory
+  and is never bypassed.
+- Core's PHP client now connects to the same abstract socket, verifies the server
+  peer credentials (`SO_PEERCRED`) require UID 0 before sending any request, and
+  verifies that the response request ID matches the request. The Supervisor
+  independently checks Core's exact configured UID/GID. This prevents a local
+  process that pre-binds the public abstract name from impersonating the
+  Supervisor. The socket name is not a secret or proof of server identity.
+- Core requires PHP's `sockets` extension and fails closed if authenticated
+  Linux IPC or `SO_PEERCRED` is unavailable.
+- No socket file, parent directory, `chmod`, `chown`, stale-file cleanup, or
+  filesystem path traversal is involved. The kernel releases the abstract socket
+  name when the last reference closes.
+- The abstract socket name must begin with `@`, fit the Linux `sun_path` limit,
+  and contain only ASCII letters, digits, dot, underscore, or hyphen. A name
+  collision causes startup to fail; the Supervisor never attempts to displace an
+  existing listener.
+- One newline-terminated JSON request frame per connection; the server responds
+  without waiting for client EOF or half-close.
+- Request frames are bounded to 64 KiB before JSON decoding; missing delimiters,
+  empty frames, oversized frames, and invalid UTF-8 are rejected.
 - Three-second connection deadline and 64 KiB response limit.
-- At most 32 control connections are handled concurrently; excess connections are immediately closed to bound goroutine and memory use.
+- At most 32 control connections are handled concurrently; excess connections
+  are immediately closed to bound goroutine and memory use.
 - Strict request JSON decoding: unknown fields, duplicate keys, trailing values,
   invalid UTF-8, and unsupported operations are rejected.
-- Running/starting instances whose heartbeat is older than 90 seconds, or more than 5 seconds in the future, are reported as `stale`; stale metadata is never presented as healthy runtime state. The threshold is a conservative initial default and must be aligned with the eventual authenticated heartbeat interval.
+- Running/starting instances whose heartbeat is older than 90 seconds, or more
+  than 5 seconds in the future, are reported as `stale`; stale metadata is never
+  presented as healthy runtime state. The threshold is a conservative initial
+  default and must be aligned with the eventual authenticated heartbeat interval.
 - Responses expose only instance ID, plugin slug, status, and heartbeat timestamp;
   endpoints, certificate paths, private keys, credentials, tokens, and DSNs are
   never returned. The Core gateway therefore remains blocked until a separate,
   authenticated mTLS configuration-delivery mechanism is implemented; it must
   not fall back to `.env`, plugin metadata, or a file-backed registry.
-- The process refuses to start if the abstract socket name is already bound; it never displaces another listener.
+- The process refuses to start if the abstract socket name is already bound; it
+  never displaces another listener.
 
 ## Build and test
 
