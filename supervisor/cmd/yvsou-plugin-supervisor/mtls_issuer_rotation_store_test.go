@@ -6,6 +6,8 @@
 package main
 
 import (
+	"crypto"
+	"crypto/x509"
 	"os"
 	"path/filepath"
 	"testing"
@@ -100,6 +102,106 @@ func TestDurableIssuerRotationStoreDropsExpiredPreviousIssuer(t *testing.T) {
 	}
 	if got := len(restored.roots().Subjects()); got != 1 {
 		t.Fatalf("expired previous issuer retained %d roots, want 1", got)
+	}
+}
+
+
+func TestDurableIssuerRotationPersistsBeforePublishing(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	uid := uint32(os.Geteuid())
+	oldCert, oldSigner, err := loadOrCreateTrustedIssuer(filepath.Join(t.TempDir(), "old"), "yvsou.test", uid, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newCert, newSigner, err := loadOrCreateTrustedIssuer(filepath.Join(t.TempDir(), "new"), "yvsou.test", uid, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := newIssuerTrustSet("yvsou.test", oldCert, oldSigner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set.now = func() time.Time { return now }
+	store, err := loadDurableIssuerRotationStore(filepath.Join(t.TempDir(), "state"), uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.rotate(set, newCert, newSigner, 2*time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	active, _ := set.activeIssuer()
+	if active.SerialNumber.Cmp(newCert.SerialNumber) != 0 {
+		t.Fatal("new issuer was not published after durable persistence")
+	}
+	restored, err := store.load("yvsou.test", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restoredActive, _ := restored.activeIssuer()
+	if restoredActive.SerialNumber.Cmp(newCert.SerialNumber) != 0 {
+		t.Fatal("durable snapshot does not contain the replacement issuer")
+	}
+}
+
+func TestDurableIssuerRotationWriteFailureLeavesActiveIssuerUnchanged(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	uid := uint32(os.Geteuid())
+	oldCert, oldSigner, err := loadOrCreateTrustedIssuer(filepath.Join(t.TempDir(), "old"), "yvsou.test", uid, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newCert, newSigner, err := loadOrCreateTrustedIssuer(filepath.Join(t.TempDir(), "new"), "yvsou.test", uid, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := newIssuerTrustSet("yvsou.test", oldCert, oldSigner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set.now = func() time.Time { return now }
+	store, err := loadDurableIssuerRotationStore(filepath.Join(t.TempDir(), "state"), uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.path = filepath.Join(t.TempDir(), "missing", issuerRotationStateFile)
+	if err := store.rotate(set, newCert, newSigner, time.Hour); err == nil {
+		t.Fatal("rotation unexpectedly succeeded with an unavailable state directory")
+	}
+	active, _ := set.activeIssuer()
+	if active.SerialNumber.Cmp(oldCert.SerialNumber) != 0 {
+		t.Fatal("active issuer changed despite failed durable persistence")
+	}
+}
+
+func TestDurableIssuerRotationRejectsOverlappingRotation(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	uid := uint32(os.Geteuid())
+	certs := make([]*x509.Certificate, 3)
+	signers := make([]crypto.Signer, 3)
+	for i := range certs {
+		certs[i], signers[i], _ = loadOrCreateTrustedIssuer(filepath.Join(t.TempDir(), string(rune('a'+i))), "yvsou.test", uid, now)
+		if certs[i] == nil || signers[i] == nil {
+			t.Fatal("failed to create test issuer")
+		}
+	}
+	set, err := newIssuerTrustSet("yvsou.test", certs[0], signers[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	set.now = func() time.Time { return now }
+	store, err := loadDurableIssuerRotationStore(filepath.Join(t.TempDir(), "state"), uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.rotate(set, certs[1], signers[1], time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.rotate(set, certs[2], signers[2], time.Hour); err == nil {
+		t.Fatal("second rotation during active overlap was accepted")
+	}
+	active, _ := set.activeIssuer()
+	if active.SerialNumber.Cmp(certs[1].SerialNumber) != 0 {
+		t.Fatal("rejected rotation changed the active issuer")
 	}
 }
 
