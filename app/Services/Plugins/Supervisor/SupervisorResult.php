@@ -13,6 +13,7 @@ final readonly class SupervisorResult
     private function __construct(
         public SupervisorOutcome $outcome,
         public ?string $errorCode = null,
+        public ?string $status = null,
     ) {}
 
     public static function success(): self
