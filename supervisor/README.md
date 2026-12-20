@@ -45,7 +45,7 @@ instances until a trusted reconciler is added. Plugin activation remains blocked
 
 ## Current control API
 
-The control socket currently exposes only:
+The control socket uses newline-delimited JSON framing: clients send one complete JSON object followed by `\\n`, then read one newline-terminated response. Each connection carries exactly one request. The client does not need to close its write side before receiving the response.\n\nThe control socket currently exposes only:
 
 - `list`: return allowlisted metadata from the in-memory runtime registry.
 - `status`: return allowlisted metadata for one immutable instance ID.
@@ -60,7 +60,9 @@ mTLS issuance/revocation, and end-to-end delegation checks are not implemented y
 - Linux Unix-domain socket only.
 - Exact UID and GID authorization using `SO_PEERCRED` for every connection.
 - Root-owned, non-group/world-writable socket parent; socket mode `0660`.
-- One request per connection, three-second deadline, 64 KiB request/response limit.
+- One newline-terminated JSON request frame per connection; the server responds without waiting for client EOF or half-close.
+- Request frames are bounded to 64 KiB before JSON decoding; missing delimiters, empty frames, oversized frames, and invalid UTF-8 are rejected.
+- Three-second connection deadline and 64 KiB response limit.
 - Strict request JSON decoding: unknown fields, duplicate keys, trailing values,
   invalid UTF-8, and unsupported operations are rejected.
 - Responses expose only instance ID, plugin slug, status, and heartbeat timestamp;
