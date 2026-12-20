@@ -1,5 +1,7 @@
 # Plugin runtime supervisor (dev-4)
 
+This branch is stacked on the Core isolation-boundary change: no legacy in-process plugin or theme loader is part of the runtime control path.
+
 ## Scope
 
 The supervisor persists instance intent and observed runtime state. It controls
