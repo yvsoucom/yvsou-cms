@@ -1,29 +1,29 @@
 <?php
 /**
  * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-FileContributor: Lican Huang
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
-
 declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
-use App\Services\FilterManager;
+use App\Services\ApiTokenService;
 use App\Services\PluginFilterManager;
-use PHPUnit\Framework\TestCase;
+use App\Services\PluginServiceGateway;
+use Illuminate\Support\Facades\Auth;
+use Tests\TestCase;
 
 final class PluginFilterManagerTest extends TestCase
 {
-    public function test_each_plugin_gets_a_stable_but_isolated_manager_instance(): void
+    public function test_filter_returns_original_value_without_authenticated_user(): void
     {
-        $registry = new PluginFilterManager();
+        Auth::shouldReceive('user')->once()->andReturn(null);
 
-        $alpha = $registry->getManager('alpha');
-        $beta = $registry->getManager('beta');
+        $manager = new PluginFilterManager(
+            $this->createMock(PluginServiceGateway::class),
+            $this->createMock(ApiTokenService::class),
+        );
 
-        self::assertInstanceOf(FilterManager::class, $alpha);
-        self::assertSame($alpha, $registry->getManager('alpha'));
-        self::assertNotSame($alpha, $beta);
+        self::assertSame('original', $manager->apply('eduplugin', 'course-card', 'original'));
     }
 }
