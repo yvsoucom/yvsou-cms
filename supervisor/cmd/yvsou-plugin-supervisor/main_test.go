@@ -163,3 +163,15 @@ func TestSafeInstanceMarksFutureHeartbeatStale(t *testing.T) {
 		t.Fatalf("expected stale status for implausible future heartbeat, got %v", got)
 	}
 }
+
+func TestValidateSocketParentRejectsRelativePath(t *testing.T) {
+	if err := validateSocketParent("run/yvsou/control.sock"); err == nil {
+		t.Fatal("expected relative socket path rejection")
+	}
+}
+
+func TestValidateSocketParentRejectsUncleanPath(t *testing.T) {
+	if err := validateSocketParent("/run/yvsou/../control.sock"); err == nil {
+		t.Fatal("expected unclean socket path rejection")
+	}
+}
