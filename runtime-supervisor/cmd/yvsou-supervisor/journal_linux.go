@@ -55,6 +55,9 @@ type operationJournal struct {
 	path string
 	lock *os.File
 	closed bool
+	failed bool
+	// syncDir is injectable for deterministic durability-failure tests.
+	syncDir func() error
 	state journalState
 }
 
@@ -185,7 +188,14 @@ func (j *operationJournal) Close() error {
 	return err
 }
 
-func (j *operationJournal) persist() error {
+func (j *operationJournal) persist() (retErr error) {
+	defer func() {
+		if retErr != nil {
+			// Any write failure leaves the durable state uncertain. This instance
+			// must stop serving until a fresh process reloads the committed file.
+			j.failed = true
+		}
+	}()
 	raw, err := json.Marshal(j.state); if err != nil { return err }
 	tmp, err := os.OpenFile(filepath.Join(j.dir,".journal.tmp"), os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW,0600)
 	if err != nil { return err }
@@ -195,8 +205,12 @@ func (j *operationJournal) persist() error {
 	if err=tmp.Sync(); err != nil { return err }
 	if err=tmp.Close(); err != nil { return err }
 	if err=os.Rename(tmp.Name(),j.path); err != nil { return err }
-	d,err:=os.Open(j.dir); if err != nil { return err }; defer d.Close()
-	if err=d.Sync(); err != nil { return err }
+	if j.syncDir != nil {
+		if err = j.syncDir(); err != nil { return err }
+	} else {
+		d, openErr := os.Open(j.dir); if openErr != nil { return openErr }; defer d.Close()
+		if err = d.Sync(); err != nil { return err }
+	}
 	clean=false
 	return nil
 }
@@ -222,7 +236,7 @@ func semanticRequestDigest(req request) string {
 func (j *operationJournal) Lookup(pluginID string) (journalPluginState, bool) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if j.closed { return journalPluginState{}, false }
+	if j.closed || j.failed { return journalPluginState{}, false }
 	state, ok := j.state.Plugins[pluginID]
 	return state, ok
 }
@@ -233,7 +247,7 @@ func (j *operationJournal) Lookup(pluginID string) (journalPluginState, bool) {
 func (j *operationJournal) Begin(req request) (journalRecord, bool, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if j.closed { return journalRecord{}, false, errors.New("journal is closed") }
+	if j.closed || j.failed { return journalRecord{}, false, errors.New("journal is unavailable") }
 	if req.IdempotencyKey == "" || req.Operation == "inspect" || req.Operation == "health" {
 		return journalRecord{}, false, errors.New("journal requires a state-changing request")
 	}
@@ -322,7 +336,7 @@ func (j *operationJournal) Begin(req request) (journalRecord, bool, error) {
 func (j *operationJournal) Complete(key, status string) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if j.closed { return errors.New("journal is closed") }
+	if j.closed || j.failed { return errors.New("journal is unavailable") }
 	allowed := map[string]bool{"ok": true, "rejected": true, "conflict": true, "stale_generation": true, "unavailable": true, "internal_error": true}
 	if !allowed[status] {
 		return errors.New("invalid terminal journal status")
