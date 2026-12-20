@@ -96,7 +96,7 @@ final class SupervisorResponseSignatureVerifier
             return null;
         }
 
-        if (!$decoded instanceof \\stdClass || !$this->hasSafeJsonValues($decoded)
+        if (!$decoded instanceof \stdClass || !$this->hasSafeJsonValues($decoded)
             || !property_exists($decoded, 'signature') || !is_string($decoded->signature)
             || !property_exists($decoded, 'key_id') || !is_string($decoded->key_id)) {
             return null;
@@ -111,7 +111,7 @@ final class SupervisorResponseSignatureVerifier
             $keyId = $decoded->key_id;
             unset($decoded->signature);
             $canonicalUnsigned = $this->canonicalize($decoded);
-        } catch (\\InvalidArgumentException|JsonException) {
+        } catch (\InvalidArgumentException|JsonException) {
             return null;
         }
 
