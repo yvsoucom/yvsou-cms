@@ -1,110 +1,54 @@
 # SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
-# Plugin delegation and cross-server identity contract
+# Plugin authentication and Core API contract
 
-## Status
+## Deployment model
 
-**Contract defined; implementation is intentionally not enabled yet.** The current API-token middleware authenticates user bearer tokens. It does not authenticate a plugin server, enforce a plugin audience, or bind a token to a verified runtime. Do not pass an ordinary Core user/API token to plugin code and do not treat a plugin-supplied `X-Plugin-ID` header as proof of identity.
+YVSOU uses one Core installation as the central management and trust authority. This is not a multi-Core or distributed control-plane design.
 
-Plugin activation remains blocked until the runtime can provision and prove a distinct server identity and the complete delegation flow below is implemented and tested.
+- Core owns user authentication, user permissions, plugin registration, plugin enable/disable, and Core-owned data.
+- Each plugin is a separate application process and owns its own database.
+- Plugins access Core-owned data only through versioned Core REST APIs. They never connect to the Core database.
+- Core centrally configures plugin endpoints and provisions any plugin-specific service credential.
+- A disabled plugin receives no traffic. Its data is retained when disabled or uninstalled unless an administrator separately requests deletion.
 
-## Trust model
+## User requests
 
-- Core is the sole authority for user authentication, Core-owned data, domain membership, permissions, delegation issuance, and revocation.
-- Every plugin server is a separate security principal, even when two plugins run on the same host.
-- A plugin server may run on another host, container, VM, or network. The protocol is identical.
-- A plugin owns its database and may persist only its own data. Core user/domain IDs are opaque references; plugin code never connects to the Core database.
-- A plugin cannot grant itself scopes, change the delegated subject, or infer Core roles from request fields.
-- User-driven operations retain both identities in audit records: the Core user subject and the calling plugin principal.
+1. The user signs in to Core with the normal Core account.
+2. Core checks that the plugin is enabled and its runtime is available.
+3. Core routes the request to that plugin and preserves the authenticated user context using a short-lived, plugin-scoped credential or equivalent server-side authenticated context.
+4. The plugin calls Core REST APIs only when needed, using the user context supplied for that request.
+5. Core validates the user, plugin, permission, and requested operation on every API call.
 
-## Required two-stage delegation
+Do not forward a general-purpose Core administrator credential or unrestricted application secret to a plugin. A plugin request must not gain more authority than the authenticated user and the operations Core has enabled for that plugin.
 
-### 1. User creates a one-time plugin handoff
+## Central authorization
 
-The browser authenticates to Core using the user's existing Core credential. Core checks the user's current authorization and the plugin's current runtime eligibility before creating a short-lived, single-use handoff code.
+Core is the sole authority for authorization over Core-owned data. Plugin-provided user IDs, roles, domain IDs, or permission claims are input only; Core must verify them against its own current records.
 
-The handoff is bound server-side to:
+- Core checks current user status, domain membership, permissions, and object-level authorization.
+- Plugin access is limited to explicitly supported Core API operations.
+- Plugins cannot write Core-owned tables directly.
+- Each plugin may freely manage its own plugin-owned data, keyed by Core user/domain IDs as references.
+- Background jobs use a plugin-specific service identity and do not impersonate a user.
 
-- exact plugin identifier and verified runtime generation;
-- Core user subject;
-- optional Core domain/tenant context;
-- server-approved scopes (the requested scopes are intersected with a plugin-specific allowlist and the user's effective permissions);
-- intended plugin audience;
-- expiry, unique identifier, and revocation state.
+## Runtime and secrets
 
-The browser receives only the opaque one-time handoff code. It must not receive a plugin database credential, supervisor credential, signing key, or unrestricted Core token. The code is delivered to the exact registered plugin endpoint over HTTPS and is never placed in a URL, referrer, analytics event, or log.
+The runtime supervisor is managed by the single Core installation. It does not represent another trust authority.
 
-### 2. Plugin redeems the handoff as its own server identity
+- Keep plugin processes isolated from the Core PHP process.
+- Give each plugin only its own database credentials.
+- Deliver credentials through the local supervisor/runtime secret mechanism, not browser responses, plugin source files, command-line arguments, or logs.
+- Do not expose Core's application key, database password, or administrator credentials to plugins.
+- Support same-host isolated processes first. Remote plugin hosting can be added later if it becomes a real deployment requirement; do not build a distributed identity protocol now.
 
-The plugin server redeems the one-time code directly with Core over TLS. Redemption requires proof of the plugin server identity provisioned by the trusted runtime supervisor (prefer mutual TLS with a per-plugin client certificate; a reviewed asymmetric request-signing protocol is an alternative).
+## Fail-closed behavior
 
-Core atomically consumes the code and issues a short-lived opaque Core-API delegation token. The resulting token is bound to:
+Core routes requests only to plugins that are enabled and have a verified, available runtime. Database configuration alone does not prove that a runtime is ready.
 
-- the same Core user subject;
-- the authenticated plugin server identity;
-- audience `core-api`;
-- the approved scope set;
-- the optional domain/tenant context;
-- runtime generation and credential version;
-- expiry, unique token ID, and revocation state.
+Until process isolation, controlled credential delivery, and the Core API authorization checks are implemented, plugin activation remains blocked. This is a practical deployment gate, not a requirement for a complex challenge/attestation protocol.
 
-The plugin server uses this token only when calling Core REST APIs, and presents its plugin-server proof on every request. Core rejects a token if the authenticated server identity, plugin ID, audience, generation, or credential version does not match. A plugin ID supplied only in a header or JSON body is never sufficient.
+## Scope
 
-This deliberately uses two credentials with different purposes: the browser handoff code is single-use and plugin-audience-bound; the redeemed token is Core-API-audience-bound and requires the plugin server's proof. Do not reuse the browser's original Core bearer token.
-
-## Authorization on every Core request
-
-Core must validate, in this order:
-
-1. bearer token exists, is active, unexpired, and not revoked;
-2. plugin server proof is valid and maps to the same registered plugin principal;
-3. token audience is exactly `core-api`;
-4. token's plugin ID, runtime generation, and credential version match the current trusted runtime identity;
-5. requested API scope is present (wildcards are not allowed for plugin delegation);
-6. user subject is still active and any required domain membership/permission is checked against current Core state;
-7. the target controller/service applies its normal object-level authorization.
-
-A delegated token is not a blanket authorization decision. Core rechecks current permissions and membership for every operation. If the user is disabled, the plugin runtime is disabled/replaced, credentials rotate, or the grant is revoked, requests fail closed.
-
-## Scope policy
-
-- Scopes are registered by Core per plugin and operation. Examples might include `edu.courses.read` or `edu.courses.write`; MoneyPlugin scopes must be separately defined and must not imply access to Core financial tables.
-- The caller may request a subset only. Core computes the effective intersection of plugin allowlist, user permissions, domain permissions, and administrator policy.
-- No `*` wildcard, generic admin scope, arbitrary scope strings, or cross-plugin scope reuse.
-- Core REST controllers remain responsible for validating inputs and authorizing each object/action.
-- Background jobs use a separate plugin service principal with service-only scopes. They do not impersonate a user and cannot use user-delegation tokens.
-
-## Lifecycle and storage
-
-- Handoff codes and delegation tokens are cryptographically random opaque values; store only a one-way hash.
-- Handoff codes are single-use and consumed atomically to prevent replay.
-- Use short lifetimes (handoff measured in minutes; API delegation measured in minutes, not days) and bounded refresh by a fresh Core authorization check.
-- Revoke by token ID and plugin/user; invalidate all grants when a plugin is disabled, runtime generation changes, plugin code changes, plugin credentials rotate, or a user is disabled.
-- Never log bearer values, handoff codes, client certificates' private keys, or signing secrets. Audit only identifiers, plugin, user, scopes, domain, request/action, result, and timestamps.
-- Do not persist delegated bearer values in plugin databases, browser local storage, URLs, or long-lived caches.
-- Enforce HTTPS for all browser-to-plugin and plugin-to-Core traffic. For cross-host plugin servers, server identity proof is mandatory; network location/IP allowlists alone are not identity.
-
-## Runtime prerequisite and fail-closed behavior
-
-The current supervisor is a protocol scaffold, not a verified remote plugin identity provider. Before enabling delegation issuance, the runtime work must provide:
-
-- per-plugin server identity and key/certificate provisioning without exposing Core application secrets;
-- authenticated registration of plugin ID, runtime generation, package digest, and credential version;
-- rotation and revocation of the plugin server identity;
-- TLS/mTLS termination and peer identity verification for remote plugin servers;
-- health/verification lifecycle tied to the exact runtime generation;
-- audit and integration tests for cross-plugin, cross-user, replay, expiry, revocation, stale-generation, and scope-escalation attempts.
-
-Until those prerequisites and the Core endpoint/middleware implementation are complete, Core must not issue plugin handoff codes or delegated tokens. Existing ordinary user API tokens remain for trusted first-party clients only and must not be forwarded to plugin processes.
-
-## Planned REST contract
-
-The eventual versioned API is:
-
-- `POST /api/v1/plugin-delegations` — authenticated user creates a one-time handoff for an installed, eligible plugin. Core derives effective scopes; the client cannot choose arbitrary privileges.
-- `POST /api/v1/plugin-delegations/redeem` — plugin server proves its registered identity and atomically redeems the handoff.
-- `POST /api/v1/plugin-delegations/revoke` — authenticated user or authorized administrator revokes a grant.
-- Internal middleware validates plugin proof and Core-API delegation on every plugin-originated Core API request.
-
-These endpoints are **not registered or available yet**. This document is the shared contract for Core, EduPlugin, MoneyPlugin, and future plugin servers; implementation must follow the runtime identity prerequisites above.
+Implement the simplest central model first. Do not add multi-Core federation, general-purpose challenge orchestration, per-request cryptographic attestation, or remote mTLS infrastructure unless a concrete deployment requirement calls for it.
