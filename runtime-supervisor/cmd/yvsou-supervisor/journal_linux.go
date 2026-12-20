@@ -20,6 +20,10 @@ import (
 
 type journalRecord struct {
 	PluginID string `json:"plugin_id"`
+	PackageDigest string `json:"package_digest"`
+	ManifestDigest string `json:"manifest_digest,omitempty"`
+	CredentialVersion int64 `json:"credential_version,omitempty"`
+	CredentialDigest string `json:"credential_digest,omitempty"`
 	Generation int64 `json:"generation"`
 	Operation string `json:"operation"`
 	IdempotencyKey string `json:"idempotency_key"`
@@ -33,6 +37,8 @@ type journalPluginState struct {
 	Generation int64 `json:"generation"`
 	PackageDigest string `json:"package_digest"`
 	ManifestDigest string `json:"manifest_digest,omitempty"`
+	CredentialVersion int64 `json:"credential_version,omitempty"`
+	CredentialDigest string `json:"credential_digest,omitempty"`
 }
 
 type journalState struct {
@@ -113,7 +119,10 @@ func semanticRequestDigest(req request) string {
 		ManifestDigest string `json:"manifest_digest,omitempty"`
 		CredentialVersion int64 `json:"credential_version,omitempty"`
 		Challenge string `json:"challenge,omitempty"`
-	}{req.Operation,req.PluginID,req.Generation,req.PackageDigest,req.ManifestDigest,req.CredentialVersion,req.Challenge}
+		CredentialKeyID string `json:"credential_key_id,omitempty"`
+		CredentialEnc string `json:"credential_enc,omitempty"`
+		CredentialCiphertext string `json:"credential_ciphertext,omitempty"`
+	}{req.Operation,req.PluginID,req.Generation,req.PackageDigest,req.ManifestDigest,req.CredentialVersion,req.Challenge,req.CredentialKeyID,req.CredentialEnc,req.CredentialCiphertext}
 	raw,_:=json.Marshal(semantic); sum:=sha256.Sum256(raw); return hex.EncodeToString(sum[:])
 }
 
@@ -123,22 +132,74 @@ func semanticRequestDigest(req request) string {
 func (j *operationJournal) Begin(req request) (journalRecord, bool, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if req.IdempotencyKey == "" || req.Operation == "inspect" || req.Operation == "health" { return journalRecord{},false,errors.New("journal requires a state-changing request") }
-	digest:=semanticRequestDigest(req)
-	if existing,ok:=j.state.Records[req.IdempotencyKey]; ok {
-		if existing.PluginID!=req.PluginID || existing.Operation!=req.Operation || existing.SemanticDigest!=digest { return journalRecord{},false,errors.New("idempotency conflict") }
-		return existing,true,nil
+	if req.IdempotencyKey == "" || req.Operation == "inspect" || req.Operation == "health" {
+		return journalRecord{}, false, errors.New("journal requires a state-changing request")
 	}
-	plugin,exists:=j.state.Plugins[req.PluginID]
-	if exists && req.Generation < plugin.Generation { return journalRecord{},false,errors.New("stale generation") }
-	if exists && req.Generation == plugin.Generation && (req.PackageDigest!=plugin.PackageDigest || (req.ManifestDigest!="" && req.ManifestDigest!=plugin.ManifestDigest)) { return journalRecord{},false,errors.New("generation digest conflict") }
-	if exists && req.Generation > plugin.Generation && req.Operation!="provision" { return journalRecord{},false,errors.New("new generation requires provision") }
-	if !exists && req.Operation!="provision" { return journalRecord{},false,errors.New("plugin generation is not provisioned") }
-	if req.Operation=="provision" { j.state.Plugins[req.PluginID]=journalPluginState{Generation:req.Generation,PackageDigest:req.PackageDigest,ManifestDigest:req.ManifestDigest} }
-	rec:=journalRecord{PluginID:req.PluginID,Generation:req.Generation,Operation:req.Operation,IdempotencyKey:req.IdempotencyKey,SemanticDigest:digest,Status:"in_progress",UpdatedAt:time.Now().UTC().Format(time.RFC3339)}
-	j.state.Records[req.IdempotencyKey]=rec
-	if err:=j.persist(); err!=nil { delete(j.state.Records,req.IdempotencyKey); if !exists { delete(j.state.Plugins,req.PluginID) } else { j.state.Plugins[req.PluginID]=plugin }; return journalRecord{},false,err }
-	return rec,false,nil
+	digest := semanticRequestDigest(req)
+	if existing, ok := j.state.Records[req.IdempotencyKey]; ok {
+		if existing.PluginID != req.PluginID || existing.Operation != req.Operation || existing.SemanticDigest != digest {
+			return journalRecord{}, false, errors.New("idempotency conflict")
+		}
+		return existing, true, nil
+	}
+
+	plugin, exists := j.state.Plugins[req.PluginID]
+	switch req.Operation {
+	case "provision":
+		if exists && req.Generation < plugin.Generation {
+			return journalRecord{}, false, errors.New("stale generation")
+		}
+		if exists && req.Generation == plugin.Generation &&
+			(req.PackageDigest != plugin.PackageDigest || req.ManifestDigest != plugin.ManifestDigest) {
+			return journalRecord{}, false, errors.New("generation digest conflict")
+		}
+		if req.ManifestDigest == "" {
+			return journalRecord{}, false, errors.New("manifest digest required")
+		}
+	case "deliver_database_credential", "verify", "stop", "remove_code":
+		if !exists || req.Generation != plugin.Generation || req.PackageDigest != plugin.PackageDigest {
+			return journalRecord{}, false, errors.New("stale generation or unknown plugin")
+		}
+		if req.Operation == "deliver_database_credential" {
+			if req.CredentialVersion < 1 {
+				return journalRecord{}, false, errors.New("invalid credential version")
+			}
+			sum := sha256.Sum256([]byte(req.CredentialKeyID + "\x00" + req.CredentialEnc + "\x00" + req.CredentialCiphertext))
+			credentialDigest := hex.EncodeToString(sum[:])
+			if req.CredentialVersion < plugin.CredentialVersion ||
+				(req.CredentialVersion == plugin.CredentialVersion && credentialDigest != plugin.CredentialDigest) {
+				return journalRecord{}, false, errors.New("credential version conflict")
+			}
+		}
+		if req.Operation == "verify" && req.CredentialVersion != plugin.CredentialVersion {
+			return journalRecord{}, false, errors.New("verification credential version mismatch")
+		}
+	default:
+		return journalRecord{}, false, errors.New("unsupported journal operation")
+	}
+
+	record := journalRecord{
+		PluginID: req.PluginID,
+		PackageDigest: req.PackageDigest,
+		ManifestDigest: req.ManifestDigest,
+		Generation: req.Generation,
+		Operation: req.Operation,
+		IdempotencyKey: req.IdempotencyKey,
+		SemanticDigest: digest,
+		CredentialVersion: req.CredentialVersion,
+		Status: "in_progress",
+		UpdatedAt: time.Now().UTC().Format(time.RFC3339),
+	}
+	if req.Operation == "deliver_database_credential" {
+		sum := sha256.Sum256([]byte(req.CredentialKeyID + "\x00" + req.CredentialEnc + "\x00" + req.CredentialCiphertext))
+		record.CredentialDigest = hex.EncodeToString(sum[:])
+	}
+	j.state.Records[req.IdempotencyKey] = record
+	if err := j.persist(); err != nil {
+		delete(j.state.Records, req.IdempotencyKey)
+		return journalRecord{}, false, err
+	}
+	return record, false, nil
 }
 
 // Complete records only a bounded protocol status; raw diagnostics are never
