@@ -19,8 +19,9 @@ final class VerificationChallengeLedger
     /**
      * Issue a scoped, single-use challenge. Only its hash is persisted.
      *
-     * This ledger is not wired to the unavailable supervisor client and cannot
-     * establish runtime health or activation.
+     * This ledger is not wired to a verification orchestrator or supervisor
+     * response verifier. Consuming a challenge only records one-time use; it
+     * does not authenticate a runtime, establish health, or authorize activation.
      */
     public function issue(
         string $pluginId,
@@ -56,6 +57,9 @@ final class VerificationChallengeLedger
     /**
      * Atomically consume a challenge only for its exact deployment scope.
      * A successful consume is one-time; wrong-scope and replay attempts fail.
+     * Callers must invoke this only after validating the signed supervisor
+     * response and all request/deployment bindings. A true result is not proof
+     * of runtime identity or health by itself.
      */
     public function consume(
         string $challenge,
