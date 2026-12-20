@@ -9,7 +9,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Services\Plugins\Supervisor;
 
 use App\Services\Plugins\Supervisor\SupervisorCredentialKeyStore;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 final class SupervisorCredentialKeyStoreTest extends TestCase
 {
