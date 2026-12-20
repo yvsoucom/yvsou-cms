@@ -12,9 +12,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 )
 
@@ -99,13 +99,16 @@ func (s *durableIssuerRotationStore) load(trustDomain string, now time.Time) (*i
 	if err != nil {
 		return nil, fmt.Errorf("read issuer rotation state: %w", err)
 	}
+	if len(data) == 0 || len(data) > maximumIssuerStateSize {
+		return nil, errors.New("issuer rotation state has an invalid size")
+	}
 	var snapshot issuerRotationSnapshot
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&snapshot); err != nil {
 		return nil, fmt.Errorf("decode issuer rotation state: %w", err)
 	}
-	if err := decoder.Decode(new(any)); err == nil {
+	if err := decoder.Decode(new(any)); err != io.EOF {
 		return nil, errors.New("issuer rotation state contains trailing JSON")
 	}
 	if snapshot.Version != 1 || snapshot.TrustDomain != trustDomain || !validTrustDomain(snapshot.TrustDomain) ||
@@ -145,8 +148,8 @@ func (s *durableIssuerRotationStore) load(trustDomain string, now time.Time) (*i
 	if err != nil {
 		return nil, fmt.Errorf("parse previous issuer certificate: %w", err)
 	}
-	if err := validateIssuerCertificate(trustDomain, previousCert, now); err != nil {
-		return nil, fmt.Errorf("validate previous issuer: %w", err)
+	if !validIssuerCertificateForDomain(trustDomain, previousCert) {
+		return nil, errors.New("previous issuer certificate is invalid or belongs to a different trust domain")
 	}
 	until := time.Unix(0, snapshot.PreviousUntil)
 	if until.After(now.Add(maximumIssuerOverlap)) || until.After(previousCert.NotAfter) {
@@ -157,21 +160,26 @@ func (s *durableIssuerRotationStore) load(trustDomain string, now time.Time) (*i
 		return nil, errors.New("active and previous issuer identities must be distinct")
 	}
 	if now.Before(until) {
+		if err := validateIssuerCertificate(trustDomain, previousCert, now); err != nil {
+			return nil, fmt.Errorf("validate previous issuer: %w", err)
+		}
 		set.previous = &issuerIdentity{certificate: previousCert}
 		set.previousUntil = until
 	}
 	return set, nil
 }
 
+func validIssuerCertificateForDomain(trustDomain string, certificate *x509.Certificate) bool {
+	return validTrustDomain(trustDomain) && certificate != nil && certificate.IsCA &&
+		certificate.BasicConstraintsValid &&
+		certificate.KeyUsage&x509.KeyUsageCertSign != 0 &&
+		certificate.KeyUsage&x509.KeyUsageCRLSign != 0 &&
+		len(certificate.URIs) == 1 && certificate.URIs[0].String() == "spiffe://"+trustDomain
+}
+
 func validateIssuerCertificate(trustDomain string, certificate *x509.Certificate, now time.Time) error {
-	if !validTrustDomain(trustDomain) || certificate == nil || !certificate.IsCA ||
-		!certificate.BasicConstraintsValid ||
-		certificate.KeyUsage&x509.KeyUsageCertSign == 0 ||
-		certificate.KeyUsage&x509.KeyUsageCRLSign == 0 {
-		return errors.New("issuer certificate is not a valid CA")
-	}
-	if len(certificate.URIs) != 1 || certificate.URIs[0].String() != "spiffe://"+trustDomain {
-		return errors.New("issuer certificate belongs to a different SPIFFE trust domain")
+	if !validIssuerCertificateForDomain(trustDomain, certificate) {
+		return errors.New("issuer certificate is invalid or belongs to a different trust domain")
 	}
 	if now.Before(certificate.NotBefore) || !now.Before(certificate.NotAfter) {
 		return errors.New("issuer certificate is not currently valid")
@@ -213,4 +221,3 @@ func writeIssuerRotationSnapshot(path string, data []byte) error {
 	return dirFile.Sync()
 }
 
-var _ = strings.TrimSpace
