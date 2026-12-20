@@ -83,6 +83,5 @@ function apply_plugin_filters(string $pluginName, string $tag, $value, ...$args)
  */
 function add_plugin_filter(string $pluginName, string $tag, callable $callback, int $priority = 10,int $accepted_args = 1)
 {
-    $pluginManagers = app(PluginFilterManager::class);
-    throw new \\LogicException('Plugin filter callbacks must run in the isolated plugin service, not inside Core.');
+    throw new \LogicException('Plugin filter callbacks must run in the isolated plugin service, not inside Core.');
 }
