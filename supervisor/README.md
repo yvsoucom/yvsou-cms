@@ -76,7 +76,7 @@ anchor and overlap deadline in one mode-0600, service-owned file. Writes use a
 private temporary file, file sync, atomic rename, and parent-directory sync.
 Loading strictly validates the version, trust domain, CA constraints, key match,
 serial/key separation, overlap bounds, file ownership, and permissions. Expired
-previous anchors are discarded on save/load. The store now exposes a persist-before-publish rotation transaction: it validates a replacement issuer, writes the complete active/previous snapshot atomically, and only then changes the in-memory active issuer. A failed write leaves the old issuer active. It rejects another rotation while the previous issuer's overlap is still live, avoiding premature removal of an advertised trust anchor. This transaction is still a library primitive: Supervisor startup, issuance gating, and authenticated trust-bundle delivery are not wired to it.
+previous anchors are discarded on save/load. The store now exposes a persist-before-publish rotation transaction: it validates a replacement issuer, writes the complete active/previous snapshot atomically, and only then changes the in-memory active issuer. A failed write leaves the old issuer active. It rejects another rotation while the previous issuer's overlap is still live, avoiding premature removal of an advertised trust anchor. Supervisor startup now restores this committed snapshot before opening the control socket when mTLS PKI flags are supplied. If no rotation snapshot exists, it loads or creates the initial issuer identity and commits the first snapshot before continuing. An existing corrupt, inaccessible, or trust-domain-mismatched snapshot aborts startup; it is never silently replaced. The durable revocation denylist is loaded from the same protected directory and also aborts startup on invalid state. This is startup recovery only: certificate issuance, authenticated trust-bundle delivery, and peer-verification integration remain disabled.
 
 A durable revocation-store primitive now persists revoked certificate serials
 in a bounded, canonical text format. It validates serial encoding, ordering,
@@ -186,12 +186,18 @@ CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" ./cmd/yvsou-plugin-supervisor
 
 The abstract socket name is fixed in the Linux build as
 `@yvsou-plugin-supervisor-control`. Run as root and supply the exact non-root
-Core service UID/GID:
+Core service UID/GID. To enable durable PKI startup recovery, also supply both
+`--mtls-trust-domain` and `--mtls-state-dir`; the state directory must be
+root-owned and mode 0700. Supplying only one flag is a startup error. These flags
+restore issuer/revocation state only and do not enable certificate issuance or
+plugin activation:
 
 ```sh
 ./yvsou-plugin-supervisor \
   --allowed-uid 1001 \
-  --allowed-gid 1001
+  --allowed-gid 1001 \\
+  --mtls-trust-domain plugins.example.test \\
+  --mtls-state-dir /var/lib/yvsou-plugin-supervisor/pki
 ```
 
 The numeric identity above is an example only; deployment must resolve the actual
