@@ -8,6 +8,7 @@ package main
 import (
 	"crypto"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"sync"
 	"time"
@@ -105,6 +106,26 @@ func (s *issuerTrustSet) roots() *x509.CertPool {
 		roots.AddCert(s.previous.certificate)
 	}
 	return roots
+}
+
+// trustBundlePEM returns the active trust anchor and, during the overlap,
+// the previous trust anchor as a PEM bundle suitable for an authenticated
+// distribution channel. It contains public certificates only.
+func (s *issuerTrustSet) trustBundlePEM() ([]byte, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.active.certificate == nil {
+		return nil, errors.New("active issuer certificate is unavailable")
+	}
+	var bundle []byte
+	bundle = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: s.active.certificate.Raw})
+	if s.previous != nil && s.now().Before(s.previousUntil) {
+		if s.previous.certificate == nil {
+			return nil, errors.New("previous issuer certificate is unavailable")
+		}
+		bundle = append(bundle, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: s.previous.certificate.Raw})...)
+	}
+	return bundle, nil
 }
 
 func (s *issuerTrustSet) retirePrevious() bool {
