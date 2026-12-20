@@ -45,7 +45,9 @@ instances until a trusted reconciler is added. Plugin activation remains blocked
 
 ## Current control API
 
-The control socket uses newline-delimited JSON framing: clients send one complete JSON object followed by `\\n`, then read one newline-terminated response. Each connection carries exactly one request. The client does not need to close its write side before receiving the response.\n\nThe control socket currently exposes only:
+The control socket uses newline-delimited JSON framing: clients send one complete JSON object followed by a newline, then read one newline-terminated response. Each connection carries exactly one request. The client does not need to close its write side before receiving the response.
+
+The control socket currently exposes only:
 
 - `list`: return allowlisted metadata from the in-memory runtime registry.
 - `status`: return allowlisted metadata for one immutable instance ID.
