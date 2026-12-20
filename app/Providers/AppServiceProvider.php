@@ -27,6 +27,7 @@ namespace App\Providers;
 
 use App\Services\Plugins\Supervisor\PluginSupervisorClient;
 use App\Services\Plugins\Supervisor\UnavailablePluginSupervisorClient;
+use App\Services\Plugins\Supervisor\UnixSocketPluginSupervisorClient;
 use App\Http\Middleware;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\App;
@@ -50,7 +51,7 @@ class AppServiceProvider extends ServiceProvider
         // runtime registry and trusted gateway; the supervisor currently returns
         // unavailable for all mutations.
         if (config('plugin_supervisor.transport_enabled') === true) {
-            $this->app->singleton(PluginSupervisorClient::class, \\App\\Services\\Plugins\\Supervisor\\UnixSocketPluginSupervisorClient::class);
+            $this->app->singleton(PluginSupervisorClient::class, UnixSocketPluginSupervisorClient::class);
         } else {
             $this->app->singleton(PluginSupervisorClient::class, UnavailablePluginSupervisorClient::class);
         }
