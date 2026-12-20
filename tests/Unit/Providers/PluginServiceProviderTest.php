@@ -15,7 +15,7 @@ use Tests\TestCase;
 
 final class PluginServiceProviderTest extends TestCase
 {
-    public function test_enabled_plugin_provider_is_discovered_and_registered(): void
+    public function test_enabled_plugin_provider_is_not_loaded_into_core_process(): void
     {
         $pluginRoot = base_path('plugins/__test_enabled_fixture');
         File::ensureDirectoryExists($pluginRoot . '/src');
@@ -36,13 +36,14 @@ PHP);
         try {
             (new PluginServiceProvider($this->app))->register();
 
-            self::assertSame('loaded', $this->app->make('plugin.fixture.enabled'));
+            self::assertFalse($this->app->bound('plugin.fixture.enabled'));
+            self::assertFalse(class_exists(\Tests\Fixtures\Plugins\FixtureServiceProvider::class));
         } finally {
             File::deleteDirectory($pluginRoot);
         }
     }
 
-    public function test_plugin_without_enabled_flag_is_not_loaded(): void
+    public function test_plugin_without_enabled_flag_is_also_not_loaded(): void
     {
         $pluginRoot = base_path('plugins/__test_disabled_fixture');
         File::ensureDirectoryExists($pluginRoot . '/src');
@@ -63,8 +64,18 @@ PHP);
             $this->app->register(PluginServiceProvider::class);
 
             self::assertFalse($this->app->bound('plugin.fixture.disabled'));
+            self::assertFalse(class_exists(\Tests\Fixtures\Plugins\DisabledServiceProvider::class));
         } finally {
             File::deleteDirectory($pluginRoot);
         }
     }
+    public function test_core_api_routes_do_not_load_plugin_route_files(): void
+    {
+        $routes = file_get_contents(base_path('routes/api_v1.php'));
+
+        self::assertIsString($routes);
+        self::assertStringNotContainsString("glob(base_path('plugins/", $routes);
+        self::assertStringNotContainsString('require $file', $routes);
+    }
+
 }
