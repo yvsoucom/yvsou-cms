@@ -35,8 +35,7 @@ final class SupervisorCredentialEnvelope
 
         if (preg_match('/\A[A-Za-z0-9_-]{1,64}\z/D', $keyId) !== 1
             || strlen($publicKey) !== SODIUM_CRYPTO_BOX_PUBLICKEYBYTES
-            || $credential === []
-            || array_is_list($credential)
+            || !self::isSupportedCredentialPayload($credential)
             || ($context['protocol'] ?? null) !== 1
             || !is_string($context['request_id'] ?? null)
             || !self::isUuidV4($context['request_id'])
@@ -125,6 +124,68 @@ final class SupervisorCredentialEnvelope
                 sodium_memzero($plaintext);
             }
         }
+    }
+
+    /**
+     * Accept only the exact connection shapes emitted by PluginDatabaseManager.
+     * The envelope cannot become a generic secret or runtime-configuration tunnel.
+     *
+     * @param array<string, mixed> $credential
+     */
+    private static function isSupportedCredentialPayload(array $credential): bool
+    {
+        if (array_is_list($credential)) {
+            return false;
+        }
+
+        if (($credential['driver'] ?? null) === 'sqlite') {
+            $keys = ['busy_timeout', 'database', 'driver', 'foreign_key_constraints', 'journal_mode', 'prefix', 'synchronous'];
+            sort($keys, SORT_STRING);
+            $actual = array_keys($credential);
+            sort($actual, SORT_STRING);
+
+            return $actual === $keys
+                && is_string($credential['database'])
+                && str_starts_with($credential['database'], DIRECTORY_SEPARATOR)
+                && $credential['database'] === rtrim($credential['database'], DIRECTORY_SEPARATOR)
+                && !str_contains($credential['database'], DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR)
+                && $credential['prefix'] === ''
+                && $credential['foreign_key_constraints'] === true
+                && $credential['busy_timeout'] === 5000
+                && $credential['journal_mode'] === 'WAL'
+                && $credential['synchronous'] === 'NORMAL';
+        }
+
+        if (($credential['driver'] ?? null) === 'mysql') {
+            $keys = ['charset', 'collation', 'database', 'driver', 'engine', 'host', 'options', 'password', 'port', 'prefix', 'prefix_indexes', 'strict', 'unix_socket', 'username'];
+            sort($keys, SORT_STRING);
+            $actual = array_keys($credential);
+            sort($actual, SORT_STRING);
+
+            return $actual === $keys
+                && is_string($credential['host'])
+                && $credential['host'] !== ''
+                && strlen($credential['host']) <= 255
+                && is_int($credential['port'])
+                && $credential['port'] >= 1 && $credential['port'] <= 65535
+                && is_string($credential['database'])
+                && preg_match('/\A[A-Za-z0-9_]{1,64}\z/D', $credential['database']) === 1
+                && is_string($credential['username'])
+                && preg_match('/\A[A-Za-z0-9_.@%-]{1,128}\z/D', $credential['username']) === 1
+                && is_string($credential['password'])
+                && $credential['password'] !== ''
+                && strlen($credential['password']) <= 4096
+                && $credential['unix_socket'] === ''
+                && $credential['charset'] === 'utf8mb4'
+                && $credential['collation'] === 'utf8mb4_unicode_ci'
+                && $credential['prefix'] === ''
+                && $credential['prefix_indexes'] === true
+                && $credential['strict'] === true
+                && $credential['engine'] === null
+                && $credential['options'] === [];
+        }
+
+        return false;
     }
 
     private static function labeledExtract(string $suite, string $salt, string $label, string $ikm): string
