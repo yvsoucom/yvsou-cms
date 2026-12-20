@@ -126,7 +126,7 @@ final class SupervisorCredentialEnvelopeTest extends TestCase
                     'synchronous' => 'NORMAL',
                 ],
                 'credential-2026',
-                str_repeat("\\0", SODIUM_CRYPTO_BOX_PUBLICKEYBYTES),
+                str_repeat("\0", SODIUM_CRYPTO_BOX_PUBLICKEYBYTES),
                 $context,
             );
             self::fail('Expected low-order recipient key to be rejected.');
