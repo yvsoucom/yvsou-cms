@@ -5,41 +5,57 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
 # YVSOU Linux plugin supervisor
 
-This is a separately installed host service, not a Laravel package. It must run
-outside the Core application tree and communicate only over a local Unix-domain
-socket. It is an early, fail-closed protocol boundary, **not a plugin runtime**.
+This is a separately installed host service, not a Laravel package. It runs
+outside the Core application tree and communicates only over a local Unix
+socket. It is an early, fail-closed control boundary, **not a plugin runtime**.
 
-## Current behavior
+## Current implementation
 
+- Requires root execution for host control-plane ownership; Core's web worker
+  receives no root privileges.
+- Requires explicit Core UID and socket group GID at startup.
 - Accepts only Unix socket clients whose kernel-reported peer UID exactly
-  matches the administrator-supplied `--core-uid`.
+  matches the configured Core UID.
 - Uses a root-owned Ed25519 signing key with restrictive file permissions.
+- Persists a stable supervisor instance ID in a pre-created, root-owned,
+  non-group/world-writable state directory. Identity files must be regular,
+  mode 0600, root-owned, and have one hard link.
 - Uses a 4-byte big-endian length prefix and a 64 KiB maximum JSON frame.
-- Rejects unknown JSON fields, malformed common identifiers, unsupported
-  operations, invalid operation-specific fields, and trailing JSON values.
+- Rejects duplicate JSON keys, unknown JSON fields, trailing JSON values,
+  malformed identifiers, unsupported operations, and invalid operation fields.
 - Signs correlated protocol-v1 responses.
-- Returns `not_found` for `inspect`; returns `unavailable` for every other
-  operation. It does not create, start, stop, delete, or route workloads.
+- Includes a read-only Process Driver preflight for systemd and cgroup v2
+  cpu, memory, and pids controllers. This probe does not change host
+  configuration or launch a process.
+- Returns `not_found` for `inspect`; returns `unavailable` for every
+  state-changing or health operation. No workload is provisioned, started,
+  stopped, deleted, or routed.
+
+Example invocation (after the administrator creates and secures all paths):
+
+```sh
+yvsou-supervisor \
+  --socket /run/yvsou-plugin-supervisor/control.sock \
+  --core-uid NUMERIC_CORE_UID \
+  --core-gid NUMERIC_SOCKET_GROUP_GID \
+  --signing-key /etc/yvsou/plugin-supervisor/signing-key \
+  --state-dir /var/lib/yvsou-plugin-supervisor
+```
+
+The state directory and socket parent must already exist, be root-owned, and
+not be group/world writable. The Core service account should receive only the
+socket group access.
 
 ## Not production-ready
 
-This daemon deliberately does not implement duplicate-object-key rejection,
-persistent idempotency, registered-plugin authorization, generation state,
-challenge consumption, runtime identity, package staging, OS sandboxing,
-systemd/cgroup policy, network isolation, database credential delivery,
-migration execution, or the Core-side socket transport. Do not expose it as a
-working plugin supervisor and do not enable plugin activation.
+This daemon does not implement registered-plugin authorization, durable
+deployment generations, idempotency records, challenge consumption, package
+staging, a Process Driver launcher, dedicated plugin OS identities, systemd
+unit policy, filesystem or network isolation, database credential delivery,
+plugin migration execution, or the Core-side socket transport. The capability
+probe is necessary but not sufficient proof of isolation.
 
-The next implementation gates are:
-1. closed-schema protocol tests and adversarial transport tests;
-2. administrator-managed plugin registration and durable generation/idempotency
-   state;
-3. a narrow local Process Driver using fixed launch profiles, dedicated OS
-   identities, systemd/cgroup limits, filesystem restrictions and egress policy;
-4. protected credential delivery and isolated migration runner;
-5. Core transport, signature/correlation verification and one-time challenge
-   consumption integration;
-6. adversarial integration tests proving isolation and fail-closed recovery.
-
-The Core must continue binding `PluginSupervisorClient` to
-`UnavailablePluginSupervisorClient` until all gates pass.
+Do not expose it as a working plugin supervisor and do not enable plugin
+activation. The Core must continue binding `PluginSupervisorClient` to
+`UnavailablePluginSupervisorClient` until every security and integration gate
+has passed.
