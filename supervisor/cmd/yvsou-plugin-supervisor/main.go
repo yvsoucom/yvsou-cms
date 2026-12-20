@@ -10,14 +10,12 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
-	"fmt"
 	"io"
 	"log"
 	"net"
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -245,10 +243,11 @@ func readRegistry(path string) (registry, error) {
 	if st, ok := info.Sys().(*syscall.Stat_t); !ok || st.Uid != 0 {
 		return reg, errors.New("registry must be root-owned")
 	}
-	file, err := os.Open(path)
+	fd, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
 	if err != nil {
 		return reg, err
 	}
+	file := os.NewFile(uintptr(fd), path)
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, maxRegistryBytes+1))
 	if err != nil || len(data) > maxRegistryBytes {
@@ -297,9 +296,3 @@ func (s *server) write(conn net.Conn, resp response) {
 	_, _ = conn.Write(data)
 }
 
-func init() {
-	if strings.TrimSpace(os.Getenv("YVSOU_SUPERVISOR_DEBUG")) != "" {
-		log.SetFlags(log.LstdFlags | log.Lmicroseconds | log.LUTC)
-	}
-	_ = fmt.Sprintf
-}
