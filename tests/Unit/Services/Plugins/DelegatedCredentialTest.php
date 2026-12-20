@@ -41,6 +41,7 @@ final class DelegatedCredentialTest extends TestCase
     {
         $user = new User();
         $user->setAttribute('id', 42);
+        $user->exists = true;
 
         $token = (new DelegatedCredentialIssuer())->issue($user, 'eduplugin');
         $claims = (new DelegatedCredentialVerifier())->verify($token, 'eduplugin', 'courses.read');
