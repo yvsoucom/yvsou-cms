@@ -20,7 +20,7 @@ final class PluginServiceGatewayTest extends TestCase
     {
         parent::setUp();
         $this->app->instance(PluginSupervisorManager::class, new PluginSupervisorManager(
-            fn (array $request): array => $this->supervisorResponse('running')
+            fn (array $request): array => $this->supervisorResponse($request, 'running')
         ));
     }
 
@@ -49,7 +49,7 @@ final class PluginServiceGatewayTest extends TestCase
     public function test_gateway_fails_closed_when_no_running_instance_exists(): void
     {
         $this->app->instance(PluginSupervisorManager::class, new PluginSupervisorManager(
-            fn (array $request): array => $this->supervisorResponse('stopped')
+            fn (array $request): array => $this->supervisorResponse($request, 'stopped')
         ));
 
         $this->expectException(RuntimeException::class);
@@ -64,11 +64,11 @@ final class PluginServiceGatewayTest extends TestCase
         app(PluginServiceGateway::class)->post('eduplugin', 'filters/apply', [], '');
     }
 
-    private function supervisorResponse(string $status): array
+    private function supervisorResponse(array $request, string $status): array
     {
         return [
             'protocol_version' => 1,
-            'request_id' => 'core-test',
+            'request_id' => $request['request_id'],
             'status' => 'ok',
             'code' => 'ok',
             'data' => [
