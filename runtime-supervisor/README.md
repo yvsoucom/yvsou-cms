@@ -18,8 +18,10 @@ socket. It is an early, fail-closed control boundary, **not a plugin runtime**.
   matches the configured Core UID and primary GID.
 - Uses a root-owned Ed25519 signing key with restrictive file permissions.
 - Persists a stable supervisor instance ID in a pre-created, root-owned,
-  non-group/world-writable state directory. Identity files must be regular,
-  mode 0600, root-owned, and have one hard link.
+  non-group/world-writable state directory. Identity files are opened without
+  following symlinks, then validated through the opened descriptor as regular,
+  mode 0600, root-owned, and single-link files. Creation fsyncs both the file
+  and the containing directory.
 - Uses a 4-byte big-endian length prefix and a 64 KiB maximum JSON frame.
 - Rejects duplicate JSON keys, unknown JSON fields, trailing JSON values,
   malformed identifiers, unsupported operations, and invalid operation fields.
