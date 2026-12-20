@@ -42,6 +42,23 @@ final class PluginSupervisorManagerTest extends TestCase
         self::assertSame([], $manager->instances());
     }
 
+    public function test_reuses_the_validated_snapshot_within_the_same_request_scope(): void
+    {
+        $calls = 0;
+        $manager = new PluginSupervisorManager(function (array $request) use (&$calls): array {
+            $calls++;
+
+            return $this->response($request, [
+                $this->makeInstance('eduplugin', 'running'),
+            ]);
+        });
+
+        $manager->instances();
+        $manager->getRunningInstance('eduplugin');
+
+        self::assertSame(1, $calls);
+    }
+
     public function test_multiple_running_instances_fail_closed_until_pool_routing_is_configured(): void
     {
         $first = $this->makeInstance('eduplugin', 'running');
