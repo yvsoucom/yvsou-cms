@@ -88,11 +88,12 @@ CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" ./cmd/yvsou-plugin-supervisor
 
 ## Run
 
-Run as root and supply the exact non-root Core service UID/GID. The abstract socket name is part of trusted startup configuration and defaults to `@yvsou-plugin-supervisor-control`:
+The abstract socket name is fixed in the Linux build as
+`@yvsou-plugin-supervisor-control`. Run as root and supply the exact non-root
+Core service UID/GID:
 
 ```sh
 ./yvsou-plugin-supervisor \
-  --socket-name @yvsou-plugin-supervisor-control \
   --allowed-uid 1001 \
   --allowed-gid 1001
 ```
