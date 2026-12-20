@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -41,6 +42,7 @@ type journalState struct {
 }
 
 type operationJournal struct {
+	mu sync.Mutex
 	dir string
 	path string
 	lock *os.File
@@ -119,6 +121,8 @@ func semanticRequestDigest(req request) string {
 // same key and semantic request returns the existing record; key reuse with a
 // different request, stale generations, and generation rebinding are rejected.
 func (j *operationJournal) Begin(req request) (journalRecord, bool, error) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
 	if req.IdempotencyKey == "" || req.Operation == "inspect" || req.Operation == "health" { return journalRecord{},false,errors.New("journal requires a state-changing request") }
 	digest:=semanticRequestDigest(req)
 	if existing,ok:=j.state.Records[req.IdempotencyKey]; ok {
@@ -140,6 +144,8 @@ func (j *operationJournal) Begin(req request) (journalRecord, bool, error) {
 // Complete records only a bounded protocol status; raw diagnostics are never
 // persisted in the journal.
 func (j *operationJournal) Complete(key,status string) error {
+	j.mu.Lock()
+	defer j.mu.Unlock()
 	allowed:=map[string]bool{"ok":true,"rejected":true,"conflict":true,"stale_generation":true,"unavailable":true,"internal_error":true}
 	if !allowed[status] { return errors.New("invalid terminal journal status") }
 	rec,ok:=j.state.Records[key]; if !ok || rec.Status!="in_progress" { return errors.New("journal intent not found or already terminal") }
