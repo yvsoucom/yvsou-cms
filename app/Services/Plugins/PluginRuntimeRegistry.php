@@ -112,4 +112,67 @@ final class PluginRuntimeRegistry
             ->where('verification_expires_at', '>', now())
             ->exists();
     }
+
+    /**
+     * Persist an administrator-selected driver without claiming that a
+     * supervisor or runtime is installed. Changing the preference revokes
+     * prior runtime verification and keeps the plugin disabled.
+     */
+    public function setRequestedDriver(string $plugin, string $driver): void
+    {
+        if (preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) !== 1) {
+            throw new InvalidArgumentException('The plugin name is invalid.');
+        }
+
+        if (!in_array($driver, ['process', 'podman', 'docker'], true)) {
+            throw new InvalidArgumentException('The requested runtime driver is invalid.');
+        }
+
+        DB::transaction(function () use ($plugin, $driver): void {
+            DB::table(self::TABLE)->insertOrIgnore([
+                'plugin_name' => $plugin,
+                'desired_state' => 'disabled',
+                'observed_state' => 'absent',
+                'generation' => 0,
+                'requested_driver' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $current = DB::table(self::TABLE)
+                ->where('plugin_name', $plugin)
+                ->lockForUpdate()
+                ->first();
+
+            if ($current !== null && $current->requested_driver === $driver) {
+                return;
+            }
+
+            DB::table(self::TABLE)->where('plugin_name', $plugin)->update([
+                'requested_driver' => $driver,
+                'desired_state' => 'disabled',
+                'observed_state' => 'unknown',
+                'generation' => DB::raw('generation + 1'),
+                'supervisor_instance_id' => null,
+                'protocol_version' => null,
+                'runtime_identity' => null,
+                'verified_at' => null,
+                'verification_expires_at' => null,
+                'updated_at' => now(),
+            ]);
+        });
+    }
+
+    /** Return the stored administrator preference, never a capability claim. */
+    public function requestedDriver(string $plugin): ?string
+    {
+        $driver = DB::table(self::TABLE)
+            ->where('plugin_name', $plugin)
+            ->value('requested_driver');
+
+        return is_string($driver) && in_array($driver, ['process', 'podman', 'docker'], true)
+            ? $driver
+            : null;
+    }
+
 }
