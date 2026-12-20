@@ -47,6 +47,31 @@ Every response contains:
 
 Do not include passwords, private keys, bearer tokens, environment contents, raw command output, or arbitrary filesystem paths in responses or logs. Diagnostics are bounded and redacted.
 
+## Core transport configuration
+
+The Core transport is disabled by default. Its administrator-managed settings
+are:
+
+- `PLUGIN_SUPERVISOR_TRANSPORT_ENABLED=false` until the host broker and
+  workload driver have passed the complete verification suite;
+- `PLUGIN_SUPERVISOR_SOCKET_PATH`, outside the application tree;
+- `PLUGIN_SUPERVISOR_SOCKET_OWNER_UID` and
+  `PLUGIN_SUPERVISOR_SOCKET_GROUP_GID`, matching the root-owned socket;
+- `PLUGIN_SUPERVISOR_SIGNING_KEYS_FILE`, containing pinned Ed25519 public
+  keys only;
+- `PLUGIN_SUPERVISOR_CREDENTIAL_KEYS_FILE`, containing pinned X25519 public
+  keys only;
+- `PLUGIN_SUPERVISOR_CREDENTIAL_KEY_ID`, selecting the active recipient key;
+- `PLUGIN_SUPERVISOR_TRUSTED_OWNER_UID`, the owner expected for the key files
+  and their parent directory.
+
+Core rejects socket paths inside the application tree, symlinked path
+components, non-root-owned or writable parent directories, and sockets whose
+owner, group, or mode differs from the configured values. The credential
+delivery service has no HTTP response containing credential data; it returns
+only a bounded supervisor result. Do not expose the service directly to
+untrusted plugin code or browser requests.
+
 ## Authentication, integrity, and replay protection
 
 Unix peer credentials authorize the local caller; they do not authenticate the supervisor's response to Core. Implement both directions of the trust check:
