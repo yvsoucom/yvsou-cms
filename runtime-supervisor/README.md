@@ -27,10 +27,10 @@ socket. It is an early, fail-closed control boundary, **not a plugin runtime**.
 - Includes a read-only Process Driver preflight for systemd and cgroup v2
   cpu, memory, and pids controllers. This probe does not change host
   configuration or launch a process.
-- The selected Process Driver identity model is systemd `DynamicUser=yes`;
-  no persistent per-plugin Linux accounts or manually allocated UID/GID
-  assignments are planned. This is an architecture decision, not an
-  implemented launcher or proof that a unit is sandboxed.
+- The selected Process Driver identity model is systemd `DynamicUser=yes`.
+  Container drivers use their own user-namespace/container identity controls;
+  systemd `DynamicUser` is not a container-engine setting. These are
+  architecture decisions, not implemented launchers or proof of isolation.
 - Returns `not_found` for `inspect`; returns `unavailable` for every
   state-changing or health operation. No workload is provisioned, started,
   stopped, deleted, or routed.
@@ -51,13 +51,17 @@ not be group/world writable. The socket is assigned to the configured group
 with mode 0660. The Core process must use the configured primary GID; the Core
 service account should receive only the socket group access.
 
-## Process Driver identity model (planned)
+## Runtime identity and isolation models (planned)
+
+### systemd Process Driver
 
 The default lightweight Process Driver will use a dedicated system service unit
 per plugin with `DynamicUser=yes`. systemd allocates a transient unprivileged
-UID/GID for the service lifetime and releases it when the service stops. The
-supervisor will not create permanent plugin users or groups and will not edit
-`/etc/passwd` or `/etc/group`.
+UID/GID for the service lifetime. The supervisor will not create permanent
+plugin users or groups or edit `/etc/passwd` or `/etc/group`. Persistent data
+must use systemd-managed `StateDirectory=`; disposable files use
+`RuntimeDirectory=`. Never leave persistent plugin data in arbitrary paths
+owned only by a recyclable numeric UID.
 
 The eventual fixed unit template must use systemd-managed directories:
 - `RuntimeDirectory=` only for disposable runtime files, removed at stop.
@@ -84,10 +88,24 @@ The supervisor must verify that the system manager actually accepted the
 required unit properties and that the resulting service has the expected
 identity, cgroup limits, mounts, and restrictions. A successful `systemd-run`
 or a reported `DynamicUser=yes` setting alone is not proof of isolation.
-Persistent plugin data must never be left in arbitrary paths owned only by a
-recyclable numeric UID.
+### Podman and Docker drivers
 
-This is an architecture decision only. No systemd unit is created or launched
+`DynamicUser=yes` is not a Podman or Docker option and must not be described as
+one. Container engines provide separate identity mechanisms. Prefer rootless
+Podman or rootless Docker where the deployment supports them. The driver must
+verify the effective user-namespace/UID mapping and container configuration;
+rootless mode alone is not proof of a complete sandbox. If a rootful engine is
+used, require a separately hardened, administrator-managed launch policy and
+never expose its control socket to Core or plugin workloads.
+
+All container launches must use approved immutable images and fixed launch
+profiles. Require a non-root container user where supported, drop unnecessary
+capabilities, prohibit privileged mode and host PID/network namespaces, use
+read-only root filesystems and narrowly scoped writable volumes, apply
+cgroup/resource limits, and enforce explicit network and syscall policy. Never
+mount Core files/secrets, another plugin's data, or the engine socket.
+
+These are architecture decisions only. No systemd unit is created or launched
 by the current supervisor, and no host account files are modified. Activation
 remains blocked until the fixed launcher and its host-level verification tests
 exist.
@@ -96,7 +114,7 @@ exist.
 
 This daemon does not implement registered-plugin authorization, durable
 deployment generations, idempotency records, challenge consumption, package
-staging, a Process Driver launcher, dedicated plugin OS identities, systemd
+staging, a Process Driver launcher, runtime identity policy, systemd
 unit policy, filesystem or network isolation, database credential delivery,
 plugin migration execution, or the Core-side socket transport. The capability
 probe is necessary but not sufficient proof of isolation.
