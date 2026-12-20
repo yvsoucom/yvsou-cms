@@ -312,3 +312,29 @@ func TestSupervisorInstanceIDRejectsUnsafeIdentityFiles(t *testing.T) {
 		}
 	})
 }
+
+func TestCanonicalResponseBytesSortsFieldsAndIncludesCredentialVersion(t *testing.T) {
+	resp := response{
+		Protocol: 1,
+		RequestID: "123e4567-e89b-42d3-a456-426614174000",
+		Status: "unavailable",
+		PluginID: "DemoPlugin",
+		Generation: 2,
+		PackageDigest: strings.Repeat("a", 64),
+		CredentialVersion: 9,
+		SupervisorInstanceID: "runtime-1",
+		ObservedAt: "2026-12-20T00:00:00Z",
+		KeyID: "primary-2026",
+		Signature: "signature",
+	}
+	raw, err := canonicalResponseBytes(resp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(raw), `{"credential_version":9,`) {
+		t.Fatalf("response JSON is not canonical or omitted credential version: %s", raw)
+	}
+	if strings.Index(string(raw), `"generation"`) > strings.Index(string(raw), `"key_id"`) {
+		t.Fatalf("response keys are not lexicographically ordered: %s", raw)
+	}
+}
