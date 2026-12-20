@@ -76,9 +76,7 @@ anchor and overlap deadline in one mode-0600, service-owned file. Writes use a
 private temporary file, file sync, atomic rename, and parent-directory sync.
 Loading strictly validates the version, trust domain, CA constraints, key match,
 serial/key separation, overlap bounds, file ownership, and permissions. Expired
-previous anchors are discarded on save/load. This snapshot is not yet wired into
-Supervisor startup or rotation transactions, and it does not distribute trust
-bundles; callers must still coordinate persistence and authenticated delivery.
+previous anchors are discarded on save/load. The store now exposes a persist-before-publish rotation transaction: it validates a replacement issuer, writes the complete active/previous snapshot atomically, and only then changes the in-memory active issuer. A failed write leaves the old issuer active. It rejects another rotation while the previous issuer's overlap is still live, avoiding premature removal of an advertised trust anchor. This transaction is still a library primitive: Supervisor startup, issuance gating, and authenticated trust-bundle delivery are not wired to it.
 
 A durable revocation-store primitive now persists revoked certificate serials
 in a bounded, canonical text format. It validates serial encoding, ordering,
