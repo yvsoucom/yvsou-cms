@@ -19,6 +19,10 @@ must reject a mismatched audience or missing operation scope. It must not accept
 a browser's personal Core token or a user ID from the request payload as proof
 of identity.
 
+## mTLS lifecycle
+
+The required instance identity, private-PKI, provisioning, renewal, rotation, revocation, compromise recovery, auditing, and activation requirements are defined in [mTLS identity and certificate lifecycle](mtls-lifecycle.md). This lifecycle is a prerequisite, not a claim that certificate automation or mTLS deployment is already complete.
+
 ## Plugin instance authentication gap
 
 The one-time delegation credential proves the initiating Core user and limits
