@@ -31,8 +31,7 @@ final class DelegatedCredentialIssuer
 
         $issuer = (string) config('plugin_delegation.issuer', '');
         $kid = (string) config('plugin_delegation.active_kid', '');
-        $secret = base64_decode((string) config('plugin_delegation.private_key', ''), true);
-        if ($issuer === '' || $kid === '' || $secret === false || strlen($secret) !== SODIUM_CRYPTO_SIGN_SECRETKEYBYTES) {
+        if ($issuer === '' || $kid === '') {
             throw new RuntimeException('Delegated credential signing is not configured.');
         }
 
@@ -41,32 +40,54 @@ final class DelegatedCredentialIssuer
             throw new RuntimeException('Delegated credential lifetime must be between 1 and 120 seconds.');
         }
 
-        $now = time();
-        $claims = [
-            'typ' => 'plugin_delegation',
-            'iss' => $issuer,
-            'aud' => $pluginId,
-            'sub' => (string) $user->getAuthIdentifier(),
-            'iat' => $now,
-            'nbf' => $now,
-            'exp' => $now + $ttl,
-            'jti' => bin2hex(random_bytes(16)),
-            'scope' => array_values(array_unique(array_filter(
-                $scopes,
-                static fn ($scope): bool => is_string($scope) && preg_match('/\A[a-z][a-z0-9_.:-]{0,63}\z/D', $scope) === 1
-            ))),
-            'kid' => $kid,
-        ];
-        if ($claims['scope'] === []) {
-            sodium_memzero($secret);
-            throw new RuntimeException('No valid delegated scopes are configured for this plugin.');
+        $subject = (string) $user->getAuthIdentifier();
+        if ($subject === '') {
+            throw new RuntimeException('A persisted Core user is required for delegated credentials.');
         }
 
-        $payload = self::base64UrlEncode(json_encode($claims, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
-        $signature = sodium_crypto_sign_detached($payload, $secret);
-        sodium_memzero($secret);
+        $secret = base64_decode((string) config('plugin_delegation.private_key', ''), true);
+        if ($secret === false) {
+            throw new RuntimeException('Delegated credential signing is not configured.');
+        }
+        if (strlen($secret) !== SODIUM_CRYPTO_SIGN_SECRETKEYBYTES) {
+            sodium_memzero($secret);
+            throw new RuntimeException('Delegated credential signing is not configured.');
+        }
 
-        return $payload . '.' . self::base64UrlEncode($signature);
+        try {
+            $validScopes = array_values(array_unique(array_filter(
+                $scopes,
+                static fn ($scope): bool => is_string($scope)
+                    && preg_match('/\A[a-z][a-z0-9_.:-]{0,63}\z/D', $scope) === 1
+            )));
+            if ($validScopes === []) {
+                throw new RuntimeException('No valid delegated scopes are configured for this plugin.');
+            }
+
+            $now = time();
+            $claims = [
+                'typ' => 'plugin_delegation',
+                'iss' => $issuer,
+                'aud' => $pluginId,
+                'sub' => $subject,
+                'iat' => $now,
+                'nbf' => $now,
+                'exp' => $now + $ttl,
+                'jti' => bin2hex(random_bytes(16)),
+                'scope' => $validScopes,
+                'kid' => $kid,
+            ];
+
+            $payload = self::base64UrlEncode(json_encode(
+                $claims,
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES
+            ));
+            $signature = sodium_crypto_sign_detached($payload, $secret);
+
+            return $payload . '.' . self::base64UrlEncode($signature);
+        } finally {
+            sodium_memzero($secret);
+        }
     }
 
     private static function base64UrlEncode(string $value): string
