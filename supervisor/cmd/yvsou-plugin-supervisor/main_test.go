@@ -11,6 +11,36 @@ import (
 	"testing"
 )
 
+
+func TestReadRequestFrameAcceptsNewlineTerminatedRequest(t *testing.T) {
+	frame, err := readRequestFrame(strings.NewReader("{\"operation\":\"list\"}\n"))
+	if err != nil {
+		t.Fatalf("read frame: %v", err)
+	}
+	if string(frame) != "{\"operation\":\"list\"}" {
+		t.Fatalf("unexpected frame: %q", frame)
+	}
+}
+
+func TestReadRequestFrameRejectsMissingDelimiter(t *testing.T) {
+	if _, err := readRequestFrame(strings.NewReader("{\"operation\":\"list\"}")); err == nil {
+		t.Fatal("expected missing newline rejection")
+	}
+}
+
+func TestReadRequestFrameRejectsOversizedFrame(t *testing.T) {
+	oversized := strings.Repeat("x", maxMessageBytes+1) + "\n"
+	if _, err := readRequestFrame(strings.NewReader(oversized)); err == nil {
+		t.Fatal("expected oversized frame rejection")
+	}
+}
+
+func TestReadRequestFrameRejectsEmptyFrame(t *testing.T) {
+	if _, err := readRequestFrame(strings.NewReader("\n")); err == nil {
+		t.Fatal("expected empty frame rejection")
+	}
+}
+
 func validRequest() request {
 	return request{ProtocolVersion: 1, RequestID: "req-123", IdempotencyKey: "idem-123", Operation: "list"}
 }
