@@ -6,8 +6,9 @@ This document defines the required lifecycle and activation gate. It does not
 claim that certificate issuance, a TLS terminator, or mTLS enforcement is
 already deployed. The repository currently has no verified production ingress,
 reverse-proxy, systemd, container, or Kubernetes TLS configuration to bind this
-policy to. Until that deployment boundary is implemented and tested,
-`EDUPLUGIN_ENABLED` and `MONEYPLUGIN_ENABLED` must remain false.
+policy to. Plugin instances must remain unavailable until that deployment
+boundary is implemented and tested. Runtime eligibility is determined by the
+trusted Plugin SupervisorManager registry, not environment flags.
 
 ## Identity model
 
@@ -18,12 +19,13 @@ slug identifies a product; it is not an instance identity. Examples:
 - EduPlugin instance: `edu-prod-01`
 - MoneyPlugin instance: `money-prod-01`
 
-The Core registry is authoritative and binds each instance ID to its plugin
-slug (or the Core service role), environment, approved endpoint/service
-identity, lifecycle status, certificate serial number and SHA-256 fingerprint,
-validity interval, and issuance/renewal/revocation audit metadata. A hostname,
-IP address, HTTP header, or self-declared plugin ID is never sufficient
-identity.
+The Plugin SupervisorManager registry is the runtime source for instance
+routing and status. The authoritative identity lifecycle must bind each
+instance ID to its plugin slug (or the Core service role), environment,
+approved endpoint/service identity, lifecycle status, certificate serial
+number and SHA-256 fingerprint, validity interval, and issuance/renewal/
+revocation audit metadata. A hostname, IP address, HTTP header, or
+self-declared plugin ID is never sufficient identity.
 
 Use a URI Subject Alternative Name (SAN) as the certificate identity, with a
 stable namespace such as:
@@ -32,8 +34,8 @@ stable namespace such as:
 
 Core has its own service identity under a separate `core` namespace. The URI
 is an identity convention; it does not imply that a SPIFFE/SPIRE control plane
-is already installed. The registry must verify the exact SAN-to-instance
-mapping and allowed certificate extended key usage.
+is already installed. The registry and TLS listener must verify the exact
+SAN-to-instance mapping and allowed certificate extended key usage.
 
 ## Certificate roles and trust
 
@@ -46,7 +48,7 @@ Use a private PKI dedicated to service-to-service traffic:
   client-auth and server-auth usage; separate keys/certificates for inbound
   server and outbound client roles are preferred.
 - Validate the full chain, validity interval, key usage, extended key usage,
-  exact URI SAN, and current registry status. For outbound TLS, also validate
+  exact URI SAN, and current registry state. For outbound TLS, also validate
   the destination server name/hostname.
 - Do not use self-signed leaf certificates, wildcard identities, shared
   plugin certificates, or a shared private key across instances.
@@ -131,12 +133,12 @@ forwarded certificate header is not mTLS.
 
 ## Revocation, compromise, and retirement
 
-The registry must support immediate disablement of an instance and rejection
-of all its certificates, including still-unexpired certificates. Maintain a
-revocation source suitable for the TLS termination point (for example, CRL,
-OCSP, or an online registry check); define cache bounds so revocation is not
-silently delayed. Short leaf lifetimes are defense in depth, not a substitute
-for revocation.
+The supervisor registry and TLS enforcement layer must support immediate
+disablement of an instance and rejection of all its certificates, including
+still-unexpired certificates. Maintain a revocation source suitable for the
+TLS termination point (for example, CRL, OCSP, or an online registry check);
+define cache bounds so revocation is not silently delayed. Short leaf
+lifetimes are defense in depth, not a substitute for revocation.
 
 For suspected compromise:
 
