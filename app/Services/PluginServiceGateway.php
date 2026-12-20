@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /** Core-to-plugin REST gateway. Instance metadata comes only from PluginSupervisorManager. */
-final class PluginServiceGateway
+final class PluginServiceGateway implements PluginServiceGatewayContract
 {
     private const MAX_RESPONSE_BYTES = 262144;
 
