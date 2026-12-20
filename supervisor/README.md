@@ -39,9 +39,9 @@ state. Desired plugin versions/configuration and protected identity material nee
 separate trusted persistence. Supervisor must never treat arbitrary Core database
 values as root-level commands, paths, or executable arguments.
 
-At present, lifecycle mutations and runtime discovery are not implemented.
-Therefore this service starts with an empty in-memory registry and reports no
-instances until a trusted reconciler is added. Plugin activation remains blocked.
+A bounded, read-only systemd observer now exists as a separate component. It uses only the fixed `/usr/bin/systemctl` executable with fixed `list-units` and `show` operations, caps command output and unit counts, rejects unexpected unit names and incomplete or duplicate observations, and checks the approved unit-template path plus baseline hardening properties. It returns candidate observations only: it does not infer instance identity, inspect `/proc`, authenticate health, create heartbeats, or publish registry entries. It is not wired into the control server.
+
+Lifecycle mutations and trusted runtime reconciliation remain unimplemented. The service still starts with an empty in-memory registry and reports no instances. Plugin activation remains blocked.
 
 ## Current control API
 
