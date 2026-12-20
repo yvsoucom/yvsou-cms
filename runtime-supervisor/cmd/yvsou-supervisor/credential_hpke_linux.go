@@ -38,7 +38,10 @@ func hpkeLabeledExtract(suiteID, salt []byte, label string, ikm []byte) []byte {
 	input = append(input, suiteID...)
 	input = append(input, label...)
 	input = append(input, ikm...)
-	if len(salt) == 0 {\n\t\tsalt = make([]byte, sha256.Size)\n\t}\n\tmac := hmac.New(sha256.New, salt)
+	if len(salt) == 0 {
+		salt = make([]byte, sha256.Size)
+	}
+	mac := hmac.New(sha256.New, salt)
 	_, _ = mac.Write(input)
 	return mac.Sum(nil)
 }
