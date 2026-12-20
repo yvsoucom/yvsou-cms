@@ -18,6 +18,8 @@ import (
 	"time"
 )
 
+const maxJournalRecords = 10000
+
 type journalRecord struct {
 	PluginID string `json:"plugin_id"`
 	PackageDigest string `json:"package_digest"`
@@ -152,6 +154,9 @@ func (j *operationJournal) Begin(req request) (journalRecord, bool, error) {
 		return existing, true, nil
 	}
 
+	if len(j.state.Records) >= maxJournalRecords {
+		return journalRecord{}, false, errors.New("journal capacity reached")
+	}
 	plugin, exists := j.state.Plugins[req.PluginID]
 	switch req.Operation {
 	case "provision":
