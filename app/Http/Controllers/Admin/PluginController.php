@@ -28,7 +28,6 @@ class PluginController extends Controller
 
                 return [
                     'name' => basename($dir),
-                    'enabled' => file_exists($dir . '/enabled.flag'),
                     'version' => $meta['version'] ?? 'unknown',
                     'type' => $meta['type'] ?? 'unknown',
                     'dependencies' => $meta['require'] ?? [],
@@ -39,28 +38,6 @@ class PluginController extends Controller
     }
 
 
-    public function toggle(string $plugin)
-    {
-        abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
-
-        $pluginPath = base_path("plugins/{$plugin}");
-        abort_unless(File::isDirectory($pluginPath), 404);
-
-        $flag = $pluginPath . '/enabled.flag';
-        if (file_exists($flag)) {
-            // Legacy enabled flags are inert while in-process loading is disabled.
-            // Permit removing one so an administrator can always fail closed.
-            abort_unless(@unlink($flag), 500, 'The plugin enabled state could not be changed.');
-            $this->clearPluginCaches();
-
-            return back();
-        }
-
-        // Creating an enabled flag is not activation. Do not imply success until
-        // the isolated runtime supervisor and delegated identity channel exist.
-        abort(503, 'Plugin activation is unavailable until the isolated runtime supervisor is configured.');
-    }
-
     public function destroy(string $plugin)
     {
         abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
@@ -68,7 +45,6 @@ class PluginController extends Controller
 
         $pluginPath = base_path("plugins/{$plugin}");
         abort_unless(File::isDirectory($pluginPath), 404);
-        abort_if(file_exists($pluginPath . '/enabled.flag'), 403);
 
         abort_unless(File::deleteDirectory($pluginPath), 500, 'The plugin directory could not be removed.');
         $this->clearPluginCaches();
