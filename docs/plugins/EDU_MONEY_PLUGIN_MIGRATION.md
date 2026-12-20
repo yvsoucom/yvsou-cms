@@ -222,3 +222,34 @@ A full-file scan of `src/Services/Accounting/AccountingService.php` found direct
 The service performs direct balance updates and reads, writes user and platform history rows, and wraps some groups of mutations in Laravel database transactions. A transaction alone does not make this safe: the code is coupled to legacy/Core-owned tables, and its balance-update model is not a substitute for an append-only double-entry ledger. These table dependencies must be fully replaced; do not selectively redirect only the writes while leaving reads in Core.
 
 The existing `platformbalance` migration also stores monetary values in floating-point columns. This confirms that MoneyPlugin needs a new schema and a reviewed migration plan rather than a table rename. During migration, reconcile imported balances against source records and provider statements before enabling any money movement.
+
+
+### Additional source findings (2026-12-20)
+
+#### EduPlugin authorization and schema defects
+
+- QuestionController update() and destroy() mutate records using a question ID without checking that the question belongs to the route groupId, that the actor owns it, or that the actor has an authoring capability. The route includes groupId, but these mutation methods do not receive or enforce it. This is an object-level authorization gap.
+- ExamController review() loads an ExamScore and related exam without enforcing that the authenticated actor is an authorized examiner for that score. grade() updates the score without checking an examiner/admin capability or score ownership. Authentication middleware alone is insufficient.
+- ExamController index() and filter() scope by checker and username, but this is not a substitute for an explicit Core authorization policy and opaque actor ID contract. The review() and grade() paths are not equivalently scoped.
+- QuestionService deleteQuestion() deletes the question and related rows in separate operations without a transaction. A failure between deletes can leave inconsistent domain state. The current service also uses legacy model/table conventions.
+- The migration creates domain_questions with primary key id, but Question.php maps to EduPlugin_domainquestion with primary key questionid. domain_course_exams is created by the migration, while DomainCourseExam.php maps to EduPlugin_domainCourseExam; the migration column names also differ from the model's legacy field names. The migration and model layer do not describe the same schema.
+- EduServiceProvider points loadRoutesFrom() at src/Http/routes.php, while the repository tree contains routes/routes.php and no src/Http/routes.php. Repairing this by loading routes in Core is not acceptable; route handling must move behind the isolated plugin gateway.
+- routes/routes.php nests another web/auth middleware group inside an outer group already carrying those middleware and declares an additional /edu/exams route inside the /edu prefix. This creates duplicated route semantics and reinforces dependency on Core's Laravel router.
+
+#### MoneyPlugin payment and accounting defects
+
+- The repository tree has no src/Services/PayMethod/PaymentService.php, but WebhookController type-hints that class. The webhook path is not demonstrably runnable from the checked-in main tree.
+- PaymentCoordinator is present but WebhookController does not use it. Provider detection relies on headers or payload fields, then calls provider-specific handling and legacy accounting. Provider identity must be established by provider-specific verification, not inferred from untrusted request shape.
+- PaymentCoordinator accountingComplete() calls both semRecharge() and directMoneyPay() for the same trade reference. There is no demonstrated single durable idempotency record guaranteeing one settlement across retries and concurrent deliveries.
+- PayController rechargeHandle(), rechargeSemHandle(), and directpayHandle() validate inputs but do not create a durable payment order or invoke a provider; they are incomplete handlers.
+- AlipayController pay() constructs a test order number from the current time and hard-codes a test subject and amount. notify() verifies the provider payload but shows no durable order lookup, amount/currency comparison, event deduplication, or ledger posting.
+- WeChatPayController pay() accepts amount directly from the request with a default. Its callback does not show order-to-amount/currency binding or durable idempotent settlement.
+- PayPalController createPayment() hard-codes a USD amount. Its success handler captures the order and renders a success view, but does not show durable ledger posting or enforce an order binding.
+- StripePaymentController reads a secret from Laravel config or env(), converts a floating-point request amount to cents with intval(amount * 100), and accepts a client-supplied payment source. It returns raw provider response data on failure and includes exception messages in responses. No order/idempotency binding or ledger settlement is shown.
+- The platformbalance migration creates MoneyPlugin_platformbalance with float fields, while AccountingService queries unprefixed platformbalance and expects different columns such as newsem, semincome, rmbincome, and usdincome. It also queries unprefixed psubbalance and psavingslog while migrations use MoneyPlugin_-prefixed tables and different column shapes.
+- The psavingslog migration uses a numeric transactionno primary key and floating-point amount; AccountingService generates string references such as TXN... and writes a different field set. This is a concrete migration/runtime mismatch.
+- PluginServiceProvider publishes provider config into the Core config directory. This must be removed; isolated plugins must not publish or mutate Core configuration.
+
+#### Audit disposition
+
+EduPlugin has trust-boundary violations plus authorization and schema correctness defects. MoneyPlugin has trust-boundary violations, legacy/Core financial-table coupling, incompatible schema, incomplete or disconnected payment paths, and missing evidence of safe webhook settlement. Neither repository's current main branch is eligible for activation. These are static source findings; no runtime or integration test has been run in this audit pass.
