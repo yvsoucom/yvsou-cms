@@ -7,9 +7,11 @@ package main
 
 import (
 	"encoding/json"
+	"io"
 	"net"
 	"os"
 	"strings"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -175,7 +177,7 @@ func TestValidateAbstractSocketName(t *testing.T) {
 }
 
 func TestValidateAbstractSocketNameRejectsInvalidNames(t *testing.T) {
-	for _, name := range []string{"", "yvsou-control", "@", "@/path", "@bad name", "@bad\\x00name", "@" + strings.Repeat("a", 108)} {
+	for _, name := range []string{"", "yvsou-control", "@", "@/path", "@bad name", "@bad\x00name", "@" + strings.Repeat("a", 108)} {
 		if err := validateAbstractSocketName(name); err == nil {
 			t.Errorf("expected invalid abstract socket name %q to be rejected", name)
 		}
@@ -209,4 +211,39 @@ func TestAbstractSocketAcceptsLocalConnectionAndReportsPeerCredentials(t *testin
 	if uid != uint32(os.Geteuid()) || gid != uint32(os.Getegid()) {
 		t.Fatalf("unexpected peer credentials: uid=%d gid=%d", uid, gid)
 	}
+}
+
+func TestControlHandlerRejectsUnauthorizedAbstractSocketPeer(t *testing.T) {
+	socketName := "@yvsou-test-unauthorized-" + strconv.Itoa(os.Getpid())
+	listener, err := net.Listen("unix", socketName)
+	if err != nil {
+		t.Fatalf("listen on abstract socket: %v", err)
+	}
+	defer listener.Close()
+
+	client, err := net.Dial("unix", socketName)
+	if err != nil {
+		t.Fatalf("dial abstract socket: %v", err)
+	}
+	defer client.Close()
+
+	serverConn, err := listener.Accept()
+	if err != nil {
+		t.Fatalf("accept abstract socket connection: %v", err)
+	}
+	s := &server{
+		registry:   newRuntimeRegistry(),
+		allowedUID: uint32(os.Geteuid()) ^ 1,
+		allowedGID: uint32(os.Getegid()),
+	}
+	done := make(chan struct{})
+	go func() {
+		s.handle(serverConn)
+		close(done)
+	}()
+	_ = client.SetReadDeadline(time.Now().Add(time.Second))
+	if _, err := client.Read(make([]byte, 1)); err != io.EOF {
+		t.Fatalf("unauthorized peer should be disconnected without a response, got %v", err)
+	}
+	<-done
 }
