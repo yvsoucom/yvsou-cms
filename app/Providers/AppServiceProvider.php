@@ -79,7 +79,7 @@ class AppServiceProvider extends ServiceProvider
             } else {
                 logger('mail_settings table does not exist.');
             }
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             logger()->error('Error loading mail settings.', ['exception_class' => $e::class]);
         }
 
@@ -96,13 +96,13 @@ class AppServiceProvider extends ServiceProvider
         try {
             /*
             if (Schema::hasTable('shortcodes')) {
-                $shortcodes = \\App\\Models\\Shortcode::all();
-                $shortcodeManager = new \\App\\Services\\ShortcodeManager();
+                $shortcodes = \App\Models\Shortcode::all();
+                $shortcodeManager = new \App\Services\ShortcodeManager();
                 app()->instance('shortcode', $shortcodeManager);
             } else {
                 logger('shortcodes table does not exist.');
             }*/
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             logger()->error('Error loading shortcode services.', ['exception_class' => $e::class]);
         }
     }
