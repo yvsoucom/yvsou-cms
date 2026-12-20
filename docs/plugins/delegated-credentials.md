@@ -9,7 +9,7 @@ This branch is stacked on the Core isolation-boundary change; plugin code remain
 - The credential binds plugin audience, opaque Core user subject, issuer, issue/not-before/expiry timestamps, unique token ID, key ID, and explicit scopes.
 - Scopes come only from Core-side plugin policy. A caller cannot request arbitrary scopes.
 - Plugins receive only public verification keys. The Ed25519 private key remains in Core's protected secret store and is not derived from APP_KEY.
-- Credentials have a maximum lifetime of 120 seconds (default 90 seconds).
+- Credentials have a maximum lifetime of 120 seconds (default 90 seconds). The issuer requires PHP Sodium and zeroes its in-memory signing-key buffer after signing.
 - Core must validate plugin credentials on dedicated plugin-to-Core REST routes and enforce scope plus object-level authorization. A plugin credential must never be accepted by the ordinary browser/API token guard.
 - Plugin code must not infer identity from request parameters, browser-supplied headers, or its own database.
 
