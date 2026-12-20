@@ -72,6 +72,8 @@ type server struct {
 	keyID      string
 	privateKey ed25519.PrivateKey
 	instanceID string
+	credentialKeyID string
+	credentialPrivateKey interface{ PublicKey() interface{ Bytes() []byte } }
 	connSlots chan struct{}
 }
 
@@ -82,6 +84,8 @@ func main() {
 	keyPath := flag.String("signing-key", "/etc/yvsou/plugin-supervisor/signing-key", "root-managed raw Ed25519 private key file (32-byte seed or 64-byte key)")
 	keyID := flag.String("key-id", "primary-2026", "pre-pinned signing key identifier")
 	stateDir := flag.String("state-dir", "/var/lib/yvsou-plugin-supervisor", "administrator-created root-owned state directory")
+	credentialKeyPath := flag.String("credential-key", "", "administrator-provisioned root-owned X25519 credential decryption key")
+	credentialKeyID := flag.String("credential-key-id", "", "out-of-band-pinned credential encryption key ID")
 	flag.Parse()
 
 	if os.Geteuid() != 0 || *allowedUID > 1<<32-1 || *allowedGID > 1<<32-1 || !keyIDPattern.MatchString(*keyID) {
@@ -91,11 +95,22 @@ func main() {
 	if err != nil {
 		fatal("cannot load signing key")
 	}
+	var credentialPrivateKey interface{ PublicKey() interface{ Bytes() []byte } }
+	if (*credentialKeyPath == "") != (*credentialKeyID == "") {
+		fatal("credential key path and key ID must be configured together")
+	}
+	if *credentialKeyPath != "" {
+		loaded, keyErr := loadCredentialPrivateKey(*credentialKeyPath, *credentialKeyID)
+		if keyErr != nil {
+			fatal("cannot load credential encryption key")
+		}
+		credentialPrivateKey = loaded
+	}
 	instanceID, err := loadOrCreateInstanceID(*stateDir)
 	if err != nil {
 		fatal("cannot load supervisor state")
 	}
-	s := &server{allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID), keyID: *keyID, privateKey: key, instanceID: instanceID, connSlots: make(chan struct{}, 32)}
+	s := &server{allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID), keyID: *keyID, privateKey: key, instanceID: instanceID, credentialKeyID: *credentialKeyID, credentialPrivateKey: credentialPrivateKey, connSlots: make(chan struct{}, 32)}
 
 	if err := s.serve(*socket, uint32(*allowedGID)); err != nil {
 		fatal("supervisor stopped")
