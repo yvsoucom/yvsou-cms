@@ -21,7 +21,7 @@ func TestProcessDriverPreflightRequiresSystemdAndCgroupControllers(t *testing.T)
 	if err := os.WriteFile(run, []byte("test"), 0755); err != nil { t.Fatal(err) }
 	got, err := inspectProcessDriver(root)
 	if err != nil { t.Fatal(err) }
-	if !got.Ready || !got.SystemdAvailable || !got.CgroupV2 || !got.CPUController || !got.MemoryController || !got.PIDsController {
+	if !got.PreliminaryPrerequisitesPresent || !got.SystemdAvailable || !got.CgroupV2 || !got.CPUController || !got.MemoryController || !got.PIDsController {
 		t.Fatalf("expected required capabilities, got %#v", got)
 	}
 }
@@ -35,7 +35,7 @@ func TestProcessDriverPreflightFailsClosedWhenControllerMissing(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "usr/bin/systemd-run"), []byte("test"), 0755); err != nil { t.Fatal(err) }
 	got, err := inspectProcessDriver(root)
 	if err != nil { t.Fatal(err) }
-	if got.Ready || got.PIDsController {
+	if got.PreliminaryPrerequisitesPresent || got.PIDsController {
 		t.Fatalf("missing pids controller must fail closed, got %#v", got)
 	}
 }
@@ -51,7 +51,7 @@ func TestProcessDriverPreflightRejectsSymlinkedSystemdExecutable(t *testing.T) {
 	if err := os.Symlink(target, filepath.Join(root, "usr/bin/systemd-run")); err != nil { t.Fatal(err) }
 	got, err := inspectProcessDriver(root)
 	if err != nil { t.Fatal(err) }
-	if got.Ready || got.SystemdAvailable {
+	if got.PreliminaryPrerequisitesPresent || got.SystemdAvailable {
 		t.Fatalf("symlinked systemd executable must fail closed, got %#v", got)
 	}
 }
@@ -64,7 +64,7 @@ func TestProcessDriverPreflightRejectsSymlinkedIntermediateComponents(t *testing
 	if err := os.WriteFile(filepath.Join(target, "fs/cgroup/cgroup.controllers"), []byte("cpu memory pids"), 0644); err != nil { t.Fatal(err) }
 	if err := os.Symlink(target, filepath.Join(root, "sys")); err != nil { t.Fatal(err) }
 	got, err := inspectProcessDriver(root)
-	if err == nil || got.CgroupV2 || got.Ready {
+	if err == nil || got.CgroupV2 || got.PreliminaryPrerequisitesPresent {
 		t.Fatalf("intermediate symlink must be rejected, got %#v, err=%v", got, err)
 	}
 }
