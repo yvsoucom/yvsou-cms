@@ -133,3 +133,36 @@ func TestHPKEKeyScheduleMatchesRFC9180AppendixA1(t *testing.T) {
 		t.Fatalf("RFC HPKE key schedule mismatch: key=%x nonce=%x", key, nonce)
 	}
 }
+
+func TestOpenCredentialEnvelopeMatchesIndependentRFC9180Vector(t *testing.T) {
+	recipientSecret := make([]byte, 32)
+	for i := range recipientSecret {
+		recipientSecret[i] = 0x11
+	}
+	recipient, err := ecdh.X25519().NewPrivateKey(recipientSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := request{
+		Protocol: 1,
+		RequestID: "123e4567-e89b-42d3-a456-426614174010",
+		IdempotencyKey: "123e4567-e89b-42d3-a456-426614174011",
+		Operation: "deliver_database_credential",
+		PluginID: "EduPlugin",
+		Generation: 8,
+		PackageDigest: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		CredentialVersion: 3,
+	}
+	envelope := credentialEnvelope{
+		KeyID: "credential-2026",
+		Enc: "D6poTtKIZ7l_Smot7l34zpdOdrcBjj8iocTPJnhXDyA",
+		Ciphertext: "yQTY3rByNG5jia0skY07PE0Mpv-0Cpl4vn2LsS-IArB6yQSUv5J_exRub117gJOTQYJcyCio5kfUclgiE-4",
+	}
+	plaintext, err := openCredentialEnvelope(recipient, req, envelope)
+	if err != nil {
+		t.Fatalf("independent RFC 9180 vector failed to decrypt: %v", err)
+	}
+	if string(plaintext) != `{"database":"edu","password":"fixture-secret"}` {
+		t.Fatalf("unexpected plaintext: %q", plaintext)
+	}
+}
