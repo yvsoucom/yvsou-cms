@@ -68,6 +68,7 @@ type response struct {
 
 type server struct {
 	allowedUID uint32
+	allowedGID uint32
 	keyID      string
 	privateKey ed25519.PrivateKey
 	instanceID string
@@ -93,7 +94,7 @@ func main() {
 	if err != nil {
 		fatal("cannot load supervisor state")
 	}
-	s := &server{allowedUID: uint32(*allowedUID), keyID: *keyID, privateKey: key, instanceID: instanceID}
+	s := &server{allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID), keyID: *keyID, privateKey: key, instanceID: instanceID}
 
 	if err := s.serve(*socket); err != nil {
 		fatal("supervisor stopped")
@@ -255,6 +256,7 @@ func (s *server) handle(conn net.Conn) {
 		return
 	}
 	var peerUID uint32
+	var peerGID uint32
 	var peerErr error
 	if err := raw.Control(func(fd uintptr) {
 		cred, e := syscall.GetsockoptUcred(int(fd), syscall.SOL_SOCKET, syscall.SO_PEERCRED)
@@ -263,7 +265,8 @@ func (s *server) handle(conn net.Conn) {
 			return
 		}
 		peerUID = cred.Uid
-	}); err != nil || peerErr != nil || peerUID != s.allowedUID {
+		peerGID = cred.Gid
+	}); err != nil || peerErr != nil || peerUID != s.allowedUID || peerGID != s.allowedGID {
 		return
 	}
 
