@@ -29,9 +29,10 @@ socket. It is an early, fail-closed control boundary, **not a plugin runtime**.
   Every state-changing request is now journaled before a response. The journal
   binds retries to the exact semantic request (including encrypted credential
   envelope bytes), rejects stale generations and conflicting credential-version
-  reuse, and commits generation/credential state only after an explicit `ok`
-  completion. Current handlers record `unavailable` and perform no host side
-  effects; no mutation is acknowledged as successful.
+  reuse, but deliberately rejects every `ok` terminal outcome until a real host
+  driver can provide independently verified completion evidence. Current
+  handlers record `unavailable` and perform no host side effects; no mutation
+  is acknowledged as successful.
 - Uses a 4-byte big-endian length prefix and a 64 KiB maximum JSON frame.
 - Rejects duplicate JSON keys, unknown JSON fields, trailing JSON values,
   malformed identifiers, unsupported operations, and invalid operation fields.
@@ -109,7 +110,7 @@ The current read-only probe checks only that systemd is present and that the
 cgroup v2 root advertises the CPU, memory, and pids controllers. It does not
 verify controller delegation to the eventual plugin unit/slice, effective
 resource limits, systemd property support, namespace setup, or sandbox policy.
-Its `Ready` result means only that these preliminary host prerequisites were
+Its `PreliminaryPrerequisitesPresent` result means only that these static host prerequisites were
 observed; it must never be used as permission to provision or activate a plugin.
 
 ### Podman and Docker drivers
