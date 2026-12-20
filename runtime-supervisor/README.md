@@ -31,7 +31,7 @@ migration execution, or the Core-side socket transport. Do not expose it as a
 working plugin supervisor and do not enable plugin activation.
 
 The next implementation gates are:
-1. strict duplicate-key and closed-schema protocol tests;
+1. closed-schema protocol tests and adversarial transport tests;
 2. administrator-managed plugin registration and durable generation/idempotency
    state;
 3. a narrow local Process Driver using fixed launch profiles, dedicated OS
