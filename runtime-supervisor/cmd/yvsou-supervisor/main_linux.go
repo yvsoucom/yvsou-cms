@@ -168,27 +168,47 @@ func loadOrCreateInstanceID(dir string) (string, error) {
 }
 
 func loadPrivateKey(path string) (ed25519.PrivateKey, error) {
-	if !filepath.IsAbs(path) {
-		return nil, errors.New("key path must be absolute")
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return nil, errors.New("key path must be a clean absolute path")
 	}
-	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0077 != 0 {
+	parent := filepath.Dir(path)
+	resolvedParent, err := filepath.EvalSymlinks(parent)
+	if err != nil || resolvedParent != parent {
+		return nil, errors.New("key directory must not traverse symlinks")
+	}
+	parentInfo, err := os.Lstat(parent)
+	if err != nil || !parentInfo.IsDir() || parentInfo.Mode()&os.ModeSymlink != 0 {
+		return nil, errors.New("key parent must be a real directory")
+	}
+	if parentStat, ok := parentInfo.Sys().(*syscall.Stat_t); !ok ||
+		parentStat.Uid != 0 || parentInfo.Mode().Perm()&0022 != 0 {
+		return nil, errors.New("key parent must be root-owned and not group/world writable")
+	}
+
+	// Open the final path without following symlinks, then validate the opened
+	// file descriptor. This avoids trusting a prior Lstat followed by ReadFile.
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		return nil, errors.New("cannot safely open signing key")
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
 		return nil, errors.New("unsafe signing key file")
 	}
-	if st, ok := info.Sys().(*syscall.Stat_t); !ok || st.Uid != 0 {
-		return nil, errors.New("signing key must be root-owned")
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || st.Uid != 0 || st.Nlink != 1 ||
+		(info.Size() != ed25519.SeedSize && info.Size() != ed25519.PrivateKeySize) {
+		return nil, errors.New("signing key ownership, link count, or size invalid")
 	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
+	raw, err := io.ReadAll(io.LimitReader(file, ed25519.PrivateKeySize+1))
+	if err != nil || (len(raw) != ed25519.SeedSize && len(raw) != ed25519.PrivateKeySize) {
+		return nil, errors.New("invalid Ed25519 private key file")
 	}
 	if len(raw) == ed25519.SeedSize {
 		return ed25519.NewKeyFromSeed(raw), nil
 	}
-	if len(raw) == ed25519.PrivateKeySize {
-		return ed25519.PrivateKey(bytes.Clone(raw)), nil
-	}
-	return nil, errors.New("invalid Ed25519 private key length")
+	return ed25519.PrivateKey(bytes.Clone(raw)), nil
 }
 
 func (s *server) serve(path string, socketGID uint32) error {
