@@ -194,3 +194,55 @@ func TestSupervisorStateRejectsSymlinkDirectory(t *testing.T) {
 		t.Fatal("symlink state directory was accepted")
 	}
 }
+
+
+func TestSupervisorInstanceIDRejectsUnsafeIdentityFiles(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("root-owned supervisor state is required")
+	}
+	t.Run("symlink", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.Chmod(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		target := filepath.Join(dir, "target")
+		if err := os.WriteFile(target, []byte(strings.Repeat("a", 32)+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, filepath.Join(dir, "instance-id")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := loadOrCreateInstanceID(dir); err == nil {
+			t.Fatal("symlinked identity file was accepted")
+		}
+	})
+	t.Run("hardlink", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.Chmod(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(dir, "instance-id")
+		if err := os.WriteFile(path, []byte(strings.Repeat("a", 32)+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Link(path, filepath.Join(dir, "identity-copy")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := loadOrCreateInstanceID(dir); err == nil {
+			t.Fatal("hard-linked identity file was accepted")
+		}
+	})
+	t.Run("permissive-mode", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.Chmod(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(dir, "instance-id")
+		if err := os.WriteFile(path, []byte(strings.Repeat("a", 32)+"\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := loadOrCreateInstanceID(dir); err == nil {
+			t.Fatal("permissive identity file mode was accepted")
+		}
+	})
+}
