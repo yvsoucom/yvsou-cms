@@ -38,6 +38,13 @@ func TestDecodeRequestRejectsTrailingJSON(t *testing.T) {
 	}
 }
 
+func TestDecodeRequestRejectsDuplicateKeys(t *testing.T) {
+	body := []byte(`{"protocol_version":1,"request_id":"req-1","idempotency_key":"idem-1","operation":"list","operation":"status"}`)
+	if _, err := decodeRequest(body); err == nil {
+		t.Fatal("expected duplicate request key rejection")
+	}
+}
+
 func TestDecodeRequestRejectsLifecycleMutation(t *testing.T) {
 	for _, operation := range []string{"provision", "start", "stop", "remove", "rotate_identity", "exec"} {
 		req := validRequest()
@@ -84,6 +91,13 @@ func TestDecodeRegistryRejectsTrailingJSON(t *testing.T) {
 	body := []byte(`{"schema_version":1,"generated_at":1,"instances":[]} {}`)
 	if _, err := decodeRegistry(body); err == nil {
 		t.Fatal("expected trailing registry JSON rejection")
+	}
+}
+
+func TestDecodeRegistryRejectsDuplicateNestedKeys(t *testing.T) {
+	body := []byte(`{"schema_version":1,"generated_at":1,"instances":[{"instance_id":"i-1","plugin":"eduplugin","status":"running","heartbeat_at":1,"status":"failed"}]}`)
+	if _, err := decodeRegistry(body); err == nil {
+		t.Fatal("expected duplicate registry key rejection")
 	}
 }
 
