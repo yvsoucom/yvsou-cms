@@ -7,6 +7,12 @@
 declare(strict_types=1);
 
 return [
+    'socket_path' => env('PLUGIN_SUPERVISOR_SOCKET_PATH'),
+    'socket_owner_uid' => (int) env('PLUGIN_SUPERVISOR_SOCKET_OWNER_UID', 0),
+    'socket_group_gid' => env('PLUGIN_SUPERVISOR_SOCKET_GROUP_GID') !== null
+        ? (int) env('PLUGIN_SUPERVISOR_SOCKET_GROUP_GID')
+        : null,
+    'transport_enabled' => (bool) env('PLUGIN_SUPERVISOR_TRANSPORT_ENABLED', false),
     /*
     |--------------------------------------------------------------------------
     | Supervisor signing-key file
