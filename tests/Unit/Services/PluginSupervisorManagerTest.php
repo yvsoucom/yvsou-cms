@@ -44,6 +44,18 @@ final class PluginSupervisorManagerTest extends TestCase
         self::assertSame('instance-edu-0001', $instance['instance_id']);
     }
 
+    public function test_multiple_running_instances_fail_closed_until_pool_routing_is_configured(): void
+    {
+        $first = $this->makeInstance('eduplugin', 'running');
+        $second = $this->makeInstance('eduplugin', 'running');
+        $second['instance_id'] = 'instance-edu-0002';
+        $this->writeRegistry([$first, $second]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Multiple running instances require an explicit routing policy.');
+        (new PluginSupervisorManager($this->registry))->getRunningInstance('eduplugin');
+    }
+
     public function test_stopped_instance_is_not_discoverable(): void
     {
         $this->writeRegistry([ $this->makeInstance('eduplugin', 'stopped') ]);
