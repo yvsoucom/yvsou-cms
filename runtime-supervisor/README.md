@@ -56,7 +56,7 @@ yvsou-supervisor \
   --state-dir /var/lib/yvsou-plugin-supervisor
 ```
 
-When the optional X25519 key is provisioned, the administrator can export only its public half for out-of-band Core pinning with `--credential-key`, `--credential-key-id`, and `--print-credential-public-key`. The command prints the key ID and unpadded base64url public key, then exits; it does not start the socket. The private key remains root-owned and is never printed. This key loader/export is not yet a credential-delivery implementation.\n\nThe state directory and socket parent must already exist, be root-owned, and
+When optional X25519 keys are provisioned, the administrator can configure up to four overlapping key paths and matching key IDs as comma-separated values with `--credential-key` and `--credential-key-id`. Export their public halves for out-of-band Core pinning with `--print-credential-public-key`; the command prints each key ID and unpadded base64url public key, then exits without starting the socket. Keep the active and next keys available during an administrator-controlled rotation, and remove the retired key only after all credentials and deployments have migrated. Private keys remain root-owned and are never printed. This keyring loader/export is not yet a credential-delivery implementation.\n\nThe state directory and socket parent must already exist, be root-owned, and
 not be group/world writable. The socket is assigned to the configured group
 with mode 0660. The Core process must use the configured primary GID; the Core
 service account should receive only the socket group access.
