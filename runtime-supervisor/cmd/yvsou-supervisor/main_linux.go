@@ -7,6 +7,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/ecdh"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
@@ -73,7 +74,7 @@ type server struct {
 	privateKey ed25519.PrivateKey
 	instanceID string
 	credentialKeyID string
-	credentialPrivateKey interface{ PublicKey() interface{ Bytes() []byte } }
+	credentialPrivateKey *ecdh.PrivateKey
 	connSlots chan struct{}
 }
 
@@ -95,7 +96,7 @@ func main() {
 	if err != nil {
 		fatal("cannot load signing key")
 	}
-	var credentialPrivateKey interface{ PublicKey() interface{ Bytes() []byte } }
+	var credentialPrivateKey *ecdh.PrivateKey
 	if (*credentialKeyPath == "") != (*credentialKeyID == "") {
 		fatal("credential key path and key ID must be configured together")
 	}
