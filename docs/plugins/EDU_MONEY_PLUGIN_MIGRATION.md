@@ -206,3 +206,19 @@ The connected GitHub integration can fetch files and recursive Git trees from bo
 3. Port EduPlugin's identity lookup and domain schema before exposing any route.
 4. Redesign MoneyPlugin's accounting model before porting payment callbacks; the existing float-based platform balance table is not reusable as a ledger.
 5. Implement the isolated runtime and protected secret broker before either plugin can be activated.
+
+
+### Deeper MoneyPlugin accounting-service scan
+
+A full-file scan of `src/Services/Accounting/AccountingService.php` found direct SQL references to all of the following legacy tables:
+
+- `alipay`, `yzwp_alipay`
+- `account`
+- `savingslog`
+- `platformbalance`
+- `psubbalance`
+- `psavingslog`
+
+The service performs direct balance updates and reads, writes user and platform history rows, and wraps some groups of mutations in Laravel database transactions. A transaction alone does not make this safe: the code is coupled to legacy/Core-owned tables, and its balance-update model is not a substitute for an append-only double-entry ledger. These table dependencies must be fully replaced; do not selectively redirect only the writes while leaving reads in Core.
+
+The existing `platformbalance` migration also stores monetary values in floating-point columns. This confirms that MoneyPlugin needs a new schema and a reviewed migration plan rather than a table rename. During migration, reconcile imported balances against source records and provider statements before enabling any money movement.
