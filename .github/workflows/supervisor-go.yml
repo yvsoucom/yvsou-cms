@@ -34,10 +34,11 @@ jobs:
           cache-dependency-path: supervisor/go.mod
       - name: Verify formatting
         run: |
-          test -z "$(gofmt -l .)" || {
-            gofmt -l .
+          formatting="$(gofmt -d .)"
+          if [ -n "$formatting" ]; then
+            printf '%s\n' "$formatting"
             exit 1
-          }
+          fi
       - name: Vet
         run: go vet ./...
       - name: Test
