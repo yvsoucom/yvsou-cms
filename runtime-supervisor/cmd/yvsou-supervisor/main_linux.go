@@ -258,10 +258,14 @@ func loadPrivateKey(path string) (ed25519.PrivateKey, error) {
 	if err != nil || (len(raw) != ed25519.SeedSize && len(raw) != ed25519.PrivateKeySize) {
 		return nil, errors.New("invalid Ed25519 private key file")
 	}
+	var privateKey ed25519.PrivateKey
 	if len(raw) == ed25519.SeedSize {
-		return ed25519.NewKeyFromSeed(raw), nil
+		privateKey = ed25519.NewKeyFromSeed(raw)
+	} else {
+		privateKey = ed25519.PrivateKey(bytes.Clone(raw))
 	}
-	return ed25519.PrivateKey(bytes.Clone(raw)), nil
+	zeroCredentialBytes(raw)
+	return privateKey, nil
 }
 
 func (s *server) serve(path string, socketGID uint32) error {
