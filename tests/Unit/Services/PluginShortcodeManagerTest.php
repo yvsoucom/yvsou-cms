@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
+use App\Models\User;
 use App\Services\ApiTokenService;
 use App\Services\PluginServiceGateway;
 use App\Services\PluginShortcodeManager;
@@ -28,6 +29,43 @@ final class PluginShortcodeManagerTest extends TestCase
             '<span class="plugin-unavailable" data-plugin="alpha">Plugin unavailable</span>',
             $manager->render('[alpha/greet name="Ada"]welcome[/alpha/greet]')
         );
+    }
+
+    public function test_slash_namespaced_shortcode_is_dispatched_to_its_plugin(): void
+    {
+        $user = new User();
+        $user->id = 42;
+        Auth::shouldReceive('user')->once()->andReturn($user);
+
+        $tokens = $this->createMock(ApiTokenService::class);
+        $tokens->expects(self::once())
+            ->method('issueDelegation')
+            ->with($user, 'eduplugin', ['shortcodes.render'])
+            ->willReturn('opaque-one-shot-token');
+        $tokens->expects(self::once())
+            ->method('revoke')
+            ->with('opaque-one-shot-token');
+
+        $gateway = $this->createMock(PluginServiceGateway::class);
+        $gateway->expects(self::once())
+            ->method('post')
+            ->with(
+                'eduplugin',
+                'shortcodes/render',
+                [
+                    'tag' => 'course-list',
+                    'attributes' => [],
+                    'content' => '',
+                ],
+                'opaque-one-shot-token'
+            )
+            ->willReturn(['success' => true, 'html' => '<strong>My courses</strong>']);
+
+        $manager = new PluginShortcodeManager($gateway, $tokens);
+        $rendered = $manager->render('[eduplugin/course-list]');
+
+        self::assertStringContainsString('My courses', $rendered);
+        self::assertStringContainsString('strong', $rendered);
     }
 
     public function test_legacy_colon_namespace_is_not_dispatched(): void
