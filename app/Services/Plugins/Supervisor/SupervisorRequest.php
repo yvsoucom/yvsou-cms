@@ -101,7 +101,7 @@ final readonly class SupervisorRequest
         }
 
         if ($operation === 'deliver_database_credential') {
-            if (!is_string($credentialKeyId) || preg_match('/\\A[A-Za-z0-9_-]{1,64}\\z/D', $credentialKeyId) !== 1
+            if (!is_string($credentialKeyId) || preg_match('/\A[A-Za-z0-9_-]{1,64}\z/D', $credentialKeyId) !== 1
                 || !is_string($credentialEnc) || !self::isCanonicalBase64Url($credentialEnc, 32)
                 || !is_string($credentialCiphertext) || !self::isCanonicalBase64Url($credentialCiphertext, null)
                 || strlen(base64_decode(strtr($credentialCiphertext . str_repeat('=', (4 - strlen($credentialCiphertext) % 4) % 4), '-_', '+/'), true) ?: '') < 17) {
@@ -137,7 +137,7 @@ final readonly class SupervisorRequest
 
     private static function isCanonicalBase64Url(string $value, ?int $expectedBytes): bool
     {
-        if ($value === '' || preg_match('/\\A[A-Za-z0-9_-]+\\z/D', $value) !== 1) {
+        if ($value === '' || preg_match('/\A[A-Za-z0-9_-]+\z/D', $value) !== 1) {
             return false;
         }
 
