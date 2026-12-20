@@ -160,6 +160,7 @@ Deployment configuration example:
 ```dotenv
 PLUGIN_SUPERVISOR_SIGNING_KEYS_FILE=/etc/yvsou/plugin-supervisor/trusted-signing-keys.json
 PLUGIN_SUPERVISOR_TRUSTED_OWNER_UID=0
+PLUGIN_SUPERVISOR_CREDENTIAL_KEYS_FILE=/etc/yvsou/plugin-supervisor/trusted-credential-keys.json
 ```
 
 The referenced file and its parent directory are administrator-created outside the application tree, owned by the configured trusted UID, and not group/world-writable (for example file mode `0600` and directory mode `0700`). Configure `PLUGIN_SUPERVISOR_TRUSTED_OWNER_UID` to that numeric owner UID (normally `0` for a root-managed deployment). Core rejects a missing owner setting, owner mismatch, symlink in any path component, or group/world-writable file or parent directory. Its JSON object maps key IDs to unpadded base64url Ed25519 public keys, each exactly 32 bytes:
@@ -168,7 +169,7 @@ The referenced file and its parent directory are administrator-created outside t
 {"primary-2026":"BASE64URL_ENCODED_32_BYTE_PUBLIC_KEY"}
 ```
 
-Do not place private signing keys in this file. Do not generate or silently trust a key from the Core application. The key store intentionally returns no key when the file is missing, malformed, writable by group/others, inside the application tree, or the key ID is not pinned.
+Core now also has a separate `SupervisorCredentialKeyStore` for administrator-pinned X25519 public keys. It uses the same protected-file owner, path, and permission checks as the Ed25519 signing-key store, but validates 32-byte X25519 public keys and reads only `PLUGIN_SUPERVISOR_CREDENTIAL_KEYS_FILE`. The supervisor can load up to four root-owned private keys and export only their public halves for out-of-band pinning. This enables overlapping key distribution during rotation; it does not yet implement RFC 9180 HPKE or deliver credentials.\n\nDo not place private signing keys in this file. Do not generate or silently trust a key from the Core application. The key store intentionally returns no key when the file is missing, malformed, writable by group/others, inside the application tree, or the key ID is not pinned.
 
 ## Filesystem and process policy
 
