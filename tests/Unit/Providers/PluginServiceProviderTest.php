@@ -6,11 +6,11 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Providers;
+namespace Tests\Unit\Providers;
 
-use App\\Providers\\PluginServiceProvider;
-use Illuminate\\Support\\Facades\\File;
-use Tests\\TestCase;
+use App\Providers\PluginServiceProvider;
+use Illuminate\Support\Facades\File;
+use Tests\TestCase;
 
 final class PluginServiceProviderTest extends TestCase
 {
@@ -21,8 +21,8 @@ final class PluginServiceProviderTest extends TestCase
         File::put($pluginRoot . '/enabled.flag', 'enabled');
         File::put($pluginRoot . '/src/FixtureServiceProvider.php', <<<'PHP'
 <?php
-namespace Tests\\Fixtures\\Plugins;
-use Illuminate\\Support\\ServiceProvider;
+namespace Tests\Fixtures\Plugins;
+use Illuminate\Support\ServiceProvider;
 class FixtureServiceProvider extends ServiceProvider
 {
     public function register(): void
@@ -47,8 +47,8 @@ PHP);
         File::ensureDirectoryExists($pluginRoot . '/src');
         File::put($pluginRoot . '/src/DisabledServiceProvider.php', <<<'PHP'
 <?php
-namespace Tests\\Fixtures\\Plugins;
-use Illuminate\\Support\\ServiceProvider;
+namespace Tests\Fixtures\Plugins;
+use Illuminate\Support\ServiceProvider;
 class DisabledServiceProvider extends ServiceProvider
 {
     public function register(): void
