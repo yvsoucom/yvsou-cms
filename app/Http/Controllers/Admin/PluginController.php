@@ -50,7 +50,7 @@ final class PluginController extends Controller
 
         try {
             $package = $packages->install($request->file('plugin_zip'));
-        } catch (RuntimeException|\\JsonException $exception) {
+        } catch (RuntimeException|\JsonException $exception) {
             report($exception);
             return back()->withErrors([
                 'plugin_zip' => 'Plugin package validation or installation failed: ' . $exception->getMessage(),
