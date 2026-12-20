@@ -11,6 +11,7 @@ namespace Tests\Unit\Services\Plugins\Supervisor;
 use App\Services\Plugins\Supervisor\PluginSupervisorClient;
 use App\Services\Plugins\Supervisor\SupervisorOutcome;
 use App\Services\Plugins\Supervisor\SupervisorRequest;
+use App\Services\Plugins\Supervisor\SupervisorResult;
 use App\Services\Plugins\Supervisor\UnavailablePluginSupervisorClient;
 use InvalidArgumentException;
 use Tests\TestCase;
@@ -69,7 +70,6 @@ final class PluginSupervisorClientTest extends TestCase
             'ExamplePlugin',
             1,
             str_repeat('a', 64),
-            '123e4567-e89b-42d3-a456-426614174000',
         );
     }
 
