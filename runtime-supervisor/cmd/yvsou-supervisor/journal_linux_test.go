@@ -184,3 +184,24 @@ func TestJournalRejectsOperationsAfterClose(t *testing.T) {
 		t.Fatal("closed journal returned state")
 	}
 }
+
+func TestJournalRecoversSafeOrphanedTemporaryFile(t *testing.T) {
+	if os.Geteuid() != 0 { t.Skip("journal ownership tests require root") }
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".journal.tmp"), []byte("partial crash write"), 0600); err != nil { t.Fatal(err) }
+	j, err := openOperationJournal(dir)
+	if err != nil { t.Fatalf("safe orphan should be discarded: %v", err) }
+	defer j.Close()
+	if _, err := os.Lstat(filepath.Join(dir, ".journal.tmp")); !os.IsNotExist(err) { t.Fatalf("orphan temp remains: %v", err) }
+	if _, exists := j.Lookup("EduPlugin"); exists { t.Fatal("orphan temp must never be treated as committed journal state") }
+}
+
+func TestJournalRejectsUnsafeOrphanedTemporaryFile(t *testing.T) {
+	if os.Geteuid() != 0 { t.Skip("journal ownership tests require root") }
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	if err := os.WriteFile(target, []byte("do not unlink target"), 0600); err != nil { t.Fatal(err) }
+	if err := os.Symlink(target, filepath.Join(dir, ".journal.tmp")); err != nil { t.Fatal(err) }
+	if _, err := openOperationJournal(dir); err == nil { t.Fatal("symlinked orphan temp must fail closed") }
+	if raw, err := os.ReadFile(target); err != nil || string(raw) != "do not unlink target" { t.Fatal("unsafe temp cleanup affected target") }
+}
