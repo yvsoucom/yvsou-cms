@@ -165,12 +165,12 @@ func (s *server) handle(conn net.Conn) {
 // for the peer to close or half-close the connection. The newline is not part
 // of the JSON payload and the frame is bounded before it is returned.
 func readRequestFrame(source io.Reader) ([]byte, error) {
-	reader := bufio.NewReaderSize(source, maxMessageBytes+1)
+	reader := bufio.NewReaderSize(source, maxMessageBytes)
 	frame, err := reader.ReadSlice('\n')
 	if err != nil {
 		return nil, err
 	}
-	if len(frame) < 2 || len(frame) > maxMessageBytes+1 {
+	if len(frame) < 2 || len(frame) > maxMessageBytes {
 		return nil, errors.New("request frame has invalid length")
 	}
 	return frame[:len(frame)-1], nil
@@ -371,7 +371,7 @@ func safeInstance(item instance) map[string]interface{} {
 func (s *server) write(conn net.Conn, resp response) {
 	resp.ProtocolVersion = protocolVersion
 	data, err := json.Marshal(resp)
-	if err != nil || len(data) > maxMessageBytes {
+	if err != nil || len(data)+1 > maxMessageBytes {
 		data = []byte(`{"protocol_version":1,"status":"error","code":"internal_error"}`)
 	}
 	data = append(data, '\n')
