@@ -80,7 +80,7 @@ final class SupervisorCredentialKeyStoreTest extends TestCase
 
     public function test_it_rejects_low_order_x25519_public_keys(): void
     {
-        foreach ([str_repeat("\\0", SODIUM_CRYPTO_BOX_PUBLICKEYBYTES), "\\x01" . str_repeat("\\0", SODIUM_CRYPTO_BOX_PUBLICKEYBYTES - 1)] as $public) {
+        foreach ([str_repeat("\0", SODIUM_CRYPTO_BOX_PUBLICKEYBYTES), "\x01" . str_repeat("\0", SODIUM_CRYPTO_BOX_PUBLICKEYBYTES - 1)] as $public) {
             $encoded = rtrim(strtr(base64_encode($public), '+/', '-_'), '=');
             file_put_contents($this->path, json_encode(['credential-2026' => $encoded], JSON_THROW_ON_ERROR));
             chmod($this->path, 0600);
