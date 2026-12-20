@@ -175,6 +175,31 @@ final class PluginControllerTest extends TestCase
         }
     }
 
+    public function test_admin_can_disable_a_legacy_enabled_flag(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plugin = 'LegacyEnabledPluginTest' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode(['name' => $plugin]));
+        File::put($directory . '/enabled.flag', '');
+
+        \\Illuminate\\Support\\Facades\\Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
+        \\Illuminate\\Support\\Facades\\Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
+        \\Illuminate\\Support\\Facades\\Artisan::shouldReceive('call')->once()->with('view:clear')->andReturn(0);
+
+        try {
+            $this->actingAs($admin)
+                ->post(route('admin.plugins.toggle', $plugin))
+                ->assertRedirect();
+
+            self::assertFileDoesNotExist($directory . '/enabled.flag');
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
     public function test_admin_cannot_upload_plugin_code_into_the_core_application(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
