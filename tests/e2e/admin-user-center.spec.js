@@ -77,7 +77,8 @@ test('administrator can open the plugin manager while a regular user is denied',
 
     await page.goto('/admin/plugins');
     await expect(page.getByRole('heading', { name: /Plugin Manager/i })).toBeVisible();
-    await expect(page.locator('form[action$="/admin/plugins/upload"]')).toBeVisible();
+    await expect(page.locator('body')).toContainText(/isolated runtime/i);
+    await expect(page.locator('form[action$="/admin/plugins/upload"]')).toHaveCount(0);
 
     const memberContext = await browser.newContext();
     try {
