@@ -70,6 +70,8 @@ The credential operation is not implemented and must remain rejected by the curr
 - The supervisor exposes the secret only to the matching workload using a protected runtime credential facility: systemd credentials for a systemd-managed process, or a read-only Podman secret mount backed by protected runtime storage. A direct process driver must use a dedicated inherited file descriptor or equivalent private channel. Never use argv, environment variables, plugin package files, ordinary temporary files, stdout/stderr, or logs.
 - The plugin process necessarily can read its own database credential at runtime. No other plugin, Core response, browser, or unrelated host identity may read it. Core and supervisor must never include plaintext in diagnostics, metrics, traces, health responses, or audit events.
 
+Core now has a `PluginCredentialEnvelopeEncryptor` that emits RFC 9180 base-mode HPKE using X25519/HKDF-SHA256/AES-256-GCM to a pinned key. The supervisor has a matching RFC 9180 envelope-opening primitive and strict wire fields for `credential_key_id`, `credential_enc`, and `credential_ciphertext`. The Core request DTO still does not expose credential delivery, and the supervisor does not call the decryptor or store plaintext: the operation remains unavailable until the protected secret broker, workload mounts, signed acknowledgement, and cross-language interoperability tests are complete.
+
 The envelope's associated data and supervisor-side idempotency ledger prevent cross-plugin, cross-generation, cross-key, and replay substitution. Re-delivery of an already-installed version is accepted only as an exact idempotent retry; a different envelope or payload for that version is a conflict. Credential rotation increments the Core credential version, disables routing, invalidates the deployment generation and verification, installs the new version, and requires a fresh isolated connectivity verification before routing can resume. The old credential is retired only after the new version is acknowledged and verified. A failed or ambiguous delivery leaves the plugin disabled.
 
 For non-secret state-changing requests, an idempotency key is unique per operation and generation. The supervisor stores the key, operation, canonical request digest, and terminal result. Reuse with a different request digest is rejected as an idempotency conflict. Repeating the same request returns the original terminal result without repeating side effects. Expired keys are rejected rather than silently treated as new.
@@ -95,7 +97,7 @@ Operation-specific request fields:
 | Operation | Additional fields |
 | --- | --- |
 | inspect, health, stop, remove_code | None |
-| deliver_database_credential | Not implemented; reject until the HPKE key store and credential broker pass acceptance tests |
+| deliver_database_credential | credential_version (positive integer), credential_key_id, credential_enc (base64url X25519 encapsulated key), credential_ciphertext (base64url HPKE ciphertext plus tag); strict wire decoding only, handler remains unavailable |
 | provision | manifest_digest (lowercase SHA-256 hex); no plugin-supplied launch options |
 | verify | credential_version (positive integer), challenge (base64url string encoding 32 random bytes) |
 
