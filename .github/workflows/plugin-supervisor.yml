@@ -22,6 +22,7 @@ on:
       - "app/Services/Plugins/Supervisor/**"
       - "app/Providers/AppServiceProvider.php"
       - "tests/Unit/Services/Plugins/Supervisor/**"
+      - "tests/Feature/Plugins/PluginCredentialDeliveryServiceTest.php"
       - "docs/plugins/SUPERVISOR_CONTROL_PROTOCOL.md"
       - "config/plugin_supervisor.php"
       - ".github/workflows/plugin-supervisor.yml"
@@ -74,7 +75,7 @@ jobs:
           php -l tests/Unit/Services/Plugins/Supervisor/PluginCredentialEnvelopeServiceTest.php
           php -l tests/Unit/Services/Plugins/Supervisor/SupervisorResponseSignatureVerifierTest.php
           php -l tests/Unit/Services/Plugins/Supervisor/PluginSupervisorClientTest.php
-          php -l tests/Unit/Services/Plugins/Supervisor/UnixSocketPluginSupervisorClientTest.php tests/Feature/Plugins/PluginCredentialDeliveryServiceTest.php
+          php -l tests/Unit/Services/Plugins/Supervisor/UnixSocketPluginSupervisorClientTest.php
           php -l tests/Feature/Plugins/PluginCredentialDeliveryServiceTest.php
       - name: Test Core HPKE envelope
-        run: vendor/bin/phpunit tests/Unit/Services/Plugins/Supervisor
+        run: vendor/bin/phpunit tests/Unit/Services/Plugins/Supervisor tests/Feature/Plugins/PluginCredentialDeliveryServiceTest.php
