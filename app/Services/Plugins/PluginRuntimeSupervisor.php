@@ -13,7 +13,10 @@ use Throwable;
 
 final class PluginRuntimeSupervisor
 {
-    public function __construct(private readonly PluginRuntimeDriver $driver)
+    public function __construct(
+        private readonly PluginRuntimeDriver $driver,
+        private readonly PluginHealthChecker $healthChecker,
+    )
     {
     }
 
@@ -82,18 +85,21 @@ final class PluginRuntimeSupervisor
 
     public function refresh(string $pluginId): array
     {
-        $this->instance($pluginId);
+        $instance = $this->instance($pluginId);
         $status = $this->driver->status($pluginId);
-        $observed = $status['active_state'] === 'active' ? 'running'
+        $active = $status['active_state'] === 'active';
+        $healthOk = $active && $this->healthChecker->isHealthy($instance->base_url);
+        $observed = $active
+            ? ($healthOk ? 'healthy' : 'unhealthy')
             : ($status['active_state'] === 'inactive' ? 'stopped' : 'failed');
 
         DB::table('plugin_instances')->where('plugin_id', $pluginId)->update([
             'observed_state' => $observed,
-            'health_checked_at' => now(),
+            'health_checked_at' => $active ? now() : null,
             'updated_at' => now(),
         ]);
 
-        return $status + ['observed_state' => $observed];
+        return $status + ['observed_state' => $observed, 'health_ok' => $healthOk];
     }
 
     private function instance(string $pluginId): object
