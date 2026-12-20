@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sync"
+	"strings"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -127,15 +128,38 @@ func validateSocketParent(path string) error {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
 		return errors.New("socket path must be absolute and clean")
 	}
-	info, err := os.Lstat(filepath.Dir(path))
+	parent := filepath.Dir(path)
+	fd, err := syscall.Open("/", syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC, 0)
 	if err != nil {
 		return err
 	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0022 != 0 {
-		return errors.New("parent must be a non-symlink directory not writable by group or others")
+	defer syscall.Close(fd)
+
+	relative := strings.TrimPrefix(parent, "/")
+	if relative == "" {
+		return errors.New("socket parent cannot be filesystem root")
 	}
-	if st, ok := info.Sys().(*syscall.Stat_t); !ok || st.Uid != 0 {
-		return errors.New("parent directory must be root-owned")
+	for _, component := range strings.Split(relative, "/") {
+		if component == "" || component == "." || component == ".." {
+			return errors.New("socket parent contains an invalid path component")
+		}
+		nextFD, openErr := syscall.Openat(fd, component,
+			syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
+		if openErr != nil {
+			return errors.New("socket parent contains an inaccessible or symlink directory component")
+		}
+		var st syscall.Stat_t
+		statErr := syscall.Fstat(nextFD, &st)
+		if statErr != nil {
+			syscall.Close(nextFD)
+			return statErr
+		}
+		if st.Uid != 0 || st.Mode&0022 != 0 {
+			syscall.Close(nextFD)
+			return errors.New("every socket parent component must be root-owned and not writable by group or others")
+		}
+		syscall.Close(fd)
+		fd = nextFD
 	}
 	return nil
 }
