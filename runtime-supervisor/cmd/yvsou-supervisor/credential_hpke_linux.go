@@ -31,7 +31,11 @@ func zeroCredentialBytes(value []byte) {
 }
 
 func hpkeSuiteID() []byte {
-	return []byte{'H', 'P', 'K', 'E', 0, 0x20, 0, 1, 0, 2}
+	return hpkeSuiteIDForAEAD(2)
+}
+
+func hpkeSuiteIDForAEAD(aeadID byte) []byte {
+	return []byte{'H', 'P', 'K', 'E', 0, 0x20, 0, 1, 0, aeadID}
 }
 
 func hpkeKEMSuiteID() []byte {
@@ -77,13 +81,17 @@ func hpkeLabeledExpand(suiteID, prk []byte, label string, info []byte, length in
 }
 
 func hpkeKeySchedule(sharedSecret, info []byte) ([]byte, []byte, error) {
-	suiteID := hpkeSuiteID()
+	return hpkeKeyScheduleWithAEAD(sharedSecret, info, 2, 32)
+}
+
+func hpkeKeyScheduleWithAEAD(sharedSecret, info []byte, aeadID byte, keyLength int) ([]byte, []byte, error) {
+	suiteID := hpkeSuiteIDForAEAD(aeadID)
 	pskIDHash := hpkeLabeledExtract(suiteID, nil, "psk_id_hash", nil)
 	infoHash := hpkeLabeledExtract(suiteID, nil, "info_hash", info)
 	context := append([]byte{0}, pskIDHash...)
 	context = append(context, infoHash...)
 	secret := hpkeLabeledExtract(suiteID, sharedSecret, "secret", nil)
-	key, err := hpkeLabeledExpand(suiteID, secret, "key", context, 32)
+	key, err := hpkeLabeledExpand(suiteID, secret, "key", context, keyLength)
 	if err != nil {
 		return nil, nil, err
 	}
