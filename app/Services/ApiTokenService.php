@@ -105,27 +105,40 @@ class ApiTokenService
             return null;
         }
 
-        $token = ApiToken::query()
-            ->where('token_hash', hash('sha256', $plainToken))
-            ->where('type', 'plugin_delegation')
-            ->where('audience', $plugin)
-            ->where('is_revoked', false)
-            ->whereNotNull('expires_at')
-            ->where('expires_at', '>', now())
-            ->first();
+        // Claim the delegation atomically so a stolen credential cannot be
+        // successfully introspected repeatedly or by concurrent requests.
+        return \\Illuminate\\Support\\Facades\\DB::transaction(function () use ($plainToken, $plugin): ?array {
+            $token = ApiToken::query()
+                ->where('token_hash', hash('sha256', $plainToken))
+                ->where('type', 'plugin_delegation')
+                ->where('audience', $plugin)
+                ->where('is_revoked', false)
+                ->whereNotNull('expires_at')
+                ->where('expires_at', '>', now())
+                ->lockForUpdate()
+                ->first();
 
-        if ($token === null || !is_array($token->scopes)) {
-            return null;
-        }
+            if ($token === null || !is_array($token->scopes)) {
+                return null;
+            }
 
-        $token->update(['last_used_at' => now()]);
+            $delegation = [
+                'subject_id' => (int) $token->user_id,
+                'audience' => (string) $token->audience,
+                'scopes' => array_values(array_filter($token->scopes, 'is_string')),
+                'expires_at' => $token->expires_at->toISOString(),
+            ];
 
-        return [
-            'subject_id' => (int) $token->user_id,
-            'audience' => (string) $token->audience,
-            'scopes' => array_values(array_filter($token->scopes, 'is_string')),
-            'expires_at' => $token->expires_at->toISOString(),
-        ];
+            $claimed = ApiToken::query()
+                ->whereKey($token->getKey())
+                ->where('is_revoked', false)
+                ->update([
+                    'is_revoked' => true,
+                    'last_used_at' => now(),
+                ]);
+
+            return $claimed === 1 ? $delegation : null;
+        });
     }
 
     public function resolve(string $plainToken): ?ApiToken
