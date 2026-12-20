@@ -78,8 +78,8 @@ func main() {
 	if os.Geteuid() != 0 {
 		log.Fatal("supervisor must run as root")
 	}
-	if *allowedUID > 1<<32-1 || *allowedGID > 1<<32-1 {
-		log.Fatal("peer UID/GID is out of range")
+	if *allowedUID == 0 || *allowedGID == 0 || *allowedUID > 1<<32-1 || *allowedGID > 1<<32-1 {
+		log.Fatal("peer UID/GID must be non-zero and within the platform range")
 	}
 	if err := validateSocketParent(*socketPath); err != nil {
 		log.Fatalf("unsafe socket parent: %v", err)
