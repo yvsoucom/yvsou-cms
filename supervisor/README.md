@@ -70,6 +70,16 @@ bundle over an authenticated channel before issuing identities from the
 replacement CA; otherwise peers that have not received the new root will reject
 those identities.
 
+A durable issuer-rotation snapshot primitive now persists the active CA
+certificate and PKCS#8 signing key together with the previous public trust
+anchor and overlap deadline in one mode-0600, service-owned file. Writes use a
+private temporary file, file sync, atomic rename, and parent-directory sync.
+Loading strictly validates the version, trust domain, CA constraints, key match,
+serial/key separation, overlap bounds, file ownership, and permissions. Expired
+previous anchors are discarded on save/load. This snapshot is not yet wired into
+Supervisor startup or rotation transactions, and it does not distribute trust
+bundles; callers must still coordinate persistence and authenticated delivery.
+
 A durable revocation-store primitive now persists revoked certificate serials
 in a bounded, canonical text format. It validates serial encoding, ordering,
 timestamps, file ownership and mode; reads through a no-follow file descriptor;
