@@ -8,6 +8,7 @@ package main
 import (
 	"bytes"
 	"crypto/ed25519"
+	"crypto/subtle"
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/base64"
@@ -21,8 +22,10 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"crypto/subtle"
 	"regexp"
 	"syscall"
+	"strings"
 	"time"
 )
 
@@ -77,26 +80,94 @@ func main() {
 	allowedUID := flag.Uint("core-uid", ^uint(0), "UID allowed to call the control socket (required)")
 	keyPath := flag.String("signing-key", "/etc/yvsou/plugin-supervisor/signing-key", "root-managed raw Ed25519 private key file (32-byte seed or 64-byte key)")
 	keyID := flag.String("key-id", "primary-2026", "pre-pinned signing key identifier")
+	stateDir := flag.String("state-dir", "/var/lib/yvsou-plugin-supervisor", "administrator-created root-owned state directory")
 	flag.Parse()
 
-	if *allowedUID > 1<<32-1 || !keyIDPattern.MatchString(*keyID) {
+	if os.Geteuid() != 0 || *allowedUID > 1<<32-1 || !keyIDPattern.MatchString(*keyID) {
 		fatal("invalid peer UID or signing key ID")
 	}
 	key, err := loadPrivateKey(*keyPath)
 	if err != nil {
 		fatal("cannot load signing key")
 	}
-	instanceBytes := make([]byte, 16)
-	if _, err := rand.Read(instanceBytes); err != nil {
-		fatal("cannot create supervisor instance identity")
+	instanceID, err := loadOrCreateInstanceID(*stateDir)
+	if err != nil {
+		fatal("cannot load supervisor state")
 	}
-	s := &server{allowedUID: uint32(*allowedUID), keyID: *keyID, privateKey: key, instanceID: hex.EncodeToString(instanceBytes)}
+	s := &server{allowedUID: uint32(*allowedUID), keyID: *keyID, privateKey: key, instanceID: instanceID}
 
 	if err := s.serve(*socket); err != nil {
 		fatal("supervisor stopped")
 	}
 }
 
+
+
+func loadOrCreateInstanceID(dir string) (string, error) {
+	if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
+		return "", errors.New("state directory must be a clean absolute path")
+	}
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil || resolved != dir {
+		return "", errors.New("state directory must not traverse symlinks")
+	}
+	info, err := os.Lstat(dir)
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return "", errors.New("state directory must be pre-created")
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat.Uid != 0 || info.Mode().Perm()&0022 != 0 {
+		return "", errors.New("state directory must be root-owned and not group/world writable")
+	}
+	path := filepath.Join(dir, "instance-id")
+	if info, err := os.Lstat(path); err == nil {
+		if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm() != 0600 {
+			return "", errors.New("unsafe supervisor identity file")
+		}
+		stat, ok := info.Sys().(*syscall.Stat_t)
+		if !ok || stat.Uid != 0 || stat.Nlink != 1 {
+			return "", errors.New("supervisor identity file ownership or link count invalid")
+		}
+		value, err := os.ReadFile(path)
+		if err != nil {
+			return "", err
+		}
+		id := strings.TrimSpace(string(value))
+		if !regexp.MustCompile(`\A[a-f0-9]{32}\z`).MatchString(id) {
+			return "", errors.New("invalid persisted supervisor identity")
+		}
+		return id, nil
+	} else if !os.IsNotExist(err) {
+		return "", err
+	}
+	random := make([]byte, 16)
+	if _, err := rand.Read(random); err != nil {
+		return "", err
+	}
+	id := hex.EncodeToString(random)
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return "", err
+	}
+	if _, err := file.WriteString(id+"\n"); err != nil {
+		file.Close()
+		_ = os.Remove(path)
+		return "", err
+	}
+	if err := file.Sync(); err != nil {
+		file.Close()
+		_ = os.Remove(path)
+		return "", err
+	}
+	if err := file.Close(); err != nil {
+		_ = os.Remove(path)
+		return "", err
+	}
+	if subtle.ConstantTimeCompare([]byte(id), []byte(strings.TrimSpace(id))) != 1 {
+		return "", errors.New("identity verification failed")
+	}
+	return id, nil
+}
 
 func loadPrivateKey(path string) (ed25519.PrivateKey, error) {
 	if !filepath.IsAbs(path) {
