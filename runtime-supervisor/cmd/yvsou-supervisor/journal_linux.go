@@ -143,6 +143,8 @@ func (j *operationJournal) Complete(key,status string) error {
 	allowed:=map[string]bool{"ok":true,"rejected":true,"conflict":true,"stale_generation":true,"unavailable":true,"internal_error":true}
 	if !allowed[status] { return errors.New("invalid terminal journal status") }
 	rec,ok:=j.state.Records[key]; if !ok || rec.Status!="in_progress" { return errors.New("journal intent not found or already terminal") }
+	previous:=rec
 	rec.Status=status; rec.UpdatedAt=time.Now().UTC().Format(time.RFC3339); j.state.Records[key]=rec
-	return j.persist()
+	if err:=j.persist(); err!=nil { j.state.Records[key]=previous; return err }
+	return nil
 }
