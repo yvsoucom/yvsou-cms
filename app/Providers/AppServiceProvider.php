@@ -24,22 +24,26 @@
  */
 
 namespace App\Providers;
+
+use App\Services\PluginServiceGateway;
+use App\Services\PluginServiceGatewayContract;
 use App\Http\Middleware;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\App;
 use App\Services\ConstantService;
 use App\Services\LocaleService;
 use Illuminate\Support\Facades\Schema;
-
 use Illuminate\Support\Facades\Config;
-
 use Illuminate\Support\Facades\View;
 use App\Models\MailSetting;
 use Illuminate\Support\Facades\Gate;
 
-
 class AppServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(PluginServiceGatewayContract::class, PluginServiceGateway::class);
+    }
 
     /**
      * Bootstrap any application services.
@@ -50,14 +54,9 @@ class AppServiceProvider extends ServiceProvider
             return $user->role === 'admin'; // or $user->is_admin, etc.
         });
 
-
         try {
             if (Schema::hasTable('mail_settings')) {
                 $settings = MailSetting::getSettings();
-
-                // Database settings are optional overrides. An empty settings table
-                // must not erase the valid MAIL_* defaults from config/mail.php;
-                // doing so breaks verification and password-reset notifications.
                 $mailOverrides = [];
 
                 foreach ([
@@ -78,42 +77,33 @@ class AppServiceProvider extends ServiceProvider
                     config($mailOverrides);
                 }
             } else {
-                // Optional: log or use default mail config
                 logger('mail_settings table does not exist.');
             }
-        } catch (\Throwable $e) {
+        } catch (\\Throwable $e) {
             logger()->error('Error loading mail settings.', ['exception_class' => $e::class]);
-            // Optional: fallback config
         }
-
 
         if (app()->runningInConsole() && basename($_SERVER['PHP_SELF']) === 'generate_migrations_from_models.php') {
-            return; // prevent loading shortcodes
+            return;
         }
-        // app(LocaleService::class)->setbootLocaleFromCookie();
+
         ConstantService::$adminHasAllRights = config('yvsou_config.ADMINHASRIGHTS') ?? false;
         View::composer('*', function ($view) {
             $localeService = app(LocaleService::class);
-            // $view->with('getlangSet', $localeService->getlangSet(config('yvsou_config.LANGUAGESET')));
             $view->with('getlangSet', $localeService->getlangSet(config('yvsou_config.LANGUAGESET')));
         });
+
         try {
             /*
             if (Schema::hasTable('shortcodes')) {
-                $shortcodes = \App\Models\Shortcode::all();
-                $shortcodeManager = new \App\Services\ShortcodeManager();
-
+                $shortcodes = \\App\\Models\\Shortcode::all();
+                $shortcodeManager = new \\App\\Services\\ShortcodeManager();
                 app()->instance('shortcode', $shortcodeManager);
             } else {
-                // Optional: log or use default mail config
                 logger('shortcodes table does not exist.');
             }*/
-
-        } catch (\Throwable $e) {
+        } catch (\\Throwable $e) {
             logger()->error('Error loading shortcode services.', ['exception_class' => $e::class]);
-            // Optional: fallback config
         }
-
     }
 }
-
