@@ -19,12 +19,12 @@ import (
 )
 
 const (
-	systemctlPath             = "/usr/bin/systemctl"
-	pluginUnitPrefix          = "yvsou-plugin@"
-	pluginUnitTemplatePath    = "/etc/systemd/system/yvsou-plugin@.service"
-	maxSystemdOutputBytes     = 256 * 1024
-	maxObservedPluginUnits    = 256
-	systemdCommandTimeout     = 3 * time.Second
+	systemctlPath          = "/usr/bin/systemctl"
+	pluginUnitPrefix       = "yvsou-plugin@"
+	pluginUnitTemplatePath = "/etc/systemd/system/yvsou-plugin@.service"
+	maxSystemdOutputBytes  = 256 * 1024
+	maxObservedPluginUnits = 256
+	systemdCommandTimeout  = 3 * time.Second
 )
 
 type commandRunner interface {
@@ -69,24 +69,24 @@ type systemdObserver struct {
 }
 
 type listedSystemdUnit struct {
-	Unit string `json:"unit"`
-	Load string `json:"load"`
+	Unit   string `json:"unit"`
+	Load   string `json:"load"`
 	Active string `json:"active"`
-	Sub string `json:"sub"`
+	Sub    string `json:"sub"`
 }
 
 type systemdUnitCandidate struct {
-	Unit         string
-	LoadState    string
-	ActiveState  string
-	SubState     string
-	FragmentPath string
-	MainPID      int
-	ControlGroup string
-	DynamicUser  bool
-	NoNewPrivs   bool
+	Unit          string
+	LoadState     string
+	ActiveState   string
+	SubState      string
+	FragmentPath  string
+	MainPID       int
+	ControlGroup  string
+	DynamicUser   bool
+	NoNewPrivs    bool
 	ProtectSystem string
-	Hardened     bool
+	Hardened      bool
 }
 
 // observe returns bounded, read-only systemd observations. It deliberately
