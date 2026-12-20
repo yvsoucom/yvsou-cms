@@ -118,7 +118,7 @@ func validateJournalState(state journalState) error {
 		}
 	}
 	terminal := map[string]bool{
-		"in_progress": true, "ok": true, "rejected": true, "conflict": true,
+		"in_progress": true, "rejected": true, "conflict": true,
 		"stale_generation": true, "unavailable": true, "internal_error": true,
 	}
 	for key, record := range state.Records {
