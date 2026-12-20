@@ -7,6 +7,7 @@ package main
 
 import (
 	"crypto/ed25519"
+	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
@@ -336,5 +337,84 @@ func TestCanonicalResponseBytesSortsFieldsAndIncludesCredentialVersion(t *testin
 	}
 	if strings.Index(string(raw), `"generation"`) > strings.Index(string(raw), `"key_id"`) {
 		t.Fatalf("response keys are not lexicographically ordered: %s", raw)
+	}
+}
+
+func TestCredentialRequestDecryptsButNeverAcknowledgesWithoutBroker(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("root-owned journal is required")
+	}
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	journal, err := openOperationJournal(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer journal.Close()
+
+	provision := request{
+		Protocol: 1,
+		RequestID: "123e4567-e89b-42d3-a456-426614174030",
+		IdempotencyKey: "123e4567-e89b-42d3-a456-426614174031",
+		Operation: "provision",
+		PluginID: "DemoPlugin",
+		Generation: 2,
+		PackageDigest: strings.Repeat("a", 64),
+		ManifestDigest: strings.Repeat("b", 64),
+	}
+	if _, _, err := journal.Begin(provision); err != nil {
+		t.Fatal(err)
+	}
+	if err := journal.Complete(provision.IdempotencyKey, "ok"); err != nil {
+		t.Fatal(err)
+	}
+
+	recipient, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := request{
+		Protocol: 1,
+		RequestID: "123e4567-e89b-42d3-a456-426614174032",
+		IdempotencyKey: "123e4567-e89b-42d3-a456-426614174033",
+		Operation: "deliver_database_credential",
+		PluginID: "DemoPlugin",
+		Generation: 2,
+		PackageDigest: strings.Repeat("a", 64),
+		CredentialVersion: 4,
+		CredentialKeyID: "credential-2026",
+	}
+	plaintext := []byte(`{"driver":"mysql","username":"runtime","password":"must-not-persist"}`)
+	envelope := sealTestCredentialEnvelope(t, recipient, req, req.CredentialKeyID, plaintext)
+	req.CredentialEnc = envelope.Enc
+	req.CredentialCiphertext = envelope.Ciphertext
+
+	_, signingKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &server{
+		keyID: "test-key",
+		privateKey: signingKey,
+		instanceID: "test-instance",
+		credentialPrivateKeys: map[string]*ecdh.PrivateKey{req.CredentialKeyID: recipient},
+		journal: journal,
+	}
+	resp := s.respond(req)
+	if resp.Status != "unavailable" {
+		t.Fatalf("valid envelope must remain unavailable without a broker: %s", resp.Status)
+	}
+	state, exists := journal.Lookup(req.PluginID)
+	if !exists || state.CredentialVersion != 0 {
+		t.Fatalf("decryption must not acknowledge credential installation: %#v", state)
+	}
+	record, exists := journal.state.Records[req.IdempotencyKey]
+	if !exists || record.Status != "unavailable" || record.CredentialDigest == "" {
+		t.Fatalf("encrypted request was not durably journaled as unavailable: %#v", record)
+	}
+	if strings.Contains(string(plaintext), "must-not-persist") && strings.Contains(record.CredentialDigest, "must-not-persist") {
+		t.Fatal("plaintext credential appeared in journal")
 	}
 }
