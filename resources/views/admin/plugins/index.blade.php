@@ -11,7 +11,7 @@
     <x-ui.page>
     <x-admin.page-heading
         :title="__('plugin.Plugin Manager')"
-        :description="__('Review installed extensions, manage their status, and upload a plugin package.')"
+        :description="__('Review installed extensions. Application plugins run only through isolated runtimes.')"
     />
 
     @if (session('success'))
@@ -62,13 +62,17 @@
                             </td>
                             <td class="px-4 py-4">
                                 <div class="flex min-w-28 flex-col items-start gap-2">
-                                    @if ($plugin['name'] !== 'DefaultTheme')
+                                    @if ($plugin['enabled'] && $plugin['name'] !== 'DefaultTheme')
                                         <form action="{{ route('admin.plugins.toggle', $plugin['name']) }}" method="POST">
                                             @csrf
                                             <button type="submit" class="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">
-                                                {{ $plugin['enabled'] ? __('Disable') : __('Enable') }}
+                                                {{ __('Disable') }}
                                             </button>
                                         </form>
+                                    @elseif (!$plugin['enabled'] && $plugin['name'] !== 'DefaultTheme')
+                                        <span class="text-xs text-slate-500 dark:text-slate-400">
+                                            {{ __('Activation unavailable until the isolated runtime is ready.') }}
+                                        </span>
                                     @endif
 
                                     @if ($plugin['enabled'] && $plugin['type'] === 'theme' && !$plugin['activated'])
@@ -108,21 +112,13 @@
     </x-ui.panel>
 
     <x-ui.panel class="mt-6 max-w-2xl">
-        <div class="mb-5">
-            <h2 class="text-base font-semibold text-slate-900 dark:text-white">{{ __('plugin.Upload Plugin') }}</h2>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ __('Upload a plugin package in ZIP format.') }}</p>
+        <div>
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">{{ __('Plugin installation') }}</h2>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                {{ __('Plugin package installation is disabled until isolated runtime deployment is available. Core will not extract plugin code or run plugin migrations.') }}
+            </p>
         </div>
-
-        <form action="{{ route('admin.plugins.upload') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
-            @csrf
-            <x-form-field id="plugin_zip" :label="__('plugin.Plugin ZIP File')" error-key="plugin_zip" :required="true">
-                <input id="plugin_zip" type="file" name="plugin_zip" accept=".zip,application/zip" required
-                    class="block w-full rounded-lg border border-slate-300 bg-white text-sm text-slate-700 file:mr-4 file:border-0 file:bg-slate-100 file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:file:bg-slate-700 dark:file:text-slate-100">
-            </x-form-field>
-            <div class="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
-                <x-primary-button type="submit">{{ __('plugin.Upload ZIP') }}</x-primary-button>
-            </div>
-        </form>
     </x-ui.panel>
+
     </x-ui.page>
 @endsection
