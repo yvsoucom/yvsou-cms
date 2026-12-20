@@ -1,0 +1,164 @@
+// SPDX-FileCopyrightText: 2024-2026 Lican Huang
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
+//go:build linux
+
+package main
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"math/big"
+	"net/url"
+	"testing"
+	"time"
+)
+
+func testMTLSAuthority(t *testing.T) (*x509.Certificate, *ecdsa.PrivateKey, *x509.CertPool) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject: pkix.Name{CommonName: "test root"},
+		NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour),
+		IsCA: true, BasicConstraintsValid: true,
+		KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(cert)
+	return cert, key, roots
+}
+
+func testMTLSLeaf(t *testing.T, ca *x509.Certificate, caKey *ecdsa.PrivateKey, uri string, usage x509.ExtKeyUsage, expired bool) tls.Certificate {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsedURI, err := url.Parse(uri)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	notBefore, notAfter := now.Add(-time.Minute), now.Add(time.Hour)
+	if expired {
+		notBefore, notAfter = now.Add(-2*time.Hour), now.Add(-time.Hour)
+	}
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(now.UnixNano()),
+		Subject: pkix.Name{CommonName: "test leaf"},
+		NotBefore: notBefore, NotAfter: notAfter,
+		KeyUsage: x509.KeyUsageDigitalSignature,
+		ExtKeyUsage: []x509.ExtKeyUsage{usage},
+		URIs: []*url.URL{parsedURI},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, ca, &key.PublicKey, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+func TestVerifiedMTLSPeerRequiresTrustedExactURIAndUsage(t *testing.T) {
+	ca, caKey, roots := testMTLSAuthority(t)
+	const expected = "spiffe://yvsou/plugin-instance/instance-1"
+	leaf := testMTLSLeaf(t, ca, caKey, expected, x509.ExtKeyUsageServerAuth, false)
+	parsed, err := x509.ParseCertificate(leaf.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	verify, err := verifiedMTLSPeerConfig(roots, expected, x509.ExtKeyUsageServerAuth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := tls.ConnectionState{HandshakeComplete: true, PeerCertificates: []*x509.Certificate{parsed}}
+	if err := verify(state); err != nil {
+		t.Fatalf("valid peer rejected: %v", err)
+	}
+
+	wrongURI, err := verifiedMTLSPeerConfig(roots, "spiffe://yvsou/plugin-instance/other", x509.ExtKeyUsageServerAuth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := wrongURI(state); err == nil {
+		t.Fatal("peer with wrong instance identity was accepted")
+	}
+	wrongUsage, err := verifiedMTLSPeerConfig(roots, expected, x509.ExtKeyUsageClientAuth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := wrongUsage(state); err == nil {
+		t.Fatal("server certificate without client-auth EKU was accepted")
+	}
+}
+
+func TestVerifiedMTLSPeerRejectsMissingExpiredAndUntrustedCertificates(t *testing.T) {
+	ca, caKey, roots := testMTLSAuthority(t)
+	const expected = "spiffe://yvsou/plugin-instance/instance-1"
+	verify, err := verifiedMTLSPeerConfig(roots, expected, x509.ExtKeyUsageServerAuth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := verify(tls.ConnectionState{HandshakeComplete: true}); err == nil {
+		t.Fatal("missing peer certificate was accepted")
+	}
+
+	expired := testMTLSLeaf(t, ca, caKey, expected, x509.ExtKeyUsageServerAuth, true)
+	expiredCert, err := x509.ParseCertificate(expired.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := verify(tls.ConnectionState{HandshakeComplete: true, PeerCertificates: []*x509.Certificate{expiredCert}}); err == nil {
+		t.Fatal("expired peer certificate was accepted")
+	}
+
+	otherCA, otherKey, _ := testMTLSAuthority(t)
+	untrusted := testMTLSLeaf(t, otherCA, otherKey, expected, x509.ExtKeyUsageServerAuth, false)
+	untrustedCert, err := x509.ParseCertificate(untrusted.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := verify(tls.ConnectionState{HandshakeComplete: true, PeerCertificates: []*x509.Certificate{untrustedCert}}); err == nil {
+		t.Fatal("untrusted peer certificate was accepted")
+	}
+}
+
+func TestMTLSConfigBuildersRequireLocalIdentityAndTLS13(t *testing.T) {
+	ca, caKey, roots := testMTLSAuthority(t)
+	serverID := testMTLSLeaf(t, ca, caKey, "spiffe://yvsou/plugin-instance/instance-1", x509.ExtKeyUsageServerAuth, false)
+	clientID := testMTLSLeaf(t, ca, caKey, "spiffe://yvsou/core", x509.ExtKeyUsageClientAuth, false)
+
+	client, err := newMTLSClientConfig(clientID, roots, "spiffe://yvsou/plugin-instance/instance-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if client.MinVersion != tls.VersionTLS13 || client.VerifyConnection == nil || !client.InsecureSkipVerify {
+		t.Fatal("client config does not enforce the custom TLS 1.3 verifier")
+	}
+	server, err := newMTLSServerConfig(serverID, roots, "spiffe://yvsou/core")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if server.MinVersion != tls.VersionTLS13 || server.ClientAuth != tls.RequireAnyClientCert || server.VerifyConnection == nil {
+		t.Fatal("server config does not require verified mutual TLS")
+	}
+	if _, err := newMTLSClientConfig(tls.Certificate{}, roots, "spiffe://yvsou/plugin-instance/instance-1"); err == nil {
+		t.Fatal("client config accepted a missing local identity")
+	}
+}
