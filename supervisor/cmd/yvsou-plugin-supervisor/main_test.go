@@ -73,32 +73,16 @@ func TestReadRegistryRejectsSymlink(t *testing.T) {
 	}
 }
 
-func TestReadRegistryRejectsUnknownFields(t *testing.T) {
-	if os.Geteuid() != 0 {
-		t.Skip("registry ownership validation requires root")
-	}
-	dir := t.TempDir()
-	path := filepath.Join(dir, "registry.json")
-	body := `{"schema_version":1,"generated_at":1,"instances":[],"unexpected":"value"}`
-	if err := os.WriteFile(path, []byte(body), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := readRegistry(path); err == nil {
+func TestDecodeRegistryRejectsUnknownFields(t *testing.T) {
+	body := []byte(`{"schema_version":1,"generated_at":1,"instances":[],"unexpected":"value"}`)
+	if _, err := decodeRegistry(body); err == nil {
 		t.Fatal("expected unknown registry field rejection")
 	}
 }
 
-func TestReadRegistryRejectsTrailingJSON(t *testing.T) {
-	if os.Geteuid() != 0 {
-		t.Skip("registry ownership validation requires root")
-	}
-	dir := t.TempDir()
-	path := filepath.Join(dir, "registry.json")
-	body := `{"schema_version":1,"generated_at":1,"instances":[]} {}`
-	if err := os.WriteFile(path, []byte(body), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := readRegistry(path); err == nil {
+func TestDecodeRegistryRejectsTrailingJSON(t *testing.T) {
+	body := []byte(`{"schema_version":1,"generated_at":1,"instances":[]} {}`)
+	if _, err := decodeRegistry(body); err == nil {
 		t.Fatal("expected trailing registry JSON rejection")
 	}
 }
