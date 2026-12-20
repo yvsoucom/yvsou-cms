@@ -256,6 +256,7 @@ func loadPrivateKey(path string) (ed25519.PrivateKey, error) {
 	}
 	raw, err := io.ReadAll(io.LimitReader(file, ed25519.PrivateKeySize+1))
 	if err != nil || (len(raw) != ed25519.SeedSize && len(raw) != ed25519.PrivateKeySize) {
+		zeroCredentialBytes(raw)
 		return nil, errors.New("invalid Ed25519 private key file")
 	}
 	var privateKey ed25519.PrivateKey
