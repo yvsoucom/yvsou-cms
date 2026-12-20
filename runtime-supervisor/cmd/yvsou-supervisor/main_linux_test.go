@@ -35,6 +35,30 @@ func TestDecodeRequestAcceptsBoundedInspect(t *testing.T) {
 	if got.PluginID != "DemoPlugin" || got.Generation != 2 { t.Fatalf("unexpected request: %#v", got) }
 }
 
+func TestDecodeRequestRejectsCaseVariantFieldNames(t *testing.T) {
+	base := `{"protocol":1,"request_id":"123e4567-e89b-42d3-a456-426614174000","operation":"inspect","plugin_id":"DemoPlugin","generation":2,"package_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`
+	for _, raw := range []string{
+		strings.Replace(base, `"protocol":1`, `"Protocol":1`, 1),
+		strings.Replace(base, `"generation":2`, `"generation":2,"Generation":3`, 1),
+	} {
+		if _, err := decodeRequest([]byte(raw)); err == nil {
+			t.Fatalf("accepted non-canonical field spelling: %s", raw)
+		}
+	}
+}
+
+func TestDecodeRequestRejectsNullFields(t *testing.T) {
+	base := `{"protocol":1,"request_id":"123e4567-e89b-42d3-a456-426614174000","operation":"inspect","plugin_id":"DemoPlugin","generation":2,"package_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`
+	for _, raw := range []string{
+		strings.Replace(base, `"generation":2`, `"generation":null`, 1),
+		strings.Replace(base, `"operation":"inspect"`, `"operation":null`, 1),
+	} {
+		if _, err := decodeRequest([]byte(raw)); err == nil {
+			t.Fatalf("accepted null request field: %s", raw)
+		}
+	}
+}
+
 func TestDecodeRequestRejectsUnknownFieldsAndTrailingJSON(t *testing.T) {
 	base := `{"protocol":1,"request_id":"123e4567-e89b-42d3-a456-426614174000","operation":"inspect","plugin_id":"DemoPlugin","generation":2,"package_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`
 	for _, raw := range []string{
