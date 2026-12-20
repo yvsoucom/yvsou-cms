@@ -15,7 +15,8 @@ use RuntimeException;
 /**
  * Calls only Core-registered plugin instances. Callers must supply a short-lived
  * token minted specifically for the target plugin; Core user tokens and service
- * credentials are deliberately not substituted.
+ * credentials are deliberately not substituted. Delegation tokens are one-shot
+ * and are revoked by the caller immediately after the plugin response.
  */
 final class PluginServiceGateway
 {
