@@ -101,6 +101,9 @@ func (o systemdObserver) observe(ctx context.Context) ([]systemdUnitCandidate, e
 	if err != nil {
 		return nil, err
 	}
+	if len(raw) > maxSystemdOutputBytes {
+		return nil, errors.New("systemd unit listing exceeds output limit")
+	}
 	var listed []listedSystemdUnit
 	if err := json.Unmarshal(raw, &listed); err != nil {
 		return nil, errors.New("systemd unit listing is malformed")
