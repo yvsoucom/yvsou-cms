@@ -188,6 +188,14 @@ func (j *operationJournal) Begin(req request) (journalRecord, bool, error) {
 		return existing, true, nil
 	}
 
+	// Never permit two unfinished mutations for one plugin. After a crash, an
+	// in_progress intent remains a durable fence until host-state reconciliation
+	// can prove its outcome; a later generation must not overtake it.
+	for _, pending := range j.state.Records {
+		if pending.PluginID == req.PluginID && pending.Status == "in_progress" {
+			return journalRecord{}, false, errors.New("plugin has an interrupted or in-progress operation")
+		}
+	}
 	if len(j.state.Records) >= maxJournalRecords {
 		return journalRecord{}, false, errors.New("journal capacity reached")
 	}
