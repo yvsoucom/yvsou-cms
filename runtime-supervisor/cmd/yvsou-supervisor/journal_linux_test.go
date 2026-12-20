@@ -6,6 +6,7 @@
 package main
 
 import (
+	"errors"
 	"bytes"
 	"os"
 	"path/filepath"
@@ -271,5 +272,48 @@ func TestJournalRejectsUnknownPersistedTerminalStatusAfterRestart(t *testing.T) 
 	}
 	if _, err := openOperationJournal(dir); err == nil {
 		t.Fatal("journal accepted an unknown persisted status")
+	}
+}
+
+func TestJournalFailsClosedAfterPostRenameDirectorySyncFailure(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("journal ownership tests require root")
+	}
+	dir := t.TempDir()
+	j, err := openOperationJournal(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j.syncDir = func() error {
+		return errors.New("injected directory fsync failure")
+	}
+	req := journalRequest("provision", "123e4567-e89b-42d3-a456-426614174211", 1)
+	if _, _, err := j.Begin(req); err == nil {
+		t.Fatal("expected persistence failure")
+	}
+	if _, exists := j.Lookup(req.PluginID); exists {
+		t.Fatal("poisoned journal exposed possibly divergent in-memory state")
+	}
+	next := journalRequest("provision", "123e4567-e89b-42d3-a456-426614174212", 2)
+	if _, _, err := j.Begin(next); err == nil {
+		t.Fatal("poisoned journal accepted another mutation")
+	}
+	if err := j.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Rename completed before the injected directory-sync error, so after
+	// restart the durable intent is loaded and fences this plugin.
+	recovered, err := openOperationJournal(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer recovered.Close()
+	if _, _, err := recovered.Begin(next); err == nil {
+		t.Fatal("restarted journal allowed a newer generation to overtake intent")
+	}
+	retry, isRetry, err := recovered.Begin(req)
+	if err != nil || !isRetry || retry.Status != "in_progress" {
+		t.Fatalf("committed intent was not recovered as an unfinished fence: %#v retry=%v err=%v", retry, isRetry, err)
 	}
 }
