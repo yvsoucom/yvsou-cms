@@ -32,7 +32,7 @@ class PluginController extends Controller
 
         $plugins = collect(File::directories($pluginsRoot))
             ->filter(fn (string $dir): bool => !is_link($dir) && is_file($dir . '/plugin.json') && !is_link($dir . '/plugin.json'))
-            ->map(function ($dir) use ($configuredPlugins, $allDatabasePlugins) {
+            ->map(function ($dir) use ($configuredPlugins, $allDatabasePlugins, $runtimeRegistry) {
                 $name = basename($dir);
                 $meta = @json_decode(@file_get_contents($dir . '/plugin.json'), true);
 
