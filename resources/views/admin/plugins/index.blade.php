@@ -83,6 +83,30 @@
                                     @if ($plugin['type'] === 'plugin')
                                         <details class="mt-2 w-full max-w-sm rounded-lg border border-slate-200 p-3 dark:border-slate-700">
                                             <summary class="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                                {{ __('Runtime preference') }} · {{ $plugin['requested_runtime_driver'] ? ucfirst($plugin['requested_runtime_driver']) : __('Not selected') }}
+                                            </summary>
+                                            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                                                {{ __('Choose the desired execution driver. This saves a preference only; it does not install software, create an instance, or prove that the server supports the driver. Plugin activation remains blocked until a trusted supervisor verifies isolation and health.') }}
+                                            </p>
+                                            <form action="{{ route('admin.plugins.runtime', $plugin['name']) }}" method="POST" class="mt-3 space-y-2">
+                                                @csrf
+                                                <label class="block text-xs font-medium" for="plugin-runtime-driver-{{ $plugin['name'] }}">{{ __('Runtime driver') }}</label>
+                                                <select id="plugin-runtime-driver-{{ $plugin['name'] }}" name="driver" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+                                                    <option value="process" @selected($plugin['requested_runtime_driver'] === 'process')>{{ __('Lightweight Linux process (systemd)') }}</option>
+                                                    <option value="podman" @selected($plugin['requested_runtime_driver'] === 'podman')>{{ __('Podman (OCI)') }}</option>
+                                                    <option value="docker" @selected($plugin['requested_runtime_driver'] === 'docker')>{{ __('Docker (OCI)') }}</option>
+                                                </select>
+                                                <button type="submit" class="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white dark:bg-slate-100 dark:text-slate-900">
+                                                    {{ __('Save runtime preference') }}
+                                                </button>
+                                            </form>
+                                            <p class="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">
+                                                {{ __('Instance status: unavailable — no verified supervisor is connected.') }}
+                                            </p>
+                                        </details>
+
+                                        <details class="mt-2 w-full max-w-sm rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                                            <summary class="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">
                                                 {{ __('Dedicated database') }} · {{ $plugin['database_reconfirmation_required'] ? __('Reconfirmation required') : ($plugin['database_configured'] ? __('Configured') : __('Not configured')) }}
                                             </summary>
                                             <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
