@@ -32,14 +32,18 @@ final class PluginCredentialDeliveryService
             return SupervisorResult::rejected('invalid_plugin');
         }
 
-        $database = DB::table('plugin_database_connections')
-            ->where('plugin_name', $plugin)
-            ->where('requires_reconfirmation', false)
-            ->first(['credential_version', 'encrypted_config']);
+        try {
+            $database = DB::table('plugin_database_connections')
+                ->where('plugin_name', $plugin)
+                ->where('requires_reconfirmation', false)
+                ->first(['credential_version', 'encrypted_config']);
 
-        $runtime = DB::table('plugin_runtime_deployments')
-            ->where('plugin_name', $plugin)
-            ->first(['generation', 'package_digest']);
+            $runtime = DB::table('plugin_runtime_deployments')
+                ->where('plugin_name', $plugin)
+                ->first(['generation', 'package_digest']);
+        } catch (Throwable) {
+            return SupervisorResult::unavailable();
+        }
 
         $credentialVersion = $database === null ? false : filter_var($database->credential_version, FILTER_VALIDATE_INT);
         $generation = $runtime === null ? false : filter_var($runtime->generation, FILTER_VALIDATE_INT);
