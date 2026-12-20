@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestReadRequestFrameAcceptsNewlineTerminatedRequest(t *testing.T) {
@@ -94,7 +95,7 @@ func TestDecodeRequestRequiresInstanceForStatus(t *testing.T) {
 
 func TestRuntimeRegistryRebuildIsAtomicAndQueryable(t *testing.T) {
 	registry := newRuntimeRegistry()
-	if err := registry.rebuild([]instance{{InstanceID: "inst-1", Plugin: "eduplugin", Status: "running", HeartbeatAt: 10}}); err != nil {
+	if err := registry.rebuild([]instance{{InstanceID: "inst-1", Plugin: "eduplugin", Status: "running", HeartbeatAt: time.Now().Unix()}}); err != nil {
 		t.Fatalf("rebuild: %v", err)
 	}
 	generation, updatedAt, items := registry.snapshot()
@@ -139,5 +140,26 @@ func TestSafeInstanceDoesNotExposeCredentialsOrEndpoint(t *testing.T) {
 		if strings.Contains(string(encoded), forbidden) {
 			t.Fatalf("unexpected sensitive field %q", forbidden)
 		}
+	}
+}
+
+func TestSafeInstanceMarksExpiredRunningHeartbeatStale(t *testing.T) {
+	item := instance{InstanceID: "instance-1", Plugin: "eduplugin", Status: "running", HeartbeatAt: time.Now().Add(-2 * heartbeatFreshness).Unix()}
+	if got := safeInstance(item)["status"]; got != "stale" {
+		t.Fatalf("expected stale status for expired heartbeat, got %v", got)
+	}
+}
+
+func TestSafeInstancePreservesFreshRunningHeartbeat(t *testing.T) {
+	item := instance{InstanceID: "instance-1", Plugin: "eduplugin", Status: "running", HeartbeatAt: time.Now().Unix()}
+	if got := safeInstance(item)["status"]; got != "running" {
+		t.Fatalf("expected running status for fresh heartbeat, got %v", got)
+	}
+}
+
+func TestSafeInstanceMarksFutureHeartbeatStale(t *testing.T) {
+	item := instance{InstanceID: "instance-1", Plugin: "eduplugin", Status: "starting", HeartbeatAt: time.Now().Add(2 * maxHeartbeatFutureSkew).Unix()}
+	if got := safeInstance(item)["status"]; got != "stale" {
+		t.Fatalf("expected stale status for implausible future heartbeat, got %v", got)
 	}
 }
