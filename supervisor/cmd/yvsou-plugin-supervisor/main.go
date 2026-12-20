@@ -185,6 +185,9 @@ func peerCredentials(conn net.Conn) (uint32, uint32, error) {
 
 func decodeRequest(body []byte) (request, error) {
 	var req request
+	if err := rejectDuplicateJSONKeys(body); err != nil {
+		return req, err
+	}
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&req); err != nil {
@@ -207,6 +210,61 @@ func decodeRequest(body []byte) (request, error) {
 		return req, errors.New("list does not accept an instance ID")
 	}
 	return req, nil
+}
+
+func rejectDuplicateJSONKeys(data []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if err := consumeJSONValue(decoder); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return errors.New("JSON contains trailing data")
+	}
+	return nil
+}
+
+func consumeJSONValue(decoder *json.Decoder) error {
+	token, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	delimiter, ok := token.(json.Delim)
+	if !ok {
+		return nil
+	}
+	switch delimiter {
+	case '{':
+		seen := make(map[string]struct{})
+		for decoder.More() {
+			keyToken, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			key, ok := keyToken.(string)
+			if !ok {
+				return errors.New("JSON object key is not a string")
+			}
+			if _, exists := seen[key]; exists {
+				return errors.New("JSON object contains a duplicate key")
+			}
+			seen[key] = struct{}{}
+			if err := consumeJSONValue(decoder); err != nil {
+				return err
+			}
+		}
+		_, err := decoder.Token()
+		return err
+	case '[':
+		for decoder.More() {
+			if err := consumeJSONValue(decoder); err != nil {
+				return err
+			}
+		}
+		_, err := decoder.Token()
+		return err
+	default:
+		return errors.New("unexpected JSON delimiter")
+	}
 }
 
 func (s *server) dispatch(req request) response {
@@ -274,6 +332,9 @@ func decodeRegistry(data []byte) (registry, error) {
 	var reg registry
 	if !utf8.Valid(data) {
 		return reg, errors.New("registry is not valid UTF-8")
+	}
+	if err := rejectDuplicateJSONKeys(data); err != nil {
+		return reg, err
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
