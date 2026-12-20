@@ -14,6 +14,9 @@ final class DelegatedCredentialIssuer
 {
     public function issue(User $user, string $pluginId): string
     {
+        if (!extension_loaded('sodium')) {
+            throw new RuntimeException('The Sodium extension is required for delegated credentials.');
+        }
         if (!config('plugin_delegation.enabled', false)) {
             throw new RuntimeException('Plugin delegated credentials are disabled.');
         }
