@@ -34,6 +34,7 @@ final readonly class SupervisorRequest
         public ?string $credentialKeyId,
         public ?string $credentialEnc,
         public ?string $credentialCiphertext,
+        public ?string $requestId,
     ) {}
 
     public static function make(
@@ -48,6 +49,7 @@ final readonly class SupervisorRequest
         ?string $credentialKeyId = null,
         ?string $credentialEnc = null,
         ?string $credentialCiphertext = null,
+        ?string $requestId = null,
     ): self {
         if (!in_array($operation, self::OPERATIONS, true)) {
             throw new InvalidArgumentException('Unsupported supervisor operation.');
@@ -67,6 +69,10 @@ final readonly class SupervisorRequest
 
         if ($stateChanging && ($idempotencyKey === null || !self::isUuidV4($idempotencyKey))) {
             throw new InvalidArgumentException('A UUIDv4 idempotency key is required.');
+        }
+
+        if ($requestId !== null && !self::isUuidV4($requestId)) {
+            throw new InvalidArgumentException('Invalid request ID.');
         }
 
         if ($idempotencyKey !== null && !self::isUuidV4($idempotencyKey)) {
@@ -125,6 +131,7 @@ final readonly class SupervisorRequest
             $credentialKeyId,
             $credentialEnc,
             $credentialCiphertext,
+            $requestId,
         );
     }
 
