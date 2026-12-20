@@ -120,6 +120,10 @@ final class PluginControllerTest extends TestCase
         $this->actingAs($user)
             ->post(route('admin.plugins.database', 'AnyPlugin'), ['driver' => 'sqlite'])
             ->assertForbidden();
+
+        $this->actingAs($user)
+            ->post(route('admin.plugins.runtime', 'AnyPlugin'), ['driver' => 'process'])
+            ->assertForbidden();
     }
 
     public function test_default_theme_cannot_be_disabled_or_deleted(): void
