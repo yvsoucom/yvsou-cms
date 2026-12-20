@@ -88,6 +88,57 @@ func TestDecodeRequestRejectsInvalidChallenge(t *testing.T) {
 	if _, err := decodeRequest(raw); err == nil { t.Fatal("invalid challenge was accepted") }
 }
 
+func TestLoadPrivateKeyRejectsSymlinksAndHardlinks(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("root-owned key files are required")
+	}
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "signing-key")
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(keyPath, key, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadPrivateKey(keyPath); err != nil {
+		t.Fatalf("valid root-owned key rejected: %v", err)
+	}
+
+	linkPath := filepath.Join(dir, "key-link")
+	if err := os.Symlink(keyPath, linkPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadPrivateKey(linkPath); err == nil {
+		t.Fatal("symlinked key file was accepted")
+	}
+
+	hardlinkPath := filepath.Join(dir, "key-hardlink")
+	if err := os.Link(keyPath, hardlinkPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadPrivateKey(keyPath); err == nil {
+		t.Fatal("hard-linked key file was accepted")
+	}
+}
+
+func TestLoadPrivateKeyRejectsWritableParent(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("root-owned key directories are required")
+	}
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0777); err != nil {
+		t.Fatal(err)
+	}
+	keyPath := filepath.Join(dir, "signing-key")
+	if err := os.WriteFile(keyPath, make([]byte, 32), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadPrivateKey(keyPath); err == nil {
+		t.Fatal("group/world-writable key parent was accepted")
+	}
+}
+
 func TestSupervisorSignsFailClosedResponse(t *testing.T) {
 	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil { t.Fatal(err) }
