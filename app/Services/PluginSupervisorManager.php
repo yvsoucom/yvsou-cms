@@ -33,13 +33,21 @@ final class PluginSupervisorManager
             throw new RuntimeException('Invalid plugin identifier.');
         }
 
-        foreach ($this->instances() as $instance) {
-            if (($instance['plugin'] ?? null) === $plugin && ($instance['status'] ?? null) === 'running') {
-                return $instance;
-            }
+        $matches = array_values(array_filter(
+            $this->instances(),
+            static fn (array $instance): bool => ($instance['plugin'] ?? null) === $plugin
+                && ($instance['status'] ?? null) === 'running'
+        ));
+
+        if ($matches === []) {
+            throw new RuntimeException('No healthy running instance is registered for this plugin.');
         }
 
-        throw new RuntimeException('No healthy running instance is registered for this plugin.');
+        if (count($matches) !== 1) {
+            throw new RuntimeException('Multiple running instances require an explicit routing policy.');
+        }
+
+        return $matches[0];
     }
 
     /** @return list<array<string, mixed>> */
