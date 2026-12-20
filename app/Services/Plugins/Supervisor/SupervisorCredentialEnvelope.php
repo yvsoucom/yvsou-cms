@@ -46,10 +46,12 @@ final class SupervisorCredentialEnvelope
             || preg_match('/\A[A-Za-z][A-Za-z0-9_-]{0,63}\z/D', $context['plugin_id']) !== 1
             || !is_int($context['generation'] ?? null)
             || $context['generation'] < 0
+            || $context['generation'] > 9007199254740991
             || !is_string($context['package_digest'] ?? null)
             || preg_match('/\A[a-f0-9]{64}\z/D', $context['package_digest']) !== 1
             || !is_int($context['credential_version'] ?? null)
-            || $context['credential_version'] < 1) {
+            || $context['credential_version'] < 1
+            || $context['credential_version'] > 9007199254740991) {
             throw new RuntimeException('Invalid credential envelope context.');
         }
 
@@ -83,6 +85,9 @@ final class SupervisorCredentialEnvelope
             ];
             $aad = json_encode($aadContext, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
             $plaintext = json_encode($credential, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            if (strlen($plaintext) > 8192) {
+                throw new RuntimeException('Credential payload exceeds the protocol limit.');
+            }
             $tag = '';
             $encrypted = openssl_encrypt($plaintext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, $tag, $aad, 16);
             if (!is_string($encrypted) || strlen($tag) !== 16) {
@@ -98,7 +103,15 @@ final class SupervisorCredentialEnvelope
             throw new RuntimeException('Credential envelope creation failed.', 0, $exception);
         } finally {
             sodium_memzero($ephemeralSecret);
-            if (isset($sharedDH)) {\n                sodium_memzero($sharedDH);\n            }
+            if (isset($eaePrk)) {
+                sodium_memzero($eaePrk);
+            }
+            if (isset($nonce)) {
+                sodium_memzero($nonce);
+            }
+            if (isset($sharedDH)) {
+                sodium_memzero($sharedDH);
+            }
             if (isset($sharedSecret)) {
                 sodium_memzero($sharedSecret);
             }
