@@ -1,20 +1,59 @@
-# Host Plugin Supervisor (initial read-only phase)
+# Host Plugin Supervisor (in-memory registry foundation)
 
 This is a separate Linux Go service. It is not loaded by Laravel and does not run
 plugin code in the Core process.
 
-## Current scope
+## Runtime registry model
 
-The first implementation deliberately exposes only:
+The active runtime registry exists only in Supervisor memory. There is no
+`instances.json` file and no file-backed active-state source of truth.
 
-- `list`: return allowlisted metadata from the supervisor runtime registry.
+- The registry stores only observed, validated runtime metadata: immutable
+  instance ID, plugin slug, lifecycle status, and heartbeat timestamp.
+- A complete snapshot is validated before publication and swapped atomically.
+  Readers see either the previous complete snapshot or the new complete snapshot.
+- Invalid snapshots (including duplicate IDs) are rejected without disturbing
+  the last accepted snapshot.
+- Each successful rebuild increments an in-memory generation number.
+- A Supervisor process restart starts with an empty registry. It must not infer
+  that a plugin is running merely because an installation or desired-state record
+  exists.
+
+## Plugin update and recovery contract
+
+When the lifecycle/reconciliation engine is implemented, every install, update,
+remove, restart, or recovery operation must trigger a fresh observed-state
+reconciliation and rebuild the in-memory registry. For an update, the required
+sequence is:
+
+1. Verify and stage the immutable new release.
+2. Start the new release under its isolated systemd identity and configuration.
+3. Verify its per-instance identity and perform authenticated health checks.
+4. Only after verification, atomically publish the new observed snapshot.
+5. Retire the previous release after the replacement is healthy; if startup or
+   health checks fail, keep or restore the previous healthy release and rebuild
+   the registry from the actual resulting process state.
+
+The in-memory registry is a cache of verified actual runtime state, not desired
+state. Desired plugin versions/configuration and protected identity material need
+separate trusted persistence. Supervisor must never treat arbitrary Core database
+values as root-level commands, paths, or executable arguments.
+
+At present, lifecycle mutations and runtime discovery are not implemented.
+Therefore this service starts with an empty in-memory registry and reports no
+instances until a trusted reconciler is added. Plugin activation remains blocked.
+
+## Current control API
+
+The control socket currently exposes only:
+
+- `list`: return allowlisted metadata from the in-memory runtime registry.
 - `status`: return allowlisted metadata for one immutable instance ID.
 
 All lifecycle mutations (`provision`, `start`, `stop`, `remove`,
 `rotate_identity`) and arbitrary execution are rejected. This is intentional:
 package signature verification, systemd provisioning, secret delivery, per-instance
 mTLS issuance/revocation, and end-to-end delegation checks are not implemented yet.
-Plugin activation must remain blocked.
 
 ## Security properties
 
@@ -22,14 +61,8 @@ Plugin activation must remain blocked.
 - Exact UID and GID authorization using `SO_PEERCRED` for every connection.
 - Root-owned, non-group/world-writable socket parent; socket mode `0660`.
 - One request per connection, three-second deadline, 64 KiB request/response limit.
-- Strict request JSON decoding: unknown fields and trailing values are rejected.
-- Registry parent directories are walked from the filesystem root using
-  descriptor-relative `openat` calls with `O_DIRECTORY|O_NOFOLLOW`; every
-  directory must be root-owned and not group/world-writable. The final registry
-  component is opened relative to the verified parent descriptor with
-  `O_NOFOLLOW`, and its opened inode is independently checked with `fstat`.
-  Input is limited to 1 MiB. Registry JSON rejects
-  unknown fields, trailing values, and invalid UTF-8.
+- Strict request JSON decoding: unknown fields, duplicate keys, trailing values,
+  invalid UTF-8, and unsupported operations are rejected.
 - Responses expose only instance ID, plugin slug, status, and heartbeat timestamp;
   endpoints, certificate paths, private keys, credentials, tokens, and DSNs are
   never returned.
@@ -48,13 +81,12 @@ CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" ./cmd/yvsou-plugin-supervisor
 
 ## Run
 
-Provision the parent directory and registry through trusted host installation
+Provision the socket parent directory through trusted host installation
 automation first. Run as root and supply the exact non-root Core service UID/GID:
 
 ```sh
 ./yvsou-plugin-supervisor \
   --socket /run/yvsou/plugin-supervisor/control.sock \
-  --registry /run/yvsou/plugin-supervisor/instances.json \
   --allowed-uid 1001 \
   --allowed-gid 1001
 ```
@@ -63,5 +95,6 @@ The numeric identity above is an example only; deployment must resolve the actua
 Core service identity. Do not grant the socket group to plugin workloads.
 
 This implementation is an initial control-plane foundation, not production
-activation approval. The registry writer, lifecycle engine, package verifier,
-systemd adapter, and certificate authority are still pending.
+activation approval. Runtime discovery/reconciliation, lifecycle engine, package
+verifier, systemd adapter, durable desired-state handling, and certificate
+authority are still pending.
