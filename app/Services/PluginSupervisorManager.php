@@ -55,15 +55,17 @@ final class PluginSupervisorManager
     /** @return list<array{instance_id:string,plugin:string,status:string,heartbeat_at:int}> */
     public function instances(): array
     {
+        $requestId = 'core-' . bin2hex(random_bytes(12));
         $response = ($this->requester ?? fn (array $request): array => $this->exchange($request))([
             'protocol_version' => 1,
-            'request_id' => 'core-' . bin2hex(random_bytes(12)),
+            'request_id' => $requestId,
             'idempotency_key' => 'read-' . bin2hex(random_bytes(12)),
             'operation' => 'list',
         ]);
 
         if (
             ($response['protocol_version'] ?? null) !== 1 ||
+            ($response['request_id'] ?? null) !== $requestId ||
             ($response['status'] ?? null) !== 'ok' ||
             ($response['code'] ?? null) !== 'ok' ||
             !is_array($response['data'] ?? null) ||
