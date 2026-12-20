@@ -59,9 +59,10 @@ mTLS issuance/revocation, and end-to-end delegation checks are not implemented y
 
 ## Security properties
 
-- Linux Unix-domain socket only.
-- Exact UID and GID authorization using `SO_PEERCRED` for every connection.
-- Socket parent path is walked component-by-component from filesystem root with descriptor-relative `openat(O_DIRECTORY|O_NOFOLLOW)`; every component must be root-owned and not group/world-writable. Socket mode is `0660`.
+- Linux abstract Unix-domain socket only; the default name is `@yvsou-plugin-supervisor-control` and is held in process memory.
+- Exact UID and GID authorization using `SO_PEERCRED` for every accepted connection. Abstract sockets have no filesystem ACL, so this check is mandatory and is never bypassed.
+- No socket file, parent directory, `chmod`, `chown`, stale-file cleanup, or filesystem path traversal is involved. The kernel releases the abstract socket name when the last reference closes.
+- The abstract socket name must begin with `@`, fit the Linux `sun_path` limit, and contain only ASCII letters, digits, dot, underscore, or hyphen. A name collision causes startup to fail; the Supervisor never attempts to displace an existing listener.
 - One newline-terminated JSON request frame per connection; the server responds without waiting for client EOF or half-close.
 - Request frames are bounded to 64 KiB before JSON decoding; missing delimiters, empty frames, oversized frames, and invalid UTF-8 are rejected.
 - Three-second connection deadline and 64 KiB response limit.
