@@ -41,7 +41,7 @@ func TestCertificateLifecycleIssuesDistinctPerInstanceIdentities(t *testing.T) {
 		!containsExtKeyUsage(parsed.ExtKeyUsage, x509.ExtKeyUsageClientAuth) {
 		t.Fatal("plugin identity must support both sides of bidirectional mTLS")
 	}
-	if lifecycle.isRevoked(parsed.SerialNumber) {
+	if lifecycle.isRevoked(parsed) {
 		t.Fatal("newly issued identity is unexpectedly revoked")
 	}
 }
@@ -71,10 +71,10 @@ func TestCertificateLifecycleRenewalRevokesPreviousSerial(t *testing.T) {
 	if oldIdentity.Serial == newIdentity.Serial || oldIdentity.URI != newIdentity.URI {
 		t.Fatal("renewal must preserve instance identity and replace the certificate serial")
 	}
-	if !lifecycle.isRevoked(oldCert.SerialNumber) {
+	if !lifecycle.isRevoked(oldCert) {
 		t.Fatal("renewal did not revoke the previous certificate")
 	}
-	if lifecycle.isRevoked(newCert.SerialNumber) {
+	if lifecycle.isRevoked(newCert) {
 		t.Fatal("renewal revoked the replacement certificate")
 	}
 	if _, ok := lifecycle.identity("instance-1"); !ok {
@@ -99,7 +99,7 @@ func TestCertificateLifecycleRevocationRemovesActiveIdentity(t *testing.T) {
 	if err := lifecycle.revoke("instance-1"); err != nil {
 		t.Fatal(err)
 	}
-	if !lifecycle.isRevoked(cert.SerialNumber) {
+	if !lifecycle.isRevoked(cert) {
 		t.Fatal("revoked certificate serial is not rejected")
 	}
 	if _, ok := lifecycle.identity("instance-1"); ok {
@@ -161,7 +161,7 @@ func TestCertificateLifecycleSerialRevocationUsesCanonicalHex(t *testing.T) {
 		t.Fatal(err)
 	}
 	lifecycle.revoked["ab"] = struct{}{}
-	if !lifecycle.isRevoked(big.NewInt(171)) {
+	if !lifecycle.isRevoked(&x509.Certificate{SerialNumber: big.NewInt(171)}) {
 		t.Fatal("serial revocation lookup did not use canonical hexadecimal encoding")
 	}
 	if !lifecycle.isRevoked(nil) {
