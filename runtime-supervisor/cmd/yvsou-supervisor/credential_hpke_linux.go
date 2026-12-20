@@ -152,3 +152,16 @@ func openCredentialEnvelope(privateKey *ecdh.PrivateKey, req request, envelope c
 	}
 	return plaintext, nil
 }
+
+ 
+func (s *server) decryptCredentialRequest(req request) ([]byte, error) {
+	privateKey, ok := s.credentialPrivateKeys[req.CredentialKeyID]
+	if !ok {
+		return nil, errors.New("credential encryption key is not pinned")
+	}
+	return openCredentialEnvelope(privateKey, req, credentialEnvelope{
+		KeyID: req.CredentialKeyID,
+		Enc: req.CredentialEnc,
+		Ciphertext: req.CredentialCiphertext,
+	})
+}
