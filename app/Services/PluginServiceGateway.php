@@ -6,10 +6,10 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\\Services;
 
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
+use Illuminate\\Http\\Client\\ConnectionException;
+use Illuminate\\Support\\Facades\\Http;
 use RuntimeException;
 
 /** Core-to-plugin REST gateway. Instance metadata comes only from PluginSupervisorManager. */
@@ -35,7 +35,25 @@ final class PluginServiceGateway implements PluginServiceGatewayContract
         }
 
         $instance = $this->supervisor->getRunningInstance($plugin);
+        // The current Supervisor protocol deliberately exposes no endpoint or
+        // mTLS file paths. Never fall back to config, .env, or plugin metadata.
+        foreach (['endpoint', 'client_cert', 'client_key', 'ca_bundle'] as $field) {
+            if (!isset($instance[$field]) || !is_string($instance[$field]) || $instance[$field] === '') {
+                throw new RuntimeException('Plugin activation is blocked until Supervisor provides authenticated mTLS configuration.');
+            }
+        }
+
         $baseUrl = rtrim($instance['endpoint'], '/');
+        $url = parse_url($baseUrl);
+        if (
+            !is_array($url) ||
+            ($url['scheme'] ?? null) !== 'https' ||
+            empty($url['host']) ||
+            isset($url['user']) || isset($url['pass']) ||
+            isset($url['query']) || isset($url['fragment'])
+        ) {
+            throw new RuntimeException('Plugin Supervisor returned an invalid HTTPS endpoint.');
+        }
 
         try {
             $response = Http::acceptJson()
