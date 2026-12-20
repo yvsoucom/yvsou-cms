@@ -22,9 +22,9 @@ import (
 )
 
 const (
-	maxMessageBytes   = 64 * 1024
-	maxRegistryBytes  = 1024 * 1024
-	protocolVersion   = 1
+	maxMessageBytes  = 64 * 1024
+	maxRegistryBytes = 1024 * 1024
+	protocolVersion  = 1
 )
 
 var (
