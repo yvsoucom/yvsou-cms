@@ -69,8 +69,7 @@ function add_filter(string $tag, callable $callback, int $priority = 10,$accepte
 function apply_plugin_filters(string $pluginName, string $tag, $value, ...$args)
 {
     $pluginManagers = app(PluginFilterManager::class);
-    $manager = $pluginManagers->getManager($pluginName);
-    return $manager->applyFilters($tag, $value, ...$args);
+    return $pluginManagers->apply($pluginName, $tag, $value, $args);
 }
 
 /**
@@ -85,6 +84,5 @@ function apply_plugin_filters(string $pluginName, string $tag, $value, ...$args)
 function add_plugin_filter(string $pluginName, string $tag, callable $callback, int $priority = 10,int $accepted_args = 1)
 {
     $pluginManagers = app(PluginFilterManager::class);
-    $manager = $pluginManagers->getManager($pluginName);
-    $manager->addFilter($tag, $callback, $priority,$accepted_args);
+    throw new \\LogicException('Plugin filter callbacks must run in the isolated plugin service, not inside Core.');
 }
