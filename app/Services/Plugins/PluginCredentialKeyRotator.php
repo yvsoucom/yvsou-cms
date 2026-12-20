@@ -30,13 +30,21 @@ final class PluginCredentialKeyRotator
     public function reencryptPreviousKeyCredentials(): int
     {
         $cipher = (string) config('app.cipher');
-        $key = config('app.key');
+        $configuredKey = config('app.key');
 
-        if (!is_string($key) || $key === '' || !in_array($cipher, ['AES-128-CBC', 'AES-256-CBC', 'AES-128-GCM', 'AES-256-GCM'], true)) {
+        if (!is_string($configuredKey) || $configuredKey === '' || !in_array($cipher, ['AES-128-CBC', 'AES-256-CBC', 'AES-128-GCM', 'AES-256-GCM'], true)) {
             throw new RuntimeException('The current application encryption configuration is invalid.');
         }
 
-        $currentEncrypter = new Encrypter(Encrypter::parseKey($key, $cipher), $cipher);
+        $currentKey = str_starts_with($configuredKey, 'base64:')
+            ? base64_decode(substr($configuredKey, 7), true)
+            : $configuredKey;
+
+        if (!is_string($currentKey) || !Encrypter::supported($currentKey, $cipher)) {
+            throw new RuntimeException('The current application encryption key is invalid.');
+        }
+
+        $currentEncrypter = new Encrypter($currentKey, $cipher);
         $rotated = 0;
 
         DB::table(self::TABLE)
