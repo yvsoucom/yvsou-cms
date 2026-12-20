@@ -373,6 +373,27 @@ func decodeRequest(frame []byte) (request, error) {
 	if err := rejectDuplicateKeys(frame); err != nil {
 		return request{}, err
 	}
+	// encoding/json matches struct fields case-insensitively. Require the
+	// protocol's exact wire names and reject nulls so alternate spellings or
+	// null-as-zero values cannot change request interpretation.
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(frame, &fields); err != nil {
+		return request{}, err
+	}
+	allowed := map[string]struct{}{
+		"protocol": {}, "request_id": {}, "idempotency_key": {},
+		"operation": {}, "plugin_id": {}, "generation": {},
+		"package_digest": {}, "manifest_digest": {},
+		"credential_version": {}, "challenge": {},
+	}
+	for name, value := range fields {
+		if _, ok := allowed[name]; !ok {
+			return request{}, errors.New("unknown or non-canonical request field")
+		}
+		if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+			return request{}, errors.New("null request field")
+		}
+	}
 	var req request
 	dec := json.NewDecoder(bytes.NewReader(frame))
 	dec.DisallowUnknownFields()
