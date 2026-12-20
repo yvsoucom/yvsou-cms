@@ -193,8 +193,17 @@ class ApiTokenService
 
     public function revoke(string $plainToken): void
     {
-        ApiToken::where('token_hash', hash('sha256', $plainToken))
-            ->update(['is_revoked' => true]);
+        $token = ApiToken::where('token_hash', hash('sha256', $plainToken))->first();
+        if ($token === null) {
+            return;
+        }
+
+        if ($token->type === 'plugin_delegation') {
+            $token->delete();
+            return;
+        }
+
+        $token->update(['is_revoked' => true]);
     }
 
     public function revokeAll(User $user): void
