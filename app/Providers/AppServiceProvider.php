@@ -92,7 +92,7 @@ class AppServiceProvider extends ServiceProvider
                 logger('mail_settings table does not exist.');
             }
         } catch (\Throwable $e) {
-            logger()->error('Error loading mail settings: ' . $e->getMessage());
+            logger()->error('Error loading mail settings.', ['exception' => get_class($e)]);
             // Optional: fallback config
         }
 
