@@ -133,7 +133,7 @@ func validateSocketParent(path string) error {
 	if err != nil {
 		return err
 	}
-	defer syscall.Close(fd)
+	defer func() { _ = syscall.Close(fd) }()
 
 	relative := strings.TrimPrefix(parent, "/")
 	if relative == "" {
