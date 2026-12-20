@@ -38,22 +38,6 @@ class PluginController extends Controller
     }
 
 
-    public function destroy(string $plugin)
-    {
-        abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
-
-
-        $pluginPath = base_path("plugins/{$plugin}");
-        abort_unless(File::isDirectory($pluginPath), 404);
-
-        abort_unless(File::deleteDirectory($pluginPath), 500, 'The plugin directory could not be removed.');
-        $this->clearPluginCaches();
-
-        return back();
-    }
-
-
-
     private function clearPluginCaches(): void
     {
         foreach (['config:clear', 'route:clear', 'view:clear'] as $command) {
