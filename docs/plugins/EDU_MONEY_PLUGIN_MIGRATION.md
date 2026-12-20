@@ -169,3 +169,40 @@ Do not mechanically rename legacy tables and assume they are isolated. A migrati
 The legacy repositories still contain Laravel service providers and in-process assumptions. In particular, the legacy MoneyPlugin accounting service directly queries and mutates tables such as `account`, `savingslog`, and `platformbalance`; this is prohibited in the target architecture and must be removed, not wrapped. The legacy EduPlugin provider loads routes, views, and migrations into Laravel Core; this must also be removed from the Core execution path.
 
 This document is a target and migration checklist, not a claim that either plugin is already migrated or safe to activate. Both remain disabled until the implementation and acceptance tests above are complete.
+
+
+## Source audit findings (2026-12-20)
+
+The following findings were verified against the current `main` trees of the EduPlugin and MoneyPlugin repositories. They are concrete blockers, not hypothetical risks.
+
+### EduPlugin
+
+- `src/EduServiceProvider.php` calls Laravel `loadRoutesFrom`, `loadViewsFrom`, and `loadMigrationsFrom`. Registering this provider in Core executes plugin integration inside the Core Laravel process and violates the isolation boundary.
+- `routes/routes.php` declares Laravel routes and imports plugin controllers directly. These routes must become versioned plugin HTTP operations behind the Core gateway; they must not be loaded into Core's router.
+- `src/Http/Controllers/QuestionController.php` extends `App\\Http\\Controllers\\Controller`, injects Laravel services, uses request validation, redirects, and Blade views. This controller is not a language-neutral isolated-runtime entry point.
+- `src/Services/QuestionService.php` calls `auth()->user()` and uses Eloquent models directly. Actor identity must instead arrive as trusted gateway context, and persistence must target only the EduPlugin database.
+- `src/Models/UserAlias.php` maps to the legacy table `EduPlugin_account`. This is a Core/legacy identity dependency and must be replaced with a Core REST lookup or a deliberately minimized plugin-owned display cache; no direct SQL access is permitted.
+- `database/migrations/2026_02_13_create_edu_tables.php` creates generic legacy names such as `domain_questions`, `domain_course_exams`, and `domain_sub_question_choices`. The migration must be redesigned as a plugin-owned migration set with collision-resistant `edu_*` names, and it must run only against EduPlugin's dedicated database.
+- The checked-in `plugin.json` advertises PHP shortcode handlers. Those handlers cannot be executed by Core; replace them with declarative UI contributions and gateway operations.
+
+### MoneyPlugin
+
+- `src/PluginServiceProvider.php` checks an `enabled.flag`, then loads Blade views, Laravel routes, migrations, and publishes configuration into the Core application. A file flag is not a security boundary. This provider must not be registered or executed by Core.
+- `routes/routes.php` registers Laravel routes and imports controllers. Its admin groups use middleware strings such as `auth`, `verified`, and `role:admin`; these Core middleware assumptions must be replaced by Core gateway authorization decisions plus plugin-local business validation.
+- `src/Services/Accounting/AccountingService.php` queries a legacy `alipay` table and derives user/seller data from it. The full service contains legacy accounting flows and requires line-by-line table-access classification before any port. It must not be retained as a compatibility layer.
+- `database/migrations/2025_08_09_000001_create_platformbalance_table.php` creates `MoneyPlugin_platformbalance` with `float` monetary columns. This is not an acceptable ledger/balance design: use integer minor units or fixed precision, transactionally posted immutable ledger entries, and plugin-owned tables.
+- `config/alipay.php`, `config/paypal.php`, and `config/wechatpay.php` read provider secrets from process environment. In the target runtime, provider secrets must be delivered through the protected secret broker and never placed in a browser response, plugin manifest, command line, or logs.
+- `plugin.json` advertises PHP shortcode handlers. Replace them with declarative UI contributions; do not execute shortcode PHP in Core.
+- The repository contains an `enabled.flag`. Do not treat this file as authoritative activation state. Core's signed/verified deployment registry and supervisor state must control whether the gateway routes to a running plugin.
+
+### Repository write-access status
+
+The connected GitHub integration can fetch files and recursive Git trees from both plugin repositories, but GitHub returned HTTP 403 when creating a branch in either repository. No changes have been made to EduPlugin or MoneyPlugin. Keep the existing source unchanged until write access is restored; do not bypass branch protection or write to their default branches as a workaround.
+
+### Immediate remediation order
+
+1. Keep both plugin providers out of Core's provider registration and keep both plugins disabled.
+2. Remove/disable all legacy in-process activation paths in Core; do not rely on `enabled.flag`.
+3. Port EduPlugin's identity lookup and domain schema before exposing any route.
+4. Redesign MoneyPlugin's accounting model before porting payment callbacks; the existing float-based platform balance table is not reusable as a ledger.
+5. Implement the isolated runtime and protected secret broker before either plugin can be activated.
