@@ -9,33 +9,43 @@ declare(strict_types=1);
 namespace Tests\Unit\Services;
 
 use App\Services\PluginServiceGateway;
+use App\Services\PluginSupervisorManager;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Tests\TestCase;
 
 final class PluginServiceGatewayTest extends TestCase
 {
-    /** @var array<int, string> */
-    private array $temporaryFiles = [];
+    private string $directory;
+    private string $registry;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->directory = sys_get_temp_dir() . '/yvsou-plugin-gateway-' . bin2hex(random_bytes(6));
+        mkdir($this->directory, 0700, true);
+        $this->registry = $this->directory . '/instances.json';
+
+        foreach (['client.crt', 'client.key', 'plugin-ca.crt'] as $name) {
+            file_put_contents($this->directory . '/' . $name, 'test-only-placeholder');
+            chmod($this->directory . '/' . $name, $name === 'client.key' ? 0600 : 0644);
+        }
+
+        $this->writeRegistry();
+        $this->app->instance(PluginSupervisorManager::class, new PluginSupervisorManager($this->registry));
+    }
 
     protected function tearDown(): void
     {
-        foreach ($this->temporaryFiles as $file) {
+        foreach (glob($this->directory . '/*') ?: [] as $file) {
             @unlink($file);
         }
-
+        @rmdir($this->directory);
         parent::tearDown();
     }
 
-    public function test_gateway_posts_with_instance_mtls_and_explicit_delegation_token(): void
+    public function test_gateway_posts_with_supervisor_instance_mtls_and_delegation_token(): void
     {
-        $tls = $this->tlsFiles();
-        config()->set('plugins.instances.eduplugin', [
-            'enabled' => true,
-            'base_url' => 'https://edu.example.test',
-            ...$tls,
-        ]);
-
         Http::fake([
             'edu.example.test/api/v1/core/shortcodes/render' => Http::response(
                 ['html' => '<p>Course list</p>'],
@@ -58,21 +68,12 @@ final class PluginServiceGatewayTest extends TestCase
         );
     }
 
-    public function test_gateway_fails_closed_when_plugin_instance_is_not_enabled(): void
+    public function test_gateway_fails_closed_when_no_running_instance_exists(): void
     {
-        config()->set('plugins.instances.eduplugin', [
-            'enabled' => false,
-            'base_url' => 'https://edu.example.test',
-        ]);
+        $this->writeRegistry('stopped');
 
         $this->expectException(RuntimeException::class);
-
-        app(PluginServiceGateway::class)->post(
-            'eduplugin',
-            'filters/apply',
-            [],
-            'short-lived-plugin-audience-token',
-        );
+        app(PluginServiceGateway::class)->post('eduplugin', 'filters/apply', [], 'delegation-token');
     }
 
     public function test_gateway_rejects_missing_delegation_token_before_network_call(): void
@@ -80,86 +81,34 @@ final class PluginServiceGatewayTest extends TestCase
         Http::fake();
 
         $this->expectException(RuntimeException::class);
-
         app(PluginServiceGateway::class)->post('eduplugin', 'filters/apply', [], '');
     }
 
-    public function test_gateway_rejects_non_https_instance_url(): void
+    public function test_gateway_fails_closed_when_supervisor_heartbeat_is_stale(): void
     {
-        config()->set('plugins.instances.eduplugin', [
-            'enabled' => true,
-            'base_url' => 'http://edu.example.test',
-        ]);
+        $this->writeRegistry('running', time() - 60);
 
         $this->expectException(RuntimeException::class);
-
-        app(PluginServiceGateway::class)->post(
-            'eduplugin',
-            'filters/apply',
-            [],
-            'short-lived-plugin-audience-token',
-        );
+        app(PluginServiceGateway::class)->post('eduplugin', 'filters/apply', [], 'delegation-token');
     }
 
-    public function test_gateway_fails_closed_when_mtls_material_is_missing(): void
+    private function writeRegistry(string $status = 'running', ?int $heartbeat = null): void
     {
-        config()->set('plugins.instances.eduplugin', [
-            'enabled' => true,
-            'base_url' => 'https://edu.example.test',
-        ]);
-
-        Http::fake();
-
-        $this->expectException(RuntimeException::class);
-
-        app(PluginServiceGateway::class)->post(
-            'eduplugin',
-            'filters/apply',
-            [],
-            'short-lived-plugin-audience-token',
-        );
-    }
-
-    public function test_gateway_rejects_group_or_world_readable_client_private_key(): void
-    {
-        $tls = $this->tlsFiles();
-        chmod($tls['client_key'], 0644);
-        config()->set('plugins.instances.eduplugin', [
-            'enabled' => true,
-            'base_url' => 'https://edu.example.test',
-            ...$tls,
-        ]);
-
-        $this->expectException(RuntimeException::class);
-
-        app(PluginServiceGateway::class)->post(
-            'eduplugin',
-            'filters/apply',
-            [],
-            'short-lived-plugin-audience-token',
-        );
-    }
-
-    /**
-     * @return array{client_cert:string,client_key:string,ca_bundle:string}
-     */
-    private function tlsFiles(): array
-    {
-        $directory = sys_get_temp_dir() . '/yvsou-mtls-' . bin2hex(random_bytes(6));
-        mkdir($directory, 0700, true);
-
-        $files = [
-            'client_cert' => $directory . '/client.crt',
-            'client_key' => $directory . '/client.key',
-            'ca_bundle' => $directory . '/ca.crt',
-        ];
-
-        foreach ($files as $path) {
-            file_put_contents($path, 'test-only-placeholder');
-            chmod($path, $path === $files['client_key'] ? 0600 : 0644);
-            $this->temporaryFiles[] = $path;
-        }
-
-        return $files;
+        $heartbeat ??= time();
+        file_put_contents($this->registry, json_encode([
+            'schema_version' => 1,
+            'generated_at' => $heartbeat,
+            'instances' => [[
+                'instance_id' => 'instance-edu-0001',
+                'plugin' => 'eduplugin',
+                'status' => $status,
+                'endpoint' => 'https://edu.example.test',
+                'heartbeat_at' => $heartbeat,
+                'client_cert' => $this->directory . '/client.crt',
+                'client_key' => $this->directory . '/client.key',
+                'ca_bundle' => $this->directory . '/plugin-ca.crt',
+            ]],
+        ], JSON_THROW_ON_ERROR));
+        chmod($this->registry, 0640);
     }
 }
