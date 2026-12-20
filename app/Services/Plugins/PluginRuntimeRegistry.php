@@ -21,30 +21,45 @@ final class PluginRuntimeRegistry
      */
     public function invalidateForCredentialChange(string $plugin, int $credentialVersion): void
     {
-        DB::table(self::TABLE)->insertOrIgnore([
-            'plugin_name' => $plugin,
-            'desired_state' => 'disabled',
-            'observed_state' => 'absent',
-            'generation' => 0,
-            'credential_version' => $credentialVersion,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        if (preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) !== 1) {
+            throw new InvalidArgumentException('The plugin name is invalid.');
+        }
 
-        DB::table(self::TABLE)
-            ->where('plugin_name', $plugin)
-            ->update([
+        if ($credentialVersion < 1) {
+            throw new InvalidArgumentException('The credential version must be positive.');
+        }
+
+        DB::transaction(function () use ($plugin, $credentialVersion): void {
+            DB::table(self::TABLE)->insertOrIgnore([
+                'plugin_name' => $plugin,
                 'desired_state' => 'disabled',
-                'observed_state' => 'unknown',
-                'generation' => DB::raw('generation + 1'),
+                'observed_state' => 'absent',
+                'generation' => 0,
                 'credential_version' => $credentialVersion,
-                'supervisor_instance_id' => null,
-                'protocol_version' => null,
-                'runtime_identity' => null,
-                'verified_at' => null,
-                'verification_expires_at' => null,
+                'created_at' => now(),
                 'updated_at' => now(),
             ]);
+
+            DB::table(self::TABLE)
+                ->where('plugin_name', $plugin)
+                ->lockForUpdate()
+                ->first();
+
+            DB::table(self::TABLE)
+                ->where('plugin_name', $plugin)
+                ->update([
+                    'desired_state' => 'disabled',
+                    'observed_state' => 'unknown',
+                    'generation' => DB::raw('generation + 1'),
+                    'credential_version' => $credentialVersion,
+                    'supervisor_instance_id' => null,
+                    'protocol_version' => null,
+                    'runtime_identity' => null,
+                    'verified_at' => null,
+                    'verification_expires_at' => null,
+                    'updated_at' => now(),
+                ]);
+        }, 5);
     }
 
     /**
