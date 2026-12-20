@@ -181,12 +181,6 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::delete('/demo/tasks/{id}', [DemoTaskController::class, 'destroy'])->whereNumber('id');
     });
 
-    foreach (glob(base_path('plugins/*/routes/api.php')) ?: [] as $file) {
-        $pluginRoot = dirname(dirname($file));
-        if (!is_file($pluginRoot . '/enabled.flag')) {
-            continue;
-        }
-
-        require $file;
-    }
+    // Plugin routes are not included into Core. Each plugin exposes its own
+    // REST service and is reached through the Core-managed plugin gateway.
 });
