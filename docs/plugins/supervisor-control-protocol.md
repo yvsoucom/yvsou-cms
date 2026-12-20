@@ -9,13 +9,16 @@ worker, or a plugin workload. It never executes shell commands or accepts
 caller-supplied executable paths or arguments.
 
 The current implementation supports only authenticated `list` and `status`
-requests. A bounded, read-only systemd observer has been added, but it is not
-wired into the server or registry. It only returns candidate unit observations;
-it does not establish instance identity, inspect `/proc`, authenticate health,
-create heartbeats, or publish runtime state. Trusted runtime
-reconciliation, lifecycle mutation, package verification, systemd provisioning,
-certificate issuance, and secure credential delivery remain unimplemented.
-Plugins remain inactive until the activation gate below is satisfied.
+requests. No custom systemd observer or `/proc` process verifier is included.
+When lifecycle management is implemented, systemd will remain responsible for
+starting, stopping, restarting, sandboxing, and reporting basic unit state; the
+Supervisor will use a small fixed-command status adapter rather than duplicate
+systemd's process supervision. Unit state or PID is informational only and
+never proves plugin identity or readiness. Trusted runtime reconciliation,
+lifecycle mutation, package verification, systemd provisioning, certificate
+issuance, authenticated health checks, and secure credential delivery remain
+unimplemented. Plugins remain inactive until the activation gate below is
+satisfied.
 
 ## Control socket and peer authentication
 
