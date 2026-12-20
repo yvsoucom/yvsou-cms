@@ -22,6 +22,12 @@ socket. It is an early, fail-closed control boundary, **not a plugin runtime**.
   following symlinks, then validated through the opened descriptor as regular,
   mode 0600, root-owned, and single-link files. Creation fsyncs both the file
   and the containing directory.
+- Opens an exclusive root-owned durable operation journal at startup. It uses a
+  process-wide file lock, strict file ownership/mode checks, atomic replacement
+  with file and directory fsync, semantic request digests, persisted operation
+  intents, idempotency conflict detection, and monotonic per-plugin generations.
+  Journal intents are infrastructure only: no mutation handler invokes the
+  journal or performs host side effects, and all mutations remain unavailable.
 - Uses a 4-byte big-endian length prefix and a 64 KiB maximum JSON frame.
 - Rejects duplicate JSON keys, unknown JSON fields, trailing JSON values,
   malformed identifiers, unsupported operations, and invalid operation fields.
