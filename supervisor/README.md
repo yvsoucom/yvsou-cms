@@ -62,10 +62,13 @@ returning. Production must use a root-owned directory (expected UID 0), such as
 
 A bounded issuer-rotation primitive now supports switching the active
 signing CA while retaining the previous CA in the returned trust-root pool for
-an explicit overlap period (maximum 30 days). The old root is excluded after
-the deadline and can then be retired. The caller must distribute the expanded
-trust bundle before issuing identities from the replacement CA; otherwise
-peers that have not received the new root will reject those identities.
+an explicit overlap period (maximum 30 days). It can also serialize the active
+and still-valid previous public certificates as a PEM trust bundle; the old
+root is omitted after the overlap deadline. This is only a serialization
+primitive, not a distribution channel. The caller must deliver the expanded
+bundle over an authenticated channel before issuing identities from the
+replacement CA; otherwise peers that have not received the new root will reject
+those identities.
 
 A durable revocation-store primitive now persists revoked certificate serials
 in a bounded, canonical text format. It validates serial encoding, ordering,
