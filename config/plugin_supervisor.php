@@ -19,6 +19,9 @@ return [
     */
     'signing_keys_file' => env('PLUGIN_SUPERVISOR_SIGNING_KEYS_FILE'),
 
+    // Separate administrator-pinned X25519 public keys used only for credential envelopes.
+    'credential_keys_file' => env('PLUGIN_SUPERVISOR_CREDENTIAL_KEYS_FILE'),
+
     /*
     | Runtime-owned SQLite storage
     |
