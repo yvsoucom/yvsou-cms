@@ -61,13 +61,14 @@ mTLS issuance/revocation, and end-to-end delegation checks are not implemented y
 
 - Linux abstract Unix-domain socket only; the default name is `@yvsou-plugin-supervisor-control` and is held in process memory.
 - Exact UID and GID authorization using `SO_PEERCRED` for every accepted connection. Abstract sockets have no filesystem ACL, so this check is mandatory and is never bypassed.
-- Core's PHP client now connects to the same abstract socket and verifies the server peer credentials (`SO_PEERCRED`) require UID 0 before sending any request. The Supervisor independently checks Core's exact configured UID/GID. This prevents a local process that pre-binds the public abstract name from impersonating the Supervisor. The socket name is not a secret or proof of server identity.
+- Core's PHP client now connects to the same abstract socket, verifies the server peer credentials (`SO_PEERCRED`) require UID 0 before sending any request, and verifies that the response request ID matches the request. The Supervisor independently checks Core's exact configured UID/GID. This prevents a local process that pre-binds the public abstract name from impersonating the Supervisor. The socket name is not a secret or proof of server identity.
 - Core requires PHP's `sockets` extension and fails closed if authenticated Linux IPC or `SO_PEERCRED` is unavailable.
 - No socket file, parent directory, `chmod`, `chown`, stale-file cleanup, or filesystem path traversal is involved. The kernel releases the abstract socket name when the last reference closes.
 - The abstract socket name must begin with `@`, fit the Linux `sun_path` limit, and contain only ASCII letters, digits, dot, underscore, or hyphen. A name collision causes startup to fail; the Supervisor never attempts to displace an existing listener.
 - One newline-terminated JSON request frame per connection; the server responds without waiting for client EOF or half-close.
 - Request frames are bounded to 64 KiB before JSON decoding; missing delimiters, empty frames, oversized frames, and invalid UTF-8 are rejected.
 - Three-second connection deadline and 64 KiB response limit.
+- At most 32 control connections are handled concurrently; excess connections are immediately closed to bound goroutine and memory use.
 - Strict request JSON decoding: unknown fields, duplicate keys, trailing values,
   invalid UTF-8, and unsupported operations are rejected.
 - Running/starting instances whose heartbeat is older than 90 seconds, or more than 5 seconds in the future, are reported as `stale`; stale metadata is never presented as healthy runtime state. The threshold is a conservative initial default and must be aligned with the eventual authenticated heartbeat interval.
