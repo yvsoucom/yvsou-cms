@@ -138,10 +138,10 @@ func (l *certificateLifecycle) issueLocked(instanceID, plugin string) (issuedPlu
 	uri, _ := url.Parse(fmt.Sprintf("spiffe://%s/prod/plugins/%s/instances/%s", l.trustDomain, plugin, instanceID))
 	template := &x509.Certificate{
 		SerialNumber: serial,
-		NotBefore: now.Add(-30 * time.Second), NotAfter: now.Add(l.validity),
-		KeyUsage: x509.KeyUsageDigitalSignature,
-		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
-		URIs: []*url.URL{uri},
+		NotBefore:    now.Add(-30 * time.Second), NotAfter: now.Add(l.validity),
+		KeyUsage:              x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+		URIs:                  []*url.URL{uri},
 		BasicConstraintsValid: true,
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, l.issuer, &key.PublicKey, l.signer)
