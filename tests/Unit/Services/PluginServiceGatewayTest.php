@@ -6,12 +6,12 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Services;
+namespace Tests\Unit\Services;
 
-use App\\Services\\PluginServiceGateway;
-use Illuminate\\Support\\Facades\\Http;
+use App\Services\PluginServiceGateway;
+use Illuminate\Support\Facades\Http;
 use RuntimeException;
-use Tests\\TestCase;
+use Tests\TestCase;
 
 final class PluginServiceGatewayTest extends TestCase
 {
