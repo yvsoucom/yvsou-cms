@@ -29,7 +29,7 @@ func TestSystemdObserverRejectsMissingRequiredProperties(t *testing.T) {
 	unit := "yvsou-plugin@instance-1.service"
 	properties := strings.Replace(string(validSystemdProperties(unit)), "NoNewPrivileges=yes\n", "", 1)
 	runner := &fakeCommandRunner{
-		listing: []byte(`[{"unit":"yvsou-plugin@instance-1.service"}]`),
+		listing:    []byte(`[{"unit":"yvsou-plugin@instance-1.service"}]`),
 		properties: map[string][]byte{unit: []byte(properties)},
 	}
 	if _, err := (systemdObserver{runner: runner}).observe(context.Background()); err == nil {
@@ -40,7 +40,7 @@ func TestSystemdObserverRejectsMissingRequiredProperties(t *testing.T) {
 func TestObserverNeverStartsOrMutatesAUnit(t *testing.T) {
 	unit := "yvsou-plugin@instance-1.service"
 	runner := &fakeCommandRunner{
-		listing: []byte(`[{"unit":"yvsou-plugin@instance-1.service"}]`),
+		listing:    []byte(`[{"unit":"yvsou-plugin@instance-1.service"}]`),
 		properties: map[string][]byte{unit: validSystemdProperties(unit)},
 	}
 	if _, err := (systemdObserver{runner: runner}).observe(context.Background()); err != nil {
