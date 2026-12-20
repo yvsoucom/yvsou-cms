@@ -135,11 +135,22 @@ final class UnixSocketPluginSupervisorClient implements PluginSupervisorClient
             return false;
         }
 
+        if ($path !== rtrim($path, DIRECTORY_SEPARATOR) || str_contains($path, DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR)) {
+            return false;
+        }
+
         $cursor = DIRECTORY_SEPARATOR;
-        foreach (array_filter(explode(DIRECTORY_SEPARATOR, trim($path, DIRECTORY_SEPARATOR)), 'strlen') as $part) {
+        $parts = array_values(array_filter(explode(DIRECTORY_SEPARATOR, trim($path, DIRECTORY_SEPARATOR)), 'strlen'));
+        foreach ($parts as $index => $part) {
             $cursor = rtrim($cursor, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $part;
             $stat = @lstat($cursor);
             if (!is_array($stat) || (($stat['mode'] & 0120000) === 0120000)) {
+                return false;
+            }
+            if ($index < count($parts) - 1
+                && ((($stat['mode'] & 0170000) !== 0040000)
+                    || (int) $stat['uid'] !== $ownerUid
+                    || (($stat['mode'] & 0022) !== 0))) {
                 return false;
             }
         }
