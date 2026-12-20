@@ -116,3 +116,20 @@ func TestDHKEMX25519MatchesRFC9180AppendixA1(t *testing.T) {
 		t.Fatalf("DHKEM shared secret mismatch: got %x, want %x", actual, expected)
 	}
 }
+
+ 
+func TestHPKEKeyScheduleMatchesRFC9180AppendixA1(t *testing.T) {
+	shared, err := hex.DecodeString("fe0e18c9f024ce43799ae393c7e8fe8fce9d218875e8227b0187c04e7d2ea1fc")
+	if err != nil { t.Fatal(err) }
+	info, err := hex.DecodeString("4f6465206f6e65206120477265656369616e2055726e")
+	if err != nil { t.Fatal(err) }
+	expectedKey, err := hex.DecodeString("4531685d41d65f03dc48f6b8302c05b0")
+	if err != nil { t.Fatal(err) }
+	expectedNonce, err := hex.DecodeString("56d890e5accaaf011cff4b7d")
+	if err != nil { t.Fatal(err) }
+	key, nonce, err := hpkeKeyScheduleWithAEAD(shared, info, 1, 16)
+	if err != nil { t.Fatal(err) }
+	if string(key) != string(expectedKey) || string(nonce) != string(expectedNonce) {
+		t.Fatalf("RFC HPKE key schedule mismatch: key=%x nonce=%x", key, nonce)
+	}
+}
