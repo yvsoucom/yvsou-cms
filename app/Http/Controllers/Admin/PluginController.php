@@ -50,8 +50,18 @@ class PluginController extends Controller
         $pluginPath = base_path("plugins/{$plugin}");
         abort_unless(File::isDirectory($pluginPath), 404);
 
-        // Enabled flags cannot start an isolated process. Keep activation blocked
-        // until Core has a real runtime supervisor and delegated identity channel.
+        $flag = $pluginPath . '/enabled.flag';
+        if (file_exists($flag)) {
+            // Legacy enabled flags are inert while in-process loading is disabled.
+            // Permit removing one so an administrator can always fail closed.
+            abort_unless(@unlink($flag), 500, 'The plugin enabled state could not be changed.');
+            $this->clearPluginCaches();
+
+            return back();
+        }
+
+        // Creating an enabled flag is not activation. Do not imply success until
+        // the isolated runtime supervisor and delegated identity channel exist.
         abort(503, 'Plugin activation is unavailable until the isolated runtime supervisor is configured.');
     }
 
