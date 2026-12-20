@@ -321,3 +321,34 @@ func TestJournalRejectsPersistedResultPayloadAfterRestart(t *testing.T) {
 		t.Fatal("journal accepted an unexpected persisted result payload")
 	}
 }
+
+func TestJournalRejectsDuplicateJSONKeysAfterRestart(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("journal ownership tests require root")
+	}
+	dir := t.TempDir()
+	j, err := openOperationJournal(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := j.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(dir, "journal.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const valid = `"version":1`
+	if !bytes.Contains(raw, []byte(valid)) {
+		t.Fatal("expected journal version field")
+	}
+	raw = bytes.Replace(raw, []byte(valid), []byte(`"version":1,"version":1`), 1)
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := openOperationJournal(dir); err == nil {
+		t.Fatal("journal accepted duplicate JSON object keys")
+	}
+}
