@@ -12,6 +12,7 @@ namespace Tests\Unit\Http\Controllers\Admin;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 final class PluginControllerTest extends TestCase
@@ -185,9 +186,9 @@ final class PluginControllerTest extends TestCase
         File::put($directory . '/plugin.json', json_encode(['name' => $plugin]));
         File::put($directory . '/enabled.flag', '');
 
-        \\Illuminate\\Support\\Facades\\Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
-        \\Illuminate\\Support\\Facades\\Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
-        \\Illuminate\\Support\\Facades\\Artisan::shouldReceive('call')->once()->with('view:clear')->andReturn(0);
+        Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
+        Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
+        Artisan::shouldReceive('call')->once()->with('view:clear')->andReturn(0);
 
         try {
             $this->actingAs($admin)
