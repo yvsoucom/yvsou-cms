@@ -180,3 +180,69 @@ func TestMTLSConfigBuildersRequireLocalIdentityAndTLS13(t *testing.T) {
 		t.Fatal("client config accepted a missing local identity")
 	}
 }
+
+
+func runMTLSHandshake(t *testing.T, clientIdentity, serverIdentity tls.Certificate, roots *x509.CertPool, expectedServerURI, expectedClientURI string) error {
+	t.Helper()
+	clientConfig, err := newMTLSClientConfig(clientIdentity, roots, expectedServerURI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverConfig, err := newMTLSServerConfig(serverIdentity, roots, expectedClientURI)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	clientConn, serverConn := net.Pipe()
+	defer clientConn.Close()
+	defer serverConn.Close()
+	deadline := time.Now().Add(3 * time.Second)
+	_ = clientConn.SetDeadline(deadline)
+	_ = serverConn.SetDeadline(deadline)
+
+	serverTLS := tls.Server(serverConn, serverConfig)
+	serverResult := make(chan error, 1)
+	go func() {
+		serverResult <- serverTLS.Handshake()
+	}()
+	clientTLS := tls.Client(clientConn, clientConfig)
+	clientErr := clientTLS.Handshake()
+	serverErr := <-serverResult
+	if clientErr != nil {
+		return clientErr
+	}
+	return serverErr
+}
+
+func TestMTLSConfigBuildersCompleteBidirectionalHandshake(t *testing.T) {
+	ca, caKey, roots := testMTLSAuthority(t)
+	const (
+		pluginURI = "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1"
+		coreURI   = "spiffe://yvsou/prod/core/core-prod-01"
+	)
+	pluginIdentity := testMTLSLeaf(t, ca, caKey, pluginURI, x509.ExtKeyUsageServerAuth, false)
+	coreIdentity := testMTLSLeaf(t, ca, caKey, coreURI, x509.ExtKeyUsageClientAuth, false)
+
+	if err := runMTLSHandshake(t, coreIdentity, pluginIdentity, roots, pluginURI, coreURI); err != nil {
+		t.Fatalf("valid bidirectional mTLS handshake failed: %v", err)
+	}
+}
+
+func TestMTLSConfigBuildersRejectWrongInstanceOnEitherSide(t *testing.T) {
+	ca, caKey, roots := testMTLSAuthority(t)
+	const (
+		pluginURI      = "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1"
+		otherPluginURI = "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-2"
+		coreURI        = "spiffe://yvsou/prod/core/core-prod-01"
+		otherCoreURI   = "spiffe://yvsou/prod/core/core-prod-02"
+	)
+	pluginIdentity := testMTLSLeaf(t, ca, caKey, pluginURI, x509.ExtKeyUsageServerAuth, false)
+	coreIdentity := testMTLSLeaf(t, ca, caKey, coreURI, x509.ExtKeyUsageClientAuth, false)
+
+	if err := runMTLSHandshake(t, coreIdentity, pluginIdentity, roots, pluginURI, otherCoreURI); err == nil {
+		t.Fatal("server accepted a client certificate for another Core identity")
+	}
+	if err := runMTLSHandshake(t, coreIdentity, pluginIdentity, roots, otherPluginURI, coreURI); err == nil {
+		t.Fatal("client accepted a server certificate for another plugin instance")
+	}
+}
