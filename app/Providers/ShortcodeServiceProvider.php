@@ -17,7 +17,7 @@ class ShortcodeServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(ShortcodeManager::class, fn () => new ShortcodeManager());
-        $this->app->singleton(PluginShortcodeManager::class, fn () => new PluginShortcodeManager());
+        $this->app->singleton(PluginShortcodeManager::class);
     }
 
     public function boot(): void
