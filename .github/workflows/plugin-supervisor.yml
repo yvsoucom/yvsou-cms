@@ -62,6 +62,8 @@ jobs:
           php -l app/Services/Plugins/Supervisor/SupervisorCredentialEnvelope.php
           php -l app/Services/Plugins/Supervisor/SupervisorCredentialKeyStore.php
           php -l app/Services/Plugins/Supervisor/PluginCredentialEnvelopeService.php
+          php -l app/Services/Plugins/Supervisor/PluginCredentialDeliveryService.php
+          php -l app/Services/Plugins/Supervisor/SupervisorRequest.php
           php -l app/Services/Plugins/Supervisor/UnixSocketPluginSupervisorClient.php
           php -l app/Services/Plugins/Supervisor/SupervisorResponseSignatureVerifier.php
           php -l app/Services/Plugins/Supervisor/SupervisorResult.php
