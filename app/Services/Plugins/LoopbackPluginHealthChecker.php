@@ -45,7 +45,7 @@ final class LoopbackPluginHealthChecker implements PluginHealthChecker
         $parts = parse_url($baseUrl);
         if (! is_array($parts)
             || strtolower((string) ($parts['scheme'] ?? '')) !== 'http'
-            || isset($parts['user'], $parts['pass'], $parts['query'], $parts['fragment'])
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])
             || isset($parts['path']) && $parts['path'] !== ''
         ) {
             return null;
