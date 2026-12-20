@@ -46,7 +46,7 @@ func verifiedMTLSPeerConfig(roots *x509.CertPool, expectedURI string, usage x509
 		}
 		_, err := leaf.Verify(x509.VerifyOptions{
 			Roots: roots, Intermediates: intermediates,
-			KeyUsages: []x509.ExtKeyUsage{usage},
+			KeyUsages:   []x509.ExtKeyUsage{usage},
 			CurrentTime: time.Now(),
 		})
 		if err != nil {
@@ -73,10 +73,10 @@ func newMTLSClientConfig(identity tls.Certificate, roots *x509.CertPool, expecte
 		return nil, err
 	}
 	return &tls.Config{
-		MinVersion: minimumMTLSVersion,
-		Certificates: []tls.Certificate{identity},
+		MinVersion:         minimumMTLSVersion,
+		Certificates:       []tls.Certificate{identity},
 		InsecureSkipVerify: true, // verified completely by VerifyConnection
-		VerifyConnection: verify,
+		VerifyConnection:   verify,
 	}, nil
 }
 
@@ -91,9 +91,9 @@ func newMTLSServerConfig(identity tls.Certificate, clientRoots *x509.CertPool, e
 		return nil, err
 	}
 	return &tls.Config{
-		MinVersion: minimumMTLSVersion,
-		Certificates: []tls.Certificate{identity},
-		ClientAuth: tls.RequireAnyClientCert,
+		MinVersion:       minimumMTLSVersion,
+		Certificates:     []tls.Certificate{identity},
+		ClientAuth:       tls.RequireAnyClientCert,
 		VerifyConnection: verify,
 	}, nil
 }
