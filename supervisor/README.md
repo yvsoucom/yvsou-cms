@@ -60,14 +60,23 @@ and trust-domain mismatches. Creation is exclusive and files are synced before
 returning. Production must use a root-owned directory (expected UID 0), such as
 `/var/lib/yvsou-plugin-supervisor/pki`.
 
-**Important limitation:** this is protected filesystem storage, not an HSM,
-TPM, encrypted keystore, or protection against host/root compromise. The store
-primitive is not yet wired into process startup or certificate issuance. Leaf
-identity records, issued private keys, and revocation state remain in memory.
-The lifecycle is therefore not production-ready and does not make instances
-routable or eligible for activation. Trust-anchor rotation, durable revocation
-distribution, renewal scheduling, secure private-key delivery, and authenticated
-health-check wiring remain outstanding.
+A bounded issuer-rotation primitive now supports switching the active
+signing CA while retaining the previous CA in the returned trust-root pool for
+an explicit overlap period (maximum 30 days). The old root is excluded after
+the deadline and can then be retired. The caller must distribute the expanded
+trust bundle before issuing identities from the replacement CA; otherwise
+peers that have not received the new root will reject those identities.
+
+**Important limitations:** issuer storage is protected filesystem storage, not
+an HSM, TPM, encrypted keystore, or protection against host/root compromise.
+The issuer store and rotation set are not wired into process startup, issuance,
+or peer verification. Rotation state and trust-bundle distribution are
+in-memory only; a restart loses the overlap state. Leaf identity records,
+issued private keys, and revocation state also remain in memory. Durable
+rotation transactions, durable revocation distribution, renewal scheduling,
+secure private-key delivery, and authenticated health-check wiring remain
+outstanding. None of these primitives makes instances routable or eligible
+for activation.
 
 A minimal read-only systemd status adapter now exists as a separate component. It queries one Supervisor-derived unit name using the fixed `/usr/bin/systemctl` executable, fixed `show` properties, a short timeout, and bounded output. It returns only basic unit state. It does not infer instance identity, authenticate health, create heartbeats, or publish registry entries, and it is not wired into the control server.
 
