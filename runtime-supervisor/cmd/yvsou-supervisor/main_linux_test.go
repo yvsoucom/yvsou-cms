@@ -88,6 +88,28 @@ func TestDecodeRequestRejectsInvalidChallenge(t *testing.T) {
 	if _, err := decodeRequest(raw); err == nil { t.Fatal("invalid challenge was accepted") }
 }
 
+func TestDecodeRequestAcceptsOnlyBoundedCredentialEnvelope(t *testing.T) {
+	req := validRequest()
+	req.Operation = "deliver_database_credential"
+	req.IdempotencyKey = "123e4567-e89b-42d3-a456-426614174001"
+	req.CredentialVersion = 2
+	req.CredentialKeyID = "credential-2026"
+	req.CredentialEnc = base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	req.CredentialCiphertext = base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	raw, err := json.Marshal(req)
+	if err != nil { t.Fatal(err) }
+	if _, err := decodeRequest(raw); err != nil { t.Fatalf("valid envelope fields rejected: %v", err) }
+
+	req.CredentialEnc = "not-base64url"
+	raw, _ = json.Marshal(req)
+	if _, err := decodeRequest(raw); err == nil { t.Fatal("malformed encapsulated key accepted") }
+
+	req.CredentialEnc = base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	req.CredentialVersion = 0
+	raw, _ = json.Marshal(req)
+	if _, err := decodeRequest(raw); err == nil { t.Fatal("zero credential version accepted") }
+}
+
 func TestLoadPrivateKeyRejectsSymlinksAndHardlinks(t *testing.T) {
 	if os.Geteuid() != 0 {
 		t.Skip("root-owned key files are required")
