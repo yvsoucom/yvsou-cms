@@ -41,11 +41,13 @@ final class PluginCredentialDeliveryService
             ->where('plugin_name', $plugin)
             ->first(['generation', 'package_digest']);
 
+        $credentialVersion = $database === null ? false : filter_var($database->credential_version, FILTER_VALIDATE_INT);
+        $generation = $runtime === null ? false : filter_var($runtime->generation, FILTER_VALIDATE_INT);
+
         if ($database === null || $runtime === null
             || !is_string($database->encrypted_config)
-            || !is_int((int) $database->credential_version)
-            || (int) $database->credential_version < 1
-            || (int) $runtime->generation < 1
+            || $credentialVersion === false || $credentialVersion < 1
+            || $generation === false || $generation < 1
             || !is_string($runtime->package_digest)
             || preg_match('/\A[a-f0-9]{64}\z/D', $runtime->package_digest) !== 1) {
             return SupervisorResult::rejected('credential_or_runtime_not_ready');
@@ -72,9 +74,9 @@ final class PluginCredentialDeliveryService
                 'request_id' => $requestId,
                 'idempotency_key' => $idempotencyKey,
                 'plugin_id' => $plugin,
-                'generation' => (int) $runtime->generation,
+                'generation' => $generation,
                 'package_digest' => $runtime->package_digest,
-                'credential_version' => (int) $database->credential_version,
+                'credential_version' => $credentialVersion,
             ];
 
             $envelope = $this->envelopes->seal($credentials, $keyId, $context);
