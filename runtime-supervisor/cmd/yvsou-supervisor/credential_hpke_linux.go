@@ -14,7 +14,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"strconv"
 )
 
 const hpkeInfo = "YVSOU-CMS plugin credential delivery v1"
@@ -39,7 +38,7 @@ func hpkeLabeledExtract(suiteID, salt []byte, label string, ikm []byte) []byte {
 	input = append(input, suiteID...)
 	input = append(input, label...)
 	input = append(input, ikm...)
-	mac := hmac.New(sha256.New, salt)
+	if len(salt) == 0 {\n\t\tsalt = make([]byte, sha256.Size)\n\t}\n\tmac := hmac.New(sha256.New, salt)
 	_, _ = mac.Write(input)
 	return mac.Sum(nil)
 }
@@ -101,7 +100,7 @@ func credentialAAD(req request, keyID string) ([]byte, error) {
 // DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, and AES-256-GCM (sequence zero).
 // The caller must validate the request and its authenticated Core peer first.
 func openCredentialEnvelope(privateKey *ecdh.PrivateKey, req request, envelope credentialEnvelope) ([]byte, error) {
-	if privateKey == nil || !keyIDPattern.MatchString(envelope.KeyID) ||
+	if privateKey == nil || req.Operation != "deliver_database_credential" || req.CredentialVersion < 1 || req.IdempotencyKey == "" || !keyIDPattern.MatchString(envelope.KeyID) ||
 		len(envelope.Enc) > 128 || len(envelope.Ciphertext) < 24 || len(envelope.Ciphertext) > maxFrame {
 		return nil, errors.New("invalid credential envelope")
 	}
@@ -148,6 +147,5 @@ func openCredentialEnvelope(privateKey *ecdh.PrivateKey, req request, envelope c
 	if err != nil {
 		return nil, errors.New("credential envelope authentication failed")
 	}
-	_ = strconv.IntSize // Keep integer-width assumptions explicit for protocol reviewers.
 	return plaintext, nil
 }
