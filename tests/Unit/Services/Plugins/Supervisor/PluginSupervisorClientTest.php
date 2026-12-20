@@ -37,6 +37,22 @@ final class PluginSupervisorClientTest extends TestCase
         self::assertFalse($result->isRoutable());
     }
 
+
+    public function test_only_verified_ok_status_is_success_and_never_directly_routable(): void
+    {
+        $success = SupervisorResult::fromVerifiedStatus('ok');
+        self::assertTrue($success->succeeded());
+        self::assertFalse($success->isRoutable());
+
+        $notFound = SupervisorResult::fromVerifiedStatus('not_found');
+        self::assertSame(SupervisorOutcome::REJECTED, $notFound->outcome);
+        self::assertFalse($notFound->succeeded());
+        self::assertFalse($notFound->isRoutable());
+
+        $unavailable = SupervisorResult::fromVerifiedStatus('unavailable');
+        self::assertSame(SupervisorOutcome::UNAVAILABLE, $unavailable->outcome);
+    }
+
     public function test_request_rejects_unknown_operations_and_untrusted_identifiers(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -84,7 +100,7 @@ final class PluginSupervisorClientTest extends TestCase
         );
     }
 
-    public function test_credential_delivery_is_rejected_until_envelope_encryption_is_implemented(): void
+    public function test_credential_delivery_is_rejected_until_transport_and_secret_broker_are_implemented(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
