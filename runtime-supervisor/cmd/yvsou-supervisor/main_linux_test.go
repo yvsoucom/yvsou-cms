@@ -10,6 +10,8 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -83,4 +85,37 @@ func TestSupervisorSignsFailClosedResponse(t *testing.T) {
 
 	resp = s.respond(validRequest())
 	if resp.Status == "ok" { t.Fatal("supervisor must not claim runtime success") }
+}
+
+func TestSupervisorInstanceIDPersistsAcrossRestarts(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("root-owned supervisor state is required")
+	}
+	dir, err := os.MkdirTemp("", "yvsou-supervisor-state-")
+	if err != nil { t.Fatal(err) }
+	defer os.RemoveAll(dir)
+	if err := os.Chmod(dir, 0700); err != nil { t.Fatal(err) }
+	first, err := loadOrCreateInstanceID(dir)
+	if err != nil { t.Fatalf("create identity: %v", err) }
+	second, err := loadOrCreateInstanceID(dir)
+	if err != nil { t.Fatalf("reload identity: %v", err) }
+	if first != second { t.Fatal("supervisor identity changed across restart") }
+	info, err := os.Lstat(filepath.Join(dir, "instance-id"))
+	if err != nil { t.Fatal(err) }
+	if info.Mode().Perm() != 0600 { t.Fatalf("identity file mode is %o", info.Mode().Perm()) }
+}
+
+func TestSupervisorStateRejectsSymlinkDirectory(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("root-owned supervisor state is required")
+	}
+	dir, err := os.MkdirTemp("", "yvsou-supervisor-state-")
+	if err != nil { t.Fatal(err) }
+	defer os.RemoveAll(dir)
+	link := dir + "-link"
+	if err := os.Symlink(dir, link); err != nil { t.Fatal(err) }
+	defer os.Remove(link)
+	if _, err := loadOrCreateInstanceID(link); err == nil {
+		t.Fatal("symlink state directory was accepted")
+	}
 }
