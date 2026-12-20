@@ -220,4 +220,3 @@ func writeIssuerRotationSnapshot(path string, data []byte) error {
 	defer dirFile.Close()
 	return dirFile.Sync()
 }
-
