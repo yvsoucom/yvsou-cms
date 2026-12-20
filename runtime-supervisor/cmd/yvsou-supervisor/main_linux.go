@@ -74,7 +74,7 @@ type server struct {
 	privateKey ed25519.PrivateKey
 	instanceID string
 	credentialKeyID string
-	credentialPrivateKey *ecdh.PrivateKey
+	credentialPrivateKeys map[string]*ecdh.PrivateKey
 	journal *operationJournal
 	connSlots chan struct{}
 }
@@ -98,22 +98,35 @@ func main() {
 	if err != nil {
 		fatal("cannot load signing key")
 	}
-	var credentialPrivateKey *ecdh.PrivateKey
+	credentialPrivateKeys := make(map[string]*ecdh.PrivateKey)
 	if (*credentialKeyPath == "") != (*credentialKeyID == "") {
-		fatal("credential key path and key ID must be configured together")
+		fatal("credential key paths and IDs must be configured together")
 	}
 	if *credentialKeyPath != "" {
-		loaded, keyErr := loadCredentialPrivateKey(*credentialKeyPath, *credentialKeyID)
-		if keyErr != nil {
-			fatal("cannot load credential encryption key")
+		keyPaths := strings.Split(*credentialKeyPath, ",")
+		keyIDs := strings.Split(*credentialKeyID, ",")
+		if len(keyPaths) == 0 || len(keyPaths) > 4 || len(keyPaths) != len(keyIDs) {
+			fatal("configure one to four matching credential key paths and IDs")
 		}
-		credentialPrivateKey = loaded
+		for i, path := range keyPaths {
+			id := keyIDs[i]
+			if _, exists := credentialPrivateKeys[id]; exists {
+				fatal("duplicate credential encryption key ID")
+			}
+			loaded, keyErr := loadCredentialPrivateKey(path, id)
+			if keyErr != nil {
+				fatal("cannot load credential encryption key")
+			}
+			credentialPrivateKeys[id] = loaded
+		}
 		if *printCredentialPublicKey {
-			fmt.Printf("%s %s\n", *credentialKeyID, base64.RawURLEncoding.EncodeToString(loaded.PublicKey().Bytes()))
+			for _, id := range keyIDs {
+				fmt.Printf("%s %s\\n", id, base64.RawURLEncoding.EncodeToString(credentialPrivateKeys[id].PublicKey().Bytes()))
+			}
 			return
 		}
 	} else if *printCredentialPublicKey {
-		fatal("credential key path and key ID are required to print the public key")
+		fatal("credential key paths and IDs are required to print public keys")
 	}
 	instanceID, err := loadOrCreateInstanceID(*stateDir)
 	if err != nil {
@@ -124,7 +137,7 @@ func main() {
 		fatal("cannot open supervisor operation journal")
 	}
 	defer journal.Close()
-	s := &server{allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID), keyID: *keyID, privateKey: key, instanceID: instanceID, credentialKeyID: *credentialKeyID, credentialPrivateKey: credentialPrivateKey, journal: journal, connSlots: make(chan struct{}, 32)}
+	s := &server{allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID), keyID: *keyID, privateKey: key, instanceID: instanceID, credentialKeyID: *credentialKeyID, credentialPrivateKeys: credentialPrivateKeys, journal: journal, connSlots: make(chan struct{}, 32)}
 
 	if err := s.serve(*socket, uint32(*allowedGID)); err != nil {
 		fatal("supervisor stopped")
