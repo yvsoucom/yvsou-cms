@@ -23,6 +23,7 @@ import (
 )
 
 const (
+	controlSocketName = "@yvsou-plugin-supervisor-control"
 	maxMessageBytes = 64 * 1024
 	protocolVersion = 1
 
@@ -73,22 +74,19 @@ type server struct {
 }
 
 func main() {
-	socketName := flag.String("socket-name", "@yvsou-plugin-supervisor-control", "Linux abstract control socket name")
 	allowedUID := flag.Uint("allowed-uid", 0, "exact Core peer UID allowed to connect")
 	allowedGID := flag.Uint("allowed-gid", 0, "exact Core peer GID allowed to connect")
-	flag.Parse()
-
 	if os.Geteuid() != 0 {
 		log.Fatal("supervisor must run as root")
 	}
 	if *allowedUID == 0 || *allowedGID == 0 || *allowedUID > 1<<32-1 || *allowedGID > 1<<32-1 {
 		log.Fatal("peer UID/GID must be non-zero and within the platform range")
 	}
-	if err := validateAbstractSocketName(*socketName); err != nil {
+	if err := validateAbstractSocketName(controlSocketName); err != nil {
 		log.Fatalf("invalid abstract socket name: %v", err)
 	}
 
-	listener, err := net.Listen("unix", *socketName)
+	listener, err := net.Listen("unix", controlSocketName)
 	if err != nil {
 		log.Fatalf("listen on abstract control socket: %v", err)
 	}
