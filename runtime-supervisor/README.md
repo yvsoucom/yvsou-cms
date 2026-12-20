@@ -15,7 +15,7 @@ socket. It is an early, fail-closed control boundary, **not a plugin runtime**.
   receives no root privileges.
 - Requires explicit Core UID and socket group GID at startup.
 - Accepts only Unix socket clients whose kernel-reported peer UID exactly
-  matches the configured Core UID.
+  matches the configured Core UID and primary GID.
 - Uses a root-owned Ed25519 signing key with restrictive file permissions.
 - Persists a stable supervisor instance ID in a pre-created, root-owned,
   non-group/world-writable state directory. Identity files must be regular,
@@ -43,8 +43,9 @@ yvsou-supervisor \
 ```
 
 The state directory and socket parent must already exist, be root-owned, and
-not be group/world writable. The Core service account should receive only the
-socket group access.
+not be group/world writable. The socket is assigned to the configured group
+with mode 0660. The Core process must use the configured primary GID; the Core
+service account should receive only the socket group access.
 
 ## Not production-ready
 
