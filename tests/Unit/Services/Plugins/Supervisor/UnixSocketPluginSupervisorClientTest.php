@@ -39,6 +39,26 @@ final class UnixSocketPluginSupervisorClientTest extends TestCase
         self::assertFalse($result->isRoutable());
     }
 
+    public function test_transport_disabled_setting_blocks_direct_client_use(): void
+    {
+        config([
+            'plugin_supervisor.transport_enabled' => false,
+            'plugin_supervisor.socket_path' => '/run/yvsou-plugin-supervisor/control.sock',
+            'plugin_supervisor.socket_owner_uid' => 0,
+            'plugin_supervisor.socket_group_gid' => 0,
+        ]);
+
+        $client = new UnixSocketPluginSupervisorClient(app(SupervisorResponseSignatureVerifier::class));
+        $request = SupervisorRequest::make(
+            'inspect',
+            'ExamplePlugin',
+            1,
+            str_repeat('a', 64),
+        );
+
+        self::assertSame(SupervisorOutcome::UNAVAILABLE, $client->send($request)->outcome);
+    }
+
     public function test_application_tree_socket_path_is_rejected_before_connecting(): void
     {
         config([
