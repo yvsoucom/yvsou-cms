@@ -16,7 +16,7 @@ final class PluginSupervisorManagerTest extends TestCase
 {
     public function test_discovers_only_fresh_running_instances_from_supervisor_ipc(): void
     {
-        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response([
+        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response($request, [
             $this->makeInstance('eduplugin', 'running'),
         ]));
 
@@ -36,7 +36,7 @@ final class PluginSupervisorManagerTest extends TestCase
             self::assertStringStartsWith('core-', $request['request_id']);
             self::assertStringStartsWith('read-', $request['idempotency_key']);
 
-            return $this->response([]);
+            return $this->response($request, []);
         });
 
         self::assertSame([], $manager->instances());
@@ -47,7 +47,7 @@ final class PluginSupervisorManagerTest extends TestCase
         $first = $this->makeInstance('eduplugin', 'running');
         $second = $this->makeInstance('eduplugin', 'running');
         $second['instance_id'] = 'instance-edu-0002';
-        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response([$first, $second]));
+        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response($request, [$first, $second]));
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Multiple running instances require an explicit routing policy.');
@@ -56,7 +56,7 @@ final class PluginSupervisorManagerTest extends TestCase
 
     public function test_stopped_instance_is_not_discoverable(): void
     {
-        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response([
+        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response($request, [
             $this->makeInstance('eduplugin', 'stopped'),
         ]));
 
@@ -67,6 +67,7 @@ final class PluginSupervisorManagerTest extends TestCase
     public function test_stale_supervisor_snapshot_fails_closed(): void
     {
         $manager = new PluginSupervisorManager(fn (array $request): array => $this->response(
+            $request,
             [],
             time() - 2 * 90
         ));
@@ -79,7 +80,7 @@ final class PluginSupervisorManagerTest extends TestCase
     public function test_duplicate_instance_ids_are_rejected(): void
     {
         $instance = $this->makeInstance('eduplugin', 'running');
-        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response([$instance, $instance]));
+        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response($request, [$instance, $instance]));
 
         $this->expectException(RuntimeException::class);
         $manager->instances();
@@ -104,6 +105,7 @@ final class PluginSupervisorManagerTest extends TestCase
     {
         $manager = new PluginSupervisorManager(fn (array $request): array => [
             'protocol_version' => 2,
+            'request_id' => $request['request_id'],
             'status' => 'ok',
             'code' => 'ok',
             'data' => ['generation' => 1, 'updated_at' => time(), 'instances' => []],
@@ -115,7 +117,7 @@ final class PluginSupervisorManagerTest extends TestCase
 
     public function test_stale_instance_is_not_discoverable_as_running(): void
     {
-        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response([
+        $manager = new PluginSupervisorManager(fn (array $request): array => $this->response($request, [
             $this->makeInstance('eduplugin', 'stale'),
         ]));
 
@@ -133,11 +135,11 @@ final class PluginSupervisorManagerTest extends TestCase
         ];
     }
 
-    private function response(array $instances, ?int $updatedAt = null): array
+    private function response(array $request, array $instances, ?int $updatedAt = null): array
     {
         return [
             'protocol_version' => 1,
-            'request_id' => 'core-test',
+            'request_id' => $request['request_id'],
             'status' => 'ok',
             'code' => 'ok',
             'data' => [
