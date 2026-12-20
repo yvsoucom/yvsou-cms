@@ -7,6 +7,12 @@
 
 namespace App\Providers;
 
+use App\Contracts\Plugins\PluginCoreAccessAware;
+use App\Services\PluginSecurityAuditor;
+use App\Services\Plugins\PluginCoreAccess;
+use App\Services\Plugins\PluginCoreOperationRegistry;
+use App\Services\Plugins\PluginStorage;
+use App\Services\Plugins\PluginSchema;
 use Illuminate\Support\ServiceProvider;
 use Throwable;
 
@@ -26,6 +32,17 @@ class PluginServiceProvider extends ServiceProvider
                     continue;
                 }
 
+                $audit = app(PluginSecurityAuditor::class)->audit($pluginRoot);
+                if (!$audit['passed']) {
+                    logger()->error("Plugin blocked by security audit [{$pluginRoot}]", ['findings' => $audit['findings']]);
+                    continue;
+                }
+
+                $pluginName = basename($pluginRoot);
+                $storage = new PluginStorage($pluginName);
+                $this->app->instance(PluginStorage::class, $storage);
+                $this->app->instance(PluginSchema::class, new PluginSchema($storage));
+
                 $providerClass = $this->getProviderClassFromFile($providerPath);
                 if ($providerClass === null) {
                     logger()->warning("Skipping plugin provider without a discoverable class: [{$providerPath}]");
@@ -43,7 +60,15 @@ class PluginServiceProvider extends ServiceProvider
                     continue;
                 }
 
-                $this->app->register($providerClass);
+                // Give this provider a Core-created capability bound to its own plugin identity.
+                $provider = $this->app->make($providerClass);
+                if ($provider instanceof PluginCoreAccessAware) {
+                    $provider->setPluginCoreAccess(new PluginCoreAccess(
+                        $pluginName,
+                        $this->app->make(PluginCoreOperationRegistry::class)
+                    ));
+                }
+                $this->app->register($provider);
 
                 $pluginRoot = dirname(dirname($providerPath));
                 $langPath = $pluginRoot . '/resources/lang';

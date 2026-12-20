@@ -13,6 +13,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\PluginSecurityAuditor;
+use App\Services\Plugins\PluginStorage;
+use App\Services\Plugins\PluginSchema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -22,7 +25,7 @@ use Illuminate\Support\Facades\Log;
 
 class PluginController extends Controller
 {
-    public function index()
+    public function index(PluginSecurityAuditor $auditor)
     {
         $activeTheme = config('theme.active');
 
@@ -37,6 +40,7 @@ class PluginController extends Controller
                     'version' => $meta['version'] ?? 'unknown',
                     'type' => $meta['type'] ?? 'unknown',
                     'dependencies' => $meta['require'] ?? [],
+                    'audit' => $auditor->audit($dir),
                 ];
             });
 
@@ -44,13 +48,18 @@ class PluginController extends Controller
     }
 
 
-    public function toggle(string $plugin)
+    public function toggle(string $plugin, PluginSecurityAuditor $auditor)
     {
         abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
         abort_if($plugin === 'DefaultTheme', 403);
 
         $pluginPath = base_path("plugins/{$plugin}");
         abort_unless(File::isDirectory($pluginPath), 404);
+
+        if (!file_exists($pluginPath . '/enabled.flag')) {
+            $audit = $auditor->audit($pluginPath);
+            abort_unless($audit['passed'], 422, 'Plugin security audit failed. Review the audit findings before enabling this plugin.');
+        }
 
         $flag = $pluginPath . '/enabled.flag';
         $changed = file_exists($flag) ? @unlink($flag) : @touch($flag);
@@ -111,28 +120,6 @@ class PluginController extends Controller
                     'output' => Artisan::output(),
                 ]);
                 throw new \RuntimeException("Unable to run {$command} after changing plugin state.");
-            }
-        }
-    }
-
-    function replaceMigrationPrefix(string $pluginName): void
-    {
-        $pluginPath = base_path("plugins/$pluginName");  // e.g., plugins/MoneyPlugin
-        $prefix = strtolower($pluginName) . '_';         // e.g., moneyplugin_
-
-        $migrationPath = $pluginPath . '/database/migrations';
-
-        if (!File::exists($migrationPath)) {
-            return;
-        }
-
-        $files = File::allFiles($migrationPath);
-
-        foreach ($files as $file) {
-            $content = File::get($file);
-            if (strpos($content, '{{prefix}}') !== false) {
-                $updatedContent = str_replace('{{prefix}}', $prefix, $content);
-                File::put($file, $updatedContent);
             }
         }
     }
@@ -236,12 +223,20 @@ class PluginController extends Controller
                 throw new \RuntimeException('The archive does not contain a valid plugin.json at its plugin root.');
             }
 
+            $audit = app(PluginSecurityAuditor::class)->audit($destination);
+            if (!$audit['passed']) {
+                throw new \RuntimeException('Plugin security audit failed: ' . json_encode($audit['findings']));
+            }
+
             $metadata = json_decode((string) File::get($destination . '/plugin.json'), true);
             if (!is_array($metadata) || !isset($metadata['name'])) {
                 throw new \RuntimeException('The plugin metadata file is invalid.');
             }
 
-            $this->replaceMigrationPrefix($pluginName);
+            // Migrations resolve only the current plugin's Core-scoped schema contract.
+            $pluginStorage = new PluginStorage($pluginName);
+            app()->instance(PluginStorage::class, $pluginStorage);
+            app()->instance(PluginSchema::class, new PluginSchema($pluginStorage));
 
             if (File::isDirectory($destination . '/database/migrations')) {
                 $migrationExitCode = Artisan::call('migrate', [

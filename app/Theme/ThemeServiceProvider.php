@@ -27,6 +27,7 @@
 
 namespace App\Theme;
 
+use App\Services\PluginSecurityAuditor;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\View;
 use Illuminate\View\FileViewFinder;
@@ -41,10 +42,16 @@ class ThemeServiceProvider extends ServiceProvider
 
     }
 
-    public function boot()
+    public function boot(PluginSecurityAuditor $auditor)
     {
         $activeTheme = config('theme.active');
         $themePath = base_path("plugins/{$activeTheme}");
+        $audit = $auditor->audit($themePath);
+        if (!$audit['passed']) {
+            logger()->error("Active theme blocked by security audit [{$activeTheme}]", ['findings' => $audit['findings']]);
+            $activeTheme = 'DefaultTheme';
+            $themePath = base_path('plugins/DefaultTheme');
+        }
         $themeViewPath = base_path("plugins/{$activeTheme}/views");
 
         $finder = View::getFinder();
