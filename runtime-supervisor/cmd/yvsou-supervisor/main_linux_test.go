@@ -38,6 +38,7 @@ func TestDecodeRequestRejectsUnknownFieldsAndTrailingJSON(t *testing.T) {
 	for _, raw := range []string{
 		strings.TrimSuffix(base, "}") + `,"shell":"id"}`,
 		base + `{}`,
+		strings.Replace(base, `"generation":2`, `"generation":2,"generation":3`, 1),
 	} {
 		if _, err := decodeRequest([]byte(raw)); err == nil { t.Fatalf("accepted invalid request: %s", raw) }
 	}
