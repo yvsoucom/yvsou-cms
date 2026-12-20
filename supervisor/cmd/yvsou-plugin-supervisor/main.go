@@ -15,10 +15,8 @@ import (
 	"log"
 	"net"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sync"
-	"strings"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -75,7 +73,7 @@ type server struct {
 }
 
 func main() {
-	socketPath := flag.String("socket", "/run/yvsou/plugin-supervisor/control.sock", "control socket path")
+	socketName := flag.String("socket-name", "@yvsou-plugin-supervisor-control", "Linux abstract control socket name")
 	allowedUID := flag.Uint("allowed-uid", 0, "exact Core peer UID allowed to connect")
 	allowedGID := flag.Uint("allowed-gid", 0, "exact Core peer GID allowed to connect")
 	flag.Parse()
@@ -86,27 +84,15 @@ func main() {
 	if *allowedUID == 0 || *allowedGID == 0 || *allowedUID > 1<<32-1 || *allowedGID > 1<<32-1 {
 		log.Fatal("peer UID/GID must be non-zero and within the platform range")
 	}
-	if err := validateSocketParent(*socketPath); err != nil {
-		log.Fatalf("unsafe socket parent: %v", err)
-	}
-	if _, err := os.Lstat(*socketPath); err == nil {
-		log.Fatal("control socket path already exists; refusing to replace it")
-	} else if !errors.Is(err, os.ErrNotExist) {
-		log.Fatalf("inspect socket path: %v", err)
+	if err := validateAbstractSocketName(*socketName); err != nil {
+		log.Fatalf("invalid abstract socket name: %v", err)
 	}
 
-	listener, err := net.Listen("unix", *socketPath)
+	listener, err := net.Listen("unix", *socketName)
 	if err != nil {
-		log.Fatalf("listen: %v", err)
+		log.Fatalf("listen on abstract control socket: %v", err)
 	}
 	defer listener.Close()
-	if err := os.Chmod(*socketPath, 0660); err != nil {
-		log.Fatalf("set socket mode: %v", err)
-	}
-	if err := os.Chown(*socketPath, 0, int(*allowedGID)); err != nil {
-		log.Fatalf("set socket group: %v", err)
-	}
-	defer os.Remove(*socketPath)
 
 	s := &server{registry: newRuntimeRegistry(), allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID)}
 	log.Printf("control socket ready; only configured Core UID/GID may connect")
@@ -124,42 +110,18 @@ func main() {
 	}
 }
 
-func validateSocketParent(path string) error {
-	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
-		return errors.New("socket path must be absolute and clean")
+func validateAbstractSocketName(name string) error {
+	// Go's Linux Unix listener maps a leading '@' to the kernel's abstract
+	// namespace (the first sun_path byte is NUL). Keep names deliberately
+	// narrow and bounded; abstract names have no filesystem permissions.
+	if len(name) < 2 || len(name) > 108 || name[0] != '@' {
+		return errors.New("name must start with @ and fit in sun_path")
 	}
-	parent := filepath.Dir(path)
-	fd, err := syscall.Open("/", syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC, 0)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = syscall.Close(fd) }()
-
-	relative := strings.TrimPrefix(parent, "/")
-	if relative == "" {
-		return errors.New("socket parent cannot be filesystem root")
-	}
-	for _, component := range strings.Split(relative, "/") {
-		if component == "" || component == "." || component == ".." {
-			return errors.New("socket parent contains an invalid path component")
+	for _, r := range name[1:] {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') ||
+			(r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-') {
+			return errors.New("name contains an unsupported character")
 		}
-		nextFD, openErr := syscall.Openat(fd, component,
-			syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
-		if openErr != nil {
-			return errors.New("socket parent contains an inaccessible or symlink directory component")
-		}
-		var st syscall.Stat_t
-		statErr := syscall.Fstat(nextFD, &st)
-		if statErr != nil {
-			syscall.Close(nextFD)
-			return statErr
-		}
-		if st.Uid != 0 || st.Mode&0022 != 0 {
-			syscall.Close(nextFD)
-			return errors.New("every socket parent component must be root-owned and not writable by group or others")
-		}
-		syscall.Close(fd)
-		fd = nextFD
 	}
 	return nil
 }
