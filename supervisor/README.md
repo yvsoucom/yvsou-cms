@@ -67,6 +67,7 @@ mTLS issuance/revocation, and end-to-end delegation checks are not implemented y
 - Three-second connection deadline and 64 KiB response limit.
 - Strict request JSON decoding: unknown fields, duplicate keys, trailing values,
   invalid UTF-8, and unsupported operations are rejected.
+- Running/starting instances whose heartbeat is older than 90 seconds, or more than 5 seconds in the future, are reported as `stale`; stale metadata is never presented as healthy runtime state. The threshold is a conservative initial default and must be aligned with the eventual authenticated heartbeat interval.
 - Responses expose only instance ID, plugin slug, status, and heartbeat timestamp;
   endpoints, certificate paths, private keys, credentials, tokens, and DSNs are
   never returned.
