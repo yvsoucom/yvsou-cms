@@ -21,18 +21,23 @@ final class PluginRuntimeSupervisor
     {
         $this->assertPluginId($pluginId);
 
-        DB::table('plugin_instances')->updateOrInsert(
-            ['plugin_id' => $pluginId],
-            [
-                'runtime_driver' => 'systemd',
-                'desired_state' => 'stopped',
-                'observed_state' => 'unknown',
-                'base_url' => $baseUrl,
-                'last_error' => null,
-                'updated_at' => now(),
-                'created_at' => now(),
-            ],
-        );
+        $query = DB::table('plugin_instances')->where('plugin_id', $pluginId);
+
+        if ($query->exists()) {
+            $query->update(['base_url' => $baseUrl, 'updated_at' => now()]);
+            return;
+        }
+
+        DB::table('plugin_instances')->insert([
+            'plugin_id' => $pluginId,
+            'runtime_driver' => 'systemd',
+            'desired_state' => 'stopped',
+            'observed_state' => 'unknown',
+            'base_url' => $baseUrl,
+            'last_error' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     public function start(string $pluginId): array
