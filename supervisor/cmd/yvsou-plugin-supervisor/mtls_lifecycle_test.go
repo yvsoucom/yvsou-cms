@@ -186,3 +186,33 @@ func TestCertificateLifecycleIssuedCertificateHasBoundedValidity(t *testing.T) {
 		t.Fatal("issued certificate exceeds configured validity")
 	}
 }
+
+func TestVerifiedMTLSPeerRejectsRevokedCertificate(t *testing.T) {
+	ca, caKey, roots := testMTLSAuthority(t)
+	lifecycle, err := newCertificateLifecycle("yvsou.test", ca, caKey, defaultPluginCertificateValidity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := lifecycle.issue("instance-1", "eduplugin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := x509.ParseCertificate(identity.CertChain[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	verify, err := verifiedMTLSPeerConfigWithRevocation(roots, identity.URI, x509.ExtKeyUsageServerAuth, lifecycle.isRevoked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := tls.ConnectionState{HandshakeComplete: true, PeerCertificates: []*x509.Certificate{cert}}
+	if err := verify(state); err != nil {
+		t.Fatalf("valid non-revoked peer rejected: %v", err)
+	}
+	if err := lifecycle.revoke("instance-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := verify(state); err == nil {
+		t.Fatal("revoked certificate was accepted by the peer verifier")
+	}
+}
