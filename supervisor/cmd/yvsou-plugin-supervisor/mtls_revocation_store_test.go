@@ -51,7 +51,7 @@ func TestDurableRevocationStoreRejectsMalformedState(t *testing.T) {
 		revocationStoreHeader + "\nA1\t1\n",
 		revocationStoreHeader + "\na1\t1\na1\t2\n",
 		revocationStoreHeader + "\na2\t1\na1\t2\n",
-		revocationStoreHeader + "\na1\t" + time.Now().Add(time.Hour).Format("150405") + "\n",
+		revocationStoreHeader + "\na1\t" + strconv.FormatInt(now.Add(time.Hour).UnixNano(), 10) + "\n",
 	}
 	for _, data := range cases {
 		if _, err := parseRevocationEntries([]byte(data), now); err == nil {
