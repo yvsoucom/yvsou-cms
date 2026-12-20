@@ -43,9 +43,11 @@ class ThemeServiceProvider extends ServiceProvider
 
     public function boot()
     {
-        $activeTheme = config('theme.active');
-        $themePath = base_path("plugins/{$activeTheme}");
-        $themeViewPath = base_path("plugins/{$activeTheme}/views");
+        // DefaultTheme is the built-in Core presentation, not an executable
+        // third-party theme/plugin. Keep its views available while the Core
+        // renderer is migrated into resources/views.
+        $themePath = base_path('plugins/DefaultTheme');
+        $themeViewPath = base_path('plugins/DefaultTheme/views');
 
         $finder = View::getFinder();
 
@@ -57,15 +59,10 @@ class ThemeServiceProvider extends ServiceProvider
 
 
 
-        $functions = $themePath . '/functions.php';
-        if (file_exists($functions)) {
-            require_once $functions;
-        }
-
         $assetsPath = $themePath . '/assets';
         if (is_dir($assetsPath)) {
             $this->publishes([
-                $assetsPath => public_path('themes/' . $activeTheme),
+                $assetsPath => public_path('themes/DefaultTheme'),
             ], 'themes-assets');
         }
     }
