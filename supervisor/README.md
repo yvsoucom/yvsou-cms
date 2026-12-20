@@ -23,8 +23,10 @@ Plugin activation must remain blocked.
 - Root-owned, non-group/world-writable socket parent; socket mode `0660`.
 - One request per connection, three-second deadline, 64 KiB request/response limit.
 - Strict request JSON decoding: unknown fields and trailing values are rejected.
-- Runtime registry is opened with `O_NOFOLLOW`, must be root-owned and not
-  group/world-writable, and is limited to 1 MiB.
+- Runtime registry is opened with `O_NOFOLLOW`; the opened file descriptor is
+  independently checked with `fstat` for a root-owned regular file that is not
+  group/world-writable, and input is limited to 1 MiB. Registry JSON rejects
+  unknown fields, trailing values, and invalid UTF-8.
 - Responses expose only instance ID, plugin slug, status, and heartbeat timestamp;
   endpoints, certificate paths, private keys, credentials, tokens, and DSNs are
   never returned.
