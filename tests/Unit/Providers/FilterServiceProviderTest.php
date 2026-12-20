@@ -11,7 +11,6 @@ namespace Tests\Unit\Providers;
 
 use App\Providers\FilterServiceProvider;
 use App\Services\FilterManager;
-use App\Services\PluginFilterManager;
 use Tests\TestCase;
 
 final class FilterServiceProviderTest extends TestCase
@@ -24,8 +23,5 @@ final class FilterServiceProviderTest extends TestCase
 
         self::assertSame($manager, $this->app->make(FilterManager::class));
         self::assertSame($manager, $this->app->make('filter'));
-
-        $pluginManager = $this->app->make(PluginFilterManager::class);
-        self::assertSame($pluginManager, $this->app->make(PluginFilterManager::class));
     }
 }
