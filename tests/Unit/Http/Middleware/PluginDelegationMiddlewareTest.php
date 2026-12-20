@@ -44,6 +44,7 @@ final class PluginDelegationMiddlewareTest extends TestCase
     {
         $user = new User();
         $user->setAttribute('id', 42);
+        $user->exists = true;
         $token = app(DelegatedCredentialIssuer::class)->issue($user, 'eduplugin');
         $request = $this->requestWithToken($token);
 
