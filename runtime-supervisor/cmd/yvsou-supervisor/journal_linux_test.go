@@ -235,12 +235,12 @@ func TestJournalRejectsUnknownPersistedTerminalStatusAfterRestart(t *testing.T) 
 	if !bytes.Contains(raw, []byte(valid)) {
 		t.Fatal("expected persisted in-progress record")
 	}
-	raw = bytes.Replace(raw, []byte(valid), []byte(`"status":"success-ish"`), 1)
+	raw = bytes.Replace(raw, []byte(valid), []byte(`"status":"ok"`), 1)
 	if err := os.WriteFile(path, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := openOperationJournal(dir); err == nil {
-		t.Fatal("journal accepted an unknown persisted status")
+		t.Fatal("journal accepted an unverified persisted success status")
 	}
 }
 
