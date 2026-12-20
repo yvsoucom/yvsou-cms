@@ -201,56 +201,53 @@ This verification contract is not implemented. The current supervisor must
 not create units, start workloads, or report a plugin healthy.
 
 
-## Durable deployment state and idempotency contract (planned)
+## Durable deployment state and idempotency contract
 
-The current daemon persists only its supervisor instance ID. It does **not**
-persist deployment generations, mutation outcomes, idempotency keys, or
-verification challenges. UUID validation in the request decoder is input
-validation only; it is not replay protection or an idempotency implementation.
-All mutations therefore remain `unavailable`.
+The daemon now persists a root-owned, single-writer journal containing
+supervisor operation intents, terminal non-success outcomes, per-plugin
+generation bindings, and credential-version digests. It validates the journal
+schema on startup, rejects duplicate JSON keys and impossible success states,
+and fails closed on malformed or uncertain durable writes.
 
-Before any mutation is implemented, the supervisor needs a root-owned,
-single-writer durable journal with these invariants:
+Implemented invariants:
 
-- Scope every idempotency record to the Core installation identity, plugin ID,
-  deployment generation, and operation. Store a digest of the canonical
-  semantic request (including package and manifest digests and relevant
-  credential version); exclude transport-only request IDs. Reusing a key with
-  the same semantic digest returns the recorded outcome. Reusing it with a
-  different digest is a hard conflict.
-- Persist an operation intent before the first external side effect, and
-  persist its terminal outcome only after verifying the resulting host state.
-  A crash leaving an intent in progress must trigger reconciliation against
-  the actual unit/container, cgroup, staged package, and generation state.
-  Never blindly repeat a side effect merely because the client timed out.
-- Maintain a durable highest-accepted generation per plugin. Reject lower
-  generations. A generation already bound to a different package or manifest
-  digest is a conflict. Advancing a generation must be an explicit serialized
-  transition; do not let a request silently replace a running deployment.
-- Serialize all state transitions for a plugin and enforce a single supervisor
-  writer (for example, an exclusive process lock plus transactional storage).
-  Atomic file replacement, if used, must include file fsync, rename, and
-  parent-directory fsync; SQLite, if used, must have explicit durability and
-  locking settings. State files and directories must be root-owned and
-  inaccessible to Core and plugin workloads.
-- Treat `stop` as repeatable only after inspecting and confirming the actual
-  runtime is stopped. `remove_code` may remove only the exact code generation
-  named by the request after it is stopped and verified. It must never delete
-  plugin databases, persistent state, backups, or credentials. Data destruction
-  requires a separate, explicit administrator-authorized lifecycle operation.
-- Challenge verification must use a durable one-time challenge ledger. Store
-  only a cryptographic hash of the challenge, bind it to plugin, generation,
-  and credential version, and atomically consume it so concurrent/replayed
-  verification cannot succeed twice.
-- Define bounded retention and compaction without deleting records while a
-  request can still be replayed. Core and supervisor must share a documented
-  retry horizon; requests outside that horizon must fail closed rather than
-  be treated as new operations.
+- Persist an operation intent before responding; bind each idempotency key to
+  the exact semantic request, excluding transport-only request IDs.
+- Reusing a key with the same semantic request returns the original record;
+  reusing it with different semantics is a hard conflict.
+- Fence a plugin while any operation remains `in_progress`, including after
+  restart. Exact retries remain observable as in progress but are never replayed
+  as successful work.
+- Reject stale generations and package/manifest rebinding. Credential version
+  advancement is represented only by a future success transition, which is
+  currently prohibited.
+- Enforce a single journal writer with an exclusive process lock. Journal
+  replacement includes file fsync, rename, and parent-directory fsync. Any
+  persistence error poisons the current journal instance until restart.
+- Require root ownership, private directory/file modes, regular files,
+  single-link files, and no-follow opens for journal and lock files.
+- Reject duplicate JSON object keys, unknown fields, invalid record shapes,
+  unknown statuses, non-empty result payloads, and persisted `ok` outcomes.
 
-The journal format, migration/versioning strategy, crash-recovery algorithm,
-and Core retry contract must be implemented and tested together before any
-operation can return success. Until then, the protocol's mutating operations
-must remain unavailable and Core plugin activation must remain blocked.
+Not implemented:
+
+- A host-state reconciliation driver. Interrupted intents therefore remain
+  fenced indefinitely; there is no automatic retry or success inference.
+- Verified runtime state transitions for `provision`, `stop`, `remove_code`,
+  or `verify`. The journal currently refuses every `ok` completion.
+- One-time challenge consumption. Verification challenges are not yet backed
+  by a durable, atomic replay ledger.
+- Safe retention/compaction. The journal has a fixed 10,000-record limit and
+  rejects new mutations when full. Do not prune records casually: doing so
+  would weaken idempotency replay protection. A shared Core/supervisor retry
+  horizon and tombstone/compaction design are required before cleanup.
+- Core-installation identity scoping and coordinated journal migration/retry
+  semantics.
+
+The journal is a durable intent and fail-closed replay fence, not proof of a
+running workload. All mutations remain unavailable until the driver,
+reconciliation, lifecycle semantics, challenge ledger, and retention contract
+are implemented and tested together.
 
 ## Not production-ready
 
