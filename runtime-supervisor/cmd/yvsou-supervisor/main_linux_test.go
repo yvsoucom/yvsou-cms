@@ -162,27 +162,71 @@ func TestLoadPrivateKeyRejectsWritableParent(t *testing.T) {
 }
 
 func TestSupervisorSignsFailClosedResponse(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("root-owned journal is required")
+	}
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	journal, err := openOperationJournal(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer journal.Close()
+
 	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil { t.Fatal(err) }
-	s := &server{allowedUID: 1000, keyID: "test-key", privateKey: privateKey, instanceID: "test-instance"}
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &server{
+		allowedUID: 1000,
+		keyID: "test-key",
+		privateKey: privateKey,
+		instanceID: "test-instance",
+		journal: journal,
+	}
 	resp := s.respond(validRequest())
-	if resp.Status != "not_found" { t.Fatalf("inspect must not imply an existing runtime: %s", resp.Status) }
+	if resp.Status != "not_found" {
+		t.Fatalf("inspect must not imply an existing runtime: %s", resp.Status)
+	}
 	sig, err := base64.RawURLEncoding.DecodeString(resp.Signature)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	unsigned := resp
 	unsigned.Signature = ""
 	raw, err := json.Marshal(unsigned)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	var fields map[string]any
-	if err := json.Unmarshal(raw, &fields); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		t.Fatal(err)
+	}
 	delete(fields, "signature")
 	canonical, err := json.Marshal(fields)
-	if err != nil { t.Fatal(err) }
-	if !ed25519.Verify(publicKey, canonical, sig) { t.Fatal("response signature did not verify") }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ed25519.Verify(publicKey, canonical, sig) {
+		t.Fatal("response signature did not verify")
+	}
 
-	resp = s.respond(validRequest())
-	if resp.Status == "ok" { t.Fatal("supervisor must not claim runtime success") }
+	mutation := validRequest()
+	mutation.Operation = "provision"
+	mutation.IdempotencyKey = "123e4567-e89b-42d3-a456-426614174020"
+	mutation.ManifestDigest = strings.Repeat("b", 64)
+	first := s.respond(mutation)
+	second := s.respond(mutation)
+	if first.Status != "unavailable" || second.Status != "unavailable" {
+		t.Fatalf("mutations must remain unavailable across exact retries: %s / %s", first.Status, second.Status)
+	}
+	if _, exists := journal.Lookup(mutation.PluginID); exists {
+		t.Fatal("unavailable provision must not become a completed generation")
+	}
 }
+
 
 func TestSupervisorInstanceIDPersistsAcrossRestarts(t *testing.T) {
 	if os.Geteuid() != 0 {
