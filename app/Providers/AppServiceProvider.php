@@ -45,9 +45,15 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Supervisor transport is deliberately unavailable until an authenticated
-        // and independently verified implementation is deployed.
-        $this->app->singleton(PluginSupervisorClient::class, UnavailablePluginSupervisorClient::class);
+        // The signed Unix-socket transport is opt-in and still cannot make a
+        // plugin routable. Every activation path must independently verify the
+        // runtime registry and trusted gateway; the supervisor currently returns
+        // unavailable for all mutations.
+        if (config('plugin_supervisor.transport_enabled') === true) {
+            $this->app->singleton(PluginSupervisorClient::class, \\App\\Services\\Plugins\\Supervisor\\UnixSocketPluginSupervisorClient::class);
+        } else {
+            $this->app->singleton(PluginSupervisorClient::class, UnavailablePluginSupervisorClient::class);
+        }
     }
 
 
