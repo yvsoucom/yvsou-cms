@@ -85,6 +85,21 @@ final class PluginSupervisorManagerTest extends TestCase
         $manager->instances();
     }
 
+    public function test_response_request_id_must_match_the_request(): void
+    {
+        $manager = new PluginSupervisorManager(fn (array $request): array => [
+            'protocol_version' => 1,
+            'request_id' => 'unrelated-request',
+            'status' => 'ok',
+            'code' => 'ok',
+            'data' => ['generation' => 1, 'updated_at' => time(), 'instances' => []],
+        ]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Plugin Supervisor returned an invalid runtime snapshot.');
+        $manager->instances();
+    }
+
     public function test_invalid_supervisor_envelope_is_rejected(): void
     {
         $manager = new PluginSupervisorManager(fn (array $request): array => [
