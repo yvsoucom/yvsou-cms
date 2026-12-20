@@ -193,7 +193,7 @@ func loadPrivateKey(path string) (ed25519.PrivateKey, error) {
 	}
 	defer file.Close()
 	info, err := file.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+	if err != nil || !info.Mode().IsRegular() || (info.Mode().Perm() != 0600 && info.Mode().Perm() != 0400) {
 		return nil, errors.New("unsafe signing key file")
 	}
 	st, ok := info.Sys().(*syscall.Stat_t)
