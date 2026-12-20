@@ -182,7 +182,6 @@ func TestMTLSConfigBuildersRequireLocalIdentityAndTLS13(t *testing.T) {
 	}
 }
 
-
 func runMTLSHandshake(t *testing.T, clientIdentity, serverIdentity tls.Certificate, roots *x509.CertPool, expectedServerURI, expectedClientURI string) error {
 	t.Helper()
 	clientConfig, err := newMTLSClientConfig(clientIdentity, roots, expectedServerURI)
