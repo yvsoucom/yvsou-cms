@@ -42,8 +42,8 @@ jobs:
         with:
           go-version: "1.23.x"
           cache-dependency-path: runtime-supervisor/go.mod
-      - name: Unit tests
-        run: go test -race ./...
+      - name: Unit tests (root required for journal ownership and permission tests)
+        run: sudo -E go test -race ./...
       - name: Static analysis
         run: go vet ./...
 
