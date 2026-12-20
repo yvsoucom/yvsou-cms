@@ -29,7 +29,7 @@ func testMTLSAuthority(t *testing.T) (*x509.Certificate, *ecdsa.PrivateKey, *x50
 		SerialNumber: big.NewInt(1),
 		Subject:      pkix.Name{CommonName: "test root"},
 		NotBefore:    now.Add(-time.Minute), NotAfter: now.Add(time.Hour),
-		IsCA:          true, BasicConstraintsValid: true,
+		IsCA: true, BasicConstraintsValid: true,
 		KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
@@ -65,7 +65,7 @@ func testMTLSLeaf(t *testing.T, ca *x509.Certificate, caKey *ecdsa.PrivateKey, u
 		Subject:      pkix.Name{CommonName: "test leaf"},
 		NotBefore:    notBefore, NotAfter: notAfter,
 		KeyUsage:    x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:  []x509.ExtKeyUsage{usage},
+		ExtKeyUsage: []x509.ExtKeyUsage{usage},
 		URIs:        []*url.URL{parsedURI},
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, ca, &key.PublicKey, caKey)
