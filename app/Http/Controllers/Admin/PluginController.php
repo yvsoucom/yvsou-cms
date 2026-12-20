@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Log;
 
 class PluginController extends Controller
 {
-    public function index(PluginDatabaseManager $pluginDatabases)
+    public function index(PluginDatabaseManager $pluginDatabases, PluginRuntimeRegistry $runtimeRegistry)
     {
         $pluginsRoot = base_path('plugins');
         abort_if(is_link($pluginsRoot), 500, 'The plugin directory must not be a symbolic link.');
@@ -49,6 +49,7 @@ class PluginController extends Controller
                     'database_reconfirmation_required' => ($meta['type'] ?? null) === 'plugin'
                         && in_array($name, $allDatabasePlugins, true)
                         && !in_array($name, $configuredPlugins, true),
+                    'requested_runtime_driver' => $runtimeRegistry->requestedDriver($name),
                 ];
             });
 
@@ -100,6 +101,34 @@ class PluginController extends Controller
         return back()->with('success', 'The encrypted plugin database configuration was saved. Connectivity will be verified by the isolated runtime when available.');
     }
 
+
+
+    /**
+     * Save only the administrator's requested runtime driver. This endpoint
+     * does not install a runtime, contact a supervisor, or activate the plugin.
+     */
+    public function configureRuntime(Request $request, string $plugin, PluginRuntimeRegistry $runtimeRegistry)
+    {
+        abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
+        abort_if($plugin === 'DefaultTheme', 403);
+
+        $pluginsRoot = base_path('plugins');
+        abort_if(is_link($pluginsRoot) || !is_dir($pluginsRoot), 500, 'The plugin directory is unsafe or unavailable.');
+        $pluginPath = $pluginsRoot . DIRECTORY_SEPARATOR . $plugin;
+        $manifestPath = $pluginPath . DIRECTORY_SEPARATOR . 'plugin.json';
+        abort_if(is_link($pluginPath) || is_link($manifestPath) || !is_dir($pluginPath) || !is_file($manifestPath), 404);
+
+        $metadata = json_decode((string) file_get_contents($manifestPath), true);
+        abort_unless(is_array($metadata) && ($metadata['type'] ?? null) === 'plugin', 409, 'Only application plugins can have a backend runtime.');
+
+        $payload = $request->validate([
+            'driver' => ['required', 'in:process,podman,docker'],
+        ]);
+
+        $runtimeRegistry->setRequestedDriver($plugin, $payload['driver']);
+
+        return back()->with('success', 'Runtime preference saved. No instance was created or started; supervisor capability verification is not yet available.');
+    }
 
     public function toggle(string $plugin, PluginDatabaseManager $pluginDatabases)
     {
