@@ -14,10 +14,10 @@ import (
 )
 
 type fakeCommandRunner struct {
-	listing []byte
+	listing    []byte
 	properties map[string][]byte
-	calls [][]string
-	err error
+	calls      [][]string
+	err        error
 }
 
 func (f *fakeCommandRunner) Run(_ context.Context, executable string, args ...string) ([]byte, error) {
@@ -47,7 +47,7 @@ func validSystemdProperties(unit string) []byte {
 func TestSystemdObserverReturnsBoundedReadOnlyCandidate(t *testing.T) {
 	unit := "yvsou-plugin@instance-1.service"
 	runner := &fakeCommandRunner{
-		listing: []byte(fmt.Sprintf(`[{"unit":%q,"load":"loaded","active":"active","sub":"running"}]`, unit)),
+		listing:    []byte(fmt.Sprintf(`[{"unit":%q,"load":"loaded","active":"active","sub":"running"}]`, unit)),
 		properties: map[string][]byte{unit: validSystemdProperties(unit)},
 	}
 	got, err := (systemdObserver{runner: runner}).observe(context.Background())
@@ -75,7 +75,7 @@ func TestSystemdObserverDoesNotAcceptUnitNameInjection(t *testing.T) {
 	} {
 		t.Run(unit, func(t *testing.T) {
 			runner := &fakeCommandRunner{
-				listing: []byte(fmt.Sprintf(`[{"unit":%q}]`, unit)),
+				listing:    []byte(fmt.Sprintf(`[{"unit":%q}]`, unit)),
 				properties: map[string][]byte{},
 			}
 			if _, err := (systemdObserver{runner: runner}).observe(context.Background()); err == nil {
@@ -115,7 +115,7 @@ func TestSystemdObserverRejectsUntrustedUnitTemplate(t *testing.T) {
 	unit := "yvsou-plugin@instance-1.service"
 	properties := strings.Replace(string(validSystemdProperties(unit)), pluginUnitTemplatePath, "/tmp/attacker.service", 1)
 	runner := &fakeCommandRunner{
-		listing: []byte(fmt.Sprintf(`[{"unit":%q}]`, unit)),
+		listing:    []byte(fmt.Sprintf(`[{"unit":%q}]`, unit)),
 		properties: map[string][]byte{unit: []byte(properties)},
 	}
 	if _, err := (systemdObserver{runner: runner}).observe(context.Background()); err == nil {
@@ -127,7 +127,7 @@ func TestSystemdObserverMarksWeakUnitNotHardened(t *testing.T) {
 	unit := "yvsou-plugin@instance-1.service"
 	properties := strings.Replace(string(validSystemdProperties(unit)), "DynamicUser=yes", "DynamicUser=no", 1)
 	runner := &fakeCommandRunner{
-		listing: []byte(fmt.Sprintf(`[{"unit":%q}]`, unit)),
+		listing:    []byte(fmt.Sprintf(`[{"unit":%q}]`, unit)),
 		properties: map[string][]byte{unit: []byte(properties)},
 	}
 	got, err := (systemdObserver{runner: runner}).observe(context.Background())
@@ -148,7 +148,7 @@ func TestSystemdObserverRejectsInvalidPIDAndCgroup(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			properties := strings.Replace(string(validSystemdProperties(unit)), replacement[0], replacement[1], 1)
 			runner := &fakeCommandRunner{
-				listing: []byte(fmt.Sprintf(`[{"unit":%q}]`, unit)),
+				listing:    []byte(fmt.Sprintf(`[{"unit":%q}]`, unit)),
 				properties: map[string][]byte{unit: []byte(properties)},
 			}
 			if _, err := (systemdObserver{runner: runner}).observe(context.Background()); err == nil {
