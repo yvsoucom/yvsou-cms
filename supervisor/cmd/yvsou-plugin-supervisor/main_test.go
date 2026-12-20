@@ -66,50 +66,40 @@ func TestDecodeRequestRequiresInstanceForStatus(t *testing.T) {
 	}
 }
 
-func TestOpenTrustedParentResolvesFromRootDescriptor(t *testing.T) {
-	fd, name, err := openTrustedParent("/etc/passwd")
-	if err != nil {
-		t.Fatalf("expected trusted /etc parent, got %v", err)
+func TestRuntimeRegistryRebuildIsAtomicAndQueryable(t *testing.T) {
+	registry := newRuntimeRegistry()
+	if err := registry.rebuild([]instance{{InstanceID: "inst-1", Plugin: "eduplugin", Status: "running", HeartbeatAt: 10}}); err != nil {
+		t.Fatalf("rebuild: %v", err)
 	}
-	defer syscall.Close(fd)
-	if name != "passwd" {
-		t.Fatalf("unexpected basename %q", name)
+	generation, updatedAt, items := registry.snapshot()
+	if generation != 1 || updatedAt <= 0 || len(items) != 1 || items[0].InstanceID != "inst-1" {
+		t.Fatalf("unexpected snapshot: generation=%d updatedAt=%d items=%+v", generation, updatedAt, items)
+	}
+	if got, ok := registry.get("inst-1"); !ok || got.Status != "running" {
+		t.Fatalf("expected running instance, got %+v, %v", got, ok)
 	}
 }
 
-func TestReadRegistryRejectsSymlink(t *testing.T) {
-	dir := t.TempDir()
-	target := filepath.Join(dir, "target.json")
-	link := filepath.Join(dir, "registry.json")
-	if err := os.WriteFile(target, []byte(`{"schema_version":1,"generated_at":1,"instances":[]}`), 0600); err != nil {
+func TestRuntimeRegistryRejectsInvalidRebuildWithoutReplacingSnapshot(t *testing.T) {
+	registry := newRuntimeRegistry()
+	valid := instance{InstanceID: "inst-1", Plugin: "eduplugin", Status: "running", HeartbeatAt: 10}
+	if err := registry.rebuild([]instance{valid}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(target, link); err != nil {
-		t.Fatal(err)
+	if err := registry.rebuild([]instance{{InstanceID: "bad", Plugin: "INVALID", Status: "running", HeartbeatAt: 11}}); err == nil {
+		t.Fatal("expected invalid snapshot rejection")
 	}
-	if _, err := readRegistry(link); err == nil {
-		t.Fatal("expected symlink rejection")
-	}
-}
-
-func TestDecodeRegistryRejectsUnknownFields(t *testing.T) {
-	body := []byte(`{"schema_version":1,"generated_at":1,"instances":[],"unexpected":"value"}`)
-	if _, err := decodeRegistry(body); err == nil {
-		t.Fatal("expected unknown registry field rejection")
+	generation, _, items := registry.snapshot()
+	if generation != 1 || len(items) != 1 || items[0] != valid {
+		t.Fatalf("invalid rebuild changed active snapshot: generation=%d items=%+v", generation, items)
 	}
 }
 
-func TestDecodeRegistryRejectsTrailingJSON(t *testing.T) {
-	body := []byte(`{"schema_version":1,"generated_at":1,"instances":[]} {}`)
-	if _, err := decodeRegistry(body); err == nil {
-		t.Fatal("expected trailing registry JSON rejection")
-	}
-}
-
-func TestDecodeRegistryRejectsDuplicateNestedKeys(t *testing.T) {
-	body := []byte(`{"schema_version":1,"generated_at":1,"instances":[{"instance_id":"i-1","plugin":"eduplugin","status":"running","heartbeat_at":1,"status":"failed"}]}`)
-	if _, err := decodeRegistry(body); err == nil {
-		t.Fatal("expected duplicate registry key rejection")
+func TestRuntimeRegistryRejectsDuplicateIDs(t *testing.T) {
+	registry := newRuntimeRegistry()
+	item := instance{InstanceID: "inst-1", Plugin: "eduplugin", Status: "running", HeartbeatAt: 10}
+	if err := registry.rebuild([]instance{item, item}); err == nil {
+		t.Fatal("expected duplicate instance ID rejection")
 	}
 }
 
