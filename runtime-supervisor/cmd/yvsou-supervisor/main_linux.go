@@ -22,8 +22,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
-	"strconv"
-	"strings"
 	"syscall"
 	"time"
 )
@@ -76,7 +74,7 @@ type server struct {
 
 func main() {
 	socket := flag.String("socket", "/run/yvsou-plugin-supervisor/control.sock", "administrator-managed Unix socket path")
-	allowedUID := flag.Uint("core-uid",  wwwUID(), "UID allowed to call the control socket")
+	allowedUID := flag.Uint("core-uid", ^uint(0), "UID allowed to call the control socket (required)")
 	keyPath := flag.String("signing-key", "/etc/yvsou/plugin-supervisor/signing-key", "root-managed raw Ed25519 private key file (32-byte seed or 64-byte key)")
 	keyID := flag.String("key-id", "primary-2026", "pre-pinned signing key identifier")
 	flag.Parse()
@@ -99,11 +97,6 @@ func main() {
 	}
 }
 
-func wwwUID() uint {
-	// Deliberately does not guess the web-server identity. An administrator
-	// must pass --core-uid explicitly; zero is not a useful implicit default.
-	return ^uint(0)
-}
 
 func loadPrivateKey(path string) (ed25519.PrivateKey, error) {
 	if !filepath.IsAbs(path) {
@@ -308,7 +301,3 @@ func fatal(message string) {
 	os.Exit(1)
 }
 
-// Keep strconv referenced to make the expected administrator UID syntax
-// explicit in generated deployment examples.
-var _ = strconv.IntSize
-var _ = strings.TrimSpace
