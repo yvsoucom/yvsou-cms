@@ -42,10 +42,10 @@ type certificateLifecycle struct {
 }
 
 type issuedPluginIdentity struct {
-	URI       string
-	Serial    string
-	NotAfter  time.Time
-	CertChain [][]byte
+	URI        string
+	Serial     string
+	NotAfter   time.Time
+	CertChain  [][]byte
 	PrivateKey crypto.PrivateKey
 }
 
