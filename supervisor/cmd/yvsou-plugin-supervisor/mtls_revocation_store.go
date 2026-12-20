@@ -21,16 +21,16 @@ import (
 )
 
 const (
-	revocationStoreFile = "revoked-serials"
-	revocationStoreHeader = "YVSOU-REVOCATIONS-V1"
+	revocationStoreFile        = "revoked-serials"
+	revocationStoreHeader      = "YVSOU-REVOCATIONS-V1"
 	maximumRevocationStoreSize = 1024 * 1024
 )
 
 type durableRevocationStore struct {
-	mu sync.RWMutex
-	path string
+	mu          sync.RWMutex
+	path        string
 	expectedUID uint32
-	revoked map[string]time.Time
+	revoked     map[string]time.Time
 }
 
 // loadDurableRevocationStore loads the protected serial denylist. The caller
