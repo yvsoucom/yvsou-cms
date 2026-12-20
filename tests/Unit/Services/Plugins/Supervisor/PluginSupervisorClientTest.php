@@ -148,6 +148,7 @@ final class PluginSupervisorClientTest extends TestCase
             'ExamplePlugin',
             1,
             str_repeat('a', 64),
+            '123e4567-e89b-42d3-a456-426614174000',
             credentialVersion: 2,
             challenge: rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '='),
         );
