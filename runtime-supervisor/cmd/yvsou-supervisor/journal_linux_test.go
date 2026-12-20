@@ -228,3 +228,12 @@ func TestJournalFencesPluginAfterInterruptedOperationAcrossRestart(t *testing.T)
 	got, retry, err := j.Begin(first)
 	if err != nil || !retry || got.Status != "in_progress" { t.Fatalf("interrupted intent retry mismatch: %#v retry=%v err=%v", got, retry, err) }
 }
+
+func TestJournalRejectsGroupOrWorldAccessibleDirectory(t *testing.T) {
+	if os.Geteuid() != 0 { t.Skip("journal ownership tests require root") }
+	for _, mode := range []os.FileMode{0750, 0700 | 0004, 0777} {
+		dir := t.TempDir()
+		if err := os.Chmod(dir, mode); err != nil { t.Fatal(err) }
+		if _, err := openOperationJournal(dir); err == nil { t.Fatalf("journal accepted directory mode %04o", mode) }
+	}
+}
