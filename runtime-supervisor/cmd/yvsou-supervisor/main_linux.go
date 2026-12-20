@@ -121,7 +121,7 @@ func main() {
 		}
 		if *printCredentialPublicKey {
 			for _, id := range keyIDs {
-				fmt.Printf("%s %s\\n", id, base64.RawURLEncoding.EncodeToString(credentialPrivateKeys[id].PublicKey().Bytes()))
+				fmt.Printf("%s %s\n", id, base64.RawURLEncoding.EncodeToString(credentialPrivateKeys[id].PublicKey().Bytes()))
 			}
 			return
 		}
