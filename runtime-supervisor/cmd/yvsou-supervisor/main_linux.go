@@ -109,7 +109,7 @@ func main() {
 		}
 		credentialPrivateKey = loaded
 		if *printCredentialPublicKey {
-			fmt.Printf("%s %s\\n", *credentialKeyID, base64.RawURLEncoding.EncodeToString(loaded.PublicKey().Bytes()))
+			fmt.Printf("%s %s\n", *credentialKeyID, base64.RawURLEncoding.EncodeToString(loaded.PublicKey().Bytes()))
 			return
 		}
 	} else if *printCredentialPublicKey {
