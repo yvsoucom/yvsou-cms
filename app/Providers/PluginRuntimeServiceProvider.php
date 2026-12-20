@@ -16,6 +16,6 @@ final class PluginRuntimeServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(config_path('plugin_runtime.php'), 'plugin_runtime');
-        $this->app->bind(PluginRuntimeDriver::class, SystemdPluginRuntimeDriver::class);
+        $this->app->bind(PluginRuntimeDriver::class, SystemdPluginRuntimeDriver::class);\n        $this->app->bind(PluginHealthChecker::class, LoopbackPluginHealthChecker::class);
     }
 }
