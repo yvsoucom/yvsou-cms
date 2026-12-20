@@ -6,13 +6,13 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Providers;
+namespace Tests\Unit\Providers;
 
-use App\\Providers\\ShortcodeServiceProvider;
-use App\\Services\\PluginShortcodeManager;
-use App\\Services\\ShortcodeManager;
-use Illuminate\\Support\\Facades\\File;
-use Tests\\TestCase;
+use App\Providers\ShortcodeServiceProvider;
+use App\Services\PluginShortcodeManager;
+use App\Services\ShortcodeManager;
+use Illuminate\Support\Facades\File;
+use Tests\TestCase;
 
 final class ShortcodeServiceProviderTest extends TestCase
 {
