@@ -11,8 +11,8 @@ namespace App\Services\Plugins\Supervisor;
 use Throwable;
 
 /**
- * Authenticated Core-to-supervisor transport for non-secret protocol requests.
- * Credential delivery deliberately has no request representation in this client.
+ * Authenticated Core-to-supervisor transport. Credential requests may contain
+ * only an HPKE envelope; this client never accepts or serializes plaintext secrets.
  */
 final class UnixSocketPluginSupervisorClient implements PluginSupervisorClient
 {
