@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
-name: Plugin Supervisor Go Checks
+name: Plugin Supervisor Security Checks
 
 on:
   pull_request:
@@ -19,6 +19,7 @@ on:
     paths:
       - "runtime-supervisor/**"
       - "app/Services/Plugins/Supervisor/**"
+      - "app/Providers/AppServiceProvider.php"
       - "tests/Unit/Services/Plugins/Supervisor/**"
       - "docs/plugins/SUPERVISOR_CONTROL_PROTOCOL.md"
       - "config/plugin_supervisor.php"
