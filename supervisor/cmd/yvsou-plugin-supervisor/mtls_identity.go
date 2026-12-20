@@ -21,6 +21,12 @@ const minimumMTLSVersion = tls.VersionTLS13
 // the Supervisor-selected identity. The caller must provide the expected
 // identity from trusted instance state, never from the connecting peer.
 func verifiedMTLSPeerConfig(roots *x509.CertPool, expectedURI string, usage x509.ExtKeyUsage) (func(tls.ConnectionState) error, error) {
+	return verifiedMTLSPeerConfigWithRevocation(roots, expectedURI, usage, nil)
+}
+
+// verifiedMTLSPeerConfigWithRevocation adds a fail-closed serial revocation
+// check after normal chain, EKU, and exact URI verification.
+func verifiedMTLSPeerConfigWithRevocation(roots *x509.CertPool, expectedURI string, usage x509.ExtKeyUsage, isRevoked func(*x509.Certificate) bool) (func(tls.ConnectionState) error, error) {
 	if roots == nil {
 		return nil, errors.New("mTLS trust roots are required")
 	}
@@ -54,6 +60,9 @@ func verifiedMTLSPeerConfig(roots *x509.CertPool, expectedURI string, usage x509
 		}
 		if len(leaf.URIs) != 1 || leaf.URIs[0].String() != expectedURI {
 			return errors.New("mTLS peer URI identity mismatch")
+		}
+		if isRevoked != nil && isRevoked(leaf) {
+			return errors.New("mTLS peer certificate is revoked")
 		}
 		return nil
 	}
@@ -95,5 +104,38 @@ func newMTLSServerConfig(identity tls.Certificate, clientRoots *x509.CertPool, e
 		Certificates:     []tls.Certificate{identity},
 		ClientAuth:       tls.RequireAnyClientCert,
 		VerifyConnection: verify,
+	}, nil
+}
+
+
+// newMTLSClientConfigWithRevocation creates a TLS 1.3 client config that also
+// checks the peer certificate against the lifecycle revocation state.
+func newMTLSClientConfigWithRevocation(identity tls.Certificate, roots *x509.CertPool, expectedServerURI string, isRevoked func(*x509.Certificate) bool) (*tls.Config, error) {
+	if len(identity.Certificate) == 0 || identity.PrivateKey == nil {
+		return nil, errors.New("local mTLS identity certificate and key are required")
+	}
+	verify, err := verifiedMTLSPeerConfigWithRevocation(roots, expectedServerURI, x509.ExtKeyUsageServerAuth, isRevoked)
+	if err != nil {
+		return nil, err
+	}
+	return &tls.Config{
+		MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{identity},
+		InsecureSkipVerify: true, VerifyConnection: verify,
+	}, nil
+}
+
+// newMTLSServerConfigWithRevocation requires a client certificate and checks
+// its serial against the lifecycle revocation state during the handshake.
+func newMTLSServerConfigWithRevocation(identity tls.Certificate, clientRoots *x509.CertPool, expectedClientURI string, isRevoked func(*x509.Certificate) bool) (*tls.Config, error) {
+	if len(identity.Certificate) == 0 || identity.PrivateKey == nil {
+		return nil, errors.New("local mTLS identity certificate and key are required")
+	}
+	verify, err := verifiedMTLSPeerConfigWithRevocation(clientRoots, expectedClientURI, x509.ExtKeyUsageClientAuth, isRevoked)
+	if err != nil {
+		return nil, err
+	}
+	return &tls.Config{
+		MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{identity},
+		ClientAuth: tls.RequireAnyClientCert, VerifyConnection: verify,
 	}, nil
 }
