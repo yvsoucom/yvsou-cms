@@ -7,6 +7,10 @@ on:
   pull_request:
     paths:
       - "runtime-supervisor/**"
+      - "app/Services/Plugins/Supervisor/**"
+      - "tests/Unit/Services/Plugins/Supervisor/**"
+      - "docs/plugins/SUPERVISOR_CONTROL_PROTOCOL.md"
+      - "config/plugin_supervisor.php"
       - ".github/workflows/plugin-supervisor.yml"
   push:
     branches:
@@ -34,3 +38,22 @@ jobs:
         run: go test -race ./...
       - name: Static analysis
         run: go vet ./...
+
+  core-credential-envelope:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathai/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: sodium, openssl, sqlite3, pdo_sqlite
+          coverage: none
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Check credential envelope PHP syntax
+        run: |
+          php -l app/Services/Plugins/Supervisor/SupervisorCredentialEnvelope.php
+          php -l tests/Unit/Services/Plugins/Supervisor/SupervisorCredentialEnvelopeTest.php
+      - name: Test Core HPKE envelope
+        run: vendor/bin/phpunit tests/Unit/Services/Plugins/Supervisor/SupervisorCredentialEnvelopeTest.php
