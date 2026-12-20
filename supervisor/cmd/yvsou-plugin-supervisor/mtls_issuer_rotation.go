@@ -9,7 +9,6 @@ import (
 	"crypto"
 	"crypto/x509"
 	"errors"
-	"fmt"
 	"sync"
 	"time"
 )
@@ -133,6 +132,3 @@ func (s *issuerTrustSet) status() (activeSerial string, previousSerial string, p
 	return activeSerial, previousSerial, previousUntil
 }
 
-func issuerIdentityError(err error) error {
-	return fmt.Errorf("validate issuer identity: %w", err)
-}
