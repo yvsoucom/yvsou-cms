@@ -20,7 +20,7 @@ final class PluginShortcodeManager
 
     public function render(string $content, array $context = []): string
     {
-        $pattern = '/\\[([a-z][a-z0-9_-]{1,63})\\/([a-z][a-z0-9_-]{1,63})([^\\]]*)\\](?:(.*?)\\[\\/\\1\\/\\2\\])?/si';
+        $pattern = '/\[([a-z][a-z0-9_-]{1,63})\/([a-z][a-z0-9_-]{1,63})([^\]]*)\](?:(.*?)\[\/\1\/\2\])?/si';
 
         return preg_replace_callback($pattern, function (array $matches): string {
             $plugin = $matches[1];
