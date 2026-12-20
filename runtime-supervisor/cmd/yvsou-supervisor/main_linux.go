@@ -556,11 +556,29 @@ func (s *server) respond(req request) response {
 				status = record.Status
 			}
 		} else {
-			// The journal records the attempt, but no operation is acknowledged
-			// until a fixed host driver, credential broker, and post-action
-			// verification are installed. This implementation remains fail-closed.
-			if err := s.journal.Complete(req.IdempotencyKey, "unavailable"); err != nil {
-				status = "internal_error"
+			if req.Operation == "deliver_database_credential" {
+				// Authenticate/decrypt the HPKE envelope, then immediately erase
+				// the plaintext. No credential broker or workload secret handoff
+				// exists yet, so successful decryption is never delivery success.
+				plaintext, decryptErr := s.decryptCredentialRequest(req)
+				if decryptErr != nil {
+					if err := s.journal.Complete(req.IdempotencyKey, "rejected"); err != nil {
+						status = "internal_error"
+					} else {
+						status = "rejected"
+					}
+				} else {
+					zeroCredentialBytes(plaintext)
+					if err := s.journal.Complete(req.IdempotencyKey, "unavailable"); err != nil {
+						status = "internal_error"
+					}
+				}
+			} else {
+				// The journal records the attempt, but no operation is acknowledged
+				// until a fixed host driver and post-action verification exist.
+				if err := s.journal.Complete(req.IdempotencyKey, "unavailable"); err != nil {
+					status = "internal_error"
+				}
 			}
 		}
 	}
