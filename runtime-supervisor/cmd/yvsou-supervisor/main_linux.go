@@ -8,7 +8,6 @@ package main
 import (
 	"bytes"
 	"crypto/ed25519"
-	"crypto/subtle"
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/base64"
@@ -22,7 +21,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"crypto/subtle"
 	"regexp"
 	"syscall"
 	"strings"
@@ -162,9 +160,6 @@ func loadOrCreateInstanceID(dir string) (string, error) {
 	if err := file.Close(); err != nil {
 		_ = os.Remove(path)
 		return "", err
-	}
-	if subtle.ConstantTimeCompare([]byte(id), []byte(strings.TrimSpace(id))) != 1 {
-		return "", errors.New("identity verification failed")
 	}
 	return id, nil
 }
