@@ -155,11 +155,15 @@ Core persists verification challenge hashes in `plugin_runtime_challenges`. Chal
 
 Core now includes a pinned-key loader and Ed25519 detached-signature verifier. `config/plugin_supervisor.php` reads only the path to an administrator-managed public-key JSON file; the file must be absolute, outside the application tree, readable, and not group/world-writable. Key IDs select only entries already present in that file. The verifier rejects malformed/non-canonical payloads, unsupported JSON numeric forms, untrusted key IDs, invalid signature encodings, and invalid signatures. `verifyResponse()` additionally enforces a closed response field set, the status allowlist, exact request correlation (protocol, request ID, plugin ID, generation, package digest), and exact presence/value parity for credential version. The verifier's canonical JSON implementation is intentionally a restricted JCS profile: printable ASCII strings and keys, safe-range integers, booleans, null, arrays, and objects; floats, non-ASCII strings, and larger integers are rejected.
 
-This is verification infrastructure only. No supervisor transport invokes it, no challenge is consumed as part of a verified exchange, and no runtime registry state can be promoted by it. Private keys remain outside Core. Key rotation remains an out-of-band administrator operation; the protocol is not enabled and plugin activation remains blocked.
+Core now has an opt-in Unix-domain socket transport for the non-secret protocol operations. It verifies that the socket and every parent directory are administrator-owned, rejects symlinked paths and sockets inside the application tree, sends bounded length-prefixed requests, and accepts only canonical wire responses with a valid Ed25519 signature bound to the exact request context. The transport is disabled by default. The supervisor still returns `unavailable` for every mutation and health operation; only its signed `inspect` result can report `not_found` or a stale generation. The challenge ledger is not yet consumed as part of a verified runtime exchange, and no runtime registry state can be promoted by this transport. Private keys remain outside Core. Key rotation remains an out-of-band administrator operation; plugin activation remains blocked.
 
 Deployment configuration example:
 
 ```dotenv
+PLUGIN_SUPERVISOR_TRANSPORT_ENABLED=false
+PLUGIN_SUPERVISOR_SOCKET_PATH=/run/yvsou-plugin-supervisor/control.sock
+PLUGIN_SUPERVISOR_SOCKET_OWNER_UID=0
+PLUGIN_SUPERVISOR_SOCKET_GROUP_GID=NUMERIC_CORE_SOCKET_GID
 PLUGIN_SUPERVISOR_SIGNING_KEYS_FILE=/etc/yvsou/plugin-supervisor/trusted-signing-keys.json
 PLUGIN_SUPERVISOR_TRUSTED_OWNER_UID=0
 PLUGIN_SUPERVISOR_CREDENTIAL_KEYS_FILE=/etc/yvsou/plugin-supervisor/trusted-credential-keys.json
