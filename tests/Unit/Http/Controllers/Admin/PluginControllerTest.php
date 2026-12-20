@@ -11,11 +11,8 @@ namespace Tests\Unit\Http\Controllers\Admin;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
-use ZipArchive;
 
 final class PluginControllerTest extends TestCase
 {
@@ -158,57 +155,35 @@ final class PluginControllerTest extends TestCase
         }
     }
 
-    public function test_admin_can_toggle_an_installed_plugin(): void
+    public function test_admin_cannot_activate_a_plugin_without_an_isolated_runtime(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $plugin = 'TogglePluginTest' . bin2hex(random_bytes(3));
+        $plugin = 'BlockedPluginTest' . bin2hex(random_bytes(3));
         $directory = base_path('plugins/' . $plugin);
 
         File::ensureDirectoryExists($directory);
         File::put($directory . '/plugin.json', json_encode(['name' => $plugin]));
 
-        Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
-        Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
-        Artisan::shouldReceive('call')->once()->with('view:clear')->andReturn(0);
-
         try {
             $this->actingAs($admin)
                 ->post(route('admin.plugins.toggle', $plugin))
-                ->assertRedirect();
+                ->assertServiceUnavailable();
 
-            self::assertFileExists($directory . '/enabled.flag');
+            self::assertFileDoesNotExist($directory . '/enabled.flag');
         } finally {
             File::deleteDirectory($directory);
         }
     }
 
-    public function test_plugin_upload_rejects_zip_slip_entries(): void
+    public function test_admin_cannot_upload_plugin_code_into_the_core_application(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $temporaryDirectory = sys_get_temp_dir() . '/yvsou-plugin-upload-' . bin2hex(random_bytes(6));
-        File::ensureDirectoryExists($temporaryDirectory);
-        $archivePath = $temporaryDirectory . '/unsafe-plugin.zip';
 
-        $zip = new ZipArchive();
-        self::assertSame(true, $zip->open($archivePath, ZipArchive::CREATE));
-        $zip->addFromString('../plugin-escape.txt', 'must not be extracted');
-        $zip->addFromString('UnsafePlugin/plugin.json', json_encode(['name' => 'UnsafePlugin']));
-        $zip->close();
+        $this->actingAs($admin)
+            ->post(route('admin.plugins.upload'))
+            ->assertServiceUnavailable();
 
-        try {
-            $this->actingAs($admin)
-                ->from(route('admin.plugins.index'))
-                ->post(route('admin.plugins.upload'), [
-                    'plugin_zip' => new UploadedFile($archivePath, 'unsafe-plugin.zip', 'application/zip', null, true),
-                ])
-                ->assertRedirect(route('admin.plugins.index'))
-                ->assertSessionHasErrors('plugin_zip');
-
-            self::assertFileDoesNotExist(base_path('plugin-escape.txt'));
-            self::assertDirectoryDoesNotExist(base_path('plugins/UnsafePlugin'));
-        } finally {
-            File::deleteDirectory($temporaryDirectory);
-        }
+        self::assertDirectoryDoesNotExist(base_path('plugins/UnsafePlugin'));
+        self::assertFileDoesNotExist(base_path('plugin-escape.txt'));
     }
-
 }
