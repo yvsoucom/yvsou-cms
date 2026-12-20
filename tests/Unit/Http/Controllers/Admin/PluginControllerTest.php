@@ -158,14 +158,35 @@ final class PluginControllerTest extends TestCase
         }
     }
 
-    public function test_admin_can_toggle_an_installed_plugin(): void
+    public function test_application_plugin_cannot_be_activated_by_a_local_flag(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $plugin = 'TogglePluginTest' . bin2hex(random_bytes(3));
         $directory = base_path('plugins/' . $plugin);
 
         File::ensureDirectoryExists($directory);
-        File::put($directory . '/plugin.json', json_encode(['name' => $plugin]));
+        File::put($directory . '/plugin.json', json_encode(['name' => $plugin, 'type' => 'plugin']));
+
+        try {
+            $this->actingAs($admin)
+                ->post(route('admin.plugins.toggle', $plugin))
+                ->assertStatus(409);
+
+            self::assertFileDoesNotExist($directory . '/enabled.flag');
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
+    public function test_legacy_theme_can_be_disabled_without_affecting_application_plugins(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plugin = 'LegacyThemeToggleTest' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode(['name' => $plugin, 'type' => 'theme']));
+        File::put($directory . '/enabled.flag', '');
 
         Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
         Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
@@ -176,7 +197,7 @@ final class PluginControllerTest extends TestCase
                 ->post(route('admin.plugins.toggle', $plugin))
                 ->assertRedirect();
 
-            self::assertFileExists($directory . '/enabled.flag');
+            self::assertFileDoesNotExist($directory . '/enabled.flag');
         } finally {
             File::deleteDirectory($directory);
         }

@@ -53,7 +53,17 @@ class PluginController extends Controller
         abort_unless(File::isDirectory($pluginPath), 404);
 
         $flag = $pluginPath . '/enabled.flag';
-        $changed = file_exists($flag) ? @unlink($flag) : @touch($flag);
+        $isEnabled = file_exists($flag);
+
+        // Application plugins are remote services, never activated by a local
+        // filesystem flag. Keep the legacy theme compatibility path separate.
+        if (!$isEnabled) {
+            $metadata = json_decode((string) @file_get_contents($pluginPath . '/plugin.json'), true);
+            abort_unless(is_array($metadata) && ($metadata['type'] ?? null) === 'theme', 409,
+                'Application plugins must be activated through an isolated service runtime.');
+        }
+
+        $changed = $isEnabled ? @unlink($flag) : @touch($flag);
         abort_unless($changed, 500, 'The plugin enabled state could not be changed.');
 
         $this->clearPluginCaches();
@@ -243,21 +253,8 @@ class PluginController extends Controller
 
             $this->replaceMigrationPrefix($pluginName);
 
-            if (File::isDirectory($destination . '/database/migrations')) {
-                $migrationExitCode = Artisan::call('migrate', [
-                    '--path' => "plugins/{$pluginName}/database/migrations",
-                    '--force' => true,
-                ]);
-
-                if ($migrationExitCode !== 0) {
-                    Log::error('Plugin migrations failed.', [
-                        'plugin' => $pluginName,
-                        'output' => Artisan::output(),
-                    ]);
-
-                    throw new \RuntimeException('Plugin database migrations failed.');
-                }
-            }
+            // Plugin-owned migrations must run against the isolated plugin database.
+            // Never execute an uploaded plugin migration against Core's database.
 
             $this->clearPluginCaches();
 
