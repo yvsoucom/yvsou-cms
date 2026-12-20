@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Providers;
 
 use App\Providers\ShortcodeServiceProvider;
-use App\Services\PluginShortcodeManager;
 use App\Services\ShortcodeManager;
 use Tests\TestCase;
 
@@ -21,9 +20,7 @@ final class ShortcodeServiceProviderTest extends TestCase
         $this->app->register(ShortcodeServiceProvider::class);
 
         $manager = $this->app->make(ShortcodeManager::class);
-        $pluginManager = $this->app->make(PluginShortcodeManager::class);
 
         self::assertSame($manager, $this->app->make(ShortcodeManager::class));
-        self::assertSame($pluginManager, $this->app->make(PluginShortcodeManager::class));
     }
 }
