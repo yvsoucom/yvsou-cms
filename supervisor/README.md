@@ -42,7 +42,9 @@ values as root-level commands, paths, or executable arguments.
 A reusable TLS 1.3 mTLS identity verifier now exists as a separate component.
 It validates the peer chain against explicit trust roots, enforces client/server
 extended key usage, and requires the exact expected SPIFFE URI SAN selected
-from trusted instance state. It does not yet implement certificate issuance,
+from trusted instance state; expected identities must use the canonical
+`spiffe://` form without user info, ports, query strings, or fragments. It
+does not yet implement certificate issuance,
 revocation lookup, or rotation, and is not wired to a live listener, health
 endpoint, or runtime lifecycle. It therefore does not make instances routable.
 
