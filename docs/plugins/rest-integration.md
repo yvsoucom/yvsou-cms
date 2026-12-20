@@ -24,20 +24,24 @@ of identity.
 Core does not use `config/plugins.php`, `.env` plugin settings, plugin
 directories, or plugin-provided metadata to discover or enable services.
 
-The Core `PluginSupervisorManager` reads the host-level Plugin SupervisorManager
-runtime registry at `/run/yvsou/plugin-supervisor/instances.json`. The registry
-is generated and atomically refreshed by the trusted supervisor. It contains
-the immutable instance ID, plugin slug, lifecycle status, HTTPS endpoint,
-heartbeat, and per-instance mTLS file paths. See
+The Core `PluginSupervisorManager` obtains a validated runtime snapshot
+from the host Plugin Supervisor over the Linux abstract Unix socket, with
+`SO_PEERCRED` authentication in both directions. The active registry exists
+only in Supervisor memory; there is no `instances.json` file or file-backed
+runtime source of truth. Core keeps only a request-scoped validated snapshot.
+The current read-only protocol exposes immutable instance ID, plugin slug,
+status, and heartbeat timestamp. It deliberately does not expose endpoints,
+certificate paths, private keys, credentials, or DSNs. Runtime reconciliation
+and secure mTLS configuration delivery are not implemented, so the gateway
+cannot route plugin requests and activation remains blocked. See
 [the supervisor runtime registry contract](supervisor-runtime-registry.md)
-for the schema, permissions, heartbeat and lifecycle requirements.
+and [the Supervisor control protocol](supervisor-control-protocol.md).
 
-Only a fresh `running` instance is eligible. A stale registry, stale instance
-heartbeat, malformed registry, missing identity material, or stopped instance
-fails closed. Multiple instances may share a plugin slug, but each has its own
-immutable instance ID and certificate identity. The supervisor's selection
-policy must ensure the chosen instance is authorized for the requested plugin
-audience.
+Only a fresh `running` instance with authenticated mTLS health checks
+will eventually be eligible. At present the Supervisor starts with an empty
+registry and has no trusted runtime reconciler, so no plugin instance is
+eligible. Multiple instances per slug are not routable until an explicit pool
+selection policy binds the delegation audience and instance identity.
 
 ## mTLS lifecycle
 
