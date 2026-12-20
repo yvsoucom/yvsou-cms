@@ -1,0 +1,36 @@
+name: Plugin Supervisor Go Checks
+
+on:
+  pull_request:
+    paths:
+      - "runtime-supervisor/**"
+      - ".github/workflows/plugin-supervisor.yml"
+  push:
+    branches:
+      - "feature/plugin-rest-api-isolation"
+    paths:
+      - "runtime-supervisor/**"
+      - ".github/workflows/plugin-supervisor.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  linux-supervisor:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: runtime-supervisor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.x"
+          cache-dependency-path: runtime-supervisor/go.mod
+      - name: Format check
+        run: |
+          test -z "$(gofmt -l .)"
+      - name: Unit tests
+        run: go test -race ./...
+      - name: Static analysis
+        run: go vet ./...
