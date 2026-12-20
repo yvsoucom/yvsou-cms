@@ -25,6 +25,7 @@ final class PluginFilterManager
             return $value;
         }
 
+        $token = null;
         try {
             $token = $this->tokens->issueDelegation($user, $plugin, ['filters.apply']);
             $result = $this->gateway->post($plugin, 'filters/apply', [
@@ -33,10 +34,25 @@ final class PluginFilterManager
                 'arguments' => $arguments,
             ], $token);
 
-            return array_key_exists('value', $result) ? $result['value'] : $value;
-        } catch (\Throwable $exception) {
+            if (!array_key_exists('value', $result)) {
+                return $value;
+            }
+
+            $filtered = $result['value'];
+            if (is_string($filtered)) {
+                return (new \\HTMLPurifier())->purify($filtered);
+            }
+
+            return is_scalar($filtered) || is_array($filtered) || $filtered === null
+                ? $filtered
+                : $value;
+        } catch (\\Throwable $exception) {
             report($exception);
             return $value;
+        } finally {
+            if (is_string($token)) {
+                $this->tokens->revoke($token);
+            }
         }
     }
 }
