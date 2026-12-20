@@ -97,7 +97,7 @@ final class SupervisorCredentialKeyStore
 
             return is_string($sharedSecret)
                 && strlen($sharedSecret) === SODIUM_CRYPTO_SCALARMULT_BYTES
-                && $sharedSecret !== str_repeat("\\0", SODIUM_CRYPTO_SCALARMULT_BYTES);
+                && $sharedSecret !== str_repeat("\0", SODIUM_CRYPTO_SCALARMULT_BYTES);
         } catch (\\SodiumException) {
             return false;
         } finally {
