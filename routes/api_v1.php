@@ -63,7 +63,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
     Route::get('/search', [SearchController::class, 'index'])->middleware('optional-api:search.read');
 
     // Plugins validate short-lived, audience-bound credentials with Core.
-    Route::post('/plugins/{plugin}/introspect', [\\App\\Http\\Controllers\\Api\\V1\\PluginDelegationController::class, 'introspect'])
+    Route::post('/plugins/{plugin}/introspect', [\App\Http\Controllers\Api\V1\PluginDelegationController::class, 'introspect'])
         ->where('plugin', '[a-z][a-z0-9_-]{1,63}')
         ->middleware('throttle:120,1');
 
