@@ -13,9 +13,9 @@ import (
 	"flag"
 	"io"
 	"log"
-	"path/filepath"
 	"net"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sync"
 	"syscall"
@@ -70,12 +70,12 @@ type runtimeRegistry struct {
 }
 
 type server struct {
-	registry        *runtimeRegistry
-	allowedUID      uint32
-	allowedGID      uint32
-	issuerTrust     *issuerTrustSet
-	issuerRotation  *durableIssuerRotationStore
-	revocations     *durableRevocationStore
+	registry       *runtimeRegistry
+	allowedUID     uint32
+	allowedGID     uint32
+	issuerTrust    *issuerTrustSet
+	issuerRotation *durableIssuerRotationStore
+	revocations    *durableRevocationStore
 }
 
 func main() {
