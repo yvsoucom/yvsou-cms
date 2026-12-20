@@ -70,3 +70,37 @@ func TestLoadCredentialPrivateKeyRejectsSymlink(t *testing.T) {
 		t.Fatal("expected symlink to be rejected")
 	}
 }
+
+ 
+func TestLoadCredentialPrivateKeyRingSupportsOverlappingKeys(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("ownership validation test requires root")
+	}
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	first := filepath.Join(dir, "first-key")
+	second := filepath.Join(dir, "second-key")
+	if err := os.WriteFile(first, make([]byte, 32), 0600); err != nil {
+		t.Fatal(err)
+	}
+	rawSecond := make([]byte, 32)
+	rawSecond[0] = 7
+	if err := os.WriteFile(second, rawSecond, 0600); err != nil {
+		t.Fatal(err)
+	}
+	keys, err := loadCredentialPrivateKeyRing(first+","+second, "credential-old,credential-new")
+	if err != nil {
+		t.Fatalf("expected overlapping keys to load: %v", err)
+	}
+	if len(keys) != 2 || keys["credential-old"] == nil || keys["credential-new"] == nil {
+		t.Fatal("expected both credential key IDs to be available")
+	}
+	if _, err := loadCredentialPrivateKeyRing(first+","+second, "duplicate,duplicate"); err == nil {
+		t.Fatal("expected duplicate key IDs to be rejected")
+	}
+	if _, err := loadCredentialPrivateKeyRing(first, ""); err == nil {
+		t.Fatal("expected mismatched path and ID counts to be rejected")
+	}
+}
