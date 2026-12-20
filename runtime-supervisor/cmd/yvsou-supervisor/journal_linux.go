@@ -6,6 +6,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -88,7 +89,17 @@ func openOperationJournal(dir string) (*operationJournal, error) {
 		if e != nil || !fi.Mode().IsRegular() || fi.Mode().Perm() != 0600 || fi.Size() > 16*1024*1024 { j.Close(); return nil, errors.New("unsafe journal file") }
 		fs, ok := fi.Sys().(*syscall.Stat_t)
 		if !ok || fs.Uid != 0 || fs.Nlink != 1 { j.Close(); return nil, errors.New("invalid journal file ownership") }
-		dec := json.NewDecoder(f); dec.DisallowUnknownFields()
+		raw, readErr := io.ReadAll(io.LimitReader(f, 16*1024*1024+1))
+		if readErr != nil || len(raw) > 16*1024*1024 {
+			j.Close()
+			return nil, errors.New("cannot safely read journal")
+		}
+		if err := rejectDuplicateKeys(raw); err != nil {
+			j.Close()
+			return nil, errors.New("journal contains duplicate or malformed JSON keys")
+		}
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
 		if err := dec.Decode(&j.state); err != nil { j.Close(); return nil, errors.New("cannot decode journal") }
 		if dec.Decode(new(any)) != io.EOF || j.state.Version != 1 || j.state.Plugins == nil || j.state.Records == nil || validateJournalState(j.state) != nil { j.Close(); return nil, errors.New("invalid journal state") }
 	} else if os.IsNotExist(err) {
