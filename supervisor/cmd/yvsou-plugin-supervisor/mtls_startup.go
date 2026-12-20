@@ -8,7 +8,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"time"
 )
@@ -66,4 +65,3 @@ func loadSupervisorPKI(directory, trustDomain string, expectedUID uint32, now ti
 	return set, rotation, revocations, nil
 }
 
-var _ = os.ErrNotExist
