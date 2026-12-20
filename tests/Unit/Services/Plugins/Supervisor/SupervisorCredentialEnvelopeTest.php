@@ -135,6 +135,37 @@ final class SupervisorCredentialEnvelopeTest extends TestCase
         }
     }
 
+
+    public function test_it_rejects_sqlite_credentials_pointing_at_another_plugin_directory(): void
+    {
+        if (!extension_loaded('sodium') || !function_exists('openssl_encrypt')) {
+            self::markTestSkipped('Sodium and OpenSSL are required.');
+        }
+
+        $pair = sodium_crypto_box_keypair();
+        $publicKey = sodium_crypto_box_publickey($pair);
+        $context = [
+            'protocol' => 1,
+            'request_id' => '123e4567-e89b-42d3-a456-426614174010',
+            'idempotency_key' => '123e4567-e89b-42d3-a456-426614174011',
+            'plugin_id' => 'EduPlugin',
+            'generation' => 8,
+            'package_digest' => str_repeat('a', 64),
+            'credential_version' => 3,
+        ];
+
+        $this->expectException(RuntimeException::class);
+        (new SupervisorCredentialEnvelope())->seal([
+            'driver' => 'sqlite',
+            'database' => '/var/lib/yvsou-plugin-runtime/databases/MoneyPlugin/database.sqlite',
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+            'busy_timeout' => 5000,
+            'journal_mode' => 'WAL',
+            'synchronous' => 'NORMAL',
+        ], 'credential-2026', $publicKey, $context);
+    }
+
     private static function decodeBase64Url(string $value): string
     {
         $decoded = base64_decode(strtr($value, '-_', '+/'), true);
