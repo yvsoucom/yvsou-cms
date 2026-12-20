@@ -1,0 +1,314 @@
+// SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
+//go:build linux
+
+package main
+
+import (
+	"bytes"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/binary"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+const (
+	protocolVersion = 1
+	maxFrame        = 64 * 1024
+	maxSafeInteger  = int64(9007199254740991)
+)
+
+var (
+	uuidV4 = regexp.MustCompile(`\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\z`)
+	pluginID = regexp.MustCompile(`\A[A-Za-z][A-Za-z0-9_-]{0,63}\z`)
+	digest = regexp.MustCompile(`\A[a-f0-9]{64}\z`)
+	keyIDPattern = regexp.MustCompile(`\A[A-Za-z0-9_-]{1,64}\z`)
+)
+
+type request struct {
+	Protocol       int    `json:"protocol"`
+	RequestID      string `json:"request_id"`
+	IdempotencyKey string `json:"idempotency_key"`
+	Operation      string `json:"operation"`
+	PluginID       string `json:"plugin_id"`
+	Generation     int64  `json:"generation"`
+	PackageDigest  string `json:"package_digest"`
+	ManifestDigest string `json:"manifest_digest,omitempty"`
+	CredentialVersion int64 `json:"credential_version,omitempty"`
+	Challenge      string `json:"challenge,omitempty"`
+}
+
+type response struct {
+	Protocol            int    `json:"protocol"`
+	RequestID           string `json:"request_id"`
+	Status              string `json:"status"`
+	PluginID             string `json:"plugin_id"`
+	Generation           int64  `json:"generation"`
+	PackageDigest        string `json:"package_digest"`
+	SupervisorInstanceID string `json:"supervisor_instance_id"`
+	ObservedAt           string `json:"observed_at"`
+	KeyID                string `json:"key_id"`
+	Signature            string `json:"signature"`
+}
+
+type server struct {
+	allowedUID uint32
+	keyID      string
+	privateKey ed25519.PrivateKey
+	instanceID string
+}
+
+func main() {
+	socket := flag.String("socket", "/run/yvsou-plugin-supervisor/control.sock", "administrator-managed Unix socket path")
+	allowedUID := flag.Uint("core-uid",  wwwUID(), "UID allowed to call the control socket")
+	keyPath := flag.String("signing-key", "/etc/yvsou/plugin-supervisor/signing-key", "root-managed raw Ed25519 private key file (32-byte seed or 64-byte key)")
+	keyID := flag.String("key-id", "primary-2026", "pre-pinned signing key identifier")
+	flag.Parse()
+
+	if *allowedUID > 1<<32-1 || !keyIDPattern.MatchString(*keyID) {
+		fatal("invalid peer UID or signing key ID")
+	}
+	key, err := loadPrivateKey(*keyPath)
+	if err != nil {
+		fatal("cannot load signing key")
+	}
+	instanceBytes := make([]byte, 16)
+	if _, err := rand.Read(instanceBytes); err != nil {
+		fatal("cannot create supervisor instance identity")
+	}
+	s := &server{allowedUID: uint32(*allowedUID), keyID: *keyID, privateKey: key, instanceID: hex.EncodeToString(instanceBytes)}
+
+	if err := s.serve(*socket); err != nil {
+		fatal("supervisor stopped")
+	}
+}
+
+func wwwUID() uint {
+	// Deliberately does not guess the web-server identity. An administrator
+	// must pass --core-uid explicitly; zero is not a useful implicit default.
+	return ^uint(0)
+}
+
+func loadPrivateKey(path string) (ed25519.PrivateKey, error) {
+	if !filepath.IsAbs(path) {
+		return nil, errors.New("key path must be absolute")
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0077 != 0 {
+		return nil, errors.New("unsafe signing key file")
+	}
+	if st, ok := info.Sys().(*syscall.Stat_t); !ok || st.Uid != 0 {
+		return nil, errors.New("signing key must be root-owned")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) == ed25519.SeedSize {
+		return ed25519.NewKeyFromSeed(raw), nil
+	}
+	if len(raw) == ed25519.PrivateKeySize {
+		return ed25519.PrivateKey(bytes.Clone(raw)), nil
+	}
+	return nil, errors.New("invalid Ed25519 private key length")
+}
+
+func (s *server) serve(path string) error {
+	if !filepath.IsAbs(path) {
+		return errors.New("socket path must be absolute")
+	}
+	parent := filepath.Dir(path)
+	if info, err := os.Lstat(parent); err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return errors.New("socket parent must be a real administrator-created directory")
+	}
+	if info, err := os.Lstat(path); err == nil {
+		if info.Mode()&os.ModeSocket == 0 {
+			return errors.New("refusing to replace non-socket path")
+		}
+		return errors.New("stale socket requires administrator cleanup")
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+
+	listener, err := net.Listen("unix", path)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	defer os.Remove(path)
+	if err := os.Chmod(path, 0660); err != nil {
+		return err
+	}
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
+	go func() { <-stop; _ = listener.Close() }()
+
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			if errors.Is(err, net.ErrClosed) {
+				return nil
+			}
+			continue
+		}
+		go s.handle(conn)
+	}
+}
+
+func (s *server) handle(conn net.Conn) {
+	defer conn.Close()
+	unixConn, ok := conn.(*net.UnixConn)
+	if !ok {
+		return
+	}
+	raw, err := unixConn.SyscallConn()
+	if err != nil {
+		return
+	}
+	var peerUID uint32
+	var peerErr error
+	if err := raw.Control(func(fd uintptr) {
+		cred, e := syscall.GetsockoptUcred(int(fd), syscall.SOL_SOCKET, syscall.SO_PEERCRED)
+		if e != nil {
+			peerErr = e
+			return
+		}
+		peerUID = cred.Uid
+	}); err != nil || peerErr != nil || peerUID != s.allowedUID {
+		return
+	}
+
+	_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
+	var header [4]byte
+	if _, err := io.ReadFull(conn, header[:]); err != nil {
+		return
+	}
+	n := binary.BigEndian.Uint32(header[:])
+	if n == 0 || n > maxFrame {
+		return
+	}
+	frame := make([]byte, n)
+	if _, err := io.ReadFull(conn, frame); err != nil {
+		return
+	}
+	req, err := decodeRequest(frame)
+	if err != nil {
+		return
+	}
+	resp := s.respond(req)
+	encoded, err := json.Marshal(resp)
+	if err != nil || len(encoded) > maxFrame {
+		return
+	}
+	var out [4]byte
+	binary.BigEndian.PutUint32(out[:], uint32(len(encoded)))
+	if _, err := conn.Write(out[:]); err != nil {
+		return
+	}
+	_, _ = conn.Write(encoded)
+}
+
+func decodeRequest(frame []byte) (request, error) {
+	var req request
+	dec := json.NewDecoder(bytes.NewReader(frame))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		return req, err
+	}
+	if err := dec.Decode(new(any)); err != io.EOF {
+		return req, errors.New("trailing JSON data")
+	}
+	if req.Protocol != protocolVersion || !uuidV4.MatchString(req.RequestID) ||
+		!pluginID.MatchString(req.PluginID) || req.Generation < 0 || req.Generation > maxSafeInteger ||
+		!digest.MatchString(req.PackageDigest) {
+		return req, errors.New("invalid common request fields")
+	}
+	if req.IdempotencyKey != "" && !uuidV4.MatchString(req.IdempotencyKey) {
+		return req, errors.New("invalid idempotency key")
+	}
+	switch req.Operation {
+	case "inspect", "health":
+		if req.IdempotencyKey != "" || req.ManifestDigest != "" || req.CredentialVersion != 0 || req.Challenge != "" {
+			return req, errors.New("unexpected operation fields")
+		}
+	case "provision":
+		if !uuidV4.MatchString(req.IdempotencyKey) || !digest.MatchString(req.ManifestDigest) ||
+			req.CredentialVersion != 0 || req.Challenge != "" {
+			return req, errors.New("invalid provision fields")
+		}
+	case "verify":
+		challenge, err := base64.RawURLEncoding.DecodeString(req.Challenge)
+		if !uuidV4.MatchString(req.IdempotencyKey) || req.CredentialVersion < 1 ||
+			err != nil || len(challenge) != 32 || base64.RawURLEncoding.EncodeToString(challenge) != req.Challenge ||
+			req.ManifestDigest != "" {
+			return req, errors.New("invalid verify fields")
+		}
+	case "stop", "remove_code":
+		if !uuidV4.MatchString(req.IdempotencyKey) || req.ManifestDigest != "" ||
+			req.CredentialVersion != 0 || req.Challenge != "" {
+			return req, errors.New("invalid state-change fields")
+		}
+	default:
+		return req, errors.New("unknown operation")
+	}
+	return req, nil
+}
+
+func (s *server) respond(req request) response {
+	status := "unavailable"
+	// This first cut is intentionally observation-only. There is no workload
+	// backend, package staging, DB credential broker, or challenge ledger here.
+	// Never acknowledge a mutation until those controls are implemented.
+	if req.Operation == "inspect" {
+		status = "not_found"
+	}
+	r := response{
+		Protocol: protocolVersion, RequestID: req.RequestID, Status: status,
+		PluginID: req.PluginID, Generation: req.Generation, PackageDigest: req.PackageDigest,
+		SupervisorInstanceID: s.instanceID, ObservedAt: time.Now().UTC().Format("2006-01-02T15:04:05Z"),
+		KeyID: s.keyID,
+	}
+	unsigned, err := json.Marshal(r)
+	if err != nil {
+		return response{}
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(unsigned, &payload); err != nil {
+		return response{}
+	}
+	delete(payload, "signature")
+	canonical, err := json.Marshal(payload)
+	if err != nil {
+		return response{}
+	}
+	sig := ed25519.Sign(s.privateKey, canonical)
+	r.Signature = base64.RawURLEncoding.EncodeToString(sig)
+	return r
+}
+
+func fatal(message string) {
+	_, _ = fmt.Fprintln(os.Stderr, message)
+	os.Exit(1)
+}
+
+// Keep strconv referenced to make the expected administrator UID syntax
+// explicit in generated deployment examples.
+var _ = strconv.IntSize
+var _ = strings.TrimSpace
