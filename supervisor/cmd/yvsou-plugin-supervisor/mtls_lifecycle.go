@@ -108,6 +108,10 @@ func (l *certificateLifecycle) renew(instanceID, plugin string) (issuedPluginIde
 	if !exists {
 		return issuedPluginIdentity{}, errors.New("plugin instance has no active identity")
 	}
+	expectedURI := fmt.Sprintf("spiffe://%s/prod/plugins/%s/instances/%s", l.trustDomain, plugin, instanceID)
+	if previous.URI != expectedURI {
+		return issuedPluginIdentity{}, errors.New("plugin identity does not match the requested instance")
+	}
 	next, err := l.issueLocked(instanceID, plugin)
 	if err != nil {
 		return issuedPluginIdentity{}, err
