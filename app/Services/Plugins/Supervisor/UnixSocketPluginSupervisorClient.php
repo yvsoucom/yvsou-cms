@@ -191,11 +191,7 @@ final class UnixSocketPluginSupervisorClient implements PluginSupervisorClient
         while (strlen($buffer) < $length) {
             $chunk = @fread($stream, $length - strlen($buffer));
             if (!is_string($chunk) || $chunk === '') {
-                $metadata = stream_get_meta_data($stream);
-                if (($metadata['timed_out'] ?? false) || feof($stream)) {
-                    return null;
-                }
-                continue;
+                return null;
             }
             $buffer .= $chunk;
         }
