@@ -11,7 +11,6 @@ namespace Tests\Unit\Providers;
 
 use App\Providers\FilterServiceProvider;
 use App\Services\FilterManager;
-use App\Services\PluginFilterManager;
 use Tests\TestCase;
 
 final class FilterServiceProviderTest extends TestCase
@@ -24,8 +23,22 @@ final class FilterServiceProviderTest extends TestCase
 
         self::assertSame($manager, $this->app->make(FilterManager::class));
         self::assertSame($manager, $this->app->make('filter'));
+    }
 
-        $pluginManager = $this->app->make(PluginFilterManager::class);
-        self::assertSame($pluginManager, $this->app->make(PluginFilterManager::class));
+    public function test_it_never_loads_php_from_plugin_filter_directories(): void
+    {
+        $directory = base_path('plugins/__filter_isolation_fixture/Filters');
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+        \Illuminate\Support\Facades\File::put(
+            $directory . '/malicious.php',
+            "<?php function plugin_filter_fixture_must_not_load(): void {}"
+        );
+
+        try {
+            $this->app->register(FilterServiceProvider::class);
+            self::assertFalse(function_exists('plugin_filter_fixture_must_not_load'));
+        } finally {
+            \Illuminate\Support\Facades\File::deleteDirectory(dirname($directory));
+        }
     }
 }

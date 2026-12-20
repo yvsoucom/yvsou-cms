@@ -25,7 +25,6 @@
 
 use App\Helpers\FilterManager;
 use App\Services\ShortcodeManager;
-use App\Services\PluginShortcodeManager;
 use Illuminate\Support\Facades\Log;
 // app/helpers.php
 if (!function_exists('do_shortcode')) {
@@ -35,23 +34,6 @@ if (!function_exists('do_shortcode')) {
     }
 }
 
-
-if (!function_exists('do_plugin_shortcode')) {
-
-    function do_plugin_shortcode($content)
-    {
-        return app(PluginShortcodeManager::class)->render($content);
-    }
-}
-
-if (!function_exists('apply_plugin_filters')) {
-
-    function apply_plugin_filters(string $pluginName, string $tag, $value, ...$args)
-    {
-        return app\Helpers\apply_plugin_filters(  $pluginName,   $tag, $value, ...$args);
-
-    }
-}
 
 
 if (!function_exists('db_server_version')) {
@@ -80,30 +62,3 @@ if (!function_exists('db_server_version')) {
         return DB::selectOne($sql)->version ?? null;
     }
 }
-
-function get_all_plugins()
-{
-    $pluginPath = base_path('plugins');
-    $plugins = [];
-
-    foreach (glob("$pluginPath/*/plugin.json") as $jsonPath) {
-        $json = json_decode(file_get_contents($jsonPath), true);
-
-        $slug = basename(dirname($jsonPath));
-        $enabled = file_exists(dirname($jsonPath) . '/enabled.flag');
-
-        $plugins[] = [
-            'slug' => $slug,
-            'name' => $json['name'] ?? ['en' => $slug],
-            'shortcodes' => $json['shortcodes'] ?? [],
-            'menus' => $json['menus'] ?? [],
-            'enabled' => $enabled,
-            'version' => $json['version'] ?? '1.0.0',
-        ];
-    }
-
-    return $plugins;
-}
-
-
-
