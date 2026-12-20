@@ -249,12 +249,34 @@ func readRegistry(path string) (registry, error) {
 	}
 	file := os.NewFile(uintptr(fd), path)
 	defer file.Close()
+
+	// Validate the opened inode, not only the path observed by Lstat. This
+	// closes the replacement race between the path check and open.
+	openedInfo, err := file.Stat()
+	if err != nil {
+		return reg, err
+	}
+	if !openedInfo.Mode().IsRegular() || openedInfo.Mode().Perm()&0022 != 0 {
+		return reg, errors.New("opened registry file permissions or type are unsafe")
+	}
+	if st, ok := openedInfo.Sys().(*syscall.Stat_t); !ok || st.Uid != 0 {
+		return reg, errors.New("opened registry must be root-owned")
+	}
+
 	data, err := io.ReadAll(io.LimitReader(file, maxRegistryBytes+1))
 	if err != nil || len(data) > maxRegistryBytes {
 		return reg, errors.New("registry exceeds size limit")
 	}
-	if err := json.Unmarshal(data, &reg); err != nil {
+	if !utf8.Valid(data) {
+		return reg, errors.New("registry is not valid UTF-8")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&reg); err != nil {
 		return reg, err
+	}
+	if err := decoder.Decode(new(interface{})); err != io.EOF {
+		return reg, errors.New("registry contains trailing JSON")
 	}
 	if reg.SchemaVersion != 1 || reg.GeneratedAt <= 0 || reg.Instances == nil || len(reg.Instances) > 256 {
 		return reg, errors.New("registry schema is invalid")
