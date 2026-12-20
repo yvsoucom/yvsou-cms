@@ -27,7 +27,7 @@ const (
 	maxMessageBytes = 64 * 1024
 	protocolVersion = 1
 
-	heartbeatFreshness = 90 * time.Second
+	heartbeatFreshness     = 90 * time.Second
 	maxHeartbeatFutureSkew = 5 * time.Second
 )
 
