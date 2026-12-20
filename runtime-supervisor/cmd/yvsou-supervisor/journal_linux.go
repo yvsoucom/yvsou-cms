@@ -65,7 +65,7 @@ func openOperationJournal(dir string) (*operationJournal, error) {
 	if resolveErr != nil || resolved != dir { return nil, errors.New("journal directory must not traverse symlinks") }
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 { return nil, errors.New("unsafe journal directory") }
 	st, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || st.Uid != 0 || info.Mode().Perm()&0022 != 0 { return nil, errors.New("journal directory must be root-owned and private") }
+	if !ok || st.Uid != 0 || info.Mode().Perm()&0077 != 0 { return nil, errors.New("journal directory must be root-owned and private") }
 	lock, err := os.OpenFile(filepath.Join(dir, "journal.lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
 	if err != nil { return nil, errors.New("cannot open journal lock") }
 	li, err := lock.Stat()
