@@ -29,6 +29,14 @@ final class SupervisorCredentialEnvelopeTest extends TestCase
             'database' => 'edu_plugin',
             'username' => 'edu_runtime',
             'password' => 'do-not-expose-this-secret',
+            'unix_socket' => '',
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => [],
         ];
         $context = [
             'protocol' => 1,
