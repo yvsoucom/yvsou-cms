@@ -10,8 +10,8 @@ import (
 	"io"
 	"net"
 	"os"
-	"strings"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
