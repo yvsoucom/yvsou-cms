@@ -10,10 +10,8 @@ namespace Tests\Unit\Http\Middleware;
 use App\Http\Middleware\PluginDelegationMiddleware;
 use App\Models\User;
 use App\Services\Plugins\DelegatedCredentialIssuer;
-use App\Services\Plugins\DelegatedCredentialVerifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use RuntimeException;
 use Tests\TestCase;
 
 final class PluginDelegationMiddlewareTest extends TestCase
@@ -44,6 +42,7 @@ final class PluginDelegationMiddlewareTest extends TestCase
     {
         $user = new User();
         $user->setAttribute('id', 42);
+        $user->exists = true;
         $user->exists = true;
         $token = app(DelegatedCredentialIssuer::class)->issue($user, 'eduplugin');
         $request = $this->requestWithToken($token);
@@ -116,6 +115,7 @@ final class PluginDelegationMiddlewareTest extends TestCase
     {
         $user = new User();
         $user->setAttribute('id', 42);
+        $user->exists = true;
 
         return app(DelegatedCredentialIssuer::class)->issue($user, 'eduplugin');
     }
