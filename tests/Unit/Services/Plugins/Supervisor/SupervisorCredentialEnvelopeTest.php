@@ -116,7 +116,15 @@ final class SupervisorCredentialEnvelopeTest extends TestCase
 
         try {
             (new SupervisorCredentialEnvelope())->seal(
-                ['driver' => 'sqlite'],
+                [
+                    'driver' => 'sqlite',
+                    'database' => '/var/lib/yvsou-plugin-runtime/databases/EduPlugin/database.sqlite',
+                    'prefix' => '',
+                    'foreign_key_constraints' => true,
+                    'busy_timeout' => 5000,
+                    'journal_mode' => 'WAL',
+                    'synchronous' => 'NORMAL',
+                ],
                 'credential-2026',
                 str_repeat("\\0", SODIUM_CRYPTO_BOX_PUBLICKEYBYTES),
                 $context,
