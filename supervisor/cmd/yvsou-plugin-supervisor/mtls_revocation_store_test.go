@@ -8,6 +8,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -93,7 +94,7 @@ func TestDurableRevocationStoreRejectsInvalidSerials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, serial := range []string{"", "0", "00", "A1", "aG", "a1/2", "1000000000000000000000000000000000000000"} {
+	for _, serial := range []string{"", "0", "00", "A1", "aG", "a1/2", "8000000000000000000000000000000000000000"} {
 		if err := store.revoke(serial, time.Now()); err == nil {
 			t.Errorf("invalid serial %q was accepted", serial)
 		}
