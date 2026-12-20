@@ -168,13 +168,13 @@ func (l *certificateLifecycle) revoke(instanceID string) error {
 	return nil
 }
 
-func (l *certificateLifecycle) isRevoked(serial *big.Int) bool {
-	if serial == nil {
+func (l *certificateLifecycle) isRevoked(cert *x509.Certificate) bool {
+	if cert == nil || cert.SerialNumber == nil {
 		return true
 	}
 	l.mu.RLock()
 	defer l.mu.RUnlock()
-	_, revoked := l.revoked[serial.Text(16)]
+	_, revoked := l.revoked[cert.SerialNumber.Text(16)]
 	return revoked
 }
 
