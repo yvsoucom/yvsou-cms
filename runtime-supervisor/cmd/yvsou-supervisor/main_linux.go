@@ -76,12 +76,13 @@ type server struct {
 func main() {
 	socket := flag.String("socket", "/run/yvsou-plugin-supervisor/control.sock", "administrator-managed Unix socket path")
 	allowedUID := flag.Uint("core-uid", ^uint(0), "UID allowed to call the control socket (required)")
+	allowedGID := flag.Uint("core-gid", ^uint(0), "group owning the control socket (required)")
 	keyPath := flag.String("signing-key", "/etc/yvsou/plugin-supervisor/signing-key", "root-managed raw Ed25519 private key file (32-byte seed or 64-byte key)")
 	keyID := flag.String("key-id", "primary-2026", "pre-pinned signing key identifier")
 	stateDir := flag.String("state-dir", "/var/lib/yvsou-plugin-supervisor", "administrator-created root-owned state directory")
 	flag.Parse()
 
-	if os.Geteuid() != 0 || *allowedUID > 1<<32-1 || !keyIDPattern.MatchString(*keyID) {
+	if os.Geteuid() != 0 || *allowedUID > 1<<32-1 || *allowedGID > 1<<32-1 || !keyIDPattern.MatchString(*keyID) {
 		fatal("invalid peer UID or signing key ID")
 	}
 	key, err := loadPrivateKey(*keyPath)
@@ -211,6 +212,9 @@ func (s *server) serve(path string) error {
 	}
 	defer listener.Close()
 	defer os.Remove(path)
+	if err := os.Chown(path, 0, int(*allowedGID)); err != nil {
+		return err
+	}
 	if err := os.Chmod(path, 0660); err != nil {
 		return err
 	}
