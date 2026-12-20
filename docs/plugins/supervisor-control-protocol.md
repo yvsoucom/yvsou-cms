@@ -15,9 +15,17 @@ and reporting basic unit state. A minimal fixed-command status adapter is now
 implemented but not wired into the control server; it queries one trusted
 instance-derived unit and returns only basic status rather than duplicating
 systemd's process supervision. Unit state or PID is informational only and
-never proves plugin identity or readiness. Trusted runtime reconciliation,
-lifecycle mutation, package verification, systemd provisioning, certificate
-issuance, authenticated health checks, and secure credential delivery remain
+never proves plugin identity or readiness.
+
+A reusable TLS 1.3 identity-verification primitive is implemented. It validates
+the peer certificate chain against an explicitly supplied trust pool, enforces
+the expected client/server EKU, and requires the exact single URI SAN selected
+from trusted instance state. Client and server config builders use this
+verifier for both directions. This primitive is not yet wired to a listener,
+health-check endpoint, certificate issuer, or runtime lifecycle; it does not
+make any plugin routable. Trusted runtime reconciliation, lifecycle mutation,
+package verification, systemd provisioning, certificate issuance, complete
+authenticated health checks, and secure credential delivery remain
 unimplemented. Plugins remain inactive until the activation gate below is
 satisfied.
 
