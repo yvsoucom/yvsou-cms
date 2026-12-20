@@ -497,7 +497,7 @@ func decodeRequest(frame []byte) (request, error) {
 		}
 	case "verify":
 		challenge, err := base64.RawURLEncoding.DecodeString(req.Challenge)
-		if !uuidV4.MatchString(req.IdempotencyKey) || req.CredentialVersion < 1 ||
+		if !uuidV4.MatchString(req.IdempotencyKey) || req.CredentialVersion < 1 || req.CredentialVersion > maxSafeInteger ||
 			err != nil || len(challenge) != 32 || base64.RawURLEncoding.EncodeToString(challenge) != req.Challenge ||
 			req.ManifestDigest != "" || req.CredentialKeyID != "" || req.CredentialEnc != "" || req.CredentialCiphertext != "" {
 			return req, errors.New("invalid verify fields")
@@ -510,7 +510,7 @@ func decodeRequest(frame []byte) (request, error) {
 	case "deliver_database_credential":
 		enc, encErr := base64.RawURLEncoding.DecodeString(req.CredentialEnc)
 		ciphertext, ciphertextErr := base64.RawURLEncoding.DecodeString(req.CredentialCiphertext)
-		if !uuidV4.MatchString(req.IdempotencyKey) || req.CredentialVersion < 1 ||
+		if !uuidV4.MatchString(req.IdempotencyKey) || req.CredentialVersion < 1 || req.CredentialVersion > maxSafeInteger ||
 			!keyIDPattern.MatchString(req.CredentialKeyID) || encErr != nil || len(enc) != 32 ||
 			base64.RawURLEncoding.EncodeToString(enc) != req.CredentialEnc || ciphertextErr != nil ||
 			len(ciphertext) < 16 || len(ciphertext) > maxFrame ||
