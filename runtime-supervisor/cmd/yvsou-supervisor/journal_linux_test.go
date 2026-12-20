@@ -42,7 +42,7 @@ func TestJournalRequiresProvisionBeforeStopAndRejectsSecondWriter(t *testing.T) 
 	if os.Geteuid()!=0 { t.Skip("journal ownership tests require root") }
 	dir:=t.TempDir()
 	j,err:=openOperationJournal(dir); if err!=nil { t.Fatal(err) }
-	if _,_,err:=openOperationJournal(dir); err==nil { t.Fatal("expected exclusive writer lock") }
+	if _,err:=openOperationJournal(dir); err==nil { t.Fatal("expected exclusive writer lock") }
 	stop:=journalRequest("stop","123e4567-e89b-42d3-a456-426614174005",1)
 	if _,_,err:=j.Begin(stop); err==nil { t.Fatal("expected stop without provision to fail") }
 	_ = j.Close()
