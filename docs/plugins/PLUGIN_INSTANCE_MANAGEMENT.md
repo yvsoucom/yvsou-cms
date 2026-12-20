@@ -20,7 +20,7 @@ The physical location and runtime driver are deployment properties. They do not 
 ## Runtime driver identifiers
 
 Persist only these administrator-selected identifiers:
-- `process`: dedicated unprivileged Linux identity, systemd unit, filesystem restrictions, seccomp/AppArmor where available, cgroup CPU/memory/process limits, and explicit network policy.
+- `process`: a dedicated systemd service unit per plugin using `DynamicUser=yes`, systemd-managed persistent/runtime directories, filesystem restrictions, seccomp/AppArmor where available, cgroup CPU/memory/process limits, and explicit network policy. No permanent per-plugin Linux account is required.
 - `podman`: administrator-managed rootless Podman using approved OCI images and fixed launch policy.
 - `docker`: administrator-managed Docker Engine using approved OCI images and fixed launch policy.
 
@@ -68,7 +68,7 @@ One plugin's instance is bound to one node ID, plugin ID, and deployment generat
 2. Core validates the package manifest, package digest, plugin contract version, and current deployment generation.
 3. Core confirms the dedicated plugin database is configured and its credential version is current.
 4. Core sends a fixed `provision` operation to the trusted supervisor. It does not send shell commands, arbitrary image names, arbitrary URLs, or plaintext credentials.
-5. Supervisor chooses an administrator-approved runtime profile and immutable image/executable, creates a unique plugin OS/container identity, applies filesystem/network/process/resource restrictions, and provisions only that plugin's database access.
+5. Supervisor chooses an administrator-approved runtime profile and immutable image/executable. For the Process Driver, it creates a fixed systemd unit with `DynamicUser=yes`; systemd allocates the transient UID/GID. The supervisor applies and verifies filesystem, network, process, syscall, and resource restrictions, then provisions only that plugin's database access. Container drivers use their own isolated container identity.
 6. Supervisor starts the disabled instance and returns a signed, correlated response containing instance identity, node identity, generation, package digest, driver, protocol version, and private service endpoint identifier.
 7. Core verifies the signature against the already-pinned node key, response correlation, generation, digest, identity, and protocol. The endpoint is stored only in the trusted runtime registry.
 8. The isolated migration runner verifies the plugin database and applies plugin-owned migrations.
@@ -91,7 +91,7 @@ Plugin responses are bounded by request timeout, response-size, content-type, an
 
 ## Resource policy
 
-The process driver must apply memory, CPU, process-count, file-descriptor, disk, request, and timeout limits through OS facilities. The supervisor must reject provisioning if required kernel/systemd controls are unavailable. A separate Linux user by itself is not sufficient.
+The process driver must use a dedicated system service unit with `DynamicUser=yes`, and apply memory, CPU, process-count, file-descriptor, disk, request, and timeout limits through OS facilities. Use `StateDirectory=` for persistent plugin state and `RuntimeDirectory=` for disposable runtime files; do not leave persistent files in arbitrary paths owned only by a recyclable UID. Keep plugin code read-only. The fixed unit must also apply filesystem, device, kernel, process-visibility, syscall, and network restrictions. The supervisor must verify the effective unit/cgroup properties and reject provisioning if required kernel/systemd controls are unavailable. DynamicUser is an identity-management feature, not a complete sandbox.
 
 Podman and Docker drivers must apply equivalent per-plugin limits, read-only mounts, no privileged mode, no host PID/network namespace, no runtime socket mount, no Core source/secrets mount, and restricted egress. No plugin-supplied Dockerfile, OCI image, entrypoint, or host command is executed without an administrator-approved build and launch policy.
 
@@ -108,7 +108,7 @@ The Core currently has:
 The Core does **not** yet have:
 - persisted runtime driver or remote-node selection in the plugin manager;
 - remote supervisor enrollment and revocation;
-- a working local process, Podman, or Docker driver;
+- a working local process, Podman, or Docker driver. The planned Process Driver identity model is systemd `DynamicUser=yes`; no permanent per-plugin account creation is intended;
 - an authenticated remote supervisor transport;
 - a plugin instance provision/inspect/stop implementation;
 - the REST gateway, secret broker, or isolated migration runner.
