@@ -1,5 +1,7 @@
 # Plugin delegated credentials
 
+This branch is stacked on the Core isolation-boundary change; plugin code remains outside the Core PHP process.
+
 ## Security contract
 
 - Core authenticates the browser bearer token. The browser token terminates at Core and is never forwarded to a plugin.
