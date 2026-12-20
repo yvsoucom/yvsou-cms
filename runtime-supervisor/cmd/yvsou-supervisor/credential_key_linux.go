@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"syscall"
 )
 
@@ -63,4 +64,32 @@ func loadCredentialPrivateKey(path, keyID string) (*ecdh.PrivateKey, error) {
 		return nil, errors.New("invalid X25519 credential encryption key")
 	}
 	return ecdh.X25519().NewPrivateKey(raw)
+}
+
+ 
+// loadCredentialPrivateKeyRing loads one to four overlapping administrator
+// keys. The comma-separated path and ID lists must have identical lengths;
+// duplicate or empty IDs are rejected.
+func loadCredentialPrivateKeyRing(pathsValue, idsValue string) (map[string]*ecdh.PrivateKey, error) {
+	paths := strings.Split(pathsValue, ",")
+	ids := strings.Split(idsValue, ",")
+	if len(paths) < 1 || len(paths) > 4 || len(paths) != len(ids) {
+		return nil, errors.New("invalid credential key ring configuration")
+	}
+	keys := make(map[string]*ecdh.PrivateKey, len(paths))
+	for i, path := range paths {
+		id := ids[i]
+		if path == "" || id == "" {
+			return nil, errors.New("empty credential key path or ID")
+		}
+		if _, exists := keys[id]; exists {
+			return nil, errors.New("duplicate credential key ID")
+		}
+		key, err := loadCredentialPrivateKey(path, id)
+		if err != nil {
+			return nil, errors.New("cannot load credential key ring entry")
+		}
+		keys[id] = key
+	}
+	return keys, nil
 }
