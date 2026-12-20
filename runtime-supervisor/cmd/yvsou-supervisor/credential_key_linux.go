@@ -61,6 +61,7 @@ func loadCredentialPrivateKey(path, keyID string) (*ecdh.PrivateKey, error) {
 	}
 	raw, err := io.ReadAll(io.LimitReader(file, 33))
 	if err != nil || len(raw) != 32 {
+		zeroCredentialBytes(raw)
 		return nil, errors.New("invalid X25519 credential encryption key")
 	}
 	key, err := ecdh.X25519().NewPrivateKey(raw)
