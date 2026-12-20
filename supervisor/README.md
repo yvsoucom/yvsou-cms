@@ -61,7 +61,7 @@ mTLS issuance/revocation, and end-to-end delegation checks are not implemented y
 
 - Linux Unix-domain socket only.
 - Exact UID and GID authorization using `SO_PEERCRED` for every connection.
-- Root-owned, non-group/world-writable socket parent; socket mode `0660`.
+- Socket parent path is walked component-by-component from filesystem root with descriptor-relative `openat(O_DIRECTORY|O_NOFOLLOW)`; every component must be root-owned and not group/world-writable. Socket mode is `0660`.
 - One newline-terminated JSON request frame per connection; the server responds without waiting for client EOF or half-close.
 - Request frames are bounded to 64 KiB before JSON decoding; missing delimiters, empty frames, oversized frames, and invalid UTF-8 are rejected.
 - Three-second connection deadline and 64 KiB response limit.
