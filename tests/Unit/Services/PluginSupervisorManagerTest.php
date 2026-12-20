@@ -46,7 +46,7 @@ final class PluginSupervisorManagerTest extends TestCase
 
     public function test_stopped_instance_is_not_discoverable(): void
     {
-        $this->writeRegistry([ $this->instance('eduplugin', 'stopped') ]);
+        $this->writeRegistry([ $this->makeInstance('eduplugin', 'stopped') ]);
 
         $this->expectException(RuntimeException::class);
         (new PluginSupervisorManager($this->registry))->getRunningInstance('eduplugin');
@@ -54,7 +54,7 @@ final class PluginSupervisorManagerTest extends TestCase
 
     public function test_stale_supervisor_heartbeat_fails_closed(): void
     {
-        $this->writeRegistry([ $this->instance('eduplugin', 'running', time() - 60) ], time() - 60);
+        $this->writeRegistry([ $this->makeInstance('eduplugin', 'running', time() - 60) ], time() - 60);
 
         $this->expectException(RuntimeException::class);
         (new PluginSupervisorManager($this->registry))->instances();
@@ -62,7 +62,7 @@ final class PluginSupervisorManagerTest extends TestCase
 
     public function test_duplicate_instance_ids_are_rejected(): void
     {
-        $instance = $this->instance('eduplugin', 'running');
+        $instance = $this->makeInstance('eduplugin', 'running');
         $this->writeRegistry([$instance, $instance]);
 
         $this->expectException(RuntimeException::class);
