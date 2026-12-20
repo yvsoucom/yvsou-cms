@@ -39,6 +39,12 @@ state. Desired plugin versions/configuration and protected identity material nee
 separate trusted persistence. Supervisor must never treat arbitrary Core database
 values as root-level commands, paths, or executable arguments.
 
+A reusable TLS 1.3 mTLS identity verifier now exists as a separate component.
+It validates the peer chain against explicit trust roots, enforces client/server
+extended key usage, and requires the exact expected SPIFFE URI SAN. It is not
+yet wired to a live listener, health endpoint, certificate issuer, or runtime
+lifecycle, and therefore does not make instances routable.
+
 A minimal read-only systemd status adapter now exists as a separate component. It queries one Supervisor-derived unit name using the fixed `/usr/bin/systemctl` executable, fixed `show` properties, a short timeout, and bounded output. It returns only basic unit state. It does not infer instance identity, authenticate health, create heartbeats, or publish registry entries, and it is not wired into the control server.
 
 Lifecycle mutations and trusted runtime reconciliation remain unimplemented. The service still starts with an empty in-memory registry and reports no instances. Plugin activation remains blocked.
