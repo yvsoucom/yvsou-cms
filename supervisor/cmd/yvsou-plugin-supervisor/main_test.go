@@ -1,0 +1,86 @@
+// SPDX-FileCopyrightText: 2024-2026 Lican Huang
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
+//go:build linux
+
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func validRequest() request {
+	return request{ProtocolVersion: 1, RequestID: "req-123", IdempotencyKey: "idem-123", Operation: "list"}
+}
+
+func TestDecodeRequestAllowsReadOnlyList(t *testing.T) {
+	body, _ := json.Marshal(validRequest())
+	if _, err := decodeRequest(body); err != nil {
+		t.Fatalf("expected valid request, got %v", err)
+	}
+}
+
+func TestDecodeRequestRejectsUnknownFields(t *testing.T) {
+	body := []byte(`{"protocol_version":1,"request_id":"req-1","idempotency_key":"idem-1","operation":"list","exec":"id"}`)
+	if _, err := decodeRequest(body); err == nil {
+		t.Fatal("expected unknown field rejection")
+	}
+}
+
+func TestDecodeRequestRejectsTrailingJSON(t *testing.T) {
+	body := []byte(`{"protocol_version":1,"request_id":"req-1","idempotency_key":"idem-1","operation":"list"} {}`)
+	if _, err := decodeRequest(body); err == nil {
+		t.Fatal("expected trailing JSON rejection")
+	}
+}
+
+func TestDecodeRequestRejectsLifecycleMutation(t *testing.T) {
+	for _, operation := range []string{"provision", "start", "stop", "remove", "rotate_identity", "exec"} {
+		req := validRequest()
+		req.Operation = operation
+		body, _ := json.Marshal(req)
+		if _, err := decodeRequest(body); err == nil {
+			t.Fatalf("operation %q must remain disabled", operation)
+		}
+	}
+}
+
+func TestDecodeRequestRequiresInstanceForStatus(t *testing.T) {
+	req := validRequest()
+	req.Operation = "status"
+	body, _ := json.Marshal(req)
+	if _, err := decodeRequest(body); err == nil {
+		t.Fatal("expected missing instance ID rejection")
+	}
+}
+
+func TestReadRegistryRejectsSymlink(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target.json")
+	link := filepath.Join(dir, "registry.json")
+	if err := os.WriteFile(target, []byte(`{"schema_version":1,"generated_at":1,"instances":[]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readRegistry(link); err == nil {
+		t.Fatal("expected symlink rejection")
+	}
+}
+
+func TestSafeInstanceDoesNotExposeCredentialsOrEndpoint(t *testing.T) {
+	item := instance{InstanceID: "instance-1", Plugin: "eduplugin", Status: "running", HeartbeatAt: 10}
+	encoded, err := json.Marshal(safeInstance(item))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"private_key", "client_key", "endpoint", "token", "password", "dsn"} {
+		if string(encoded) == forbidden {
+			t.Fatalf("unexpected sensitive field %q", forbidden)
+		}
+	}
+}
