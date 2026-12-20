@@ -149,7 +149,7 @@ final class UnixSocketPluginSupervisorClient implements PluginSupervisorClient
             }
             if ($index < count($parts) - 1
                 && ((($stat['mode'] & 0170000) !== 0040000)
-                    || (int) $stat['uid'] !== $ownerUid
+                    || (int) $stat['uid'] !== 0
                     || (($stat['mode'] & 0022) !== 0))) {
                 return false;
             }
