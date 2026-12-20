@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -49,6 +50,8 @@ type operationJournal struct {
 func openOperationJournal(dir string) (*operationJournal, error) {
 	if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir { return nil, errors.New("invalid journal directory") }
 	info, err := os.Lstat(dir)
+	resolved, resolveErr := filepath.EvalSymlinks(dir)
+	if resolveErr != nil || resolved != dir { return nil, errors.New("journal directory must not traverse symlinks") }
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 { return nil, errors.New("unsafe journal directory") }
 	st, ok := info.Sys().(*syscall.Stat_t)
 	if !ok || st.Uid != 0 || info.Mode().Perm()&0022 != 0 { return nil, errors.New("journal directory must be root-owned and private") }
@@ -69,7 +72,7 @@ func openOperationJournal(dir string) (*operationJournal, error) {
 		if !ok || fs.Uid != 0 || fs.Nlink != 1 { j.Close(); return nil, errors.New("invalid journal file ownership") }
 		dec := json.NewDecoder(f); dec.DisallowUnknownFields()
 		if err := dec.Decode(&j.state); err != nil { j.Close(); return nil, errors.New("cannot decode journal") }
-		if dec.Decode(new(any)) == nil || j.state.Version != 1 || j.state.Plugins == nil || j.state.Records == nil { j.Close(); return nil, errors.New("invalid journal state") }
+		if dec.Decode(new(any)) != io.EOF || j.state.Version != 1 || j.state.Plugins == nil || j.state.Records == nil { j.Close(); return nil, errors.New("invalid journal state") }
 	} else if os.IsNotExist(err) {
 		j.state = journalState{Version:1, Plugins:map[string]journalPluginState{}, Records:map[string]journalRecord{}}
 		if err := j.persist(); err != nil { j.Close(); return nil, err }
