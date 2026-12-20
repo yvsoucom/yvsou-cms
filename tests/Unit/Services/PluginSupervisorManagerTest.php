@@ -36,7 +36,7 @@ final class PluginSupervisorManagerTest extends TestCase
 
     public function test_discovers_only_fresh_running_instances_from_supervisor_registry(): void
     {
-        $this->writeRegistry([ $this->instance('eduplugin', 'running') ]);
+        $this->writeRegistry([ $this->makeInstance('eduplugin', 'running') ]);
 
         $instance = (new PluginSupervisorManager($this->registry))->getRunningInstance('eduplugin');
 
@@ -69,7 +69,7 @@ final class PluginSupervisorManagerTest extends TestCase
         (new PluginSupervisorManager($this->registry))->instances();
     }
 
-    private function instance(string $plugin, string $status, ?int $heartbeat = null): array
+    private function makeInstance(string $plugin, string $status, ?int $heartbeat = null): array
     {
         $heartbeat ??= time();
         foreach (['cert.pem', 'key.pem', 'ca.pem'] as $name) {
