@@ -27,6 +27,7 @@ namespace App\Http\Controllers\Post;
 
 use App\Http\Controllers\Controller;
 use App\Services\LocaleService;
+use App\Services\FilterManager;
 use Illuminate\Http\Request;
 use App\Services\PagelineService;
 use App\Services\PostService;
