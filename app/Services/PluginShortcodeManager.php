@@ -44,8 +44,8 @@ final class PluginShortcodeManager
                     return $this->unavailable($plugin);
                 }
 
-                return (new \\HTMLPurifier())->purify($result['html']);
-            } catch (\\Throwable $exception) {
+                return (new \HTMLPurifier())->purify($result['html']);
+            } catch (\Throwable $exception) {
                 report($exception);
                 return $this->unavailable($plugin);
             } finally {
