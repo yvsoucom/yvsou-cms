@@ -55,3 +55,34 @@ func TestProcessDriverPreflightRejectsSymlinkedSystemdExecutable(t *testing.T) {
 		t.Fatalf("symlinked systemd executable must fail closed, got %#v", got)
 	}
 }
+
+
+func TestProcessDriverPreflightRejectsSymlinkedIntermediateComponents(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "real-sys")
+	if err := os.MkdirAll(filepath.Join(target, "fs/cgroup"), 0755); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(target, "fs/cgroup/cgroup.controllers"), []byte("cpu memory pids"), 0644); err != nil { t.Fatal(err) }
+	if err := os.Symlink(target, filepath.Join(root, "sys")); err != nil { t.Fatal(err) }
+	got, err := inspectProcessDriver(root)
+	if err == nil || got.CgroupV2 || got.Ready {
+		t.Fatalf("intermediate symlink must be rejected, got %#v, err=%v", got, err)
+	}
+}
+
+func TestRejectSymlinkComponentsAllowsMissingPath(t *testing.T) {
+	root := t.TempDir()
+	if err := rejectSymlinkComponents(filepath.Join(root, "missing", "nested", "file")); err != nil {
+		t.Fatalf("missing path should be treated as unavailable, not unsafe: %v", err)
+	}
+}
+
+func TestRejectSymlinkComponentsRejectsSymlinkedAncestor(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "target")
+	if err := os.Mkdir(target, 0755); err != nil { t.Fatal(err) }
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(target, link); err != nil { t.Fatal(err) }
+	if err := rejectSymlinkComponents(filepath.Join(link, "child")); err == nil {
+		t.Fatal("expected symlinked ancestor to be rejected")
+	}
+}
