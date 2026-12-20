@@ -208,12 +208,10 @@ func readSecureIssuerFile(path string, expectedUID uint32) ([]byte, error) {
 	if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 || !ownedByUID(info, expectedUID) {
 		return nil, errors.New("issuer files must be regular, service-owned files with mode 0600")
 	}
-	data := make([]byte, 64*1024+1)
-	n, err := file.Read(data)
-	if err != nil && !errors.Is(err, io.EOF) {
+	data, err := io.ReadAll(io.LimitReader(file, 64*1024+1))
+	if err != nil {
 		return nil, err
 	}
-	data = data[:n]
 	if len(data) == 0 || len(data) > 64*1024 {
 		return nil, errors.New("issuer file has an invalid size")
 	}
