@@ -11,7 +11,6 @@ import (
 	"testing"
 )
 
-
 func TestReadRequestFrameAcceptsNewlineTerminatedRequest(t *testing.T) {
 	frame, err := readRequestFrame(strings.NewReader("{\"operation\":\"list\"}\n"))
 	if err != nil {
