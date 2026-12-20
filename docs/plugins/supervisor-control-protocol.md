@@ -2,158 +2,185 @@
 
 ## Status and implementation boundary
 
-This contract defines the privileged control boundary between Laravel Core and the
-host-level Plugin Supervisor. It is not an implementation and does not make plugin
-activation available. The supervisor must be a separate Linux service and must never
-run inside a Laravel worker, queue worker, PHP-FPM process, or plugin workload.
+This document describes the implemented read-only IPC boundary and the planned
+lifecycle API. It does not authorize plugin activation. The Supervisor is a
+separate Linux Go service; it never runs inside Laravel, PHP-FPM, a queue
+worker, or a plugin workload. It never executes shell commands or accepts
+caller-supplied executable paths or arguments.
 
-The first host implementation is planned as a small Go service using the standard
-library and Linux Unix-domain socket peer credentials. Go is selected for a
-self-contained static deployment artifact, straightforward systemd integration, and
-a small dependency surface. The service must not use a shell or accept executable
-commands from Core.
+The current implementation supports only authenticated `list` and `status`
+requests. Lifecycle mutation, runtime discovery/reconciliation, package
+verification, systemd provisioning, certificate issuance, and secure credential
+delivery remain unimplemented. Plugins remain inactive until the activation
+gate below is satisfied.
 
-## Control socket
+## Control socket and peer authentication
 
-- Path: `/run/yvsou/plugin-supervisor/control.sock`.
-- Parent directory: root-owned, mode `0750`; socket mode `0660`.
-- The socket group is a dedicated group shared only with the Core service identity.
-- The supervisor verifies Linux `SO_PEERCRED` on every accepted connection and
-  permits only the configured Core UID/GID. A filesystem mode check alone is not
-  authentication.
-- Plugin workloads, web-server users, queue workers with different identities,
-  and ordinary administrators have no direct socket access.
-- Use one bounded request and one bounded response per connection. Maximum request
-  and response size: 64 KiB. Apply a short read/write deadline and reject trailing
-  JSON values, unknown fields, invalid UTF-8, and malformed requests.
-- Requests and responses are JSON objects, not shell fragments or command lines.
-  Each request carries a random request ID and an idempotency key. The supervisor
-  records an audit event for every accepted or rejected lifecycle operation.
+- Linux abstract Unix socket: `@yvsou-plugin-supervisor-control`.
+- The leading `@` is Go's abstract-namespace notation; PHP connects using a
+  leading NUL byte in the Linux socket address. No filesystem socket, path,
+  directory, mode, or ACL is involved.
+- The socket name is public and is not authentication.
+- Supervisor checks `SO_PEERCRED` on every accepted connection and permits
+  only the exact configured Core UID and GID.
+- Core checks `SO_PEERCRED` immediately after connecting and requires the
+  server UID to be root before sending any request. This protects against a
+  rogue local process pre-binding the abstract name.
+- Plugin workloads and unrelated services must not run under the Core UID/GID.
+- Supervisor must fail startup if the abstract name is already occupied; it
+  never attempts to displace an existing listener.
 
-## Request envelope
+## Framing, limits, and request envelope
 
-Every request has this shape:
+Each connection carries one newline-terminated JSON request and one
+newline-terminated JSON response. The client does not half-close or wait for
+EOF. Request and response frames are limited to 64 KiB. The connection deadline
+is three seconds. At most 32 control connections are processed concurrently;
+excess connections are closed immediately.
+
+Unknown JSON fields, duplicate keys, trailing JSON values, invalid UTF-8,
+missing delimiters, empty frames, oversized frames, and unsupported operations
+are rejected. Every request contains a random request ID and idempotency key.
+Core verifies that the response request ID exactly matches the request ID.
+
+Example request:
 
 ```json
 {
   "protocol_version": 1,
-  "request_id": "random-correlation-id",
-  "idempotency_key": "random-operation-id",
-  "operation": "status",
-  "instance_id": "instance-edu-0001"
+  "request_id": "core-<random>",
+  "idempotency_key": "read-<random>",
+  "operation": "list"
 }
 ```
 
-Only the following operations are in the initial allowlist:
+## Current read-only API
 
-- `status`: read lifecycle state for one known instance.
-- `list`: return bounded metadata for known instances.
-- `provision`: create a pending instance from an already-staged plugin ID and
-  version. The caller cannot supply a filesystem path, executable, arguments,
-  environment variables, systemd unit text, database DSN, certificate SAN, or
-  network endpoint.
-- `start`: start a known provisioned instance.
-- `stop`: stop a known instance and remove it from routable state immediately.
-- `remove`: retire a stopped instance, revoke its identities, and remove runtime
-  state. Package releases are immutable shared artifacts and are not deleted by
-  instance removal.
-- `rotate_identity`: request controlled certificate/key rotation for a known
-  instance. The issuer derives the permitted identity from the supervisor's
-  authoritative instance record; the caller cannot choose SANs or key paths.
+Only these operations are currently accepted:
 
-No generic `exec`, `run`, `systemd_unit`, `container_args`, `write_file`, or
-arbitrary path operation is permitted. A request may reference only validated
-plugin IDs, conservative version strings, and immutable supervisor-issued instance
-IDs.
+- `list`: return the current in-memory runtime snapshot.
+- `status`: return allowlisted metadata for one immutable instance ID.
 
-## Response envelope
+Lifecycle mutations such as `provision`, `start`, `stop`, `remove`,
+`rotate_identity`, and arbitrary execution are rejected. The server does not
+pretend these operations exist.
 
-Responses contain `protocol_version`, `request_id`, `status` (`ok` or
-`error`), a stable machine-readable `code`, and bounded `data` or `message`.
-Never return private keys, database credentials, bearer tokens, secret material,
-full environment variables, or arbitrary host file contents. Error messages must
-not include secrets or sensitive filesystem details.
+Responses contain protocol version, request ID, status, stable code, and
+bounded data. The current instance metadata allowlist is:
 
-## Provisioning transaction
+- immutable `instance_id`;
+- plugin slug;
+- lifecycle status;
+- heartbeat timestamp.
 
-The supervisor owns the authoritative lifecycle state machine:
+No endpoint, private key, certificate path, database credential, DSN, bearer
+token, environment variable, or arbitrary host file content is returned.
+
+## Runtime registry
+
+The active runtime registry exists only in Supervisor memory. There is no
+`instances.json` file and no file-backed active-state source of truth.
+
+- A complete observed snapshot is validated before publication and swapped
+  atomically.
+- Invalid snapshots and duplicate instance IDs are rejected without replacing
+  the last valid snapshot.
+- Each successful rebuild increments an in-memory generation.
+- A Supervisor restart begins with an empty registry. Desired state or an old
+  installation record is not evidence that a process is running.
+- Runtime discovery/reconciliation is not implemented yet; therefore the
+  current process starts empty and reports no instances until a trusted
+  reconciler is implemented.
+
+The first release supports one running instance per plugin slug. If multiple
+instances exist without an explicit pool policy that binds delegation audiences
+and identities, Core must fail closed rather than select arbitrarily.
+
+## Planned lifecycle API and provisioning transaction
+
+The following is a design contract only; these operations must not be enabled
+until implemented and integration-tested.
+
+The Supervisor will own the authoritative lifecycle state machine:
 
 `staged -> pending -> provisioning -> starting -> healthy -> running`
 
-Failure transitions go to `failed`; retirement transitions go through
-`stopping -> stopped -> revoking -> removed`. Only `running` plus a fresh
-health check and successful bidirectional mTLS verification may be published as
+Failure transitions go to `failed`; retirement goes through
+`stopping -> stopped -> revoking -> removed`. Only `running` plus fresh
+health checks and successful bidirectional mTLS verification may become
 routable.
 
 Provisioning must:
 
-1. Resolve the package ID/version under the fixed package root using directory
+1. Resolve the package ID/version beneath a fixed package root using directory
    file descriptors and no-follow semantics; reject symlinks and path escapes.
-2. Verify the package manifest matches the requested ID/version and verify a
-   trusted package signature before executing any package code. Until signature
-   verification is implemented, provisioning must remain disabled.
+2. Verify the manifest and trusted package signature before executing package
+   code. Until signature verification exists, provisioning remains disabled.
 3. Allocate a new immutable random instance ID and reserve it transactionally.
-4. Create an instance-owned writable data directory separate from the read-only
-   package release.
+4. Create instance-owned writable data separately from the immutable release.
 5. Create a dedicated plugin database and scoped credentials through a secret
-   delivery mechanism. Credentials must not appear in Core responses, logs,
+   delivery mechanism. Credentials never appear in Core responses, logs,
    command arguments, or the registry.
-6. Create an isolated systemd unit using `DynamicUser=yes`, `NoNewPrivileges=yes`,
-   `PrivateTmp=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, restrictive
-   `ReadWritePaths`, `RestrictAddressFamilies`, `SystemCallFilter`, resource
-   limits, and an explicit network policy. The exact writable paths and network
-   destinations must be derived from trusted supervisor policy, never package
-   metadata.
-7. Obtain a unique per-instance identity. The private key is generated inside the
-   instance's protected credential boundary; the issuer validates a CSR against
-   the supervisor's pending instance record and signs only the expected URI SAN.
+6. Create an isolated systemd unit using `DynamicUser=yes`,
+   `NoNewPrivileges=yes`, `PrivateTmp=yes`, `ProtectSystem=strict`,
+   `ProtectHome=yes`, restrictive writable paths, address families, syscall
+   filters, resource limits, and explicit network policy.
+7. Generate each instance's private key inside its protected credential
+   boundary. The issuer derives the permitted URI SAN from the Supervisor's
+   authoritative instance record; callers cannot choose SANs or key paths.
 8. Start the unit, verify process identity and health, then verify mTLS in both
    directions and delegation audience binding.
-9. Atomically publish the instance in the runtime registry only after all checks
-   pass. On any failure, stop the workload, revoke issued credentials, remove
-   partial routing state, and preserve audit metadata.
+9. Publish the instance atomically only after all checks pass. On failure,
+   stop the workload, revoke issued credentials, remove partial routing state,
+   and preserve non-secret audit metadata.
 
-## Registry and routing
+The Supervisor must manage only fixed-prefix units generated from fixed
+templates. It must never accept arbitrary unit names, unit contents, shell
+fragments, executable paths, or package-controlled systemd directives.
 
-The supervisor is the sole writer of
-`/run/yvsou/plugin-supervisor/instances.json`. Publish through a temporary file in
-the same directory, fsync the file, atomically rename it, and fsync the directory.
-Core reads the registry but cannot modify it.
+## Identity and secret delivery
 
-The first release supports one running instance per plugin slug. If multiple
-instances are present without an explicit pool policy that binds delegation
-audiences and identities, Core must fail closed rather than select an arbitrary
-instance. Pool routing is a separate feature requiring an explicit policy,
-health-aware selection, and audience authorization.
+Every plugin instance has a unique mTLS identity bound to its immutable
+instance ID and URI SAN. The plugin's private key is generated and retained
+inside that instance's protected runtime credential boundary. It is never
+returned to Core, another plugin, or the frontend.
 
-## systemd and service lifecycle
+Core has its own independent service identity and protected client key. For
+Core-to-plugin calls, Core presents its Core client certificate and validates
+the plugin server certificate against the configured private trust chain and
+the exact registered service identity. For plugin-to-Core calls, Core validates
+the plugin's client certificate and maps its URI SAN to an active instance.
+The user's short-lived delegation token remains a separate authorization
+layer and must be bound to the exact authorized instance/audience.
 
-The supervisor itself runs as a dedicated privileged service with a narrowly
-scoped policy. It may manage only units with a fixed prefix and fixed generated
-unit templates. It must not permit caller-controlled unit names or unit contents.
-Plugin units use `DynamicUser=yes`; do not create persistent per-plugin Unix users
-or groups. The supervisor's own privileged operations must be isolated behind
-small functions with validated typed inputs.
+The current IPC response deliberately does not carry endpoints, CA paths, or
+credentials. A future routing/configuration exchange must expose only
+Supervisor-validated non-secret routing metadata and a constrained trust
+reference. It must not expose plugin private keys or arbitrary host paths.
+Core's private key must be provisioned independently through the Core service's
+protected credential mechanism, never from plugin metadata or the Core
+database. No fallback to `.env`, frontend data, or a file-backed registry is
+allowed.
 
-Stopping or removing an instance first removes it from routing, then stops its
-unit, revokes its certificates and outstanding delegation audiences, securely
-destroys instance secret material, and finally removes instance-owned writable
-data according to retention policy. Shared immutable package releases are retained.
+## Audit and activation gate
 
-## Activation gate
+Audit accepted and rejected control requests with request ID, operation,
+result code, peer UID/GID, and timestamp. Never log secrets, private keys,
+bearer tokens, or authorization headers.
 
 EduPlugin and MoneyPlugin remain inactive until all of the following exist and
 have integration tests:
 
-- authenticated control socket with peer credential checks;
+- authenticated control IPC and peer credential checks in both directions;
 - signed package verification and immutable package resolution;
 - systemd `DynamicUser` sandbox and resource/network restrictions;
 - per-instance database and secret delivery;
-- unique instance mTLS identity issuance, rotation, and revocation;
+- unique per-instance mTLS issuance, renewal, rotation, and revocation;
 - verified mTLS in both Core-to-plugin and plugin-to-Core directions;
-- delegation token audience bound to the exact authorized instance or explicit pool;
-- health checks and atomic registry publication;
+- delegation token audience bound to the exact authorized instance or explicit
+  pool;
+- health checks, runtime reconciliation, and atomic in-memory registry rebuild;
 - rollback tests for every partial provisioning failure.
 
-A staged ZIP is not an installed runtime, and a running process is not a trusted
-plugin until every activation gate succeeds.
+A staged ZIP is not an installed runtime, and a running process is not a
+trusted plugin until every activation gate succeeds.
