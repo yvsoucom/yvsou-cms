@@ -664,4 +664,74 @@ final class PluginControllerTest extends TestCase
         }
     }
 
+
+    public function test_admin_can_save_runtime_driver_preference_without_creating_or_activating_instance(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plugin = 'RuntimePreferenceTest' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+
+        try {
+            $this->actingAs($admin)
+                ->post(route('admin.plugins.runtime', $plugin), ['driver' => 'process'])
+                ->assertRedirect()
+                ->assertSessionHas('success');
+
+            $this->assertDatabaseHas('plugin_runtime_deployments', [
+                'plugin_name' => $plugin,
+                'requested_driver' => 'process',
+                'desired_state' => 'disabled',
+                'observed_state' => 'unknown',
+                'generation' => 1,
+            ]);
+
+            self::assertFileDoesNotExist($directory . '/enabled.flag');
+
+            $this->actingAs($admin)
+                ->get(route('admin.plugins.index'))
+                ->assertOk()
+                ->assertSee('Runtime preference')
+                ->assertSee('Lightweight Linux process (systemd)')
+                ->assertSee('Instance status: unavailable');
+        } finally {
+            File::deleteDirectory($directory);
+            \\Illuminate\\Support\\Facades\\DB::table('plugin_runtime_deployments')->where('plugin_name', $plugin)->delete();
+        }
+    }
+
+    public function test_runtime_driver_preference_rejects_unsupported_driver(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $plugin = 'InvalidRuntimePreference' . bin2hex(random_bytes(3));
+        $directory = base_path('plugins/' . $plugin);
+
+        File::ensureDirectoryExists($directory);
+        File::put($directory . '/plugin.json', json_encode([
+            'name' => $plugin,
+            'version' => '1.0.0',
+            'type' => 'plugin',
+        ]));
+
+        try {
+            $this->actingAs($admin)
+                ->from(route('admin.plugins.index'))
+                ->post(route('admin.plugins.runtime', $plugin), ['driver' => 'arbitrary-command'])
+                ->assertRedirect(route('admin.plugins.index'))
+                ->assertSessionHasErrors('driver');
+
+            $this->assertDatabaseMissing('plugin_runtime_deployments', [
+                'plugin_name' => $plugin,
+            ]);
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
 }
