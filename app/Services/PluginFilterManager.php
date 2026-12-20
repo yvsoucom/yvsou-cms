@@ -40,13 +40,13 @@ final class PluginFilterManager
 
             $filtered = $result['value'];
             if (is_string($filtered)) {
-                return (new \\HTMLPurifier())->purify($filtered);
+                return (new \HTMLPurifier())->purify($filtered);
             }
 
             return is_scalar($filtered) || is_array($filtered) || $filtered === null
                 ? $filtered
                 : $value;
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             report($exception);
             return $value;
         } finally {
