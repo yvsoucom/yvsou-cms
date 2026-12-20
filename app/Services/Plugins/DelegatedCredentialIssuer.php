@@ -41,7 +41,7 @@ final class DelegatedCredentialIssuer
         }
 
         $subject = (string) $user->getAuthIdentifier();
-        if ($subject === '') {
+        if (!$user->exists || $subject === '') {
             throw new RuntimeException('A persisted Core user is required for delegated credentials.');
         }
 
