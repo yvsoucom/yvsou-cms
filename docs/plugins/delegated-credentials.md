@@ -15,7 +15,7 @@ This branch is stacked on the Core isolation-boundary change; plugin code remain
 
 ## Current implementation boundary
 
-DelegatedCredentialIssuer and DelegatedCredentialVerifier are cryptographic primitives only. Issuance is disabled by default and there is no HTTP issuance endpoint or API middleware wired to these classes. They do not establish that a plugin is installed, enabled, healthy, or reached through the trusted Core gateway.
+DelegatedCredentialIssuer and DelegatedCredentialVerifier are cryptographic primitives. `PluginDelegationMiddleware` provides a dedicated plugin-to-Core authentication channel using the `X-Core-Plugin-Delegation` header. It places verified claims in a request attribute and deliberately does not populate Laravel's browser `Auth` guard. The middleware is not registered on any route yet; there is no HTTP issuance endpoint. These components do not establish that a plugin is installed, enabled, healthy, or reached through the trusted Core gateway.
 
 Do not enable PLUGIN_DELEGATION_ENABLED until the isolated runtime supervisor, trusted gateway route, authenticated Core user context, plugin allowlist, and per-plugin REST authorization policy are integrated and tested. Health checks alone are not authorization.
 
@@ -30,4 +30,4 @@ Do not enable PLUGIN_DELEGATION_ENABLED until the isolated runtime supervisor, t
 
 ## Not yet provided
 
-This change does not provide replay-state storage, gateway issuance, plugin-to-Core REST middleware, object-level policy mapping, or production secret delivery. The short lifetime limits exposure but is not a substitute for revocation or request authorization.
+This change does not provide replay-state storage, gateway issuance, route registration, object-level policy mapping, or production secret delivery. The middleware must only protect dedicated plugin-to-Core routes with fixed per-route scopes; controllers must still enforce object-level authorization using the delegated subject. The short lifetime limits exposure but is not a substitute for revocation or request authorization.
