@@ -16,8 +16,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-		"syscall"
 	"sync"
+	"syscall"
 	"time"
 	"unicode/utf8"
 )
@@ -47,12 +47,6 @@ type response struct {
 	Code            string      `json:"code"`
 	Message         string      `json:"message,omitempty"`
 	Data            interface{} `json:"data,omitempty"`
-}
-
-type registry struct {
-	SchemaVersion int        `json:"schema_version"`
-	GeneratedAt   int64      `json:"generated_at"`
-	Instances     []instance `json:"instances"`
 }
 
 type instance struct {
