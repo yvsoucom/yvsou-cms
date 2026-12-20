@@ -88,6 +88,7 @@ func main() {
 	stateDir := flag.String("state-dir", "/var/lib/yvsou-plugin-supervisor", "administrator-created root-owned state directory")
 	credentialKeyPath := flag.String("credential-key", "", "administrator-provisioned root-owned X25519 credential decryption key")
 	credentialKeyID := flag.String("credential-key-id", "", "out-of-band-pinned credential encryption key ID")
+	printCredentialPublicKey := flag.Bool("print-credential-public-key", false, "print the public half of the configured credential key for out-of-band Core pinning")
 	flag.Parse()
 
 	if os.Geteuid() != 0 || *allowedUID > 1<<32-1 || *allowedGID > 1<<32-1 || !keyIDPattern.MatchString(*keyID) {
@@ -107,6 +108,12 @@ func main() {
 			fatal("cannot load credential encryption key")
 		}
 		credentialPrivateKey = loaded
+		if *printCredentialPublicKey {
+			fmt.Printf("%s %s\\n", *credentialKeyID, base64.RawURLEncoding.EncodeToString(loaded.PublicKey().Bytes()))
+			return
+		}
+	} else if *printCredentialPublicKey {
+		fatal("credential key path and key ID are required to print the public key")
 	}
 	instanceID, err := loadOrCreateInstanceID(*stateDir)
 	if err != nil {
