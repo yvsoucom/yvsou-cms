@@ -158,9 +158,11 @@ func (j *operationJournal) Begin(req request) (journalRecord, bool, error) {
 		if exists && req.Generation < plugin.Generation {
 			return journalRecord{}, false, errors.New("stale generation")
 		}
-		if exists && req.Generation == plugin.Generation &&
-			(req.PackageDigest != plugin.PackageDigest || req.ManifestDigest != plugin.ManifestDigest) {
-			return journalRecord{}, false, errors.New("generation digest conflict")
+		if exists && req.Generation == plugin.Generation {
+			if req.PackageDigest != plugin.PackageDigest || req.ManifestDigest != plugin.ManifestDigest {
+				return journalRecord{}, false, errors.New("generation digest conflict")
+			}
+			return journalRecord{}, false, errors.New("generation already provisioned")
 		}
 		if req.ManifestDigest == "" {
 			return journalRecord{}, false, errors.New("manifest digest required")
