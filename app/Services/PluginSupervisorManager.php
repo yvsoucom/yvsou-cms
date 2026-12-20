@@ -94,7 +94,7 @@ final class PluginSupervisorManager
                 throw new RuntimeException('Plugin SupervisorManager registry contains an invalid instance.');
             }
 
-            $required = ['instance_id', 'plugin', 'status', 'endpoint', 'heartbeat_at', 'client_cert', 'client_key', 'ca_bundle'];
+            $required = ['instance_id', 'plugin', 'status', 'endpoint', 'client_cert', 'client_key', 'ca_bundle'];
             foreach ($required as $field) {
                 if (!isset($instance[$field]) || !is_string($instance[$field]) || $instance[$field] === '') {
                     throw new RuntimeException('Plugin SupervisorManager registry is missing required instance metadata.');
