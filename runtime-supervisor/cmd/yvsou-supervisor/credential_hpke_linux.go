@@ -24,7 +24,13 @@ type credentialEnvelope struct {
 	Ciphertext string `json:"ciphertext"`
 }
 
-func zeroCredentialBytes(value []byte) {\n\tfor i := range value {\n\t\tvalue[i] = 0\n\t}\n}\n\nfunc hpkeSuiteID() []byte {
+func zeroCredentialBytes(value []byte) {
+	for i := range value {
+		value[i] = 0
+	}
+}
+
+func hpkeSuiteID() []byte {
 	return []byte{'H', 'P', 'K', 'E', 0, 0x20, 0, 1, 0, 2}
 }
 
