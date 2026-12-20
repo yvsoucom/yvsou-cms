@@ -77,7 +77,7 @@ func testMTLSLeaf(t *testing.T, ca *x509.Certificate, caKey *ecdsa.PrivateKey, u
 
 func TestVerifiedMTLSPeerRequiresTrustedExactURIAndUsage(t *testing.T) {
 	ca, caKey, roots := testMTLSAuthority(t)
-	const expected = "spiffe://yvsou/plugin-instance/instance-1"
+	const expected = "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1"
 	leaf := testMTLSLeaf(t, ca, caKey, expected, x509.ExtKeyUsageServerAuth, false)
 	parsed, err := x509.ParseCertificate(leaf.Certificate[0])
 	if err != nil {
@@ -92,7 +92,7 @@ func TestVerifiedMTLSPeerRequiresTrustedExactURIAndUsage(t *testing.T) {
 		t.Fatalf("valid peer rejected: %v", err)
 	}
 
-	wrongURI, err := verifiedMTLSPeerConfig(roots, "spiffe://yvsou/plugin-instance/other", x509.ExtKeyUsageServerAuth)
+	wrongURI, err := verifiedMTLSPeerConfig(roots, "spiffe://yvsou/prod/plugins/eduplugin/instances/other", x509.ExtKeyUsageServerAuth)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestVerifiedMTLSPeerRequiresTrustedExactURIAndUsage(t *testing.T) {
 
 func TestVerifiedMTLSPeerRejectsMissingExpiredAndUntrustedCertificates(t *testing.T) {
 	ca, caKey, roots := testMTLSAuthority(t)
-	const expected = "spiffe://yvsou/plugin-instance/instance-1"
+	const expected = "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1"
 	verify, err := verifiedMTLSPeerConfig(roots, expected, x509.ExtKeyUsageServerAuth)
 	if err != nil {
 		t.Fatal(err)
@@ -141,24 +141,24 @@ func TestVerifiedMTLSPeerRejectsMissingExpiredAndUntrustedCertificates(t *testin
 
 func TestMTLSConfigBuildersRequireLocalIdentityAndTLS13(t *testing.T) {
 	ca, caKey, roots := testMTLSAuthority(t)
-	serverID := testMTLSLeaf(t, ca, caKey, "spiffe://yvsou/plugin-instance/instance-1", x509.ExtKeyUsageServerAuth, false)
-	clientID := testMTLSLeaf(t, ca, caKey, "spiffe://yvsou/core", x509.ExtKeyUsageClientAuth, false)
+	serverID := testMTLSLeaf(t, ca, caKey, "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1", x509.ExtKeyUsageServerAuth, false)
+	clientID := testMTLSLeaf(t, ca, caKey, "spiffe://yvsou/prod/core/core-prod-01", x509.ExtKeyUsageClientAuth, false)
 
-	client, err := newMTLSClientConfig(clientID, roots, "spiffe://yvsou/plugin-instance/instance-1")
+	client, err := newMTLSClientConfig(clientID, roots, "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if client.MinVersion != tls.VersionTLS13 || client.VerifyConnection == nil || !client.InsecureSkipVerify {
 		t.Fatal("client config does not enforce the custom TLS 1.3 verifier")
 	}
-	server, err := newMTLSServerConfig(serverID, roots, "spiffe://yvsou/core")
+	server, err := newMTLSServerConfig(serverID, roots, "spiffe://yvsou/prod/core/core-prod-01")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if server.MinVersion != tls.VersionTLS13 || server.ClientAuth != tls.RequireAnyClientCert || server.VerifyConnection == nil {
 		t.Fatal("server config does not require verified mutual TLS")
 	}
-	if _, err := newMTLSClientConfig(tls.Certificate{}, roots, "spiffe://yvsou/plugin-instance/instance-1"); err == nil {
+	if _, err := newMTLSClientConfig(tls.Certificate{}, roots, "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1"); err == nil {
 		t.Fatal("client config accepted a missing local identity")
 	}
 }
