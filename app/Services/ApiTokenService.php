@@ -107,7 +107,7 @@ class ApiTokenService
 
         // Claim the delegation atomically so a stolen credential cannot be
         // successfully introspected repeatedly or by concurrent requests.
-        return \\Illuminate\\Support\\Facades\\DB::transaction(function () use ($plainToken, $plugin): ?array {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($plainToken, $plugin): ?array {
             $token = ApiToken::query()
                 ->where('token_hash', hash('sha256', $plainToken))
                 ->where('type', 'plugin_delegation')
