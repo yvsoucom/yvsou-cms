@@ -27,6 +27,7 @@ return [
 
     // Separate administrator-pinned X25519 public keys used only for credential envelopes.
     'credential_keys_file' => env('PLUGIN_SUPERVISOR_CREDENTIAL_KEYS_FILE'),
+    'credential_key_id' => env('PLUGIN_SUPERVISOR_CREDENTIAL_KEY_ID'),
 
     /*
     | Runtime-owned SQLite storage
