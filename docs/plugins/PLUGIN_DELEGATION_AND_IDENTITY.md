@@ -23,6 +23,23 @@ YVSOU uses one Core installation as the central management and trust authority. 
 
 Do not forward a general-purpose Core administrator credential or unrestricted application secret to a plugin. A plugin request must not gain more authority than the authenticated user and the operations Core has enabled for that plugin.
 
+## Credential separation
+
+Core's existing personal API bearer tokens are user credentials. They are not plugin credentials and must not be forwarded to plugin processes as a shortcut for delegation.
+
+When the isolated gateway is implemented, it must create a separate, short-lived delegation credential for a single plugin invocation. That credential must be:
+
+- Bound server-side to exactly one plugin and one authenticated Core user.
+- Limited to the Core API operations needed by that plugin invocation.
+- Short-lived and revocable; it must not become a reusable long-term user token.
+- Validated by Core on every plugin-to-Core API request, including current user status, plugin status, credential expiry/revocation, and operation authorization.
+- Unusable by another plugin, even if copied to that plugin.
+- Opaque to the browser and never included in plugin configuration files, logs, URLs, or command-line arguments.
+
+The plugin identity must come from the trusted Core gateway/runtime boundary, not from a plugin-supplied user ID, plugin-name header, or request body. A plugin must not be able to select another user by changing request data. Core derives the user from the validated delegation credential and checks the requested operation against that user's current rights.
+
+For a background job with no active user request, use a separate plugin-specific service identity with explicitly limited scopes. Do not impersonate a human user.
+
 ## Central authorization
 
 Core is the sole authority for authorization over Core-owned data. Plugin-provided user IDs, roles, domain IDs, or permission claims are input only; Core must verify them against its own current records.
@@ -42,6 +59,17 @@ The runtime supervisor is managed by the single Core installation. It does not r
 - Deliver credentials through the local supervisor/runtime secret mechanism, not browser responses, plugin source files, command-line arguments, or logs.
 - Do not expose Core's application key, database password, or administrator credentials to plugins.
 - Support same-host isolated processes first. Remote plugin hosting can be added later if it becomes a real deployment requirement; do not build a distributed identity protocol now.
+
+## Current implementation status
+
+The Core API currently issues user-owned bearer tokens with API scopes. It does not yet implement plugin-bound delegation credentials or a trusted plugin gateway identity. EduPlugin and MoneyPlugin still contain legacy in-process Laravel route/provider integration; they are not yet complete independent REST clients.
+
+Therefore:
+
+- Do not forward existing personal Core bearer tokens to either plugin.
+- Do not treat a configured plugin database or an enabled marker as proof of an isolated runtime.
+- Keep application-plugin activation blocked until the isolated runtime, trusted plugin identity, controlled credential delivery, and Core-side delegation validation are implemented and tested.
+- Implement the gateway and delegation credential as one end-to-end feature; do not add an endpoint that accepts a caller-supplied plugin name or user ID as proof of identity.
 
 ## Fail-closed behavior
 
