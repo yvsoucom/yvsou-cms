@@ -14,7 +14,8 @@ import (
 	"crypto/x509/pkix"
 	"fmt"
 	"math/big"
-	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 	"time"
@@ -195,26 +196,23 @@ func runMTLSHandshake(t *testing.T, clientIdentity, serverIdentity tls.Certifica
 	}
 	serverConfig.ClientCAs = roots
 
-	clientConn, serverConn := net.Pipe()
-	defer clientConn.Close()
-	defer serverConn.Close()
-	deadline := time.Now().Add(3 * time.Second)
-	_ = clientConn.SetDeadline(deadline)
-	_ = serverConn.SetDeadline(deadline)
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	server.TLS = serverConfig
+	server.StartTLS()
+	defer server.Close()
 
-	serverTLS := tls.Server(serverConn, serverConfig)
-	serverResult := make(chan error, 1)
-	go func() {
-		serverResult <- serverTLS.Handshake()
-	}()
-	clientTLS := tls.Client(clientConn, clientConfig)
-	clientErr := clientTLS.Handshake()
-	serverErr := <-serverResult
-	if clientErr != nil {
-		return fmt.Errorf("client handshake: %w", clientErr)
+	transport := &http.Transport{TLSClientConfig: clientConfig}
+	defer transport.CloseIdleConnections()
+	client := &http.Client{Transport: transport, Timeout: 3 * time.Second}
+	response, err := client.Get(server.URL)
+	if err != nil {
+		return err
 	}
-	if serverErr != nil {
-		return fmt.Errorf("server handshake: %w", serverErr)
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("unexpected health response status: %d", response.StatusCode)
 	}
 	return nil
 }
