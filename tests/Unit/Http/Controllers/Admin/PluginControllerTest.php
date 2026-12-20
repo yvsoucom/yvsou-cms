@@ -21,6 +21,26 @@ final class PluginControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    private string $runtimeRoot;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Simulate the host administrator provisioning the external runtime root.
+        // Core must only validate and reserve paths beneath this directory.
+        $this->runtimeRoot = sys_get_temp_dir() . '/yvsou-plugin-runtime-test-' . bin2hex(random_bytes(6));
+        File::ensureDirectoryExists($this->runtimeRoot, 0700, true);
+        config(['plugin_supervisor.sqlite_root' => $this->runtimeRoot]);
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory($this->runtimeRoot);
+
+        parent::tearDown();
+    }
+
     public function test_guest_cannot_open_the_plugin_manager(): void
     {
         $this->get(route('admin.plugins.index'))->assertRedirect(route('login'));
@@ -142,7 +162,7 @@ final class PluginControllerTest extends TestCase
 
             $this->actingAs($admin)
                 ->delete(route('admin.plugins.destroy', $plugin))
-                ->assertNotFound();
+                ->assertForbidden();
 
             self::assertFileDoesNotExist($target . '/enabled.flag');
             self::assertFileExists($target . '/plugin.json');
