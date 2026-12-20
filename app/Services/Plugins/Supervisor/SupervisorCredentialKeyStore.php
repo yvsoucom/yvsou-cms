@@ -79,7 +79,33 @@ final class SupervisorCredentialKeyStore
             return null;
         }
 
+        if (!self::isValidX25519PublicKey($publicKey)) {
+            return null;
+        }
+
         return $publicKey;
+    }
+
+    /** Reject low-order X25519 points that have the right length but cannot establish a safe shared secret. */
+    private static function isValidX25519PublicKey(string $publicKey): bool
+    {
+        $probeScalar = random_bytes(SODIUM_CRYPTO_SCALARMULT_SCALARBYTES);
+        $sharedSecret = null;
+
+        try {
+            $sharedSecret = sodium_crypto_scalarmult($probeScalar, $publicKey);
+
+            return is_string($sharedSecret)
+                && strlen($sharedSecret) === SODIUM_CRYPTO_SCALARMULT_BYTES
+                && $sharedSecret !== str_repeat("\\0", SODIUM_CRYPTO_SCALARMULT_BYTES);
+        } catch (\\SodiumException) {
+            return false;
+        } finally {
+            sodium_memzero($probeScalar);
+            if (is_string($sharedSecret)) {
+                sodium_memzero($sharedSecret);
+            }
+        }
     }
 
     private function hasSymlinkComponent(string $absolutePath): bool
