@@ -7,6 +7,8 @@ package main
 
 import (
 	"encoding/json"
+	"net"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -164,14 +166,47 @@ func TestSafeInstanceMarksFutureHeartbeatStale(t *testing.T) {
 	}
 }
 
-func TestValidateSocketParentRejectsRelativePath(t *testing.T) {
-	if err := validateSocketParent("run/yvsou/control.sock"); err == nil {
-		t.Fatal("expected relative socket path rejection")
+func TestValidateAbstractSocketName(t *testing.T) {
+	for _, name := range []string{"@yvsou-control", "@plugin-supervisor.v1", "@A_9-test"} {
+		if err := validateAbstractSocketName(name); err != nil {
+			t.Errorf("valid abstract socket name %q rejected: %v", name, err)
+		}
 	}
 }
 
-func TestValidateSocketParentRejectsUncleanPath(t *testing.T) {
-	if err := validateSocketParent("/run/yvsou/../control.sock"); err == nil {
-		t.Fatal("expected unclean socket path rejection")
+func TestValidateAbstractSocketNameRejectsInvalidNames(t *testing.T) {
+	for _, name := range []string{"", "yvsou-control", "@", "@/path", "@bad name", "@bad\\x00name", "@" + strings.Repeat("a", 108)} {
+		if err := validateAbstractSocketName(name); err == nil {
+			t.Errorf("expected invalid abstract socket name %q to be rejected", name)
+		}
+	}
+}
+
+func TestAbstractSocketAcceptsLocalConnectionAndReportsPeerCredentials(t *testing.T) {
+	const socketName = "@yvsou-test-" + "peer-credentials"
+	listener, err := net.Listen("unix", socketName)
+	if err != nil {
+		t.Fatalf("listen on abstract socket: %v", err)
+	}
+	defer listener.Close()
+
+	client, err := net.Dial("unix", socketName)
+	if err != nil {
+		t.Fatalf("dial abstract socket: %v", err)
+	}
+	defer client.Close()
+
+	serverConn, err := listener.Accept()
+	if err != nil {
+		t.Fatalf("accept abstract socket connection: %v", err)
+	}
+	defer serverConn.Close()
+
+	uid, gid, err := peerCredentials(serverConn)
+	if err != nil {
+		t.Fatalf("read SO_PEERCRED: %v", err)
+	}
+	if uid != uint32(os.Geteuid()) || gid != uint32(os.Getegid()) {
+		t.Fatalf("unexpected peer credentials: uid=%d gid=%d", uid, gid)
 	}
 }
