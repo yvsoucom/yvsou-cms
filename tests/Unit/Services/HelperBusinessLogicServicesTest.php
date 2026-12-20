@@ -47,7 +47,8 @@ final class HelperBusinessLogicServicesTest extends TestCase
 
             self::assertIsArray($entry);
             self::assertSame('1.2.3', $entry['version']);
-            self::assertTrue($entry['enabled']);
+            self::assertFalse($entry['enabled'], 'A legacy filesystem marker must never authorize plugin execution.');
+            self::assertTrue($entry['legacy_enabled_flag']);
             self::assertFileDoesNotExist($marker);
         } finally {
             File::deleteDirectory($directory);
