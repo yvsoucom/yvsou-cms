@@ -15,19 +15,35 @@ final readonly class SupervisorResult
         public ?string $errorCode = null,
     ) {}
 
+    public static function success(): self
+    {
+        return new self(SupervisorOutcome::SUCCESS, null, 'ok');
+    }
+
+    public static function fromVerifiedStatus(string $status): self
+    {
+        return match ($status) {
+            'ok' => self::success(),
+            'unavailable' => self::unavailable(),
+            'rejected', 'not_found', 'conflict', 'stale_generation',
+            'challenge_invalid', 'challenge_expired', 'internal_error' => self::rejected($status),
+            default => self::protocolError(),
+        };
+    }
+
     public static function unavailable(): self
     {
-        return new self(SupervisorOutcome::UNAVAILABLE, 'supervisor_unavailable');
+        return new self(SupervisorOutcome::UNAVAILABLE, 'supervisor_unavailable', 'unavailable');
     }
 
     public static function rejected(string $errorCode): self
     {
-        return new self(SupervisorOutcome::REJECTED, $errorCode);
+        return new self(SupervisorOutcome::REJECTED, $errorCode, $errorCode);
     }
 
     public static function protocolError(): self
     {
-        return new self(SupervisorOutcome::PROTOCOL_ERROR, 'invalid_supervisor_protocol');
+        return new self(SupervisorOutcome::PROTOCOL_ERROR, 'invalid_supervisor_protocol', null);
     }
 
     public function succeeded(): bool
