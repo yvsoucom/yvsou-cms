@@ -140,11 +140,11 @@ func createTrustedIssuer(trustDomain string, now time.Time) ([]byte, []byte, err
 	uri, _ := url.Parse("spiffe://" + trustDomain)
 	template := &x509.Certificate{
 		SerialNumber: serial,
-		Subject: pkix.Name{CommonName: trustDomain},
-		NotBefore: now.Add(-time.Minute),
-		NotAfter: now.Add(issuerValidity),
-		KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign | x509.KeyUsageDigitalSignature,
-		IsCA: true, BasicConstraintsValid: true, MaxPathLen: 0, MaxPathLenZero: true,
+		Subject:      pkix.Name{CommonName: trustDomain},
+		NotBefore:    now.Add(-time.Minute),
+		NotAfter:     now.Add(issuerValidity),
+		KeyUsage:     x509.KeyUsageCertSign | x509.KeyUsageCRLSign | x509.KeyUsageDigitalSignature,
+		IsCA:         true, BasicConstraintsValid: true, MaxPathLen: 0, MaxPathLenZero: true,
 		URIs: []*url.URL{uri},
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
