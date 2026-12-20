@@ -52,6 +52,9 @@ type request struct {
 	ManifestDigest string `json:"manifest_digest,omitempty"`
 	CredentialVersion int64 `json:"credential_version,omitempty"`
 	Challenge      string `json:"challenge,omitempty"`
+	CredentialKeyID string `json:"credential_key_id,omitempty"`
+	CredentialEnc string `json:"credential_enc,omitempty"`
+	CredentialCiphertext string `json:"credential_ciphertext,omitempty"`
 }
 
 type response struct {
@@ -454,7 +457,8 @@ func decodeRequest(frame []byte) (request, error) {
 		"protocol": {}, "request_id": {}, "idempotency_key": {},
 		"operation": {}, "plugin_id": {}, "generation": {},
 		"package_digest": {}, "manifest_digest": {},
-		"credential_version": {}, "challenge": {},
+		"credential_version": {}, "challenge": {}, "credential_key_id": {},
+		"credential_enc": {}, "credential_ciphertext": {},
 	}
 	for name, value := range fields {
 		if _, ok := allowed[name]; !ok {
@@ -483,25 +487,36 @@ func decodeRequest(frame []byte) (request, error) {
 	}
 	switch req.Operation {
 	case "inspect", "health":
-		if req.IdempotencyKey != "" || req.ManifestDigest != "" || req.CredentialVersion != 0 || req.Challenge != "" {
+		if req.IdempotencyKey != "" || req.ManifestDigest != "" || req.CredentialVersion != 0 || req.Challenge != "" || req.CredentialKeyID != "" || req.CredentialEnc != "" || req.CredentialCiphertext != "" {
 			return req, errors.New("unexpected operation fields")
 		}
 	case "provision":
 		if !uuidV4.MatchString(req.IdempotencyKey) || !digest.MatchString(req.ManifestDigest) ||
-			req.CredentialVersion != 0 || req.Challenge != "" {
+			req.CredentialVersion != 0 || req.Challenge != "" || req.CredentialKeyID != "" || req.CredentialEnc != "" || req.CredentialCiphertext != "" {
 			return req, errors.New("invalid provision fields")
 		}
 	case "verify":
 		challenge, err := base64.RawURLEncoding.DecodeString(req.Challenge)
 		if !uuidV4.MatchString(req.IdempotencyKey) || req.CredentialVersion < 1 ||
 			err != nil || len(challenge) != 32 || base64.RawURLEncoding.EncodeToString(challenge) != req.Challenge ||
-			req.ManifestDigest != "" {
+			req.ManifestDigest != "" || req.CredentialKeyID != "" || req.CredentialEnc != "" || req.CredentialCiphertext != "" {
 			return req, errors.New("invalid verify fields")
 		}
 	case "stop", "remove_code":
 		if !uuidV4.MatchString(req.IdempotencyKey) || req.ManifestDigest != "" ||
-			req.CredentialVersion != 0 || req.Challenge != "" {
+			req.CredentialVersion != 0 || req.Challenge != "" || req.CredentialKeyID != "" || req.CredentialEnc != "" || req.CredentialCiphertext != "" {
 			return req, errors.New("invalid state-change fields")
+		}
+	case "deliver_database_credential":
+		enc, encErr := base64.RawURLEncoding.DecodeString(req.CredentialEnc)
+		ciphertext, ciphertextErr := base64.RawURLEncoding.DecodeString(req.CredentialCiphertext)
+		if !uuidV4.MatchString(req.IdempotencyKey) || req.CredentialVersion < 1 ||
+			!keyIDPattern.MatchString(req.CredentialKeyID) || encErr != nil || len(enc) != 32 ||
+			base64.RawURLEncoding.EncodeToString(enc) != req.CredentialEnc || ciphertextErr != nil ||
+			len(ciphertext) < 16 || len(ciphertext) > maxFrame ||
+			base64.RawURLEncoding.EncodeToString(ciphertext) != req.CredentialCiphertext ||
+			req.ManifestDigest != "" || req.Challenge != "" {
+			return req, errors.New("invalid credential envelope fields")
 		}
 	default:
 		return req, errors.New("unknown operation")
