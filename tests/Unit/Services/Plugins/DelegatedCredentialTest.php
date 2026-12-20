@@ -9,6 +9,7 @@ namespace Tests\Unit\Services\Plugins;
 
 use App\Models\User;
 use App\Services\Plugins\DelegatedCredentialIssuer;
+use RuntimeException;
 use Tests\TestCase;
 
 final class DelegatedCredentialTest extends TestCase
