@@ -47,6 +47,26 @@ not be group/world writable. The socket is assigned to the configured group
 with mode 0660. The Core process must use the configured primary GID; the Core
 service account should receive only the socket group access.
 
+## Plugin OS identity planning (not provisioning)
+
+The supervisor now contains a pure identity planner for administrator-reserved
+numeric UID/GID ranges. It validates plugin identifiers, range boundaries,
+persisted assignment uniqueness, host-account conflicts, and exhaustion. It
+reuses a valid persisted assignment and never chooses IDs outside the
+configured ranges.
+
+This is planning logic only. It does **not** edit `/etc/passwd` or
+`/etc/group`, create accounts, set passwords, create home directories, or
+invoke `useradd`/shell commands. It is not yet connected to the request
+protocol or a durable registry. Before use, a privileged provisioner must
+atomically persist assignments and re-check host account databases while
+excluding only accounts it can prove are supervisor-managed. Plugin accounts
+must have no login shell, no usable password, no home directory, and no
+supplementary groups; those host changes are not implemented here.
+
+A numeric UID/GID assignment by itself is not a sandbox and does not authorize
+a workload launch.
+
 ## Not production-ready
 
 This daemon does not implement registered-plugin authorization, durable
