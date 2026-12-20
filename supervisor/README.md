@@ -51,14 +51,23 @@ during peer verification. Plugin certificates are short-lived and carry both
 client-auth and server-auth EKUs for bidirectional mTLS. Instance IDs and plugin
 slugs are validated before being embedded in the SPIFFE URI.
 
-**This lifecycle is deliberately in-memory only and is not production-ready.**
-The issuer key, issued private keys, active identity records, and revocation set
-are lost on process restart. It is not connected to a protected durable issuer
-store, an OS-backed secret-delivery mechanism, a live listener, health endpoint,
-or runtime reconciliation. It therefore does not make instances routable or
-eligible for activation. Production use still requires protected issuer-key
-storage, trust-anchor rotation, durable revocation distribution, renewal
-scheduling, secure private-key delivery, and authenticated health-check wiring.
+A durable issuer-store primitive now creates or reloads a trust-domain-bound
+ECDSA CA identity. The private key is PKCS#8 PEM in a service-owned directory
+with mode 0700 and a key file with mode 0600; the certificate is also mode 0600.
+The loader rejects symlinks, non-regular files, unexpected ownership, broad
+permissions, partial certificate/key pairs, mismatched keys, invalid CA usage,
+and trust-domain mismatches. Creation is exclusive and files are synced before
+returning. Production must use a root-owned directory (expected UID 0), such as
+`/var/lib/yvsou-plugin-supervisor/pki`.
+
+**Important limitation:** this is protected filesystem storage, not an HSM,
+TPM, encrypted keystore, or protection against host/root compromise. The store
+primitive is not yet wired into process startup or certificate issuance. Leaf
+identity records, issued private keys, and revocation state remain in memory.
+The lifecycle is therefore not production-ready and does not make instances
+routable or eligible for activation. Trust-anchor rotation, durable revocation
+distribution, renewal scheduling, secure private-key delivery, and authenticated
+health-check wiring remain outstanding.
 
 A minimal read-only systemd status adapter now exists as a separate component. It queries one Supervisor-derived unit name using the fixed `/usr/bin/systemctl` executable, fixed `show` properties, a short timeout, and bounded output. It returns only basic unit state. It does not infer instance identity, authenticate health, create heartbeats, or publish registry entries, and it is not wired into the control server.
 
