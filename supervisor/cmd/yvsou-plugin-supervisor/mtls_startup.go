@@ -64,4 +64,3 @@ func loadSupervisorPKI(directory, trustDomain string, expectedUID uint32, now ti
 	}
 	return set, rotation, revocations, nil
 }
-
