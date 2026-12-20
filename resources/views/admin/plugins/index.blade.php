@@ -32,7 +32,6 @@
                         <th scope="col" class="px-4 py-3 sm:px-6">{{ __('plugin.Name') }}</th>
                         <th scope="col" class="px-4 py-3">{{ __('plugin.type') }}</th>
                         <th scope="col" class="px-4 py-3">{{ __('plugin.Version') }}</th>
-                        <th scope="col" class="px-4 py-3">{{ __('plugin.Status') }}</th>
                         <th scope="col" class="px-4 py-3">{{ __('plugin.Dependencies') }}</th>
                         <th scope="col" class="px-4 py-3">{{ __('plugin.Actions') }}</th>
                     </tr>
@@ -85,7 +84,7 @@
                                         </form>
                                     @endif
 
-                                    @if ($plugin['name'] !== 'DefaultTheme' && !$plugin['enabled'] && !$plugin['activated'])
+                                    @if (true)
                                         <x-confirm-dialog
                                             :name="'plugin-delete-' . md5($plugin['name'])"
                                             :action="route('admin.plugins.destroy', $plugin['name'])"
@@ -101,7 +100,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+                            <td colspan="5" class="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
                                 {{ __('No plugins are currently installed.') }}
                             </td>
                         </tr>
