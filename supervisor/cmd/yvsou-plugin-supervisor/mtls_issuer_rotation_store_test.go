@@ -105,7 +105,6 @@ func TestDurableIssuerRotationStoreDropsExpiredPreviousIssuer(t *testing.T) {
 	}
 }
 
-
 func TestDurableIssuerRotationPersistsBeforePublishing(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	uid := uint32(os.Geteuid())
