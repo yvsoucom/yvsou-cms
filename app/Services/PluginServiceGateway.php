@@ -18,7 +18,7 @@ use RuntimeException;
  * credentials are deliberately not substituted. Delegation tokens are one-shot
  * and are revoked by the caller immediately after the plugin response.
  */
-final class PluginServiceGateway
+class PluginServiceGateway
 {
     private const MAX_RESPONSE_BYTES = 262144;
 
