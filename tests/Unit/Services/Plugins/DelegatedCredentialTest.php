@@ -90,4 +90,14 @@ final class DelegatedCredentialTest extends TestCase
         $this->expectException(RuntimeException::class);
         (new DelegatedCredentialIssuer())->issue($user, 'eduplugin');
     }
+
+    public function test_it_rejects_a_user_model_that_is_not_persisted(): void
+    {
+        $user = new User();
+        $user->setAttribute('id', 42);
+
+        $this->expectException(RuntimeException::class);
+        (new DelegatedCredentialIssuer())->issue($user, 'eduplugin');
+    }
+
 }
