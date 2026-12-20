@@ -54,10 +54,10 @@ final class SupervisorCredentialEnvelope
         }
 
         $ephemeralSecret = random_bytes(SODIUM_CRYPTO_BOX_SECRETKEYBYTES);
-        $enc = sodium_crypto_scalarmult_base($ephemeralSecret);
-        $sharedDH = sodium_crypto_scalarmult($ephemeralSecret, $publicKey);
 
         try {
+            $enc = sodium_crypto_scalarmult_base($ephemeralSecret);
+            $sharedDH = sodium_crypto_scalarmult($ephemeralSecret, $publicKey);
             $kemSuite = "KEM\x00\x20";
             $eaePrk = self::labeledExtract($kemSuite, '', 'eae_prk', $sharedDH);
             $kemContext = $enc . $publicKey;
@@ -98,7 +98,7 @@ final class SupervisorCredentialEnvelope
             throw new RuntimeException('Credential envelope creation failed.', 0, $exception);
         } finally {
             sodium_memzero($ephemeralSecret);
-            sodium_memzero($sharedDH);
+            if (isset($sharedDH)) {\n                sodium_memzero($sharedDH);\n            }
             if (isset($sharedSecret)) {
                 sodium_memzero($sharedSecret);
             }
