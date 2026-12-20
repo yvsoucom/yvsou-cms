@@ -267,6 +267,11 @@ func readRegistry(path string) (registry, error) {
 	if err != nil || len(data) > maxRegistryBytes {
 		return reg, errors.New("registry exceeds size limit")
 	}
+	return decodeRegistry(data)
+}
+
+func decodeRegistry(data []byte) (registry, error) {
+	var reg registry
 	if !utf8.Valid(data) {
 		return reg, errors.New("registry is not valid UTF-8")
 	}
@@ -289,6 +294,7 @@ func readRegistry(path string) (registry, error) {
 		}
 		seen[item.InstanceID] = true
 	}
+	return reg, nil
 	return reg, nil
 }
 
