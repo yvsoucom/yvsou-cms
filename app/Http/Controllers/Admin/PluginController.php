@@ -109,7 +109,7 @@ class PluginController extends Controller
      */
     public function configureRuntime(Request $request, string $plugin, PluginRuntimeRegistry $runtimeRegistry)
     {
-        abort_unless(preg_match('/\\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\z/D', $plugin) === 1, 404);
+        abort_unless(preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z/D', $plugin) === 1, 404);
         abort_if($plugin === 'DefaultTheme', 403);
 
         $pluginsRoot = base_path('plugins');
@@ -417,8 +417,8 @@ class PluginController extends Controller
                 foreach ($segments as $segment) {
                     if (
                         str_contains($segment, ':')
-                        || preg_match('/[. ]\\z/', $segment) === 1
-                        || preg_match('/\\A(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?\\z/i', $segment) === 1
+                        || preg_match('/[. ]\z/', $segment) === 1
+                        || preg_match('/\A(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?\z/i', $segment) === 1
                     ) {
                         throw new \RuntimeException('The archive contains a path segment that is not portable or safe.');
                     }
