@@ -36,7 +36,7 @@ final class UnixSocketPluginSupervisorClient implements PluginSupervisorClient
             return SupervisorResult::unavailable();
         }
 
-        $requestId = self::uuidV4();
+        $requestId = $request->requestId ?? self::uuidV4();
         $payload = [
             'protocol' => self::PROTOCOL_VERSION,
             'request_id' => $requestId,
