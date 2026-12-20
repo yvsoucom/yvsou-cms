@@ -24,6 +24,9 @@ final class PluginSupervisorManager
     private const SOCKET_TIMEOUT_SECONDS = 3;
     private const HEARTBEAT_FRESHNESS_SECONDS = 90;
 
+    /** Request-local snapshot; the Supervisor remains the sole authority. */
+    private ?array $snapshot = null;
+
     public function __construct(private readonly ?Closure $requester = null)
     {
     }
@@ -55,6 +58,10 @@ final class PluginSupervisorManager
     /** @return list<array{instance_id:string,plugin:string,status:string,heartbeat_at:int}> */
     public function instances(): array
     {
+        if ($this->snapshot !== null) {
+            return $this->snapshot;
+        }
+
         $requestId = 'core-' . bin2hex(random_bytes(12));
         $response = ($this->requester ?? fn (array $request): array => $this->exchange($request))([
             'protocol_version' => 1,
@@ -117,7 +124,9 @@ final class PluginSupervisorManager
             ];
         }
 
-        return $validated;
+        $this->snapshot = $validated;
+
+        return $this->snapshot;
     }
 
     /** @param array<string, mixed> $request
