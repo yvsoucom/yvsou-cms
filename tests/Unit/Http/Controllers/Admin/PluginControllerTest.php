@@ -1,10 +1,8 @@
 <?php
 /**
- * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-FileContributor: Lican Huang
+ * SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
-
 declare(strict_types=1);
 
 namespace Tests\Unit\Http\Controllers\Admin;
@@ -12,199 +10,62 @@ namespace Tests\Unit\Http\Controllers\Admin;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 final class PluginControllerTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guest_cannot_open_the_plugin_manager(): void
+    public function test_guest_cannot_open_plugin_manager(): void
     {
         $this->get(route('admin.plugins.index'))->assertRedirect(route('login'));
     }
 
-    public function test_regular_user_is_forbidden_from_the_plugin_manager(): void
+    public function test_regular_user_cannot_open_plugin_manager(): void
     {
         $user = User::factory()->create(['role' => 'user']);
-
-        $this->actingAs($user)
-            ->get(route('admin.plugins.index'))
-            ->assertForbidden();
+        $this->actingAs($user)->get(route('admin.plugins.index'))->assertForbidden();
     }
 
-    public function test_admin_can_open_the_plugin_manager_view(): void
+    public function test_admin_sees_read_only_isolated_runtime_status(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-
-        $this->actingAs($admin)
-            ->withSession(['success' => 'Plugin settings saved.'])
-            ->get(route('admin.plugins.index'))
-            ->assertOk()
-            ->assertViewIs('admin.plugins.index')
-            ->assertViewHas('plugins')
-            ->assertSee('role="status"', false)
-            ->assertSee('Plugin settings saved.')
-            ->assertSee('role="region"', false)
-            ->assertSee('Installed plugins table')
-            ->assertSee('Plugin package installation is disabled until isolated runtime deployment is available.')
-            ->assertDontSee('id="plugin_zip"', false);
-    }
-
-    public function test_disabled_non_active_plugin_uses_the_shared_delete_confirmation_dialog(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $plugin = 'DeleteDialogTest' . bin2hex(random_bytes(3));
+        $plugin = 'BoundaryFixture' . bin2hex(random_bytes(3));
         $directory = base_path('plugins/' . $plugin);
-
         File::ensureDirectoryExists($directory);
         File::put($directory . '/plugin.json', json_encode([
             'name' => $plugin,
             'version' => '1.0.0',
-            'type' => 'plugin',
+            'type' => 'application',
         ]));
 
         try {
             $this->actingAs($admin)
                 ->get(route('admin.plugins.index'))
                 ->assertOk()
+                ->assertViewIs('admin.plugins.index')
                 ->assertSee($plugin)
-                ->assertSee('plugin-delete-' . md5($plugin))
-                ->assertSee(route('admin.plugins.destroy', $plugin), false)
-                ->assertSee('Are you sure you want to permanently delete this plugin?')
-                ->assertSee('value="DELETE"', false)
-                ->assertSee('role="dialog"', false);
+                ->assertSee('Not loaded by Core; isolated runtime pending')
+                ->assertSee('Core does not load plugin PHP, views, routes, filters, shortcodes, or migrations.')
+                ->assertDontSee('enabled.flag')
+                ->assertDontSee('admin.plugins.toggle')
+                ->assertDontSee('admin.plugins.switch');
         } finally {
             File::deleteDirectory($directory);
         }
     }
 
-    public function test_regular_user_cannot_mutate_plugins(): void
+    public function test_legacy_plugin_mutation_routes_are_not_registered(): void
     {
-        $user = User::factory()->create(['role' => 'user']);
-
-        $this->actingAs($user)
-            ->post(route('admin.plugins.toggle', 'DefaultTheme'))
-            ->assertForbidden();
-
-        $this->actingAs($user)
-            ->delete(route('admin.plugins.destroy', 'DefaultTheme'))
-            ->assertForbidden();
-
-        $this->actingAs($user)
-            ->post(route('admin.plugins.switch'), ['theme' => 'DefaultTheme'])
-            ->assertForbidden();
-
-        $this->actingAs($user)
-            ->post(route('admin.plugins.upload'))
-            ->assertForbidden();
+        self::assertFalse(Route::has('admin.plugins.toggle'));
+        self::assertFalse(Route::has('admin.plugins.switch'));
+        self::assertFalse(Route::has('admin.plugins.destroy'));
     }
 
-    public function test_default_theme_cannot_be_disabled_or_deleted(): void
+    public function test_admin_cannot_upload_plugin_code_into_core(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-
-        $this->actingAs($admin)
-            ->post(route('admin.plugins.toggle', 'DefaultTheme'))
-            ->assertForbidden();
-
-        $this->actingAs($admin)
-            ->delete(route('admin.plugins.destroy', 'DefaultTheme'))
-            ->assertForbidden();
-    }
-
-    public function test_enabled_plugin_cannot_be_deleted(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $plugin = 'EnabledPluginTest' . bin2hex(random_bytes(3));
-        $directory = base_path('plugins/' . $plugin);
-
-        File::ensureDirectoryExists($directory);
-        File::put($directory . '/plugin.json', json_encode(['name' => $plugin]));
-        File::put($directory . '/enabled.flag', '');
-
-        try {
-            $this->actingAs($admin)
-                ->delete(route('admin.plugins.destroy', $plugin))
-                ->assertForbidden();
-
-            self::assertDirectoryExists($directory);
-            self::assertFileExists($directory . '/enabled.flag');
-        } finally {
-            File::deleteDirectory($directory);
-        }
-    }
-
-    public function test_theme_switch_rejects_a_disabled_theme(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $theme = 'DisabledThemeTest' . bin2hex(random_bytes(3));
-        $directory = base_path('plugins/' . $theme);
-        $activeTheme = config('theme.active');
-
-        File::ensureDirectoryExists($directory);
-        File::put($directory . '/plugin.json', json_encode(['name' => $theme, 'type' => 'theme']));
-
-        try {
-            $this->actingAs($admin)
-                ->post(route('admin.plugins.switch'), ['theme' => $theme])
-                ->assertForbidden();
-
-            self::assertSame($activeTheme, config('theme.active'));
-        } finally {
-            File::deleteDirectory($directory);
-        }
-    }
-
-    public function test_admin_cannot_activate_a_plugin_without_an_isolated_runtime(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $plugin = 'BlockedPluginTest' . bin2hex(random_bytes(3));
-        $directory = base_path('plugins/' . $plugin);
-
-        File::ensureDirectoryExists($directory);
-        File::put($directory . '/plugin.json', json_encode(['name' => $plugin]));
-
-        try {
-            $this->actingAs($admin)
-                ->post(route('admin.plugins.toggle', $plugin))
-                ->assertServiceUnavailable();
-
-            self::assertFileDoesNotExist($directory . '/enabled.flag');
-        } finally {
-            File::deleteDirectory($directory);
-        }
-    }
-
-    public function test_admin_can_disable_a_legacy_enabled_flag(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $plugin = 'LegacyEnabledPluginTest' . bin2hex(random_bytes(3));
-        $directory = base_path('plugins/' . $plugin);
-
-        File::ensureDirectoryExists($directory);
-        File::put($directory . '/plugin.json', json_encode(['name' => $plugin]));
-        File::put($directory . '/enabled.flag', '');
-
-        Artisan::shouldReceive('call')->once()->with('config:clear')->andReturn(0);
-        Artisan::shouldReceive('call')->once()->with('route:clear')->andReturn(0);
-        Artisan::shouldReceive('call')->once()->with('view:clear')->andReturn(0);
-
-        try {
-            $this->actingAs($admin)
-                ->post(route('admin.plugins.toggle', $plugin))
-                ->assertRedirect();
-
-            self::assertFileDoesNotExist($directory . '/enabled.flag');
-        } finally {
-            File::deleteDirectory($directory);
-        }
-    }
-
-    public function test_admin_cannot_upload_plugin_code_into_the_core_application(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-
         $this->actingAs($admin)
             ->post(route('admin.plugins.upload'))
             ->assertServiceUnavailable();
