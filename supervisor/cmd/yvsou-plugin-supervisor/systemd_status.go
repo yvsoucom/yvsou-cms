@@ -16,17 +16,17 @@ import (
 )
 
 const (
-	systemctlPath = "/usr/bin/systemctl"
-	systemdUnitPrefix = "yvsou-plugin@"
-	systemdStatusTimeout = 2 * time.Second
+	systemctlPath            = "/usr/bin/systemctl"
+	systemdUnitPrefix        = "yvsou-plugin@"
+	systemdStatusTimeout     = 2 * time.Second
 	systemdStatusOutputLimit = 8 * 1024
 )
 
 type systemdUnitStatus struct {
-	Unit       string
-	LoadState  string
+	Unit        string
+	LoadState   string
 	ActiveState string
-	SubState   string
+	SubState    string
 }
 
 type systemdCommandRunner interface {
