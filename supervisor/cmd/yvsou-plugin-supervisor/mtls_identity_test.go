@@ -12,6 +12,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"fmt"
 	"math/big"
 	"net"
 	"net/url"
@@ -192,6 +193,7 @@ func runMTLSHandshake(t *testing.T, clientIdentity, serverIdentity tls.Certifica
 	if err != nil {
 		t.Fatal(err)
 	}
+	serverConfig.ClientCAs = roots
 
 	clientConn, serverConn := net.Pipe()
 	defer clientConn.Close()
@@ -209,9 +211,12 @@ func runMTLSHandshake(t *testing.T, clientIdentity, serverIdentity tls.Certifica
 	clientErr := clientTLS.Handshake()
 	serverErr := <-serverResult
 	if clientErr != nil {
-		return clientErr
+		return fmt.Errorf("client handshake: %w", clientErr)
 	}
-	return serverErr
+	if serverErr != nil {
+		return fmt.Errorf("server handshake: %w", serverErr)
+	}
+	return nil
 }
 
 func TestMTLSConfigBuildersCompleteBidirectionalHandshake(t *testing.T) {
