@@ -6,6 +6,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -145,9 +146,9 @@ func (s *server) handle(conn net.Conn) {
 		return
 	}
 
-	body, err := io.ReadAll(io.LimitReader(conn, maxMessageBytes+1))
-	if err != nil || len(body) == 0 || len(body) > maxMessageBytes || !utf8.Valid(body) {
-		s.write(conn, response{Status: "error", Code: "invalid_request", Message: "request is empty, oversized, or invalid UTF-8"})
+	body, err := readRequestFrame(conn)
+	if err != nil || len(body) == 0 || !utf8.Valid(body) {
+		s.write(conn, response{Status: "error", Code: "invalid_request", Message: "request frame is missing, oversized, or invalid UTF-8"})
 		return
 	}
 	req, err := decodeRequest(body)
@@ -159,6 +160,23 @@ func (s *server) handle(conn net.Conn) {
 	resp.RequestID = req.RequestID
 	s.write(conn, resp)
 	log.Printf("control request request_id=%q operation=%q result=%q", req.RequestID, req.Operation, resp.Code)
+}
+
+}
+
+// readRequestFrame reads exactly one newline-terminated request without waiting
+// for the peer to close or half-close the connection. The newline is not part
+// of the JSON payload and the frame is bounded before it is returned.
+func readRequestFrame(source io.Reader) ([]byte, error) {
+	reader := bufio.NewReaderSize(source, maxMessageBytes+1)
+	frame, err := reader.ReadSlice('\n')
+	if err != nil {
+		return nil, err
+	}
+	if len(frame) < 2 || len(frame) > maxMessageBytes+1 {
+		return nil, errors.New("request frame has invalid length")
+	}
+	return frame[:len(frame)-1], nil
 }
 
 func peerCredentials(conn net.Conn) (uint32, uint32, error) {
