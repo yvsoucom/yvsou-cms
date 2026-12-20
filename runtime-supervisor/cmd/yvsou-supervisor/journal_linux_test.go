@@ -101,3 +101,63 @@ func TestJournalConcurrentBeginIsSerialized(t *testing.T) {
 		t.Fatalf("expected exactly one new intent, got %d", created)
 	}
 }
+
+func TestJournalCommitsCredentialVersionOnlyAfterAcknowledgedSuccess(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("journal ownership tests require root")
+	}
+	j, err := openOperationJournal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer j.Close()
+
+	provision := journalRequest("provision", "123e4567-e89b-42d3-a456-426614174100", 2)
+	if _, _, err := j.Begin(provision); err != nil {
+		t.Fatal(err)
+	}
+	if state, exists := j.Lookup(provision.PluginID); exists {
+		t.Fatal("in-progress provision must not establish a generation")
+	}
+	if err := j.Complete(provision.IdempotencyKey, "ok"); err != nil {
+		t.Fatal(err)
+	}
+	if state, exists := j.Lookup(provision.PluginID); !exists || state.Generation != 2 {
+		t.Fatalf("successful provision did not commit generation: %#v %v", state, exists)
+	}
+
+	delivery := request{
+		Protocol: 1,
+		RequestID: "123e4567-e89b-42d3-a456-426614174101",
+		IdempotencyKey: "123e4567-e89b-42d3-a456-426614174102",
+		Operation: "deliver_database_credential",
+		PluginID: provision.PluginID,
+		Generation: 2,
+		PackageDigest: provision.PackageDigest,
+		CredentialVersion: 7,
+		CredentialKeyID: "credential-2026",
+		CredentialEnc: "ephemeral-public-key",
+		CredentialCiphertext: "encrypted-payload",
+	}
+	if _, _, err := j.Begin(delivery); err != nil {
+		t.Fatal(err)
+	}
+	if state, _ := j.Lookup(provision.PluginID); state.CredentialVersion != 0 {
+		t.Fatal("in-progress delivery must not advance credential version")
+	}
+	if err := j.Complete(delivery.IdempotencyKey, "ok"); err != nil {
+		t.Fatal(err)
+	}
+	state, _ := j.Lookup(provision.PluginID)
+	if state.CredentialVersion != 7 || state.CredentialDigest == "" {
+		t.Fatalf("successful delivery did not commit credential version: %#v", state)
+	}
+
+	conflict := delivery
+	conflict.RequestID = "123e4567-e89b-42d3-a456-426614174103"
+	conflict.IdempotencyKey = "123e4567-e89b-42d3-a456-426614174104"
+	conflict.CredentialCiphertext = "different-ciphertext"
+	if _, _, err := j.Begin(conflict); err == nil {
+		t.Fatal("same credential version with different ciphertext must conflict")
+	}
+}
