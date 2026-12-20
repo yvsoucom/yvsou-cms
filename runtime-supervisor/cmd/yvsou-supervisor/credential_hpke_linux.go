@@ -24,7 +24,7 @@ type credentialEnvelope struct {
 	Ciphertext string `json:"ciphertext"`
 }
 
-func hpkeSuiteID() []byte {
+func zeroCredentialBytes(value []byte) {\n\tfor i := range value {\n\t\tvalue[i] = 0\n\t}\n}\n\nfunc hpkeSuiteID() []byte {
 	return []byte{'H', 'P', 'K', 'E', 0, 0x20, 0, 1, 0, 2}
 }
 
@@ -103,7 +103,7 @@ func credentialAAD(req request, keyID string) ([]byte, error) {
 // DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, and AES-256-GCM (sequence zero).
 // The caller must validate the request and its authenticated Core peer first.
 func openCredentialEnvelope(privateKey *ecdh.PrivateKey, req request, envelope credentialEnvelope) ([]byte, error) {
-	if privateKey == nil || req.Operation != "deliver_database_credential" || req.CredentialVersion < 1 || req.IdempotencyKey == "" || !keyIDPattern.MatchString(envelope.KeyID) ||
+	if privateKey == nil || req.Operation != "deliver_database_credential" || req.CredentialVersion < 1 || req.CredentialVersion > maxSafeInteger || req.IdempotencyKey == "" || req.CredentialKeyID != envelope.KeyID || !keyIDPattern.MatchString(envelope.KeyID) ||
 		len(envelope.Enc) > 128 || len(envelope.Ciphertext) < 24 || len(envelope.Ciphertext) > maxFrame {
 		return nil, errors.New("invalid credential envelope")
 	}
@@ -123,17 +123,21 @@ func openCredentialEnvelope(privateKey *ecdh.PrivateKey, req request, envelope c
 	if err != nil {
 		return nil, errors.New("HPKE key agreement failed")
 	}
+	defer zeroCredentialBytes(dh)
 	kemSuite := hpkeKEMSuiteID()
 	eaePRK := hpkeLabeledExtract(kemSuite, nil, "eae_prk", dh)
+	defer zeroCredentialBytes(eaePRK)
 	kemContext := append(append([]byte{}, enc...), privateKey.PublicKey().Bytes()...)
 	sharedSecret, err := hpkeLabeledExpand(kemSuite, eaePRK, "shared_secret", kemContext, 32)
 	if err != nil {
 		return nil, errors.New("HPKE key schedule failed")
 	}
+	defer zeroCredentialBytes(sharedSecret)
 	key, nonce, err := hpkeKeySchedule(sharedSecret, []byte(hpkeInfo))
 	if err != nil {
 		return nil, errors.New("HPKE key schedule failed")
 	}
+	defer zeroCredentialBytes(key)
 	aad, err := credentialAAD(req, envelope.KeyID)
 	if err != nil {
 		return nil, errors.New("credential context encoding failed")
