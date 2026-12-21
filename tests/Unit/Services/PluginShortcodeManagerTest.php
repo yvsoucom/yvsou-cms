@@ -9,7 +9,7 @@ namespace Tests\Unit\Services;
 
 use App\Models\User;
 use App\Services\ApiTokenService;
-use App\Services\PluginServiceGateway;
+use App\Services\PluginServiceGatewayContract;
 use App\Services\PluginShortcodeManager;
 use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
@@ -21,7 +21,7 @@ final class PluginShortcodeManagerTest extends TestCase
         Auth::shouldReceive('user')->once()->andReturn(null);
 
         $manager = new PluginShortcodeManager(
-            $this->createMock(PluginServiceGateway::class),
+            $this->createMock(PluginServiceGatewayContract::class),
             $this->createMock(ApiTokenService::class),
         );
 
@@ -46,7 +46,7 @@ final class PluginShortcodeManagerTest extends TestCase
             ->method('revoke')
             ->with('opaque-one-shot-token');
 
-        $gateway = $this->createMock(PluginServiceGateway::class);
+        $gateway = $this->createMock(PluginServiceGatewayContract::class);
         $gateway->expects(self::once())
             ->method('post')
             ->with(
@@ -71,7 +71,7 @@ final class PluginShortcodeManagerTest extends TestCase
     public function test_legacy_colon_namespace_is_not_dispatched(): void
     {
         $manager = new PluginShortcodeManager(
-            $this->createMock(PluginServiceGateway::class),
+            $this->createMock(PluginServiceGatewayContract::class),
             $this->createMock(ApiTokenService::class),
         );
         $legacy = '[alpha:greet name="Ada"]';

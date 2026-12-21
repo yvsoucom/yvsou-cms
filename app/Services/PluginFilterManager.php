@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Auth;
 final class PluginFilterManager
 {
     public function __construct(
-        private readonly PluginServiceGateway $gateway,
+        private readonly PluginServiceGatewayContract $gateway,
         private readonly ApiTokenService $tokens,
     ) {
     }

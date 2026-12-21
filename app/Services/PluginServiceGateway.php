@@ -12,50 +12,47 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
-/**
- * Calls only Core-registered plugin instances. Callers must supply a short-lived
- * token minted specifically for the target plugin; Core user tokens and service
- * credentials are deliberately not substituted. Delegation tokens are one-shot
- * and are revoked by the caller immediately after the plugin response.
- */
-class PluginServiceGateway
+/** Core-to-plugin REST gateway. Instance metadata comes only from PluginSupervisorManager. */
+final class PluginServiceGateway implements PluginServiceGatewayContract
 {
     private const MAX_RESPONSE_BYTES = 262144;
 
-    /**
-     * @return array<string, mixed>
-     */
+    public function __construct(private readonly PluginSupervisorManager $supervisor)
+    {
+    }
+
+    /** @return array<string, mixed> */
     public function post(string $plugin, string $operation, array $payload, string $delegationToken): array
     {
         if ($delegationToken === '') {
             throw new RuntimeException('A plugin-audience delegation token is required.');
         }
-
         if (!preg_match('/^[a-z][a-z0-9_-]{1,63}$/', $plugin)) {
             throw new RuntimeException('Invalid plugin identifier.');
         }
-
         if (!in_array($operation, ['shortcodes/render', 'filters/apply'], true)) {
             throw new RuntimeException('Unsupported plugin operation.');
         }
 
-        $instance = config("plugins.instances.{$plugin}");
-        if (!is_array($instance) || ($instance['enabled'] ?? false) !== true) {
-            throw new RuntimeException('Plugin is not enabled or has no registered instance.');
+        $instance = $this->supervisor->getRunningInstance($plugin);
+        // The current Supervisor protocol deliberately exposes no endpoint or
+        // mTLS file paths. Never fall back to config, .env, or plugin metadata.
+        foreach (['endpoint', 'client_cert', 'client_key', 'ca_bundle'] as $field) {
+            if (!isset($instance[$field]) || !is_string($instance[$field]) || $instance[$field] === '') {
+                throw new RuntimeException('Plugin activation is blocked until Supervisor provides authenticated mTLS configuration.');
+            }
         }
 
-        $baseUrl = rtrim((string) ($instance['base_url'] ?? ''), '/');
-        $parts = parse_url($baseUrl);
+        $baseUrl = rtrim($instance['endpoint'], '/');
+        $url = parse_url($baseUrl);
         if (
-            !$parts ||
-            !isset($parts['scheme'], $parts['host']) ||
-            $parts['scheme'] !== 'https' ||
-            isset($parts['user']) ||
-            isset($parts['pass']) ||
-            isset($parts['query']) ||
-            isset($parts['fragment'])
+            !is_array($url) ||
+            ($url['scheme'] ?? null) !== 'https' ||
+            empty($url['host']) ||
+            isset($url['user']) || isset($url['pass']) ||
+            isset($url['query']) || isset($url['fragment'])
         ) {
-            throw new RuntimeException('Plugin instance URL must be a trusted HTTPS origin.');
+            throw new RuntimeException('Plugin Supervisor returned an invalid HTTPS endpoint.');
         }
 
         try {
@@ -64,7 +61,12 @@ class PluginServiceGateway
                 ->withToken($delegationToken)
                 ->connectTimeout(2)
                 ->timeout(5)
-                ->withOptions(['allow_redirects' => false])
+                ->withOptions([
+                    'allow_redirects' => false,
+                    'cert' => $instance['client_cert'],
+                    'ssl_key' => $instance['client_key'],
+                    'verify' => $instance['ca_bundle'],
+                ])
                 ->post($baseUrl . '/api/v1/core/' . $operation, $payload);
         } catch (ConnectionException $exception) {
             report($exception);
@@ -74,7 +76,6 @@ class PluginServiceGateway
         if (!$response->successful() || strlen($response->body()) > self::MAX_RESPONSE_BYTES) {
             throw new RuntimeException('Plugin service returned an invalid response.');
         }
-
         if (!str_contains(strtolower((string) $response->header('Content-Type')), 'application/json')) {
             throw new RuntimeException('Plugin service response must be JSON.');
         }

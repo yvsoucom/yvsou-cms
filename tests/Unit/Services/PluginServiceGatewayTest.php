@@ -9,81 +9,78 @@ declare(strict_types=1);
 namespace Tests\Unit\Services;
 
 use App\Services\PluginServiceGateway;
+use App\Services\PluginSupervisorManager;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Tests\TestCase;
 
 final class PluginServiceGatewayTest extends TestCase
 {
-    public function test_gateway_posts_to_core_registered_instance_with_explicit_delegation_token(): void
+    protected function setUp(): void
     {
-        config()->set('plugins.instances.eduplugin', [
-            'enabled' => true,
-            'base_url' => 'https://edu.example.test',
-        ]);
-
-        Http::fake([
-            'edu.example.test/api/v1/core/shortcodes/render' => Http::response(
-                ['html' => '<p>Course list</p>'],
-                200,
-                ['Content-Type' => 'application/json'],
-            ),
-        ]);
-
-        $result = app(PluginServiceGateway::class)->post(
-            'eduplugin',
-            'shortcodes/render',
-            ['tag' => 'course-list', 'attributes' => []],
-            'short-lived-plugin-audience-token',
-        );
-
-        self::assertSame(['html' => '<p>Course list</p>'], $result);
-        Http::assertSent(fn ($request): bool =>
-            $request->hasHeader('Authorization', 'Bearer short-lived-plugin-audience-token')
-            && $request->url() === 'https://edu.example.test/api/v1/core/shortcodes/render'
-        );
+        parent::setUp();
+        $this->app->instance(PluginSupervisorManager::class, new PluginSupervisorManager(
+            fn (array $request): array => $this->supervisorResponse($request, 'running')
+        ));
     }
 
-    public function test_gateway_fails_closed_when_plugin_instance_is_not_enabled(): void
+    public function test_gateway_fails_closed_until_supervisor_provides_authenticated_mtls_configuration(): void
     {
-        config()->set('plugins.instances.eduplugin', [
-            'enabled' => false,
-            'base_url' => 'https://edu.example.test',
-        ]);
+        Http::fake();
+
+        try {
+            app(PluginServiceGateway::class)->post(
+                'eduplugin',
+                'shortcodes/render',
+                ['tag' => 'course-list', 'attributes' => []],
+                'short-lived-plugin-audience-token',
+            );
+            self::fail('Expected plugin activation to remain blocked.');
+        } catch (RuntimeException $exception) {
+            self::assertSame(
+                'Plugin activation is blocked until Supervisor provides authenticated mTLS configuration.',
+                $exception->getMessage()
+            );
+        }
+
+        Http::assertNothingSent();
+    }
+
+    public function test_gateway_fails_closed_when_no_running_instance_exists(): void
+    {
+        $this->app->instance(PluginSupervisorManager::class, new PluginSupervisorManager(
+            fn (array $request): array => $this->supervisorResponse($request, 'stopped')
+        ));
 
         $this->expectException(RuntimeException::class);
-
-        app(PluginServiceGateway::class)->post(
-            'eduplugin',
-            'shortcodes/render',
-            [],
-            'short-lived-plugin-audience-token',
-        );
+        app(PluginServiceGateway::class)->post('eduplugin', 'filters/apply', [], 'delegation-token');
     }
 
-    public function test_gateway_rejects_missing_delegation_token_before_network_call(): void
+    public function test_gateway_rejects_missing_delegation_token_before_supervisor_lookup(): void
     {
         Http::fake();
 
         $this->expectException(RuntimeException::class);
-
         app(PluginServiceGateway::class)->post('eduplugin', 'filters/apply', [], '');
     }
 
-    public function test_gateway_rejects_non_https_instance_url(): void
+    private function supervisorResponse(array $request, string $status): array
     {
-        config()->set('plugins.instances.eduplugin', [
-            'enabled' => true,
-            'base_url' => 'http://edu.example.test',
-        ]);
-
-        $this->expectException(RuntimeException::class);
-
-        app(PluginServiceGateway::class)->post(
-            'eduplugin',
-            'filters/apply',
-            [],
-            'short-lived-plugin-audience-token',
-        );
+        return [
+            'protocol_version' => 1,
+            'request_id' => $request['request_id'],
+            'status' => 'ok',
+            'code' => 'ok',
+            'data' => [
+                'generation' => 1,
+                'updated_at' => time(),
+                'instances' => [[
+                    'instance_id' => 'instance-edu-0001',
+                    'plugin' => 'eduplugin',
+                    'status' => $status,
+                    'heartbeat_at' => time(),
+                ]],
+            ],
+        ];
     }
 }

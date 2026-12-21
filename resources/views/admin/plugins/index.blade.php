@@ -19,6 +19,10 @@
     @endif
     <x-form-error-summary />
 
+    @unless ($registryAvailable)
+        <x-alert type="warning" class="mb-5">{{ __('The host PluginSupervisorManager registry is unavailable. No plugin instances can be managed or called until it is healthy.') }}</x-alert>
+    @endunless
+
     <x-ui.panel class="overflow-hidden p-0">
         <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800 sm:px-6">
             <h2 class="text-base font-semibold text-slate-900 dark:text-white">{{ __('Installed plugins') }}</h2>
@@ -41,14 +45,14 @@
                     @forelse ($plugins as $plugin)
                         <tr class="align-top transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
                             <th scope="row" class="px-4 py-4 font-semibold text-slate-900 dark:text-slate-100 sm:px-6">
-                                {{ $plugin['name'] }}
+                                {{ $plugin['plugin'] }}<span class="mt-1 block font-mono text-xs font-normal text-slate-500">{{ $plugin['instance_id'] }}</span>
                             </th>
                             <td class="px-4 py-4 text-slate-600 dark:text-slate-300">{{ $plugin['type'] }}</td>
                             <td class="px-4 py-4 font-mono text-xs text-slate-600 dark:text-slate-300">{{ $plugin['version'] }}</td>
                             <td class="px-4 py-4">
                                 <div class="flex flex-wrap gap-1.5">
                                     <span @class(['inline-flex rounded-full px-2 py-1 text-xs font-semibold', 'bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300' => $plugin['enabled'], 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' => !$plugin['enabled']])>
-                                        {{ $plugin['enabled'] ? __('Enabled') : __('Disabled') }}
+                                        {{ $plugin['status'] }}
                                     </span>
                                     @if ($plugin['type'] === 'theme')
                                         <span @class(['inline-flex rounded-full px-2 py-1 text-xs font-semibold', 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' => $plugin['activated'], 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' => !$plugin['activated']])>
@@ -60,39 +64,8 @@
                             <td class="px-4 py-4">
                                 <pre class="max-w-xs overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ json_encode($plugin['dependencies'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
                             </td>
-                            <td class="px-4 py-4">
-                                <div class="flex min-w-28 flex-col items-start gap-2">
-                                    @if ($plugin['name'] !== 'DefaultTheme')
-                                        <form action="{{ route('admin.plugins.toggle', $plugin['name']) }}" method="POST">
-                                            @csrf
-                                            <button type="submit" class="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">
-                                                {{ $plugin['enabled'] ? __('Disable') : __('Enable') }}
-                                            </button>
-                                        </form>
-                                    @endif
-
-                                    @if ($plugin['enabled'] && $plugin['type'] === 'theme' && !$plugin['activated'])
-                                        <form action="{{ route('admin.plugins.switch') }}" method="POST">
-                                            @csrf
-                                            <input type="hidden" name="theme" value="{{ $plugin['name'] }}">
-                                            <button type="submit" class="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">
-                                                {{ __('plugin.Activate') }}
-                                            </button>
-                                        </form>
-                                    @endif
-
-                                    @if ($plugin['name'] !== 'DefaultTheme' && !$plugin['enabled'] && !$plugin['activated'])
-                                        <x-confirm-dialog
-                                            :name="'plugin-delete-' . md5($plugin['name'])"
-                                            :action="route('admin.plugins.destroy', $plugin['name'])"
-                                            method="DELETE"
-                                            :title="__('plugin.Delete')"
-                                            :message="__('Are you sure you want to permanently delete this plugin?')"
-                                            :trigger-label="__('plugin.Delete')"
-                                            :confirm-label="__('plugin.Delete')"
-                                        />
-                                    @endif
-                                </div>
+                            <td class="px-4 py-4 text-xs text-slate-500">
+                                {{ __('Lifecycle is controlled exclusively by the host PluginSupervisorManager.') }}
                             </td>
                         </tr>
                     @empty
