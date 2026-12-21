@@ -43,10 +43,10 @@ func (b *fakeRuntimeBackend) Start(context.Context, string, string, runtimeLaunc
 
 func validFakeRuntimeSpec() runtimeLaunchSpec {
 	return runtimeLaunchSpec{
-		Endpoint: "https://127.0.0.1:9443/health",
+		Endpoint:       "https://127.0.0.1:9443/health",
 		ClientIdentity: tlsCertificateForTest(),
-		IssuerTrust: &issuerTrustSet{},
-		Revocations: &durableRevocationStore{},
+		IssuerTrust:    &issuerTrustSet{},
+		Revocations:    &durableRevocationStore{},
 	}
 }
 
