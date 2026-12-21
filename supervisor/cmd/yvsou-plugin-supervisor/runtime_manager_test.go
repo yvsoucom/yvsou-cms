@@ -31,6 +31,8 @@ type fakeRuntimeBackend struct {
 	prepareErr error
 	startErr   error
 	startCalls int
+	revokeCalls int
+	revokeErr error
 }
 
 func (b *fakeRuntimeBackend) Prepare(context.Context, string, string) (runtimeLaunchSpec, error) {
@@ -39,6 +41,10 @@ func (b *fakeRuntimeBackend) Prepare(context.Context, string, string) (runtimeLa
 func (b *fakeRuntimeBackend) Start(context.Context, string, string, runtimeLaunchSpec) (runtimeProcess, error) {
 	b.startCalls++
 	return b.process, b.startErr
+}
+func (b *fakeRuntimeBackend) Revoke(context.Context, string, runtimeLaunchSpec) error {
+	b.revokeCalls++
+	return b.revokeErr
 }
 
 func validFakeRuntimeSpec() runtimeLaunchSpec {
@@ -95,6 +101,9 @@ func TestPluginSupervisorManagerOwnsHandleAndSeparatesHealthyFromActive(t *testi
 	}
 	if !process.stopped {
 		t.Fatal("expected supervisor-owned process to be stopped")
+	}
+	if backend.revokeCalls != 1 {
+		t.Fatalf("expected instance identity revocation, got %d calls", backend.revokeCalls)
 	}
 }
 
