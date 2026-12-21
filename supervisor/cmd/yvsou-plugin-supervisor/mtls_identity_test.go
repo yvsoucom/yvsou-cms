@@ -385,8 +385,8 @@ func TestMTLSIssuerTrustConfigsEnforceDurableRevocationsInBothDirections(t *test
 
 	const clientURI = "spiffe://yvsou.test/prod/core/core-prod-01"
 	const serverURI = "spiffe://yvsou.test/prod/plugins/eduplugin/instances/instance-1"
-	clientIdentity := testMTLSLeaf(t, ca, caKey, clientURI, x509.ExtKeyUsageClientAuth, false)
-	serverIdentity := testMTLSLeaf(t, ca, caKey, serverURI, x509.ExtKeyUsageServerAuth, false)
+	clientIdentity := testMTLSLeaf(t, ca, caKey.(*ecdsa.PrivateKey), clientURI, x509.ExtKeyUsageClientAuth, false)
+	serverIdentity := testMTLSLeaf(t, ca, caKey.(*ecdsa.PrivateKey), serverURI, x509.ExtKeyUsageServerAuth, false)
 	clientPeer, err := x509.ParseCertificate(clientIdentity.Certificate[0])
 	if err != nil {
 		t.Fatal(err)
