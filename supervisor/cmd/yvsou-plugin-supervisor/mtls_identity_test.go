@@ -215,7 +215,7 @@ func TestMTLSPeerVerifierTracksIssuerRotationWithoutRebuild(t *testing.T) {
 		t.Fatalf("old issuer was rejected before rotation: %v", err)
 	}
 
-	const overlap = time.Hour
+	const overlap = 10 * time.Minute
 	if err := trust.rotate(newCA, newKey, overlap); err != nil {
 		t.Fatal(err)
 	}
