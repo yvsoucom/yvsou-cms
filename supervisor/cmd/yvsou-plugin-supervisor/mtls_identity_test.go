@@ -13,7 +13,10 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"math/big"
+	"net"
 	"net/url"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -178,5 +181,54 @@ func TestMTLSConfigBuildersRequireLocalIdentityAndTLS13(t *testing.T) {
 	}
 	if _, err := newMTLSClientConfig(tls.Certificate{}, roots, "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1"); err == nil {
 		t.Fatal("client config accepted a missing local identity")
+	}
+}
+
+func mutualTLSHandshake(clientConfig, serverConfig *tls.Config) error {
+	clientConn, serverConn := net.Pipe()
+	client := tls.Client(clientConn, clientConfig)
+	server := tls.Server(serverConn, serverConfig)
+	serverResult := make(chan error, 1)
+	go func() { serverResult <- server.Handshake() }()
+	clientErr := client.Handshake()
+	serverErr := <-serverResult
+	_ = client.Close()
+	_ = server.Close()
+	if serverErr != nil {
+		return serverErr
+	}
+	return clientErr
+}
+
+func TestMutualTLSHandshakeUsesDurableRevocationStore(t *testing.T) {
+	ca, caKey, roots := testMTLSAuthority(t)
+	const clientURI = "spiffe://yvsou/prod/core/core-prod-01"
+	const serverURI = "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1"
+	clientIdentity := testMTLSLeaf(t, ca, caKey, clientURI, x509.ExtKeyUsageClientAuth, false)
+	serverIdentity := testMTLSLeaf(t, ca, caKey, serverURI, x509.ExtKeyUsageServerAuth, false)
+	clientCert, err := x509.ParseCertificate(clientIdentity.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := loadDurableRevocationStore(filepath.Join(t.TempDir(), "pki"), uint32(os.Geteuid()), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientConfig, err := newMTLSClientConfig(clientIdentity, roots, serverURI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverConfig, err := newMTLSServerConfigWithDurableRevocations(serverIdentity, roots, clientURI, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := mutualTLSHandshake(clientConfig, serverConfig); err != nil {
+		t.Fatalf("valid mutual TLS peer was rejected: %v", err)
+	}
+	if err := store.revoke(clientCert.SerialNumber.Text(16), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := mutualTLSHandshake(clientConfig, serverConfig); err == nil {
+		t.Fatal("mutual TLS accepted a certificate revoked in the durable store")
 	}
 }
