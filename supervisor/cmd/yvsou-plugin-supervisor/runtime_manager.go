@@ -19,16 +19,14 @@ import (
 type runtimePhase string
 
 const (
-	runtimePrepared  runtimePhase = "prepared"
-	runtimeStarting  runtimePhase = "starting"
-	runtimeHealthy   runtimePhase = "healthy"
-	runtimeStopping  runtimePhase = "stopping"
-	runtimeStopped   runtimePhase = "stopped"
-	runtimeFailed    runtimePhase = "failed"
+	runtimePrepared runtimePhase = "prepared"
+	runtimeStarting runtimePhase = "starting"
+	runtimeHealthy  runtimePhase = "healthy"
+	runtimeStopping runtimePhase = "stopping"
+	runtimeStopped  runtimePhase = "stopped"
+	runtimeFailed   runtimePhase = "failed"
 )
 
-// runtimeLaunchSpec is returned only by a compiled-in trusted backend.
-// It is never accepted from Core requests, plugin metadata, or plugin reports.
 type runtimeLaunchSpec struct {
 	Endpoint       string
 	ClientIdentity tls.Certificate
@@ -47,7 +45,7 @@ type runtimeBackend interface {
 }
 
 type managedRuntime struct {
-	opMu      sync.Mutex
+	opMu       sync.Mutex
 	instanceID string
 	plugin     string
 	phase      runtimePhase
@@ -56,8 +54,6 @@ type managedRuntime struct {
 	startedAt  time.Time
 }
 
-// runtimeHandle is a safe view. Endpoint, certificates, private keys, and
-// backend process controls are deliberately not exposed to callers.
 type runtimeHandle struct {
 	InstanceID string
 	Plugin     string
@@ -85,8 +81,6 @@ func newPluginSupervisorManager(backend runtimeBackend) (*PluginSupervisorManage
 	return manager, nil
 }
 
-// prepare allocates the immutable ID before asking the trusted backend to
-// prepare credentials/configuration. No process is started by this method.
 func (m *PluginSupervisorManager) prepare(ctx context.Context, plugin string) (runtimeHandle, error) {
 	if ctx == nil || !pluginPattern.MatchString(plugin) {
 		return runtimeHandle{}, errors.New("context and valid plugin slug are required")
@@ -113,8 +107,6 @@ func (m *PluginSupervisorManager) prepare(ctx context.Context, plugin string) (r
 	return safeRuntimeHandle(item), nil
 }
 
-// start can only start a handle created by this manager. The process object
-// and PID must be returned by the trusted backend, never supplied by a caller.
 func (m *PluginSupervisorManager) start(ctx context.Context, instanceID string) (runtimeHandle, error) {
 	if ctx == nil {
 		return runtimeHandle{}, errors.New("context is required")
@@ -154,8 +146,6 @@ func (m *PluginSupervisorManager) start(ctx context.Context, instanceID string) 
 	return safeRuntimeHandle(item), nil
 }
 
-// checkHealth promotes Starting to Healthy only after the exact-instance mTLS
-// probe succeeds. Healthy is deliberately not Active and is not routable.
 func (m *PluginSupervisorManager) checkHealth(ctx context.Context, instanceID string) (runtimeHandle, error) {
 	if ctx == nil {
 		return runtimeHandle{}, errors.New("context is required")
