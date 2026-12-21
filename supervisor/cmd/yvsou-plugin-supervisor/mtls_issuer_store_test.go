@@ -92,6 +92,18 @@ func TestDurableIssuerRejectsInsecureDirectoryAndFile(t *testing.T) {
 	}
 }
 
+func TestDurableIssuerRequiresExactDirectoryMode(t *testing.T) {
+	for _, mode := range []os.FileMode{0500, 0701, 0750} {
+		dir := filepath.Join(t.TempDir(), "pki")
+		if err := os.Mkdir(dir, mode); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := loadOrCreateTrustedIssuer(dir, "yvsou.test", uint32(os.Geteuid()), time.Now()); err == nil {
+			t.Errorf("issuer directory mode %04o was accepted; want exact 0700", mode)
+		}
+	}
+}
+
 func TestDurableIssuerRejectsSymlinkFiles(t *testing.T) {
 	base := t.TempDir()
 	dir := filepath.Join(base, "pki")
