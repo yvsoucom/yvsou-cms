@@ -5,14 +5,14 @@
  */
 declare(strict_types=1);
 
-namespace Tests\\Feature\\Api;
+namespace Tests\Feature\Api;
 
-use App\\Models\\ApiToken;
-use App\\Models\\User;
-use App\\Services\\ApiTokenService;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\Hash;
-use Tests\\TestCase;
+use App\Models\ApiToken;
+use App\Models\User;
+use App\Services\ApiTokenService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
 
 final class PluginDelegationIntrospectionTest extends TestCase
 {
@@ -34,8 +34,6 @@ final class PluginDelegationIntrospectionTest extends TestCase
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertHeader('Pragma', 'no-cache');
 
-        // The disabled endpoint must not claim or revoke the token while no
-        // authenticated plugin-instance identity is available.
         $this->assertDatabaseHas('api_tokens', [
             'token_hash' => hash('sha256', $credential),
             'type' => 'plugin_delegation',
