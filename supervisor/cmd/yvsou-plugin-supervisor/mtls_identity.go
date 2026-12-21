@@ -27,7 +27,21 @@ func verifiedMTLSPeerConfig(roots *x509.CertPool, expectedURI string, usage x509
 // verifiedMTLSPeerConfigWithRevocation adds a fail-closed serial revocation
 // check after normal chain, EKU, and exact URI verification.
 func verifiedMTLSPeerConfigWithRevocation(roots *x509.CertPool, expectedURI string, usage x509.ExtKeyUsage, isRevoked func(*x509.Certificate) bool) (func(tls.ConnectionState) error, error) {
-	if roots == nil {
+	return verifiedMTLSPeerConfigWithRootSource(func() *x509.CertPool { return roots }, expectedURI, usage, isRevoked)
+}
+
+// verifiedMTLSPeerConfigWithIssuerTrust reads the active issuer trust set for
+// every verification. Rotation overlap and retirement therefore take effect
+// on new handshakes without rebuilding long-lived TLS configurations.
+func verifiedMTLSPeerConfigWithIssuerTrust(trust *issuerTrustSet, expectedURI string, usage x509.ExtKeyUsage, isRevoked func(*x509.Certificate) bool) (func(tls.ConnectionState) error, error) {
+	if trust == nil {
+		return nil, errors.New("mTLS issuer trust set is required")
+	}
+	return verifiedMTLSPeerConfigWithRootSource(trust.roots, expectedURI, usage, isRevoked)
+}
+
+func verifiedMTLSPeerConfigWithRootSource(rootSource func() *x509.CertPool, expectedURI string, usage x509.ExtKeyUsage, isRevoked func(*x509.Certificate) bool) (func(tls.ConnectionState) error, error) {
+	if rootSource == nil || rootSource() == nil {
 		return nil, errors.New("mTLS trust roots are required")
 	}
 	expected, err := url.Parse(expectedURI)
@@ -42,6 +56,10 @@ func verifiedMTLSPeerConfigWithRevocation(roots *x509.CertPool, expectedURI stri
 	}
 
 	verify := func(state tls.ConnectionState) error {
+		roots := rootSource()
+		if roots == nil {
+			return errors.New("mTLS trust roots are unavailable")
+		}
 		if !state.HandshakeComplete || len(state.PeerCertificates) == 0 {
 			return errors.New("mTLS peer certificate is missing")
 		}
