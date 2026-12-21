@@ -51,7 +51,7 @@ type managedRuntime struct {
 	plugin     string
 	phase      runtimePhase
 	spec       runtimeLaunchSpec
-	process    runtimeProcess
+	process        runtimeProcess
 	processStopped bool
 	startedAt  time.Time
 }
