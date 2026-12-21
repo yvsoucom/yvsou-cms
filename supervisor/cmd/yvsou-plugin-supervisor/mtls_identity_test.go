@@ -183,6 +183,64 @@ func TestMTLSConfigBuildersRequireLocalIdentityAndTLS13(t *testing.T) {
 	}
 }
 
+func TestMTLSPeerVerifierTracksIssuerRotationWithoutRebuild(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	uid := uint32(os.Geteuid())
+	oldCA, oldKey, err := loadOrCreateTrustedIssuer(filepath.Join(t.TempDir(), "old"), "yvsou.test", uid, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newCA, newKey, err := loadOrCreateTrustedIssuer(filepath.Join(t.TempDir(), "new"), "yvsou.test", uid, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trust, err := newIssuerTrustSet("yvsou.test", oldCA, oldKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trust.now = func() time.Time { return now }
+
+	const peerURI = "spiffe://yvsou.test/prod/plugins/eduplugin/instances/instance-1"
+	oldIdentity := testMTLSLeaf(t, oldCA, oldKey.(*ecdsa.PrivateKey), peerURI, x509.ExtKeyUsageServerAuth, false)
+	oldPeer, err := x509.ParseCertificate(oldIdentity.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	verify, err := verifiedMTLSPeerConfigWithIssuerTrust(trust, peerURI, x509.ExtKeyUsageServerAuth, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := tls.ConnectionState{HandshakeComplete: true, PeerCertificates: []*x509.Certificate{oldPeer}}
+	if err := verify(state); err != nil {
+		t.Fatalf("old issuer was rejected before rotation: %v", err)
+	}
+
+	const overlap = time.Hour
+	if err := trust.rotate(newCA, newKey, overlap); err != nil {
+		t.Fatal(err)
+	}
+	if err := verify(state); err != nil {
+		t.Fatalf("old issuer was rejected during overlap: %v", err)
+	}
+	newIdentity := testMTLSLeaf(t, newCA, newKey.(*ecdsa.PrivateKey), peerURI, x509.ExtKeyUsageServerAuth, false)
+	newPeer, err := x509.ParseCertificate(newIdentity.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	newState := tls.ConnectionState{HandshakeComplete: true, PeerCertificates: []*x509.Certificate{newPeer}}
+	if err := verify(newState); err != nil {
+		t.Fatalf("new issuer was rejected during overlap: %v", err)
+	}
+
+	now = now.Add(overlap + time.Second)
+	if err := verify(state); err == nil {
+		t.Fatal("old issuer remained trusted after overlap expiry")
+	}
+	if err := verify(newState); err != nil {
+		t.Fatalf("new issuer was rejected after overlap expiry: %v", err)
+	}
+}
+
 func TestMTLSServerConfigUsesDurableRevocationStore(t *testing.T) {
 	ca, caKey, roots := testMTLSAuthority(t)
 	const clientURI = "spiffe://yvsou/prod/core/core-prod-01"
