@@ -114,6 +114,8 @@ Lifecycle mutations and trusted runtime reconciliation remain unimplemented.
 The service still starts with an empty in-memory registry and reports no
 instances. Plugin activation remains blocked.
 
+The lifecycle manager now has a typed, in-memory orchestration primitive. It generates an immutable instance ID inside Supervisor, asks a compiled-in trusted backend to prepare instance material, accepts a process handle only from that backend, and distinguishes Prepared, Starting, Healthy, Stopping, Stopped, and Failed. Its public status view omits endpoint and credential material. The mTLS health probe is bound to the expected per-instance SPIFFE server identity. This manager is not wired to the control socket or a production backend: there is no trusted package-to-unit configuration/credential-delivery contract yet. It cannot activate or publish a routable instance. The read-only IPC operations remain unchanged.
+
 ## Current control API
 
 The control socket uses newline-delimited JSON framing: clients send one complete
