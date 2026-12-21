@@ -46,14 +46,14 @@ type runtimeBackend interface {
 }
 
 type managedRuntime struct {
-	opMu       sync.Mutex
-	instanceID string
-	plugin     string
-	phase      runtimePhase
-	spec       runtimeLaunchSpec
+	opMu           sync.Mutex
+	instanceID     string
+	plugin         string
+	phase          runtimePhase
+	spec           runtimeLaunchSpec
 	process        runtimeProcess
 	processStopped bool
-	startedAt  time.Time
+	startedAt      time.Time
 }
 
 type runtimeHandle struct {
