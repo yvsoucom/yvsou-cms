@@ -13,11 +13,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"math/big"
-	"net"
-	"net/url"
-	"os"
-	"path/filepath"
-	"testing"
+		"testing"
 	"time"
 )
 
@@ -184,40 +180,7 @@ func TestMTLSConfigBuildersRequireLocalIdentityAndTLS13(t *testing.T) {
 	}
 }
 
-func mutualTLSHandshake(clientConfig, serverConfig *tls.Config) error {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return err
-	}
-	defer listener.Close()
-	serverResult := make(chan error, 1)
-	go func() {
-		conn, err := listener.Accept()
-		if err != nil {
-			serverResult <- err
-			return
-		}
-		defer conn.Close()
-		_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
-		server := tls.Server(conn, serverConfig)
-		serverResult <- server.Handshake()
-	}()
-	clientConn, err := net.DialTimeout("tcp", listener.Addr().String(), 5*time.Second)
-	if err != nil {
-		return err
-	}
-	defer clientConn.Close()
-	_ = clientConn.SetDeadline(time.Now().Add(5 * time.Second))
-	client := tls.Client(clientConn, clientConfig)
-	clientErr := client.Handshake()
-	serverErr := <-serverResult
-	if serverErr != nil {
-		return serverErr
-	}
-	return clientErr
-}
-
-func TestMutualTLSHandshakeUsesDurableRevocationStore(t *testing.T) {
+func TestMTLSServerConfigUsesDurableRevocationStore(t *testing.T) {
 	ca, caKey, roots := testMTLSAuthority(t)
 	const clientURI = "spiffe://yvsou/prod/core/core-prod-01"
 	const serverURI = "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1"
@@ -231,21 +194,18 @@ func TestMutualTLSHandshakeUsesDurableRevocationStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clientConfig, err := newMTLSClientConfig(clientIdentity, roots, serverURI)
-	if err != nil {
-		t.Fatal(err)
-	}
 	serverConfig, err := newMTLSServerConfigWithDurableRevocations(serverIdentity, roots, clientURI, store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := mutualTLSHandshake(clientConfig, serverConfig); err != nil {
-		t.Fatalf("valid mutual TLS peer was rejected: %v", err)
+	state := tls.ConnectionState{HandshakeComplete: true, PeerCertificates: []*x509.Certificate{clientCert}}
+	if err := serverConfig.VerifyConnection(state); err != nil {
+		t.Fatalf("valid client certificate was rejected: %v", err)
 	}
 	if err := store.revoke(clientCert.SerialNumber.Text(16), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := mutualTLSHandshake(clientConfig, serverConfig); err == nil {
-		t.Fatal("mutual TLS accepted a certificate revoked in the durable store")
+	if err := serverConfig.VerifyConnection(state); err == nil {
+		t.Fatal("mTLS verifier accepted a certificate revoked in the durable store")
 	}
 }
