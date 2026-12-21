@@ -16,8 +16,8 @@ import (
 // Endpoint and ClientTLS must come from supervisor-owned instance state;
 // neither may be accepted from plugin metadata or an unauthenticated report.
 type runtimeHealthCandidate struct {
-	Observed instance
-	Endpoint string
+	Observed  instance
+	Endpoint  string
 	ClientTLS *tls.Config
 }
 
