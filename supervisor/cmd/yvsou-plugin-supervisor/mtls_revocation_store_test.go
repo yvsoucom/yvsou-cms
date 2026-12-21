@@ -6,6 +6,8 @@
 package main
 
 import (
+	"crypto/x509"
+	"math/big"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -101,5 +103,30 @@ func TestDurableRevocationStoreRejectsInvalidSerials(t *testing.T) {
 		if !store.isRevoked(serial) {
 			t.Errorf("invalid serial %q was not rejected by fail-closed lookup", serial)
 		}
+	}
+}
+
+func TestDurableRevocationCheckerRejectsRevokedAndMissingCertificates(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "pki")
+	store, err := loadDurableRevocationStore(dir, uint32(os.Geteuid()), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker := durableRevocationChecker(store)
+	if !checker(nil) || !checker(&x509.Certificate{}) {
+		t.Fatal("missing certificate metadata was not rejected")
+	}
+	cert := &x509.Certificate{SerialNumber: big.NewInt(0xa1)}
+	if checker(cert) {
+		t.Fatal("unrevoked certificate was rejected")
+	}
+	if err := store.revoke("a1", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if !checker(cert) {
+		t.Fatal("durably revoked certificate was accepted")
+	}
+	if !durableRevocationChecker(nil)(cert) {
+		t.Fatal("missing durable revocation store did not fail closed")
 	}
 }
