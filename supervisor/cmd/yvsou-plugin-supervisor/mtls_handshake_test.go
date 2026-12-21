@@ -44,8 +44,8 @@ func TestMTLSHandshakeAuthenticatesBothDirections(t *testing.T) {
 
 	const clientURI = "spiffe://yvsou.test/prod/core/core-prod-01"
 	const serverURI = "spiffe://yvsou.test/prod/plugins/eduplugin/instances/instance-1"
-	clientIdentity := testMTLSLeaf(t, ca, caKey.(*ecdsa.PrivateKey), clientURI, x509.ExtKeyUsageClientAuth, false)
-	serverIdentity := testMTLSLeaf(t, ca, caKey.(*ecdsa.PrivateKey), serverURI, x509.ExtKeyUsageServerAuth, false)
+	clientIdentity := testMTLSLeaf(t, ca, caKey, clientURI, x509.ExtKeyUsageClientAuth, false)
+	serverIdentity := testMTLSLeaf(t, ca, caKey, serverURI, x509.ExtKeyUsageServerAuth, false)
 	revocations, err := loadDurableRevocationStore(filepath.Join(t.TempDir(), "pki"), uint32(testEffectiveUID()), now)
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +66,7 @@ func TestMTLSHandshakeAuthenticatesBothDirections(t *testing.T) {
 
 	// The same configured transport must reject a peer presenting a different
 	// instance identity, even though its certificate chains to the trusted CA.
-	wrongServerIdentity := testMTLSLeaf(t, ca, caKey.(*ecdsa.PrivateKey),
+	wrongServerIdentity := testMTLSLeaf(t, ca, caKey,
 		"spiffe://yvsou.test/prod/plugins/eduplugin/instances/other",
 		x509.ExtKeyUsageServerAuth, false)
 	wrongServerConfig, err := newMTLSServerConfigWithIssuerTrustAndDurableRevocations(wrongServerIdentity, trust, clientURI, revocations)
@@ -78,7 +78,7 @@ func TestMTLSHandshakeAuthenticatesBothDirections(t *testing.T) {
 		t.Fatal("client accepted a trusted certificate with the wrong server instance URI")
 	}
 
-	wrongClientIdentity := testMTLSLeaf(t, ca, caKey.(*ecdsa.PrivateKey),
+	wrongClientIdentity := testMTLSLeaf(t, ca, caKey,
 		"spiffe://yvsou.test/prod/core/another-core",
 		x509.ExtKeyUsageClientAuth, false)
 	wrongClientConfig, err := newMTLSClientConfigWithIssuerTrustAndDurableRevocations(wrongClientIdentity, trust, serverURI, revocations)
@@ -102,8 +102,8 @@ func TestMTLSHandshakeRejectsDurablyRevokedPeer(t *testing.T) {
 
 	const clientURI = "spiffe://yvsou.test/prod/core/core-prod-01"
 	const serverURI = "spiffe://yvsou.test/prod/plugins/eduplugin/instances/instance-1"
-	clientIdentity := testMTLSLeaf(t, ca, caKey.(*ecdsa.PrivateKey), clientURI, x509.ExtKeyUsageClientAuth, false)
-	serverIdentity := testMTLSLeaf(t, ca, caKey.(*ecdsa.PrivateKey), serverURI, x509.ExtKeyUsageServerAuth, false)
+	clientIdentity := testMTLSLeaf(t, ca, caKey, clientURI, x509.ExtKeyUsageClientAuth, false)
+	serverIdentity := testMTLSLeaf(t, ca, caKey, serverURI, x509.ExtKeyUsageServerAuth, false)
 	clientCert, err := x509.ParseCertificate(clientIdentity.Certificate[0])
 	if err != nil {
 		t.Fatal(err)
