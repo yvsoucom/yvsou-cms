@@ -33,7 +33,7 @@ func testMTLSAuthority(t *testing.T) (*x509.Certificate, *ecdsa.PrivateKey, *x50
 		NotBefore:    now.Add(-time.Minute), NotAfter: now.Add(time.Hour),
 		IsCA: true, BasicConstraintsValid: true,
 		KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
-		URIs: []*url.URL{{Scheme: "spiffe", Host: "yvsou.test"}},
+		URIs:     []*url.URL{{Scheme: "spiffe", Host: "yvsou.test"}},
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	if err != nil {
