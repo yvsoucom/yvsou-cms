@@ -46,6 +46,12 @@ A process being alive, a unit being active, or a TCP port accepting connections
 must never by itself produce `running`. Until the full identity, health, and
 mTLS checks exist, activation remains blocked and no instance is made routable.
 
+## Lifecycle manager foundation
+
+A Supervisor-owned `PluginSupervisorManager` primitive now creates cryptographically random immutable instance IDs, calls only a compiled-in trusted backend for preparation and process start, retains the resulting process handle internally, and performs an exact-instance authenticated mTLS health probe. Its states are `Prepared -> Starting -> Healthy`; failures and stop operations are tracked separately. `Healthy` is not `Active`, does not publish an instance to the routable registry, and does not enable plugin traffic. Safe status views expose only the instance ID, plugin slug, phase, PID, and start time; endpoint and credential material remain private to the manager.
+
+This is an orchestration foundation with fake-backend tests, not a production launcher. No trusted backend is currently wired because the repository still lacks an approved package-to-systemd-unit contract and secure delivery of the per-instance server identity to the workload. The manager is not reachable through IPC, and lifecycle mutation operations remain rejected. Do not enable plugin activation.
+
 ## Reconciliation and publication
 
 On startup and after every install, update, remove, restart, or recovery
