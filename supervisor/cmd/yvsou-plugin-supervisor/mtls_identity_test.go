@@ -186,14 +186,14 @@ func TestMTLSConfigBuildersRequireLocalIdentityAndTLS13(t *testing.T) {
 
 func mutualTLSHandshake(clientConfig, serverConfig *tls.Config) error {
 	clientConn, serverConn := net.Pipe()
+	defer clientConn.Close()
+	defer serverConn.Close()
 	client := tls.Client(clientConn, clientConfig)
 	server := tls.Server(serverConn, serverConfig)
 	serverResult := make(chan error, 1)
 	go func() { serverResult <- server.Handshake() }()
 	clientErr := client.Handshake()
 	serverErr := <-serverResult
-	_ = client.Close()
-	_ = server.Close()
 	if serverErr != nil {
 		return serverErr
 	}
