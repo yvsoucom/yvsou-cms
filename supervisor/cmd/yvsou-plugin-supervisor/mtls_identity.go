@@ -120,7 +120,7 @@ func newMTLSServerConfig(identity tls.Certificate, clientRoots *x509.CertPool, e
 	return &tls.Config{
 		MinVersion:       minimumMTLSVersion,
 		Certificates:     []tls.Certificate{identity},
-		ClientAuth:       tls.RequireAnyClientCert,
+		ClientAuth:       tls.RequireAndVerifyClientCert,
 		ClientCAs:        clientRoots,
 		VerifyConnection: verify,
 	}, nil
@@ -168,7 +168,7 @@ func newMTLSServerConfigWithIssuerTrustAndRevocation(identity tls.Certificate, t
 	}
 	serverConfig := &tls.Config{
 		MinVersion: minimumMTLSVersion, Certificates: []tls.Certificate{identity},
-		ClientAuth: tls.RequireAnyClientCert, ClientCAs: trust.roots(), VerifyConnection: verify,
+		ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: trust.roots(), VerifyConnection: verify,
 	}
 	// Advertise the currently trusted issuers in each TLS CertificateRequest.
 	// Without ClientCAs, Go falls back to system roots when selecting a client
@@ -229,6 +229,6 @@ func newMTLSServerConfigWithRevocation(identity tls.Certificate, clientRoots *x5
 	}
 	return &tls.Config{
 		MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{identity},
-		ClientAuth: tls.RequireAnyClientCert, ClientCAs: clientRoots, VerifyConnection: verify,
+		ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: clientRoots, VerifyConnection: verify,
 	}, nil
 }
