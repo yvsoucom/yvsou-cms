@@ -125,6 +125,49 @@ func newMTLSServerConfig(identity tls.Certificate, clientRoots *x509.CertPool, e
 	}, nil
 }
 
+// newMTLSClientConfigWithIssuerTrust binds a long-lived client config to the
+// live issuer trust set, so rotation and overlap expiry apply on each handshake.
+func newMTLSClientConfigWithIssuerTrust(identity tls.Certificate, trust *issuerTrustSet, expectedServerURI string) (*tls.Config, error) {
+	return newMTLSClientConfigWithIssuerTrustAndRevocation(identity, trust, expectedServerURI, nil)
+}
+
+// newMTLSServerConfigWithIssuerTrust binds a long-lived server config to the
+// live issuer trust set, so client-certificate trust follows issuer rotation.
+func newMTLSServerConfigWithIssuerTrust(identity tls.Certificate, trust *issuerTrustSet, expectedClientURI string) (*tls.Config, error) {
+	return newMTLSServerConfigWithIssuerTrustAndRevocation(identity, trust, expectedClientURI, nil)
+}
+
+// Durable-revocation variants combine live issuer trust with the persisted denylist.
+func newMTLSClientConfigWithIssuerTrustAndDurableRevocations(identity tls.Certificate, trust *issuerTrustSet, expectedServerURI string, revocations *durableRevocationStore) (*tls.Config, error) {
+	return newMTLSClientConfigWithIssuerTrustAndRevocation(identity, trust, expectedServerURI, durableRevocationChecker(revocations))
+}
+
+func newMTLSServerConfigWithIssuerTrustAndDurableRevocations(identity tls.Certificate, trust *issuerTrustSet, expectedClientURI string, revocations *durableRevocationStore) (*tls.Config, error) {
+	return newMTLSServerConfigWithIssuerTrustAndRevocation(identity, trust, expectedClientURI, durableRevocationChecker(revocations))
+}
+
+func newMTLSClientConfigWithIssuerTrustAndRevocation(identity tls.Certificate, trust *issuerTrustSet, expectedServerURI string, isRevoked func(*x509.Certificate) bool) (*tls.Config, error) {
+	if len(identity.Certificate) == 0 || identity.PrivateKey == nil {
+		return nil, errors.New("local mTLS identity certificate and key are required")
+	}
+	verify, err := verifiedMTLSPeerConfigWithIssuerTrust(trust, expectedServerURI, x509.ExtKeyUsageServerAuth, isRevoked)
+	if err != nil {
+		return nil, err
+	}
+	return &tls.Config{MinVersion: minimumMTLSVersion, Certificates: []tls.Certificate{identity}, InsecureSkipVerify: true, VerifyConnection: verify}, nil
+}
+
+func newMTLSServerConfigWithIssuerTrustAndRevocation(identity tls.Certificate, trust *issuerTrustSet, expectedClientURI string, isRevoked func(*x509.Certificate) bool) (*tls.Config, error) {
+	if len(identity.Certificate) == 0 || identity.PrivateKey == nil {
+		return nil, errors.New("local mTLS identity certificate and key are required")
+	}
+	verify, err := verifiedMTLSPeerConfigWithIssuerTrust(trust, expectedClientURI, x509.ExtKeyUsageClientAuth, isRevoked)
+	if err != nil {
+		return nil, err
+	}
+	return &tls.Config{MinVersion: minimumMTLSVersion, Certificates: []tls.Certificate{identity}, ClientAuth: tls.RequireAnyClientCert, VerifyConnection: verify}, nil
+}
+
 // newMTLSClientConfigWithDurableRevocations binds TLS peer verification to
 // the supervisor's persisted revocation denylist. A nil store fails closed.
 func newMTLSClientConfigWithDurableRevocations(identity tls.Certificate, roots *x509.CertPool, expectedServerURI string, revocations *durableRevocationStore) (*tls.Config, error) {
