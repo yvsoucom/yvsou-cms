@@ -26,11 +26,11 @@ func runMTLSHandshake(clientConfig, serverConfig *tls.Config) (error, error) {
 	defer client.Close()
 	defer server.Close()
 
-	results := make(chan error, 2)
-	go func() { results <- client.Handshake() }()
-	go func() { results <- server.Handshake() }()
-	first, second := <-results, <-results
-	return first, second
+	clientResult := make(chan error, 1)
+	serverResult := make(chan error, 1)
+	go func() { clientResult <- client.Handshake() }()
+	go func() { serverResult <- server.Handshake() }()
+	return <-clientResult, <-serverResult
 }
 
 func TestMTLSHandshakeAuthenticatesBothDirections(t *testing.T) {
