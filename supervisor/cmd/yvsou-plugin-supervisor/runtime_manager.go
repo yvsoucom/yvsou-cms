@@ -42,6 +42,7 @@ type runtimeProcess interface {
 type runtimeBackend interface {
 	Prepare(context.Context, string, string) (runtimeLaunchSpec, error)
 	Start(context.Context, string, string, runtimeLaunchSpec) (runtimeProcess, error)
+	Revoke(context.Context, string, runtimeLaunchSpec) error
 }
 
 type managedRuntime struct {
@@ -51,6 +52,7 @@ type managedRuntime struct {
 	phase      runtimePhase
 	spec       runtimeLaunchSpec
 	process    runtimeProcess
+	processStopped bool
 	startedAt  time.Time
 }
 
@@ -221,18 +223,34 @@ func (m *PluginSupervisorManager) stop(ctx context.Context, instanceID string) (
 	}
 	item.phase = runtimeStopping
 	process := item.process
+	processStopped := item.processStopped
+	spec := item.spec
 	m.mu.Unlock()
 
-	if err := process.Stop(ctx); err != nil {
+	if !processStopped {
+		if err := process.Stop(ctx); err != nil {
+			m.mu.Lock()
+			item.phase = runtimeFailed
+			handle := safeRuntimeHandle(item)
+			m.mu.Unlock()
+			return handle, fmt.Errorf("stop runtime process: %w", err)
+		}
+		m.mu.Lock()
+		item.processStopped = true
+		m.mu.Unlock()
+	}
+	if err := m.backend.Revoke(ctx, instanceID, spec); err != nil {
 		m.mu.Lock()
 		item.phase = runtimeFailed
 		handle := safeRuntimeHandle(item)
 		m.mu.Unlock()
-		return handle, fmt.Errorf("stop runtime process: %w", err)
+		return handle, fmt.Errorf("revoke runtime identity: %w", err)
 	}
 	m.mu.Lock()
 	item.phase = runtimeStopped
 	item.process = nil
+	item.processStopped = false
+	item.spec = runtimeLaunchSpec{}
 	handle := safeRuntimeHandle(item)
 	m.mu.Unlock()
 	return handle, nil
@@ -250,7 +268,7 @@ func (m *PluginSupervisorManager) status(instanceID string) (runtimeHandle, bool
 
 func safeRuntimeHandle(item *managedRuntime) runtimeHandle {
 	handle := runtimeHandle{InstanceID: item.instanceID, Plugin: item.plugin, Phase: item.phase, StartedAt: item.startedAt}
-	if item.process != nil {
+	if item.process != nil && !item.processStopped {
 		handle.PID = item.process.PID()
 	}
 	return handle
