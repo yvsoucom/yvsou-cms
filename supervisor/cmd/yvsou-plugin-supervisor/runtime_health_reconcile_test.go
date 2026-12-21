@@ -33,10 +33,6 @@ func TestReconcileRuntimeHealthPublishesOnlyAuthenticatedRunningInstances(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	clientTLS, err := newMTLSClientConfigWithIssuerTrustAndDurableRevocations(coreIdentity, trust, pluginURI, revocations)
-	if err != nil {
-		t.Fatal(err)
-	}
 	serverTLS, err := newMTLSServerConfigWithIssuerTrustAndDurableRevocations(pluginIdentity, trust, coreURI, revocations)
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +53,7 @@ func TestReconcileRuntimeHealthPublishesOnlyAuthenticatedRunningInstances(t *tes
 	registry := newRuntimeRegistry()
 	candidate := runtimeHealthCandidate{
 		Observed: instance{InstanceID: "instance-1", Plugin: "eduplugin", Status: "running", HeartbeatAt: now.Unix()},
-		Endpoint: server.URL, ClientTLS: clientTLS,
+		Endpoint: server.URL, ClientIdentity: coreIdentity, IssuerTrust: trust, Revocations: revocations,
 	}
 	if err := reconcileRuntimeHealth(context.Background(), registry, []runtimeHealthCandidate{candidate}); err != nil {
 		t.Fatalf("reconcile authenticated runtime: %v", err)
@@ -85,10 +81,6 @@ func TestReconcileRuntimeHealthDowngradesIdentityMismatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clientTLS, err := newMTLSClientConfigWithIssuerTrustAndDurableRevocations(coreIdentity, trust, pluginURI, revocations)
-	if err != nil {
-		t.Fatal(err)
-	}
 	serverTLS, err := newMTLSServerConfigWithIssuerTrustAndDurableRevocations(pluginIdentity, trust, coreURI, revocations)
 	if err != nil {
 		t.Fatal(err)
@@ -104,8 +96,8 @@ func TestReconcileRuntimeHealthDowngradesIdentityMismatch(t *testing.T) {
 
 	registry := newRuntimeRegistry()
 	candidate := runtimeHealthCandidate{
-		Observed: instance{InstanceID: "instance-1", Plugin: "eduplugin", Status: "running", HeartbeatAt: now.Unix()},
-		Endpoint: server.URL, ClientTLS: clientTLS,
+		Observed: instance{InstanceID: "instance-1", Plugin: "moneyplugin", Status: "running", HeartbeatAt: now.Unix()},
+		Endpoint: server.URL, ClientIdentity: coreIdentity, IssuerTrust: trust, Revocations: revocations,
 	}
 	if err := reconcileRuntimeHealth(context.Background(), registry, []runtimeHealthCandidate{candidate}); err != nil {
 		t.Fatalf("reconcile failed-health runtime snapshot: %v", err)
