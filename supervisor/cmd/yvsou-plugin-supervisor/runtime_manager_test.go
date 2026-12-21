@@ -8,9 +8,9 @@ package main
 import (
 	"context"
 	"crypto/ecdsa"
+	"crypto/tls"
 	"errors"
 	"testing"
-	"crypto/tls"
 )
 
 type fakeRuntimeProcess struct {
@@ -61,7 +61,7 @@ func TestPluginSupervisorManagerOwnsHandleAndSeparatesHealthyFromActive(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager.checkHealth = func(context.Context, runtimeHealthCandidate) error { return nil }
+	manager.healthProbe = func(context.Context, runtimeHealthCandidate) error { return nil }
 
 	prepared, err := manager.prepare(context.Background(), "eduplugin")
 	if err != nil {
