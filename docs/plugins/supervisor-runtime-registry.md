@@ -1,3 +1,7 @@
+SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
+SPDX-FileContributor: Lican Huang
+SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
 # Plugin Supervisor runtime registry
 
 The active runtime registry is an in-memory snapshot owned by the Linux Go

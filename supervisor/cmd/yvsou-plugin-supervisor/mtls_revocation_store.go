@@ -32,6 +32,7 @@ type durableRevocationStore struct {
 	path        string
 	expectedUID uint32
 	revoked     map[string]time.Time
+	unavailable bool
 }
 
 // loadDurableRevocationStore loads the protected serial denylist. The caller
@@ -79,11 +80,11 @@ func (s *durableRevocationStore) isCertificateRevoked(cert *x509.Certificate) bo
 }
 
 func (s *durableRevocationStore) isRevoked(serial string) bool {
-	if !validCertificateSerial(serial) {
-		return true
-	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	if s.unavailable || !validCertificateSerial(serial) {
+		return true
+	}
 	_, exists := s.revoked[serial]
 	return exists
 }
@@ -97,11 +98,18 @@ func (s *durableRevocationStore) revoke(serial string, now time.Time) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.unavailable {
+		return errors.New("revocation store is unavailable; supervisor restart is required")
+	}
 	if _, exists := s.revoked[serial]; exists {
 		return nil
 	}
 	s.revoked[serial] = now.UTC()
 	if err := s.persistLocked(); err != nil {
+		// Once durable state cannot be committed, no peer can be safely
+		// authenticated from this process until the supervisor restarts
+		// after storage recovery. The caller must treat this as fatal.
+		s.unavailable = true
 		return fmt.Errorf("persist certificate revocation: %w", err)
 	}
 	return nil

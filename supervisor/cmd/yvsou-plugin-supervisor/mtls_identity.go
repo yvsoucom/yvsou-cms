@@ -60,7 +60,11 @@ func verifiedMTLSPeerConfigWithRootSource(rootSource func() *x509.CertPool, expe
 		if roots == nil {
 			return errors.New("mTLS trust roots are unavailable")
 		}
-		if !state.HandshakeComplete || len(state.PeerCertificates) == 0 {
+		// VerifyConnection runs during the TLS handshake, before Go marks
+		// ConnectionState.HandshakeComplete. The callback itself is the
+		// handshake-phase guarantee; requiring that flag here rejects every
+		// otherwise-valid peer before authentication can finish.
+		if len(state.PeerCertificates) == 0 {
 			return errors.New("mTLS peer certificate is missing")
 		}
 		leaf := state.PeerCertificates[0]
@@ -120,7 +124,8 @@ func newMTLSServerConfig(identity tls.Certificate, clientRoots *x509.CertPool, e
 	return &tls.Config{
 		MinVersion:       minimumMTLSVersion,
 		Certificates:     []tls.Certificate{identity},
-		ClientAuth:       tls.RequireAnyClientCert,
+		ClientAuth:       tls.RequireAndVerifyClientCert,
+		ClientCAs:        clientRoots,
 		VerifyConnection: verify,
 	}, nil
 }
@@ -165,7 +170,20 @@ func newMTLSServerConfigWithIssuerTrustAndRevocation(identity tls.Certificate, t
 	if err != nil {
 		return nil, err
 	}
-	return &tls.Config{MinVersion: minimumMTLSVersion, Certificates: []tls.Certificate{identity}, ClientAuth: tls.RequireAnyClientCert, VerifyConnection: verify}, nil
+	serverConfig := &tls.Config{
+		MinVersion: minimumMTLSVersion, Certificates: []tls.Certificate{identity},
+		ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: trust.roots(), VerifyConnection: verify,
+	}
+	// Advertise the currently trusted issuers in each TLS CertificateRequest.
+	// Without ClientCAs, Go falls back to system roots when selecting a client
+	// certificate, so valid private-PKI client identities may not be sent.
+	serverConfig.GetConfigForClient = func(*tls.ClientHelloInfo) (*tls.Config, error) {
+		current := serverConfig.Clone()
+		current.GetConfigForClient = nil
+		current.ClientCAs = trust.roots()
+		return current, nil
+	}
+	return serverConfig, nil
 }
 
 // newMTLSClientConfigWithDurableRevocations binds TLS peer verification to
@@ -215,6 +233,6 @@ func newMTLSServerConfigWithRevocation(identity tls.Certificate, clientRoots *x5
 	}
 	return &tls.Config{
 		MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{identity},
-		ClientAuth: tls.RequireAnyClientCert, VerifyConnection: verify,
+		ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: clientRoots, VerifyConnection: verify,
 	}, nil
 }

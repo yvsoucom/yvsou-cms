@@ -130,3 +130,26 @@ func TestDurableRevocationCheckerRejectsRevokedAndMissingCertificates(t *testing
 		t.Fatal("missing durable revocation store did not fail closed")
 	}
 }
+
+func TestDurableRevocationStoreFailsClosedAfterPersistenceFailure(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "pki")
+	now := time.Now().UTC()
+	store, err := loadDurableRevocationStore(dir, uint32(os.Geteuid()), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Force the atomic rename to fail after the in-memory deny decision is
+	// recorded, simulating an unavailable/corrupt durable state destination.
+	store.path = dir
+	if err := store.revoke("a1", now); err == nil {
+		t.Fatal("expected revocation persistence failure")
+	}
+	for _, serial := range []string{"a1", "b2"} {
+		if !store.isRevoked(serial) {
+			t.Fatalf("serial %q was accepted after durable state became unavailable", serial)
+		}
+		if err := store.revoke(serial, now.Add(time.Second)); err == nil {
+			t.Fatalf("revocation of %q succeeded while durable state was unavailable", serial)
+		}
+	}
+}
