@@ -170,8 +170,8 @@ func ensurePrivateIssuerDirectory(directory string, expectedUID uint32) error {
 	if err != nil {
 		return fmt.Errorf("inspect issuer directory: %w", err)
 	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0077 != 0 {
-		return errors.New("issuer directory must be a real directory with no group or world permissions")
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm() != 0700 {
+		return errors.New("issuer directory must be a real directory with exact mode 0700")
 	}
 	if !ownedByUID(info, expectedUID) {
 		return errors.New("issuer directory owner does not match the configured service UID")
