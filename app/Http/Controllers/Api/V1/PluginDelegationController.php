@@ -5,30 +5,23 @@
  */
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\\Http\\Controllers\\Api\\V1;
 
-use App\Http\Controllers\Controller;
-use App\Services\ApiTokenService;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
+use App\\Http\\Controllers\\Controller;
+use Illuminate\\Http\\JsonResponse;
+use Illuminate\\Http\\Request;
 
 final class PluginDelegationController extends Controller
 {
-    public function introspect(Request $request, string $plugin, ApiTokenService $tokens): JsonResponse
+    public function introspect(Request $request, string $plugin): JsonResponse
     {
-        $credential = (string) $request->bearerToken();
-        $delegation = $tokens->resolveDelegation($credential, $plugin);
-
-        if ($delegation === null) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Invalid, expired, revoked, or wrong-audience delegation token.',
-            ], 401)->header('Cache-Control', 'no-store, private')->header('Pragma', 'no-cache');
-        }
-
+        // Bearer-only introspection has a first-use theft race: the first
+        // caller can consume a stolen delegation before the intended plugin.
+        // Keep this endpoint closed until a trusted transport adapter supplies
+        // a verified, exact-instance mTLS peer identity.
         return response()->json([
-            'success' => true,
-            'data' => $delegation,
-        ])->header('Cache-Control', 'no-store, private')->header('Pragma', 'no-cache');
+            'success' => false,
+            'message' => 'Plugin introspection is unavailable until authenticated instance mTLS is enforced.',
+        ], 503)->header('Cache-Control', 'no-store, private')->header('Pragma', 'no-cache');
     }
 }
