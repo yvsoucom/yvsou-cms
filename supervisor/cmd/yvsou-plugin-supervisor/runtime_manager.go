@@ -1,0 +1,257 @@
+// SPDX-FileCopyrightText: 2024-2026 Lican Huang
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
+//go:build linux
+
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/tls"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+)
+
+type runtimePhase string
+
+const (
+	runtimePrepared  runtimePhase = "prepared"
+	runtimeStarting  runtimePhase = "starting"
+	runtimeHealthy   runtimePhase = "healthy"
+	runtimeStopping  runtimePhase = "stopping"
+	runtimeStopped   runtimePhase = "stopped"
+	runtimeFailed    runtimePhase = "failed"
+)
+
+// runtimeLaunchSpec is returned only by a compiled-in trusted backend.
+// It is never accepted from Core requests, plugin metadata, or plugin reports.
+type runtimeLaunchSpec struct {
+	Endpoint       string
+	ClientIdentity tls.Certificate
+	IssuerTrust    *issuerTrustSet
+	Revocations    *durableRevocationStore
+}
+
+type runtimeProcess interface {
+	PID() int
+	Stop(context.Context) error
+}
+
+type runtimeBackend interface {
+	Prepare(context.Context, string, string) (runtimeLaunchSpec, error)
+	Start(context.Context, string, string, runtimeLaunchSpec) (runtimeProcess, error)
+}
+
+type managedRuntime struct {
+	instanceID string
+	plugin     string
+	phase      runtimePhase
+	spec       runtimeLaunchSpec
+	process    runtimeProcess
+	startedAt  time.Time
+}
+
+// runtimeHandle is a safe view. Endpoint, certificates, private keys, and
+// backend process controls are deliberately not exposed to callers.
+type runtimeHandle struct {
+	InstanceID string
+	Plugin     string
+	Phase      runtimePhase
+	PID        int
+	StartedAt  time.Time
+}
+
+type PluginSupervisorManager struct {
+	mu          sync.Mutex
+	backend     runtimeBackend
+	instances   map[string]*managedRuntime
+	checkHealth func(context.Context, runtimeHealthCandidate) error
+	now         func() time.Time
+}
+
+func newPluginSupervisorManager(backend runtimeBackend) (*PluginSupervisorManager, error) {
+	if backend == nil {
+		return nil, errors.New("trusted runtime backend is required")
+	}
+	manager := &PluginSupervisorManager{
+		backend: backend, instances: make(map[string]*managedRuntime), now: time.Now,
+	}
+	manager.checkHealth = manager.checkMTLSHealth
+	return manager, nil
+}
+
+// prepare allocates the immutable ID before asking the trusted backend to
+// prepare credentials/configuration. No process is started by this method.
+func (m *PluginSupervisorManager) prepare(ctx context.Context, plugin string) (runtimeHandle, error) {
+	if ctx == nil || !pluginPattern.MatchString(plugin) {
+		return runtimeHandle{}, errors.New("context and valid plugin slug are required")
+	}
+	instanceID, err := newRuntimeInstanceID()
+	if err != nil {
+		return runtimeHandle{}, err
+	}
+	spec, err := m.backend.Prepare(ctx, instanceID, plugin)
+	if err != nil {
+		return runtimeHandle{}, fmt.Errorf("prepare runtime instance: %w", err)
+	}
+	if spec.Endpoint == "" || len(spec.ClientIdentity.Certificate) == 0 ||
+		spec.ClientIdentity.PrivateKey == nil || spec.IssuerTrust == nil || spec.Revocations == nil {
+		return runtimeHandle{}, errors.New("backend returned an incomplete authenticated runtime specification")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, exists := m.instances[instanceID]; exists {
+		return runtimeHandle{}, errors.New("runtime instance ID collision")
+	}
+	item := &managedRuntime{instanceID: instanceID, plugin: plugin, phase: runtimePrepared, spec: spec}
+	m.instances[instanceID] = item
+	return safeRuntimeHandle(item), nil
+}
+
+// start can only start a handle created by this manager. The process object
+// and PID must be returned by the trusted backend, never supplied by a caller.
+func (m *PluginSupervisorManager) start(ctx context.Context, instanceID string) (runtimeHandle, error) {
+	if ctx == nil {
+		return runtimeHandle{}, errors.New("context is required")
+	}
+	m.mu.Lock()
+	item, ok := m.instances[instanceID]
+	if !ok || item.phase != runtimePrepared {
+		m.mu.Unlock()
+		return runtimeHandle{}, errors.New("runtime must be prepared by this manager before start")
+	}
+	item.phase = runtimeStarting
+	plugin, spec := item.plugin, item.spec
+	m.mu.Unlock()
+
+	process, err := m.backend.Start(ctx, instanceID, plugin, spec)
+	if err != nil {
+		m.mu.Lock()
+		item.phase = runtimeFailed
+		m.mu.Unlock()
+		return runtimeHandle{}, fmt.Errorf("start runtime process: %w", err)
+	}
+	if process == nil || process.PID() <= 0 {
+		if process != nil {
+			_ = process.Stop(context.Background())
+		}
+		m.mu.Lock()
+		item.phase = runtimeFailed
+		m.mu.Unlock()
+		return runtimeHandle{}, errors.New("backend did not return a supervisor-owned process handle")
+	}
+	m.mu.Lock()
+	item.process = process
+	item.startedAt = m.now().UTC()
+	handle := safeRuntimeHandle(item)
+	m.mu.Unlock()
+	return handle, nil
+}
+
+// checkHealth promotes Starting to Healthy only after the exact-instance mTLS
+// probe succeeds. Healthy is deliberately not Active and is not routable.
+func (m *PluginSupervisorManager) checkHealth(ctx context.Context, instanceID string) (runtimeHandle, error) {
+	if ctx == nil {
+		return runtimeHandle{}, errors.New("context is required")
+	}
+	m.mu.Lock()
+	item, ok := m.instances[instanceID]
+	if !ok || item.phase != runtimeStarting || item.process == nil {
+		m.mu.Unlock()
+		return runtimeHandle{}, errors.New("runtime must be started by this manager before health checking")
+	}
+	candidate := runtimeHealthCandidate{
+		Observed: instance{
+			InstanceID: item.instanceID, Plugin: item.plugin,
+			Status: "starting", HeartbeatAt: m.now().Unix(),
+		},
+		Endpoint: item.spec.Endpoint, ClientIdentity: item.spec.ClientIdentity,
+		IssuerTrust: item.spec.IssuerTrust, Revocations: item.spec.Revocations,
+	}
+	m.mu.Unlock()
+
+	if err := m.checkHealth(ctx, candidate); err != nil {
+		m.mu.Lock()
+		item.phase = runtimeFailed
+		m.mu.Unlock()
+		return runtimeHandle{}, fmt.Errorf("authenticated runtime health check failed: %w", err)
+	}
+	m.mu.Lock()
+	item.phase = runtimeHealthy
+	handle := safeRuntimeHandle(item)
+	m.mu.Unlock()
+	return handle, nil
+}
+
+func (m *PluginSupervisorManager) checkMTLSHealth(ctx context.Context, candidate runtimeHealthCandidate) error {
+	expectedServerURI := fmt.Sprintf(
+		"spiffe://%s/prod/plugins/%s/instances/%s",
+		candidate.IssuerTrust.trustDomain, candidate.Observed.Plugin, candidate.Observed.InstanceID,
+	)
+	clientTLS, err := newMTLSClientConfigWithIssuerTrustAndDurableRevocations(
+		candidate.ClientIdentity, candidate.IssuerTrust, expectedServerURI, candidate.Revocations,
+	)
+	if err != nil {
+		return fmt.Errorf("build instance-bound mTLS identity: %w", err)
+	}
+	return checkMTLSHealth(ctx, candidate.Endpoint, clientTLS, candidate.Observed.InstanceID)
+}
+
+func (m *PluginSupervisorManager) stop(ctx context.Context, instanceID string) (runtimeHandle, error) {
+	if ctx == nil {
+		return runtimeHandle{}, errors.New("context is required")
+	}
+	m.mu.Lock()
+	item, ok := m.instances[instanceID]
+	if !ok || item.process == nil || (item.phase != runtimeStarting && item.phase != runtimeHealthy && item.phase != runtimeFailed) {
+		m.mu.Unlock()
+		return runtimeHandle{}, errors.New("runtime has no stoppable supervisor-owned process")
+	}
+	item.phase = runtimeStopping
+	process := item.process
+	m.mu.Unlock()
+
+	if err := process.Stop(ctx); err != nil {
+		m.mu.Lock()
+		item.phase = runtimeFailed
+		handle := safeRuntimeHandle(item)
+		m.mu.Unlock()
+		return handle, fmt.Errorf("stop runtime process: %w", err)
+	}
+	m.mu.Lock()
+	item.phase = runtimeStopped
+	item.process = nil
+	handle := safeRuntimeHandle(item)
+	m.mu.Unlock()
+	return handle, nil
+}
+
+func (m *PluginSupervisorManager) status(instanceID string) (runtimeHandle, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	item, ok := m.instances[instanceID]
+	if !ok {
+		return runtimeHandle{}, false
+	}
+	return safeRuntimeHandle(item), true
+}
+
+func safeRuntimeHandle(item *managedRuntime) runtimeHandle {
+	handle := runtimeHandle{InstanceID: item.instanceID, Plugin: item.plugin, Phase: item.phase, StartedAt: item.startedAt}
+	if item.process != nil {
+		handle.PID = item.process.PID()
+	}
+	return handle
+}
+
+func newRuntimeInstanceID() (string, error) {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", fmt.Errorf("generate immutable runtime instance ID: %w", err)
+	}
+	return "inst-" + hex.EncodeToString(raw[:]), nil
+}
