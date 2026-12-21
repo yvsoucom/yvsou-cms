@@ -121,6 +121,7 @@ func newMTLSServerConfig(identity tls.Certificate, clientRoots *x509.CertPool, e
 		MinVersion:       minimumMTLSVersion,
 		Certificates:     []tls.Certificate{identity},
 		ClientAuth:       tls.RequireAnyClientCert,
+		ClientCAs:        clientRoots,
 		VerifyConnection: verify,
 	}, nil
 }
@@ -165,7 +166,20 @@ func newMTLSServerConfigWithIssuerTrustAndRevocation(identity tls.Certificate, t
 	if err != nil {
 		return nil, err
 	}
-	return &tls.Config{MinVersion: minimumMTLSVersion, Certificates: []tls.Certificate{identity}, ClientAuth: tls.RequireAnyClientCert, VerifyConnection: verify}, nil
+	serverConfig := &tls.Config{
+		MinVersion: minimumMTLSVersion, Certificates: []tls.Certificate{identity},
+		ClientAuth: tls.RequireAnyClientCert, ClientCAs: trust.roots(), VerifyConnection: verify,
+	}
+	// Advertise the currently trusted issuers in each TLS CertificateRequest.
+	// Without ClientCAs, Go falls back to system roots when selecting a client
+	// certificate, so valid private-PKI client identities may not be sent.
+	serverConfig.GetConfigForClient = func(*tls.ClientHelloInfo) (*tls.Config, error) {
+		current := serverConfig.Clone()
+		current.GetConfigForClient = nil
+		current.ClientCAs = trust.roots()
+		return current, nil
+	}
+	return serverConfig, nil
 }
 
 // newMTLSClientConfigWithDurableRevocations binds TLS peer verification to
@@ -215,6 +229,6 @@ func newMTLSServerConfigWithRevocation(identity tls.Certificate, clientRoots *x5
 	}
 	return &tls.Config{
 		MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{identity},
-		ClientAuth: tls.RequireAnyClientCert, VerifyConnection: verify,
+		ClientAuth: tls.RequireAnyClientCert, ClientCAs: clientRoots, VerifyConnection: verify,
 	}, nil
 }
