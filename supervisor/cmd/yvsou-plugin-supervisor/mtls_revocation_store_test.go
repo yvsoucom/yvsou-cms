@@ -148,5 +148,8 @@ func TestDurableRevocationStoreFailsClosedAfterPersistenceFailure(t *testing.T) 
 		if !store.isRevoked(serial) {
 			t.Fatalf("serial %q was accepted after durable state became unavailable", serial)
 		}
+		if err := store.revoke(serial, now.Add(time.Second)); err == nil {
+			t.Fatalf("revocation of %q succeeded while durable state was unavailable", serial)
+		}
 	}
 }
