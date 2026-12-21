@@ -26,10 +26,10 @@ func (p *fakeRuntimeProcess) Stop(context.Context) error {
 }
 
 type fakeRuntimeBackend struct {
-	spec       runtimeLaunchSpec
-	process    runtimeProcess
-	prepareErr error
-	startErr   error
+	spec        runtimeLaunchSpec
+	process     runtimeProcess
+	prepareErr  error
+	startErr    error
 	startCalls  int
 	revokeCalls int
 	revokeErr   error
