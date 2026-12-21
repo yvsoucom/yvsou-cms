@@ -370,3 +370,65 @@ func TestMTLSServerConfigUsesDurableRevocationStore(t *testing.T) {
 		t.Fatal("mTLS verifier accepted a certificate revoked in the durable store")
 	}
 }
+
+func TestMTLSIssuerTrustConfigsEnforceDurableRevocationsInBothDirections(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	ca, caKey, _ := testMTLSAuthority(t)
+	trust, err := newIssuerTrustSet("yvsou.test", ca, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trust.now = func() time.Time { return now }
+
+	const clientURI = "spiffe://yvsou.test/prod/core/core-prod-01"
+	const serverURI = "spiffe://yvsou.test/prod/plugins/eduplugin/instances/instance-1"
+	clientIdentity := testMTLSLeaf(t, ca, caKey, clientURI, x509.ExtKeyUsageClientAuth, false)
+	serverIdentity := testMTLSLeaf(t, ca, caKey, serverURI, x509.ExtKeyUsageServerAuth, false)
+	clientPeer, err := x509.ParseCertificate(clientIdentity.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverPeer, err := x509.ParseCertificate(serverIdentity.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := loadDurableRevocationStore(filepath.Join(t.TempDir(), "pki"), uint32(os.Geteuid()), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientConfig, err := newMTLSClientConfigWithIssuerTrustAndDurableRevocations(clientIdentity, trust, serverURI, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverConfig, err := newMTLSServerConfigWithIssuerTrustAndDurableRevocations(serverIdentity, trust, clientURI, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	clientState := tls.ConnectionState{HandshakeComplete: true, PeerCertificates: []*x509.Certificate{serverPeer}}
+	serverState := tls.ConnectionState{HandshakeComplete: true, PeerCertificates: []*x509.Certificate{clientPeer}}
+	if err := clientConfig.VerifyConnection(clientState); err != nil {
+		t.Fatalf("client rejected valid server before revocation: %v", err)
+	}
+	if err := serverConfig.VerifyConnection(serverState); err != nil {
+		t.Fatalf("server rejected valid client before revocation: %v", err)
+	}
+
+	if err := store.revoke(clientPeer.SerialNumber.Text(16), now); err != nil {
+		t.Fatal(err)
+	}
+	if err := serverConfig.VerifyConnection(serverState); err == nil {
+		t.Fatal("server accepted a client certificate revoked after TLS config creation")
+	}
+	if err := clientConfig.VerifyConnection(clientState); err != nil {
+		t.Fatalf("client unexpectedly rejected the still-valid server: %v", err)
+	}
+
+	if err := store.revoke(serverPeer.SerialNumber.Text(16), now); err != nil {
+		t.Fatal(err)
+	}
+	if err := clientConfig.VerifyConnection(clientState); err == nil {
+		t.Fatal("client accepted a server certificate revoked after TLS config creation")
+	}
+}
