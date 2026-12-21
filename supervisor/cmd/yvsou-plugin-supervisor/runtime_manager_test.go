@@ -30,9 +30,9 @@ type fakeRuntimeBackend struct {
 	process    runtimeProcess
 	prepareErr error
 	startErr   error
-	startCalls int
+	startCalls  int
 	revokeCalls int
-	revokeErr error
+	revokeErr   error
 }
 
 func (b *fakeRuntimeBackend) Prepare(context.Context, string, string) (runtimeLaunchSpec, error) {
