@@ -6,6 +6,7 @@
 package main
 
 import (
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -65,6 +66,16 @@ func loadDurableRevocationStore(directory string, expectedUID uint32, now time.T
 	}
 	store.revoked = entries
 	return store, nil
+}
+
+// isCertificateRevoked adapts the durable serial denylist to TLS peer
+// verification. Missing certificate metadata is rejected rather than treated
+// as an unrevoked identity.
+func (s *durableRevocationStore) isCertificateRevoked(cert *x509.Certificate) bool {
+	if cert == nil || cert.SerialNumber == nil {
+		return true
+	}
+	return s.isRevoked(cert.SerialNumber.Text(16))
 }
 
 func (s *durableRevocationStore) isRevoked(serial string) bool {
