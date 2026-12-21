@@ -5,50 +5,42 @@
  */
 declare(strict_types=1);
 
-namespace Tests\Feature\Api;
+namespace Tests\\Feature\\Api;
 
-use App\Models\ApiToken;
-use App\Models\User;
-use App\Services\ApiTokenService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
-use Tests\TestCase;
+use App\\Models\\ApiToken;
+use App\\Models\\User;
+use App\\Services\\ApiTokenService;
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Illuminate\\Support\\Facades\\Hash;
+use Tests\\TestCase;
 
 final class PluginDelegationIntrospectionTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_delegation_is_returned_only_to_its_exact_plugin_audience_and_consumed_once(): void
+    public function test_bearer_only_introspection_fails_closed_without_consuming_the_delegation(): void
     {
         $user = $this->makeUser();
-        $service = app(ApiTokenService::class);
-        $credential = $service->issueDelegation($user, 'eduplugin', ['shortcodes.render']);
-
-        // A wrong-audience attempt must not consume a credential intended for
-        // another plugin instance.
-        $this->withToken($credential)
-            ->postJson('/api/v1/plugins/moneyplugin/introspect')
-            ->assertUnauthorized();
+        $credential = app(ApiTokenService::class)->issueDelegation(
+            $user,
+            'eduplugin',
+            ['shortcodes.render']
+        );
 
         $this->withToken($credential)
             ->postJson('/api/v1/plugins/eduplugin/introspect')
-            ->assertOk()
-            ->assertJsonPath('data.subject_id', $user->id)
-            ->assertJsonPath('data.audience', 'eduplugin')
-            ->assertJsonPath('data.scopes.0', 'shortcodes.render')
+            ->assertStatus(503)
+            ->assertJsonPath('success', false)
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertHeader('Pragma', 'no-cache');
 
-        // Introspection is one-shot: a replay cannot recover the user claims.
-        $this->withToken($credential)
-            ->postJson('/api/v1/plugins/eduplugin/introspect')
-            ->assertUnauthorized();
-
+        // The disabled endpoint must not claim or revoke the token while no
+        // authenticated plugin-instance identity is available.
         $this->assertDatabaseHas('api_tokens', [
             'token_hash' => hash('sha256', $credential),
             'type' => 'plugin_delegation',
             'audience' => 'eduplugin',
-            'is_revoked' => true,
+            'is_revoked' => false,
         ]);
     }
 
@@ -65,12 +57,11 @@ final class PluginDelegationIntrospectionTest extends TestCase
             ->getJson('/api/v1/auth/me')
             ->assertUnauthorized();
 
-        // The failed ordinary-token authentication must not consume the
-        // plugin credential; the intended audience can still introspect it.
-        $this->withToken($credential)
-            ->postJson('/api/v1/plugins/eduplugin/introspect')
-            ->assertOk()
-            ->assertJsonPath('data.subject_id', $user->id);
+        $this->assertDatabaseHas('api_tokens', [
+            'token_hash' => hash('sha256', $credential),
+            'type' => 'plugin_delegation',
+            'is_revoked' => false,
+        ]);
     }
 
     private function makeUser(): User
