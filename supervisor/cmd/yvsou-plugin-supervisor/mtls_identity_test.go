@@ -183,6 +183,64 @@ func TestMTLSConfigBuildersRequireLocalIdentityAndTLS13(t *testing.T) {
 	}
 }
 
+func TestMTLSConfigBuildersTrackIssuerRotation(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	uid := uint32(os.Geteuid())
+	oldCA, oldKey, err := loadOrCreateTrustedIssuer(filepath.Join(t.TempDir(), "old"), "yvsou.test", uid, now)
+	if err != nil { t.Fatal(err) }
+	newCA, newKey, err := loadOrCreateTrustedIssuer(filepath.Join(t.TempDir(), "new"), "yvsou.test", uid, now)
+	if err != nil { t.Fatal(err) }
+	trust, err := newIssuerTrustSet("yvsou.test", oldCA, oldKey)
+	if err != nil { t.Fatal(err) }
+	trust.now = func() time.Time { return now }
+
+	const serverURI = "spiffe://yvsou.test/prod/plugins/eduplugin/instances/instance-1"
+	const clientURI = "spiffe://yvsou.test/prod/core/core-prod-01"
+	localClient := testMTLSLeaf(t, oldCA, oldKey.(*ecdsa.PrivateKey), clientURI, x509.ExtKeyUsageClientAuth, false)
+	localServer := testMTLSLeaf(t, oldCA, oldKey.(*ecdsa.PrivateKey), serverURI, x509.ExtKeyUsageServerAuth, false)
+	clientConfig, err := newMTLSClientConfigWithIssuerTrust(localClient, trust, serverURI)
+	if err != nil { t.Fatal(err) }
+	serverConfig, err := newMTLSServerConfigWithIssuerTrust(localServer, trust, clientURI)
+	if err != nil { t.Fatal(err) }
+	if clientConfig.MinVersion != tls.VersionTLS13 || clientConfig.VerifyConnection == nil || serverConfig.MinVersion != tls.VersionTLS13 || serverConfig.ClientAuth != tls.RequireAnyClientCert || serverConfig.VerifyConnection == nil {
+		t.Fatal("issuer-trust TLS builders did not preserve mutual TLS requirements")
+	}
+	if _, err := newMTLSClientConfigWithIssuerTrust(localClient, nil, serverURI); err == nil { t.Fatal("client config accepted nil issuer trust") }
+	if _, err := newMTLSServerConfigWithIssuerTrust(localServer, nil, clientURI); err == nil { t.Fatal("server config accepted nil issuer trust") }
+
+	oldServer := testMTLSLeaf(t, oldCA, oldKey.(*ecdsa.PrivateKey), serverURI, x509.ExtKeyUsageServerAuth, false)
+	oldClient := testMTLSLeaf(t, oldCA, oldKey.(*ecdsa.PrivateKey), clientURI, x509.ExtKeyUsageClientAuth, false)
+	parse := func(cert tls.Certificate) *x509.Certificate {
+		t.Helper(); parsed, parseErr := x509.ParseCertificate(cert.Certificate[0]); if parseErr != nil { t.Fatal(parseErr) }; return parsed
+	}
+	oldServerState := tls.ConnectionState{HandshakeComplete: true, PeerCertificates: []*x509.Certificate{parse(oldServer)}}
+	oldClientState := tls.ConnectionState{HandshakeComplete: true, PeerCertificates: []*x509.Certificate{parse(oldClient)}}
+	if err := clientConfig.VerifyConnection(oldServerState); err != nil { t.Fatalf("client rejected old issuer before rotation: %v", err) }
+	if err := serverConfig.VerifyConnection(oldClientState); err != nil { t.Fatalf("server rejected old issuer before rotation: %v", err) }
+
+	const overlap = 10 * time.Minute
+	if err := trust.rotate(newCA, newKey, overlap); err != nil { t.Fatal(err) }
+	newServer := testMTLSLeaf(t, newCA, newKey.(*ecdsa.PrivateKey), serverURI, x509.ExtKeyUsageServerAuth, false)
+	newClient := testMTLSLeaf(t, newCA, newKey.(*ecdsa.PrivateKey), clientURI, x509.ExtKeyUsageClientAuth, false)
+	newServerState := tls.ConnectionState{HandshakeComplete: true, PeerCertificates: []*x509.Certificate{parse(newServer)}}
+	newClientState := tls.ConnectionState{HandshakeComplete: true, PeerCertificates: []*x509.Certificate{parse(newClient)}}
+	for name, check := range map[string]func(tls.ConnectionState) error{
+		"client old overlap": func(s tls.ConnectionState) error { return clientConfig.VerifyConnection(s) },
+		"client new overlap": func(s tls.ConnectionState) error { return clientConfig.VerifyConnection(s) },
+		"server old overlap": func(s tls.ConnectionState) error { return serverConfig.VerifyConnection(s) },
+		"server new overlap": func(s tls.ConnectionState) error { return serverConfig.VerifyConnection(s) },
+	} {
+		var state tls.ConnectionState
+		switch name { case "client old overlap": state = oldServerState; case "client new overlap": state = newServerState; case "server old overlap": state = oldClientState; default: state = newClientState }
+		if err := check(state); err != nil { t.Errorf("%s rejected: %v", name, err) }
+	}
+	now = now.Add(overlap + time.Second)
+	if err := clientConfig.VerifyConnection(oldServerState); err == nil { t.Fatal("client continued trusting retired issuer") }
+	if err := serverConfig.VerifyConnection(oldClientState); err == nil { t.Fatal("server continued trusting retired issuer") }
+	if err := clientConfig.VerifyConnection(newServerState); err != nil { t.Fatalf("client rejected new issuer after overlap: %v", err) }
+	if err := serverConfig.VerifyConnection(newClientState); err != nil { t.Fatalf("server rejected new issuer after overlap: %v", err) }
+}
+
 func TestMTLSPeerVerifierTracksIssuerRotationWithoutRebuild(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	uid := uint32(os.Geteuid())
