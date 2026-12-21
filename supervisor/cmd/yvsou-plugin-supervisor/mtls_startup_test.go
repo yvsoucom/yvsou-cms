@@ -63,3 +63,40 @@ func TestLoadSupervisorPKIRequiresCleanAbsoluteDirectory(t *testing.T) {
 		t.Fatal("relative PKI state directory was accepted")
 	}
 }
+
+func TestLoadSupervisorPKIRestoresRevocationsAcrossRestart(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	directory := filepath.Join(t.TempDir(), "pki")
+	uid := uint32(os.Geteuid())
+	_, _, revocations, err := loadSupervisorPKI(directory, "yvsou.test", uid, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := revocations.revoke("a1", now); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, restored, err := loadSupervisorPKI(directory, "yvsou.test", uid, now.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !restored.isRevoked("a1") {
+		t.Fatal("revocation was not restored during supervisor startup")
+	}
+}
+
+func TestLoadSupervisorPKIFailsClosedOnCorruptRevocationState(t *testing.T) {
+	now := time.Now().UTC()
+	directory := filepath.Join(t.TempDir(), "pki")
+	uid := uint32(os.Geteuid())
+	if _, _, _, err := loadSupervisorPKI(directory, "yvsou.test", uid, now); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(directory, revocationStoreFile)
+	if err := os.WriteFile(path, []byte("corrupt\\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := loadSupervisorPKI(directory, "yvsou.test", uid, now.Add(time.Minute)); err == nil {
+		t.Fatal("corrupt revocation state was silently replaced during startup")
+	}
+}
