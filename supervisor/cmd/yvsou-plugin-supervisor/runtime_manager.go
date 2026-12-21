@@ -69,7 +69,7 @@ type PluginSupervisorManager struct {
 	mu          sync.Mutex
 	backend     runtimeBackend
 	instances   map[string]*managedRuntime
-	checkHealth func(context.Context, runtimeHealthCandidate) error
+	healthProbe func(context.Context, runtimeHealthCandidate) error
 	now         func() time.Time
 }
 
@@ -80,7 +80,7 @@ func newPluginSupervisorManager(backend runtimeBackend) (*PluginSupervisorManage
 	manager := &PluginSupervisorManager{
 		backend: backend, instances: make(map[string]*managedRuntime), now: time.Now,
 	}
-	manager.checkHealth = manager.checkMTLSHealth
+	manager.healthProbe = manager.checkMTLSHealth
 	return manager, nil
 }
 
@@ -174,7 +174,7 @@ func (m *PluginSupervisorManager) checkHealth(ctx context.Context, instanceID st
 	}
 	m.mu.Unlock()
 
-	if err := m.checkHealth(ctx, candidate); err != nil {
+	if err := m.healthProbe(ctx, candidate); err != nil {
 		m.mu.Lock()
 		item.phase = runtimeFailed
 		m.mu.Unlock()
