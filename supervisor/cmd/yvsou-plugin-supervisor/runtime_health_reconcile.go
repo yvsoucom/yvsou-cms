@@ -17,7 +17,7 @@ import (
 // Endpoint, identity, trust, and revocation state must come from Supervisor-owned state;
 // neither may be accepted from plugin metadata or an unauthenticated report.
 type runtimeHealthCandidate struct {
-	Observed  instance
+	Observed       instance
 	Endpoint       string
 	ClientIdentity tls.Certificate
 	IssuerTrust    *issuerTrustSet
