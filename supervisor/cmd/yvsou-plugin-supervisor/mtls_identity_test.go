@@ -176,7 +176,7 @@ func TestMTLSConfigBuildersRequireLocalIdentityAndTLS13(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if server.MinVersion != tls.VersionTLS13 || server.ClientAuth != tls.RequireAnyClientCert || server.VerifyConnection == nil {
+	if server.MinVersion != tls.VersionTLS13 || server.ClientAuth != tls.RequireAndVerifyClientCert || server.VerifyConnection == nil {
 		t.Fatal("server config does not require verified mutual TLS")
 	}
 	if _, err := newMTLSClientConfig(tls.Certificate{}, roots, "spiffe://yvsou/prod/plugins/eduplugin/instances/instance-1"); err == nil {
@@ -214,7 +214,7 @@ func TestMTLSConfigBuildersTrackIssuerRotation(t *testing.T) {
 		t.Fatal(err)
 	}
 	if clientConfig.MinVersion != tls.VersionTLS13 || clientConfig.VerifyConnection == nil ||
-		serverConfig.MinVersion != tls.VersionTLS13 || serverConfig.ClientAuth != tls.RequireAnyClientCert ||
+		serverConfig.MinVersion != tls.VersionTLS13 || serverConfig.ClientAuth != tls.RequireAndVerifyClientCert ||
 		serverConfig.VerifyConnection == nil {
 		t.Fatal("issuer-trust TLS builders did not preserve mutual TLS requirements")
 	}
