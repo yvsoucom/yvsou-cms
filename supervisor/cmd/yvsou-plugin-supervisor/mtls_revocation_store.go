@@ -98,6 +98,9 @@ func (s *durableRevocationStore) revoke(serial string, now time.Time) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.unavailable {
+		return errors.New("revocation store is unavailable; supervisor restart is required")
+	}
 	if _, exists := s.revoked[serial]; exists {
 		return nil
 	}
