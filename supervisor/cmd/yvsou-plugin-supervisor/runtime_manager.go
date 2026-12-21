@@ -47,6 +47,7 @@ type runtimeBackend interface {
 }
 
 type managedRuntime struct {
+	opMu      sync.Mutex
 	instanceID string
 	plugin     string
 	phase      runtimePhase
@@ -120,36 +121,37 @@ func (m *PluginSupervisorManager) start(ctx context.Context, instanceID string) 
 	}
 	m.mu.Lock()
 	item, ok := m.instances[instanceID]
-	if !ok || item.phase != runtimePrepared {
-		m.mu.Unlock()
+	m.mu.Unlock()
+	if !ok {
 		return runtimeHandle{}, errors.New("runtime must be prepared by this manager before start")
+	}
+	item.opMu.Lock()
+	defer item.opMu.Unlock()
+
+	m.mu.Lock()
+	if item.phase != runtimePrepared {
+		m.mu.Unlock()
+		return runtimeHandle{}, errors.New("runtime is not in Prepared state")
 	}
 	item.phase = runtimeStarting
 	plugin, spec := item.plugin, item.spec
 	m.mu.Unlock()
 
 	process, err := m.backend.Start(ctx, instanceID, plugin, spec)
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if err != nil {
-		m.mu.Lock()
 		item.phase = runtimeFailed
-		m.mu.Unlock()
 		return runtimeHandle{}, fmt.Errorf("start runtime process: %w", err)
 	}
 	if process == nil || process.PID() <= 0 {
-		if process != nil {
-			_ = process.Stop(context.Background())
-		}
-		m.mu.Lock()
+		item.process = process
 		item.phase = runtimeFailed
-		m.mu.Unlock()
 		return runtimeHandle{}, errors.New("backend did not return a supervisor-owned process handle")
 	}
-	m.mu.Lock()
 	item.process = process
 	item.startedAt = m.now().UTC()
-	handle := safeRuntimeHandle(item)
-	m.mu.Unlock()
-	return handle, nil
+	return safeRuntimeHandle(item), nil
 }
 
 // checkHealth promotes Starting to Healthy only after the exact-instance mTLS
@@ -160,7 +162,15 @@ func (m *PluginSupervisorManager) checkHealth(ctx context.Context, instanceID st
 	}
 	m.mu.Lock()
 	item, ok := m.instances[instanceID]
-	if !ok || item.phase != runtimeStarting || item.process == nil {
+	m.mu.Unlock()
+	if !ok {
+		return runtimeHandle{}, errors.New("runtime must be started by this manager before health checking")
+	}
+	item.opMu.Lock()
+	defer item.opMu.Unlock()
+
+	m.mu.Lock()
+	if item.phase != runtimeStarting || item.process == nil {
 		m.mu.Unlock()
 		return runtimeHandle{}, errors.New("runtime must be started by this manager before health checking")
 	}
@@ -207,7 +217,15 @@ func (m *PluginSupervisorManager) stop(ctx context.Context, instanceID string) (
 	}
 	m.mu.Lock()
 	item, ok := m.instances[instanceID]
-	if !ok || item.process == nil || (item.phase != runtimeStarting && item.phase != runtimeHealthy && item.phase != runtimeFailed) {
+	m.mu.Unlock()
+	if !ok {
+		return runtimeHandle{}, errors.New("runtime has no stoppable supervisor-owned process")
+	}
+	item.opMu.Lock()
+	defer item.opMu.Unlock()
+
+	m.mu.Lock()
+	if item.process == nil || (item.phase != runtimeStarting && item.phase != runtimeHealthy && item.phase != runtimeFailed) {
 		m.mu.Unlock()
 		return runtimeHandle{}, errors.New("runtime has no stoppable supervisor-owned process")
 	}
