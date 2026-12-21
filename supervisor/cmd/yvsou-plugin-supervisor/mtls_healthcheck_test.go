@@ -65,8 +65,8 @@ func TestCheckMTLSHealthAuthenticatesExpectedInstance(t *testing.T) {
 
 func TestCheckMTLSHealthRejectsUnverifiedConfigAndInvalidEndpoint(t *testing.T) {
 	validTLS := &tls.Config{
-		MinVersion: tls.VersionTLS13,
-		Certificates: []tls.Certificate{{Certificate: [][]byte{{1}}, PrivateKey: struct{}{}}},
+		MinVersion:       tls.VersionTLS13,
+		Certificates:     []tls.Certificate{{Certificate: [][]byte{{1}}, PrivateKey: struct{}{}}},
 		VerifyConnection: func(tls.ConnectionState) error { return nil },
 	}
 	if err := checkMTLSHealth(context.Background(), "http://127.0.0.1:1234", validTLS, "instance-1"); err == nil {
