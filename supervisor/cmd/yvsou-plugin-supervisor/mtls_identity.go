@@ -60,7 +60,11 @@ func verifiedMTLSPeerConfigWithRootSource(rootSource func() *x509.CertPool, expe
 		if roots == nil {
 			return errors.New("mTLS trust roots are unavailable")
 		}
-		if !state.HandshakeComplete || len(state.PeerCertificates) == 0 {
+		// VerifyConnection runs during the TLS handshake, before Go marks
+		// ConnectionState.HandshakeComplete. The callback itself is the
+		// handshake-phase guarantee; requiring that flag here rejects every
+		// otherwise-valid peer before authentication can finish.
+		if len(state.PeerCertificates) == 0 {
 			return errors.New("mTLS peer certificate is missing")
 		}
 		leaf := state.PeerCertificates[0]
