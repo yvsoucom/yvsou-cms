@@ -107,6 +107,25 @@ func newMTLSServerConfig(identity tls.Certificate, clientRoots *x509.CertPool, e
 	}, nil
 }
 
+// newMTLSClientConfigWithDurableRevocations binds TLS peer verification to
+// the supervisor's persisted revocation denylist. A nil store fails closed.
+func newMTLSClientConfigWithDurableRevocations(identity tls.Certificate, roots *x509.CertPool, expectedServerURI string, revocations *durableRevocationStore) (*tls.Config, error) {
+	return newMTLSClientConfigWithRevocation(identity, roots, expectedServerURI, durableRevocationChecker(revocations))
+}
+
+// newMTLSServerConfigWithDurableRevocations binds client-certificate checks to
+// the supervisor's persisted revocation denylist. A nil store fails closed.
+func newMTLSServerConfigWithDurableRevocations(identity tls.Certificate, clientRoots *x509.CertPool, expectedClientURI string, revocations *durableRevocationStore) (*tls.Config, error) {
+	return newMTLSServerConfigWithRevocation(identity, clientRoots, expectedClientURI, durableRevocationChecker(revocations))
+}
+
+func durableRevocationChecker(store *durableRevocationStore) func(*x509.Certificate) bool {
+	if store == nil {
+		return func(*x509.Certificate) bool { return true }
+	}
+	return store.isCertificateRevoked
+}
+
 // newMTLSClientConfigWithRevocation creates a TLS 1.3 client config that also
 // checks the peer certificate against the lifecycle revocation state.
 func newMTLSClientConfigWithRevocation(identity tls.Certificate, roots *x509.CertPool, expectedServerURI string, isRevoked func(*x509.Certificate) bool) (*tls.Config, error) {
