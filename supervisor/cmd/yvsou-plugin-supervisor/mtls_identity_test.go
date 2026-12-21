@@ -373,7 +373,10 @@ func TestMTLSServerConfigUsesDurableRevocationStore(t *testing.T) {
 
 func TestMTLSIssuerTrustConfigsEnforceDurableRevocationsInBothDirections(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	ca, caKey, _ := testMTLSAuthority(t)
+	ca, caKey, err := loadOrCreateTrustedIssuer(filepath.Join(t.TempDir(), "issuer"), "yvsou.test", uint32(os.Geteuid()), now)
+	if err != nil {
+		t.Fatal(err)
+	}
 	trust, err := newIssuerTrustSet("yvsou.test", ca, caKey)
 	if err != nil {
 		t.Fatal(err)
