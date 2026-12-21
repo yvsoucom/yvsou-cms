@@ -9,16 +9,19 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"time"
 )
 
 // runtimeHealthCandidate is produced only from a trusted runtime handle.
-// Endpoint and ClientTLS must come from supervisor-owned instance state;
+// Endpoint, identity, trust, and revocation state must come from Supervisor-owned state;
 // neither may be accepted from plugin metadata or an unauthenticated report.
 type runtimeHealthCandidate struct {
 	Observed  instance
-	Endpoint  string
-	ClientTLS *tls.Config
+	Endpoint       string
+	ClientIdentity tls.Certificate
+	IssuerTrust    *issuerTrustSet
+	Revocations    *durableRevocationStore
 }
 
 // reconcileRuntimeHealth checks every active runtime candidate before
@@ -55,7 +58,21 @@ func reconcileRuntimeHealth(ctx context.Context, registry *runtimeRegistry, cand
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if err := checkMTLSHealth(ctx, candidate.Endpoint, candidate.ClientTLS, item.InstanceID); err != nil {
+			if candidate.IssuerTrust == nil || candidate.Revocations == nil ||
+				len(candidate.ClientIdentity.Certificate) == 0 || candidate.ClientIdentity.PrivateKey == nil {
+				return errors.New("runtime candidate requires a local Core identity, issuer trust, and durable revocation state")
+			}
+			expectedServerURI := fmt.Sprintf(
+				"spiffe://%s/prod/plugins/%s/instances/%s",
+				candidate.IssuerTrust.trustDomain, item.Plugin, item.InstanceID,
+			)
+			clientTLS, err := newMTLSClientConfigWithIssuerTrustAndDurableRevocations(
+				candidate.ClientIdentity, candidate.IssuerTrust, expectedServerURI, candidate.Revocations,
+			)
+			if err != nil {
+				return fmt.Errorf("build instance-bound mTLS health identity: %w", err)
+			}
+			if err := checkMTLSHealth(ctx, candidate.Endpoint, clientTLS, item.InstanceID); err != nil {
 				if ctxErr := ctx.Err(); ctxErr != nil {
 					return ctxErr
 				}
