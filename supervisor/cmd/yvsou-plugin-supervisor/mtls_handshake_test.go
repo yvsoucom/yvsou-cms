@@ -25,11 +25,36 @@ func runMTLSHandshake(clientConfig, serverConfig *tls.Config) (error, error) {
 	defer client.Close()
 	defer server.Close()
 
+	// Bound the handshake so a peer rejected during certificate verification
+	// cannot leave the other side blocked writing to net.Pipe indefinitely.
+	deadline := time.Now().Add(5 * time.Second)
+	_ = clientConn.SetDeadline(deadline)
+	_ = serverConn.SetDeadline(deadline)
+
 	clientResult := make(chan error, 1)
 	serverResult := make(chan error, 1)
 	go func() { clientResult <- client.Handshake() }()
 	go func() { serverResult <- server.Handshake() }()
-	return <-clientResult, <-serverResult
+
+	var clientErr, serverErr error
+	first := 0
+	select {
+	case clientErr = <-clientResult:
+		first = 1
+	case serverErr = <-serverResult:
+		first = 2
+	}
+	if (first == 1 && clientErr != nil) || (first == 2 && serverErr != nil) {
+		// Unblock the opposite handshake when one side rejects its peer.
+		_ = clientConn.Close()
+		_ = serverConn.Close()
+	}
+	if first == 1 {
+		serverErr = <-serverResult
+	} else {
+		clientErr = <-clientResult
+	}
+	return clientErr, serverErr
 }
 
 func TestMTLSHandshakeAuthenticatesBothDirections(t *testing.T) {
