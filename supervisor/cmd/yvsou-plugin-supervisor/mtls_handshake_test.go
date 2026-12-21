@@ -18,15 +18,27 @@ import (
 // runMTLSHandshake exercises the actual TLS record/handshake path rather than
 // invoking VerifyConnection directly. Both sides handshake concurrently over
 // an in-memory connection so failures are deterministic and require no socket.
-func runMTLSHandshake(clientConfig, serverConfig *tls.Config) (error, error) {
-	clientConn, serverConn := net.Pipe()
+func runMTLSHandshake(t *testing.T, clientConfig, serverConfig *tls.Config) (error, error) {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+
+	clientConn, err := net.DialTimeout("tcp", listener.Addr().String(), 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer clientConn.Close()
+	serverConn, err := listener.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer serverConn.Close()
+
 	client := tls.Client(clientConn, clientConfig)
 	server := tls.Server(serverConn, serverConfig)
-	defer client.Close()
-	defer server.Close()
-
-	// Bound the handshake so a peer rejected during certificate verification
-	// cannot leave the other side blocked writing to net.Pipe indefinitely.
 	deadline := time.Now().Add(5 * time.Second)
 	_ = clientConn.SetDeadline(deadline)
 	_ = serverConn.SetDeadline(deadline)
@@ -83,7 +95,7 @@ func TestMTLSHandshakeAuthenticatesBothDirections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clientErr, serverErr := runMTLSHandshake(clientConfig, serverConfig)
+	clientErr, serverErr := runMTLSHandshake(t, clientConfig, serverConfig)
 	if clientErr != nil || serverErr != nil {
 		t.Fatalf("valid bidirectional mTLS handshake failed: client=%v server=%v", clientErr, serverErr)
 	}
@@ -97,7 +109,7 @@ func TestMTLSHandshakeAuthenticatesBothDirections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clientErr, _ = runMTLSHandshake(clientConfig, wrongServerConfig)
+	clientErr, _ = runMTLSHandshake(t, clientConfig, wrongServerConfig)
 	if clientErr == nil {
 		t.Fatal("client accepted a trusted certificate with the wrong server instance URI")
 	}
@@ -109,7 +121,7 @@ func TestMTLSHandshakeAuthenticatesBothDirections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, serverErr = runMTLSHandshake(wrongClientConfig, serverConfig)
+	_, serverErr = runMTLSHandshake(t, wrongClientConfig, serverConfig)
 	if serverErr == nil {
 		t.Fatal("server accepted a trusted certificate with the wrong Core instance URI")
 	}
@@ -147,7 +159,7 @@ func TestMTLSHandshakeRejectsDurablyRevokedPeer(t *testing.T) {
 	if err := revocations.revoke(clientCert.SerialNumber.Text(16), now); err != nil {
 		t.Fatal(err)
 	}
-	_, serverErr := runMTLSHandshake(clientConfig, serverConfig)
+	_, serverErr := runMTLSHandshake(t, clientConfig, serverConfig)
 	if serverErr == nil {
 		t.Fatal("server completed mTLS with a durably revoked Core certificate")
 	}
