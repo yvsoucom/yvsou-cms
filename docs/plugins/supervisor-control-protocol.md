@@ -221,3 +221,8 @@ credentials, or publish runtime observations. Therefore lifecycle mutation
 requests continue to be rejected and activation remains disabled. The next
 integration step must supply a trusted provisioner and a reviewed systemd
 template contract before any mutation operation can be exposed.
+
+
+The protocol now recognizes a narrow, typed lifecycle vocabulary: `prepare` (with a validated plugin slug), `start`, `stop`, `remove`, and `rotate_identity` (with a validated immutable instance ID). These operations are deliberately parsed as protocol requests but return `lifecycle_disabled`; they do not invoke a backend. Arbitrary execution and unknown operations remain invalid. This makes the disabled state explicit to clients without exposing a partially implemented mutation surface.
+
+The lifecycle manager also performs compensating cleanup: incomplete prepared identity material is revoked, a failed start triggers identity revocation, and an authenticated health-check failure attempts both process stop and identity revocation. Cleanup failures remain in `Failed` state and can be retried through the manager's stop/cleanup path. These operations are internal foundations only; no IPC mutation is enabled, and no instance is published as routable.
