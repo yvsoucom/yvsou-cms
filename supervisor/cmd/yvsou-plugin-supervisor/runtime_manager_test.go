@@ -140,3 +140,65 @@ func TestPluginSupervisorManagerRejectsUntrustedInstanceIDs(t *testing.T) {
 		t.Fatal("caller-supplied ID must not create a runtime handle")
 	}
 }
+
+func TestPluginSupervisorManagerRollsBackFailedHealthCheck(t *testing.T) {
+	process := &fakeRuntimeProcess{pid: 4321}
+	backend := &fakeRuntimeBackend{spec: validFakeRuntimeSpec(), process: process}
+	manager, err := newPluginSupervisorManager(backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager.healthProbe = func(context.Context, runtimeHealthCandidate) error {
+		return errors.New("identity mismatch")
+	}
+	prepared, err := manager.prepare(context.Background(), "eduplugin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.start(context.Background(), prepared.InstanceID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.checkHealth(context.Background(), prepared.InstanceID); err == nil {
+		t.Fatal("expected failed authenticated health check")
+	}
+	if !process.stopped || backend.revokeCalls != 1 {
+		t.Fatalf("health failure did not roll back process and identity: stopped=%v revoke=%d", process.stopped, backend.revokeCalls)
+	}
+	handle, ok := manager.status(prepared.InstanceID)
+	if !ok || handle.Phase != runtimeFailed || handle.PID != 0 {
+		t.Fatalf("failed runtime was not left non-routable: %+v", handle)
+	}
+}
+
+func TestPluginSupervisorManagerRetriesFailedIdentityRevocation(t *testing.T) {
+	backend := &fakeRuntimeBackend{
+		spec: validFakeRuntimeSpec(),
+		startErr: errors.New("systemd start failed"),
+		revokeErr: errors.New("storage unavailable"),
+	}
+	manager, err := newPluginSupervisorManager(backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := manager.prepare(context.Background(), "eduplugin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.start(context.Background(), prepared.InstanceID); err == nil {
+		t.Fatal("expected start failure and failed cleanup")
+	}
+	if backend.revokeCalls != 1 {
+		t.Fatalf("expected initial revocation attempt, got %d", backend.revokeCalls)
+	}
+	backend.revokeErr = nil
+	if _, err := manager.stop(context.Background(), prepared.InstanceID); err != nil {
+		t.Fatalf("expected cleanup retry to succeed: %v", err)
+	}
+	if backend.revokeCalls != 2 {
+		t.Fatalf("expected revocation retry, got %d", backend.revokeCalls)
+	}
+	handle, ok := manager.status(prepared.InstanceID)
+	if !ok || handle.Phase != runtimeStopped {
+		t.Fatalf("expected stopped after cleanup retry, got %+v", handle)
+	}
+}
