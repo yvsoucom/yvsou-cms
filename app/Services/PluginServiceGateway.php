@@ -22,7 +22,7 @@ final class PluginServiceGateway implements PluginServiceGatewayContract
     }
 
     /** @return array<string, mixed> */
-    public function post(string $plugin, string $operation, array $payload, string $delegationToken): array
+    public function post(string $plugin, string $operation, array $payload, string $delegationToken, ?string $expectedInstanceId = null): array
     {
         if ($delegationToken === '') {
             throw new RuntimeException('A plugin-audience delegation token is required.');
@@ -35,6 +35,9 @@ final class PluginServiceGateway implements PluginServiceGatewayContract
         }
 
         $instance = $this->supervisor->getRunningInstance($plugin);
+        if ($expectedInstanceId === null || !hash_equals($instance['instance_id'], $expectedInstanceId)) {
+            throw new RuntimeException('Plugin delegation is not bound to the selected runtime instance.');
+        }
         // The current Supervisor protocol deliberately exposes no endpoint or
         // mTLS file paths. Never fall back to config, .env, or plugin metadata.
         foreach (['endpoint', 'client_cert', 'client_key', 'ca_bundle'] as $field) {
