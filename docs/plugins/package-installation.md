@@ -2,48 +2,36 @@ SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
 SPDX-FileContributor: Lican Huang
 SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
-# Plugin package installation
+# Independent plugin deployment
 
 ## Trust boundary
 
-Core accepts a ZIP only from an authenticated administrator. The upload is a
-release package, not executable code and not a running plugin. Core must never
-include uploaded plugin PHP in Composer autoloading, load it with `require`,
-run its migrations, or extract it below the application web root.
+Core does not accept, extract, stage, install, or execute plugin packages.
+A plugin release is deployed by its own hosting environment using its own
+deployment pipeline, container platform, process manager, or static hosting
+provider. Plugin artifacts and secrets never enter the Core application tree.
 
-The package store is
-`/var/lib/yvsou/plugin-packages/<plugin-id>/<version>/`. Production must
-provision it outside the web root with restrictive permissions. Publication
-uses a same-filesystem rename so incomplete extraction is not published.
+## Deployment requirements
 
-## ZIP and manifest requirements
+A plugin owns its runtime, dependencies, configuration, database, secrets,
+health checks, logs, scaling, backups, updates, and recovery. It may run on
+the same physical server as Core or on a remote server. It may expose a
+frontend and REST API, or operate as a backend-only REST service.
 
-A package ZIP contains one top-level directory and a `plugin.json` at its
-root. The manifest contains a lowercase stable `id`, a conservative
-non-empty `version`, and a non-empty display `name`.
+## Core integration
 
-The ZIP validator rejects absolute paths, drive-prefixed paths, dot/parent
-segments, duplicate normalized paths, symbolic links and special files,
-excessive entry counts, expanded size, or individual entry size. Plugin code
-is not executed during validation or extraction.
+Core does not register plugin instances, store plugin endpoints, issue
+instance credentials, poll plugin health, proxy plugin requests, or activate
+plugin processes. Core provides generic user authentication and permission
+APIs. The plugin uses those APIs when it needs Core-owned identity or data.
 
-## Independent deployment
+A frontend-backed plugin is opened at its own deployment URL and calls its
+own REST API directly. A backend-only plugin uses the same backend-to-Core
+REST contract without a browser setup flow.
 
-After package staging, deploy the package as an independent application using
-the hosting environment's process manager or container platform. Core does
-not create system users, containers, systemd units, or runtime processes.
-Same-server and remote deployments register a REST endpoint in Core and use
-the same API contract.
+## Failure isolation
 
-## Registration and activation
-
-Registering an instance creates an immutable instance ID and a unique bearer
-credential. The credential is encrypted at rest in Core and its hash is used
-for inbound plugin authentication. The new instance starts disabled. The
-runtime must receive its secret through a protected deployment channel, pass
-the authenticated REST health check, and then be explicitly enabled before
-Core routes traffic.
-
-Core health checks are observational only. They never start, stop, or restart
-the plugin. An unhealthy or stale instance is automatically excluded from
-routing; its own deployment environment is responsible for recovery.
+A plugin's deployment or runtime failure is handled by that plugin's
+hosting environment. It must not prevent Core from starting or serving
+unrelated functionality. Core-dependent operations fail closed when Core is
+unavailable; plugin-local work can continue independently.
