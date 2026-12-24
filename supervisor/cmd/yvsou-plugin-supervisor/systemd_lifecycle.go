@@ -126,7 +126,6 @@ func (a *systemdLifecycleAdapter) mainPID(ctx context.Context, instanceID string
 	if len(values) != 3 || values["Id"] != unit || values["LoadState"] != "loaded" {
 		return 0, errors.New("unexpected or incomplete systemd unit identity")
 	}
-	var pid int
 	parsedPID, err := strconv.Atoi(values["MainPID"])
 	if err != nil || parsedPID <= 0 {
 		return 0, errors.New("systemd unit has no running main process")
