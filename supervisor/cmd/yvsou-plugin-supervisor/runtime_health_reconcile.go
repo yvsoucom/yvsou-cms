@@ -25,7 +25,7 @@ type runtimeHealthCandidate struct {
 
 // reconcileRuntimeHealth checks every active runtime candidate before
 // atomically publishing the observed snapshot. An active instance is reported
-// as running/starting only after its per-instance mTLS identity and health
+// as running/starting only after its per-instance bearer identity and health
 // response have both been verified. A failed probe downgrades that instance
 // to failed; cancellation or invalid candidate metadata leaves the old
 // registry snapshot untouched.
