@@ -45,6 +45,17 @@ func TestSystemdStatusAdapterReadsOnlyBasicUnitState(t *testing.T) {
 	}
 }
 
+func TestSystemdStatusAdapterRejectsNilContext(t *testing.T) {
+	runner := &fakeSystemdRunner{}
+	adapter := &systemdStatusAdapter{runner: runner}
+	if _, err := adapter.status(nil, "instance-1"); err == nil {
+		t.Fatal("expected nil context rejection")
+	}
+	if runner.executable != "" {
+		t.Fatal("systemctl must not run without a context")
+	}
+}
+
 func TestSystemdStatusAdapterRejectsInvalidInstanceID(t *testing.T) {
 	runner := &fakeSystemdRunner{}
 	adapter := &systemdStatusAdapter{runner: runner}
