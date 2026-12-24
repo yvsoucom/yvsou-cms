@@ -39,7 +39,7 @@ final class PluginServiceGatewayTest extends TestCase
             self::fail('Expected plugin activation to remain blocked.');
         } catch (RuntimeException $exception) {
             self::assertSame(
-                'Plugin activation is blocked until Supervisor provides authenticated mTLS configuration.',
+                'Plugin activation is blocked until Supervisor provides bearer instance credentials.',
                 $exception->getMessage()
             );
         }
