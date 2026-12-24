@@ -234,8 +234,7 @@ func (m *PluginSupervisorManager) checkHealth(ctx context.Context, instanceID st
 			InstanceID: item.instanceID, Plugin: item.plugin,
 			Status: "starting", HeartbeatAt: m.now().Unix(),
 		},
-		Endpoint: item.spec.Endpoint, ClientIdentity: item.spec.ClientIdentity,
-		IssuerTrust: item.spec.IssuerTrust, Revocations: item.spec.Revocations,
+		Endpoint: item.spec.Endpoint, InstanceSecret: item.spec.InstanceSecret,
 	}
 	m.mu.Unlock()
 
