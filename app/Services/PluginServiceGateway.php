@@ -38,12 +38,14 @@ final class PluginServiceGateway implements PluginServiceGatewayContract
         if ($expectedInstanceId === null || !hash_equals($instance['instance_id'], $expectedInstanceId)) {
             throw new RuntimeException('Plugin delegation is not bound to the selected runtime instance.');
         }
-        // The current Supervisor protocol deliberately exposes no endpoint or
-        // mTLS file paths. Never fall back to config, .env, or plugin metadata.
-        foreach (['endpoint', 'client_cert', 'client_key', 'ca_bundle'] as $field) {
+        // Secret material must come only from the trusted Supervisor IPC path.
+        foreach (['endpoint', 'instance_secret'] as $field) {
             if (!isset($instance[$field]) || !is_string($instance[$field]) || $instance[$field] === '') {
-                throw new RuntimeException('Plugin activation is blocked until Supervisor provides authenticated mTLS configuration.');
+                throw new RuntimeException('Plugin activation is blocked until Supervisor provides bearer instance credentials.');
             }
+        }
+        if (!preg_match('/^[A-Za-z0-9_-]{43}$/', $instance['instance_secret'])) {
+            throw new RuntimeException('Plugin Supervisor returned an invalid instance credential.');
         }
 
         $baseUrl = rtrim($instance['endpoint'], '/');
@@ -62,13 +64,15 @@ final class PluginServiceGateway implements PluginServiceGatewayContract
             $response = Http::acceptJson()
                 ->asJson()
                 ->withToken($delegationToken)
+                ->withHeaders([
+                    'X-Plugin-Instance-ID' => $instance['instance_id'],
+                    'X-Plugin-Instance-Secret' => $instance['instance_secret'],
+                ])
                 ->connectTimeout(2)
                 ->timeout(5)
                 ->withOptions([
                     'allow_redirects' => false,
-                    'cert' => $instance['client_cert'],
-                    'ssl_key' => $instance['client_key'],
-                    'verify' => $instance['ca_bundle'],
+                    'verify' => $instance['ca_bundle'] ?? true,
                 ])
                 ->post($baseUrl . '/api/v1/core/' . $operation, $payload);
         } catch (ConnectionException $exception) {
