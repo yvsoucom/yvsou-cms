@@ -330,3 +330,37 @@ func TestPluginSupervisorManagerDoesNotRevokeAfterHealthRollbackStopFailure(t *t
 		t.Fatalf("expected stop then one identity revocation, got calls=%d handle=%+v", backend.revokeCalls, stopped)
 	}
 }
+
+func TestPluginSupervisorManagerStopsPartialProcessBeforeRevokingAfterStartError(t *testing.T) {
+	process := &fakeRuntimeProcess{pid: 4321, stopError: errors.New("partial process stop timed out")}
+	backend := &fakeRuntimeBackend{
+		spec: validFakeRuntimeSpec(), process: process,
+		startErr: errors.New("systemd start returned an error after launching"),
+	}
+	manager, err := newPluginSupervisorManager(backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := manager.prepare(context.Background(), "eduplugin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.start(context.Background(), prepared.InstanceID); err == nil {
+		t.Fatal("expected start failure")
+	}
+	if backend.revokeCalls != 0 {
+		t.Fatal("identity must not be revoked while a partial process may still run")
+	}
+	handle, ok := manager.status(prepared.InstanceID)
+	if !ok || handle.Phase != runtimeFailed || handle.PID != process.pid {
+		t.Fatalf("expected retained partial process handle, got %+v", handle)
+	}
+	process.stopError = nil
+	stopped, err := manager.stop(context.Background(), prepared.InstanceID)
+	if err != nil {
+		t.Fatalf("expected partial process cleanup retry to succeed: %v", err)
+	}
+	if backend.revokeCalls != 1 || stopped.Phase != runtimeStopped || stopped.PID != 0 {
+		t.Fatalf("expected process stop then identity revocation, got calls=%d handle=%+v", backend.revokeCalls, stopped)
+	}
+}
