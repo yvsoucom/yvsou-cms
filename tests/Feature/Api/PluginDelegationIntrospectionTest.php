@@ -67,7 +67,7 @@ final class PluginDelegationIntrospectionTest extends TestCase
     {
         $user = $this->makeUser();
         $secret = app(PluginInstanceCredentialService::class)->provision('eduplugin', 'inst-edu-0001');
-        $delegation = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render']);
+        $delegation = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render'], 'inst-edu-0001');
 
         $this->withHeaders([
             'X-Plugin-Instance-ID' => 'inst-edu-0002',
@@ -106,7 +106,7 @@ final class PluginDelegationIntrospectionTest extends TestCase
     public function test_spoofed_forwarded_certificate_headers_do_not_authenticate_without_instance_secret(): void
     {
         $user = $this->makeUser();
-        $credential = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render']);
+        $credential = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render'], 'inst-edu-0001');
 
         $this->withToken($credential)->withHeaders([
             'X-Plugin-ID' => 'eduplugin',
