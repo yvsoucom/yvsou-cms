@@ -33,7 +33,7 @@ final class PluginDelegationController extends Controller
             return $this->unauthorized();
         }
 
-        $identity = $this->tokens->resolveDelegation($delegation, $plugin);
+        $identity = $this->tokens->resolveDelegation($delegation, $plugin, $instanceId);
         if ($identity === null) {
             return $this->unauthorized();
         }
