@@ -11,5 +11,5 @@ namespace App\Services;
 interface PluginServiceGatewayContract
 {
     /** @return array<string, mixed> */
-    public function post(string $plugin, string $operation, array $payload, string $delegationToken): array;
+    public function post(string $plugin, string $operation, array $payload, string $delegationToken, ?string $expectedInstanceId = null): array;
 }
