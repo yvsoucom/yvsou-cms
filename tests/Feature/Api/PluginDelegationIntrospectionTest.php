@@ -24,7 +24,7 @@ final class PluginDelegationIntrospectionTest extends TestCase
         $user = $this->makeUser();
         $instanceId = 'inst-edu-0001';
         $secret = app(PluginInstanceCredentialService::class)->provision('eduplugin', $instanceId);
-        $delegation = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render']);
+        $delegation = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render'], $instanceId);
 
         $this->withHeaders([
             'X-Plugin-Instance-ID' => $instanceId,
@@ -49,7 +49,7 @@ final class PluginDelegationIntrospectionTest extends TestCase
     public function test_bearer_only_introspection_fails_without_consuming_the_delegation(): void
     {
         $user = $this->makeUser();
-        $credential = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render']);
+        $credential = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render'], 'inst-edu-0001');
 
         $this->withToken($credential)
             ->postJson('/api/v1/plugins/eduplugin/introspect')
