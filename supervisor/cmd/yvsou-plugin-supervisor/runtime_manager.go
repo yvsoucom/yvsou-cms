@@ -153,9 +153,23 @@ func (m *PluginSupervisorManager) start(ctx context.Context, instanceID string) 
 	defer m.mu.Unlock()
 	if err != nil {
 		item.phase = runtimeFailed
+		item.process = process
 		m.mu.Unlock()
-		revokeErr := m.backend.Revoke(ctx, instanceID, spec)
+		var stopErr error
+		if process != nil {
+			stopErr = process.Stop(ctx)
+		}
+		var revokeErr error
+		if stopErr == nil {
+			revokeErr = m.backend.Revoke(ctx, instanceID, spec)
+		}
 		m.mu.Lock()
+		if process != nil && stopErr != nil {
+			item.cleanupPending = true
+			return runtimeHandle{}, fmt.Errorf("start runtime process: %v; partial process stop failed: %w", err, stopErr)
+		}
+		item.process = nil
+		item.processStopped = false
 		if revokeErr != nil {
 			item.cleanupPending = true
 			return runtimeHandle{}, fmt.Errorf("start runtime process: %v; identity cleanup failed: %w", err, revokeErr)
@@ -168,8 +182,21 @@ func (m *PluginSupervisorManager) start(ctx context.Context, instanceID string) 
 		item.process = process
 		item.phase = runtimeFailed
 		m.mu.Unlock()
-		revokeErr := m.backend.Revoke(ctx, instanceID, spec)
+		var stopErr error
+		if process != nil {
+			stopErr = process.Stop(ctx)
+		}
+		var revokeErr error
+		if stopErr == nil {
+			revokeErr = m.backend.Revoke(ctx, instanceID, spec)
+		}
 		m.mu.Lock()
+		if process != nil && stopErr != nil {
+			item.cleanupPending = true
+			return runtimeHandle{}, fmt.Errorf("backend returned an invalid process handle and cleanup stop failed: %w", stopErr)
+		}
+		item.process = nil
+		item.processStopped = false
 		if revokeErr == nil {
 			item.cleanupPending = false
 			item.spec = runtimeLaunchSpec{}
