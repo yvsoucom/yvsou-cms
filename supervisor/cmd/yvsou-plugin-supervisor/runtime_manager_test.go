@@ -172,8 +172,8 @@ func TestPluginSupervisorManagerRollsBackFailedHealthCheck(t *testing.T) {
 
 func TestPluginSupervisorManagerRetriesFailedIdentityRevocation(t *testing.T) {
 	backend := &fakeRuntimeBackend{
-		spec: validFakeRuntimeSpec(),
-		startErr: errors.New("systemd start failed"),
+		spec:      validFakeRuntimeSpec(),
+		startErr:  errors.New("systemd start failed"),
 		revokeErr: errors.New("storage unavailable"),
 	}
 	manager, err := newPluginSupervisorManager(backend)
