@@ -142,6 +142,38 @@ func TestPluginSupervisorManagerRevokesPreparedIdentityWithoutStarting(t *testin
 	}
 }
 
+func TestPluginSupervisorManagerRetriesCleanupAfterIncompletePrepare(t *testing.T) {
+	backend := &fakeRuntimeBackend{
+		spec:      runtimeLaunchSpec{Endpoint: "https://127.0.0.1:9443/health"},
+		revokeErr: errors.New("issuer store unavailable"),
+	}
+	manager, err := newPluginSupervisorManager(backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed, err := manager.prepare(context.Background(), "eduplugin")
+	if err == nil {
+		t.Fatal("expected incomplete runtime specification to fail")
+	}
+	if failed.InstanceID == "" || failed.Phase != runtimeFailed {
+		t.Fatalf("expected retained failed cleanup handle, got %+v", failed)
+	}
+	if backend.revokeCalls != 1 {
+		t.Fatalf("expected initial cleanup attempt, got %d", backend.revokeCalls)
+	}
+	backend.revokeErr = nil
+	stopped, err := manager.stop(context.Background(), failed.InstanceID)
+	if err != nil {
+		t.Fatalf("expected cleanup retry to succeed: %v", err)
+	}
+	if backend.revokeCalls != 2 {
+		t.Fatalf("expected cleanup retry, got %d calls", backend.revokeCalls)
+	}
+	if stopped.Phase != runtimeStopped || stopped.PID != 0 {
+		t.Fatalf("expected stopped non-routable handle, got %+v", stopped)
+	}
+}
+
 func TestPluginSupervisorManagerDoesNotStartAfterPrepareFailure(t *testing.T) {
 	backend := &fakeRuntimeBackend{prepareErr: errors.New("provisioning unavailable")}
 	manager, err := newPluginSupervisorManager(backend)
