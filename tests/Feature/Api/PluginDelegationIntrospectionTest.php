@@ -62,6 +62,35 @@ final class PluginDelegationIntrospectionTest extends TestCase
         ]);
     }
 
+    public function test_spoofed_forwarded_certificate_and_plugin_headers_do_not_authenticate_a_plugin(): void
+    {
+        $user = $this->makeUser();
+        $credential = app(ApiTokenService::class)->issueDelegation(
+            $user,
+            'eduplugin',
+            ['shortcodes.render']
+        );
+
+        $this->withToken($credential)
+            ->withHeaders([
+                'X-Plugin-ID' => 'eduplugin',
+                'X-Client-Cert' => 'CN=eduplugin',
+                'X-Forwarded-Client-Cert' => 'Hash=trusted;Subject="CN=eduplugin"',
+                'X-SSL-Client-Verify' => 'SUCCESS',
+            ])
+            ->postJson('/api/v1/plugins/eduplugin/introspect')
+            ->assertStatus(503)
+            ->assertJsonPath('success', false)
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        $this->assertDatabaseHas('api_tokens', [
+            'token_hash' => hash('sha256', $credential),
+            'type' => 'plugin_delegation',
+            'audience' => 'eduplugin',
+            'is_revoked' => false,
+        ]);
+    }
+
     private function makeUser(): User
     {
         return User::query()->create([
