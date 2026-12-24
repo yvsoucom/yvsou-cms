@@ -13,7 +13,7 @@ use RuntimeException;
 /**
  * Hash-only storage and lifecycle for per-instance bearer credentials.
  *
- * Plaintext is returned only when provisioned or rotated. Callers must deliver
+ * Plaintext is accepted only from Supervisor provisioning/rotation and must be delivered
  * it directly to the target runtime over the trusted local Supervisor channel.
  */
 final class PluginInstanceCredentialService
@@ -91,7 +91,7 @@ final class PluginInstanceCredentialService
 
         try {
             $this->validateIdentity($plugin, $instanceId);
-        } catch (\\InvalidArgumentException) {
+        } catch (\InvalidArgumentException) {
             return false;
         }
 
@@ -121,11 +121,10 @@ final class PluginInstanceCredentialService
         });
     }
 
-
     private function validateSecret(string $secret): void
     {
         if (!preg_match('/^[A-Za-z0-9_-]{43}$/', $secret)) {
-            throw new \\InvalidArgumentException('Invalid plugin instance credential format.');
+            throw new \InvalidArgumentException('Invalid plugin instance credential format.');
         }
     }
 
