@@ -33,7 +33,7 @@ use Illuminate\Database\Eloquent\Model;
 class ApiToken extends Model
 {
     protected $fillable = [
-        'user_id', 'name', 'type', 'token_hash', 'audience',
+        'user_id', 'name', 'type', 'token_hash', 'audience', 'instance_id',
         'scopes', 'ip', 'user_agent',
         'last_used_at', 'expires_at', 'is_revoked'
     ];
