@@ -97,6 +97,10 @@ func (m *PluginSupervisorManager) prepare(ctx context.Context, plugin string) (r
 	}
 	if spec.Endpoint == "" || len(spec.ClientIdentity.Certificate) == 0 ||
 		spec.ClientIdentity.PrivateKey == nil || spec.IssuerTrust == nil || spec.Revocations == nil {
+		revokeErr := m.backend.Revoke(ctx, instanceID, spec)
+		if revokeErr != nil {
+			return runtimeHandle{}, fmt.Errorf("backend returned incomplete identity material; cleanup failed: %w", revokeErr)
+		}
 		return runtimeHandle{}, errors.New("backend returned an incomplete authenticated runtime specification")
 	}
 	m.mu.Lock()
@@ -136,6 +140,13 @@ func (m *PluginSupervisorManager) start(ctx context.Context, instanceID string) 
 	defer m.mu.Unlock()
 	if err != nil {
 		item.phase = runtimeFailed
+		m.mu.Unlock()
+		revokeErr := m.backend.Revoke(ctx, instanceID, spec)
+		m.mu.Lock()
+		if revokeErr != nil {
+			return runtimeHandle{}, fmt.Errorf("start runtime process: %v; identity cleanup failed: %w", err, revokeErr)
+		}
+		item.spec = runtimeLaunchSpec{}
 		return runtimeHandle{}, fmt.Errorf("start runtime process: %w", err)
 	}
 	if process == nil || process.PID() <= 0 {
@@ -177,10 +188,22 @@ func (m *PluginSupervisorManager) checkHealth(ctx context.Context, instanceID st
 	m.mu.Unlock()
 
 	if err := m.healthProbe(ctx, candidate); err != nil {
+		stopErr := item.process.Stop(ctx)
+		revokeErr := m.backend.Revoke(ctx, instanceID, item.spec)
 		m.mu.Lock()
 		item.phase = runtimeFailed
+		if stopErr == nil {
+			item.process = nil
+			item.processStopped = false
+		}
+		if stopErr == nil && revokeErr == nil {
+			item.spec = runtimeLaunchSpec{}
+		}
 		m.mu.Unlock()
-		return runtimeHandle{}, fmt.Errorf("authenticated runtime health check failed: %w", err)
+		if stopErr != nil || revokeErr != nil {
+			return runtimeHandle{}, fmt.Errorf("authenticated runtime health check failed: %v; rollback stop error: %v; identity revoke error: %v", err, stopErr, revokeErr)
+		}
+		return runtimeHandle{}, fmt.Errorf("authenticated runtime health check failed; process stopped and identity revoked: %w", err)
 	}
 	m.mu.Lock()
 	item.phase = runtimeHealthy
