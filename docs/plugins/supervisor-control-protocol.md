@@ -203,3 +203,21 @@ have integration tests:
 
 A staged ZIP is not an installed runtime, and a running process is not a
 trusted plugin until every activation gate succeeds.
+
+
+## Implementation increment: fixed-unit systemd adapter
+
+The Supervisor now contains a bounded adapter foundation for blocking
+`systemctl start` and `systemctl stop` operations against only the
+instance-derived `yvsou-plugin@<instance-id>.service` unit. It validates the
+immutable instance ID, compiles the executable and arguments into the binary,
+uses a bounded context, and limits command output. A strict `MainPID` query
+can supply an internal process-control handle only; it is never evidence of
+plugin identity or health.
+
+This adapter is not yet connected to the lifecycle manager or control socket.
+It does not provision units, verify signed packages, deliver instance
+credentials, or publish runtime observations. Therefore lifecycle mutation
+requests continue to be rejected and activation remains disabled. The next
+integration step must supply a trusted provisioner and a reviewed systemd
+template contract before any mutation operation can be exposed.
