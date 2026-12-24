@@ -47,7 +47,8 @@ func (fixedSystemdLifecycleRunner) run(ctx context.Context, executable string, a
 }
 
 // systemdLifecycleAdapter controls only the unit derived from a validated,
-// immutable Supervisor instance ID. It never enables units, accepts unit
+// immutable Supervisor instance ID. Each command is bounded and blocking.
+// It never enables units, accepts unit
 // names, reads package directives, or invokes a shell.
 type systemdLifecycleAdapter struct {
 	runner systemdLifecycleRunner
