@@ -7,21 +7,20 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"time"
 )
 
 // runtimeHealthCandidate is produced only from a trusted runtime handle.
-// Endpoint, identity, trust, and revocation state must come from Supervisor-owned state;
-// neither may be accepted from plugin metadata or an unauthenticated report.
+// Endpoint and instance secret must come from Supervisor-owned state, never
+// plugin metadata or an unauthenticated runtime report.
 type runtimeHealthCandidate struct {
 	Observed       instance
 	Endpoint       string
-	ClientIdentity tls.Certificate
-	IssuerTrust    *issuerTrustSet
-	Revocations    *durableRevocationStore
+	InstanceSecret string
+	RootCAs        *x509.CertPool
 }
 
 // reconcileRuntimeHealth checks every active runtime candidate before
@@ -58,21 +57,11 @@ func reconcileRuntimeHealth(ctx context.Context, registry *runtimeRegistry, cand
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if candidate.IssuerTrust == nil || candidate.Revocations == nil ||
-				len(candidate.ClientIdentity.Certificate) == 0 || candidate.ClientIdentity.PrivateKey == nil {
-				return errors.New("runtime candidate requires a local Core identity, issuer trust, and durable revocation state")
+			if !instanceSecretPattern.MatchString(candidate.InstanceSecret) {
+				return errors.New("runtime candidate requires a valid per-instance bearer secret")
 			}
-			expectedServerURI := fmt.Sprintf(
-				"spiffe://%s/prod/plugins/%s/instances/%s",
-				candidate.IssuerTrust.trustDomain, item.Plugin, item.InstanceID,
-			)
-			clientTLS, err := newMTLSClientConfigWithIssuerTrustAndDurableRevocations(
-				candidate.ClientIdentity, candidate.IssuerTrust, expectedServerURI, candidate.Revocations,
-			)
-			if err != nil {
-				return fmt.Errorf("build instance-bound mTLS health identity: %w", err)
-			}
-			if err := checkMTLSHealth(ctx, candidate.Endpoint, clientTLS, item.InstanceID); err != nil {
+
+			if err := checkBearerHealth(ctx, candidate.Endpoint, item.InstanceID, candidate.InstanceSecret, candidate.RootCAs); err != nil {
 				if ctxErr := ctx.Err(); ctxErr != nil {
 					return ctxErr
 				}
