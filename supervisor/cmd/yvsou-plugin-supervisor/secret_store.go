@@ -44,11 +44,11 @@ type encryptedSecretFile struct {
 // The encryption key is a separate root-only file; neither file contains
 // plaintext credentials. Writes use fsync + atomic rename.
 type fileSecretStore struct {
-	mu       sync.Mutex
-	state    string
-	keyPath  string
-	aead     cipher.AEAD
-	records  map[string]supervisorSecret
+	mu      sync.Mutex
+	state   string
+	keyPath string
+	aead    cipher.AEAD
+	records map[string]supervisorSecret
 }
 
 func newFileSecretStore(statePath, keyPath string) (*fileSecretStore, error) {
@@ -259,8 +259,8 @@ func (s *fileSecretStore) persistLocked() error {
 	ciphertext := s.aead.Seal(nil, nonce, plaintext, []byte("yvsou-plugin-supervisor-secret-store-v1"))
 	envelope := encryptedSecretFile{
 		Version: secretStoreVersion,
-		Nonce: encodeBase64(nonce),
-		Cipher: encodeBase64(ciphertext),
+		Nonce:   encodeBase64(nonce),
+		Cipher:  encodeBase64(ciphertext),
 	}
 	data, err := json.Marshal(envelope)
 	if err != nil {
