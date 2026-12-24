@@ -42,8 +42,10 @@ type runtimeProcess interface {
 }
 
 // runtimeBackend is a trusted, compiled-in host adapter. Prepare must roll
-// back any resources it created before returning an error. Revoke must be
-// idempotent: the manager deliberately retries it after partial failures.
+// back any resources it created before returning an error. Start may return a
+// process handle together with an error if launch partially succeeded; the
+// manager will stop that handle before attempting identity revocation. Revoke
+// must be idempotent because the manager retries it after partial failures.
 type runtimeBackend interface {
 	Prepare(context.Context, string, string) (runtimeLaunchSpec, error)
 	Start(context.Context, string, string, runtimeLaunchSpec) (runtimeProcess, error)
