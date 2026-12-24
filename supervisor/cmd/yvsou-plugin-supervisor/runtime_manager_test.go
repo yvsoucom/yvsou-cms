@@ -117,6 +117,31 @@ func TestPluginSupervisorManagerRejectsIncompleteBackendIdentity(t *testing.T) {
 	}
 }
 
+func TestPluginSupervisorManagerRevokesPreparedIdentityWithoutStarting(t *testing.T) {
+	backend := &fakeRuntimeBackend{spec: validFakeRuntimeSpec()}
+	manager, err := newPluginSupervisorManager(backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := manager.prepare(context.Background(), "eduplugin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped, err := manager.stop(context.Background(), prepared.InstanceID)
+	if err != nil {
+		t.Fatalf("expected prepared identity cleanup to succeed: %v", err)
+	}
+	if backend.startCalls != 0 {
+		t.Fatal("cleanup of a prepared instance must not start a process")
+	}
+	if backend.revokeCalls != 1 {
+		t.Fatalf("expected one identity revocation, got %d", backend.revokeCalls)
+	}
+	if stopped.Phase != runtimeStopped || stopped.PID != 0 {
+		t.Fatalf("expected stopped non-routable handle, got %+v", stopped)
+	}
+}
+
 func TestPluginSupervisorManagerDoesNotStartAfterPrepareFailure(t *testing.T) {
 	backend := &fakeRuntimeBackend{prepareErr: errors.New("provisioning unavailable")}
 	manager, err := newPluginSupervisorManager(backend)
