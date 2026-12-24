@@ -249,8 +249,8 @@ func (m *PluginSupervisorManager) stop(ctx context.Context, instanceID string) (
 	defer item.opMu.Unlock()
 
 	m.mu.Lock()
-	if (item.process == nil && item.phase != runtimeFailed) ||
-		(item.phase != runtimeStarting && item.phase != runtimeHealthy && item.phase != runtimeFailed) {
+	if (item.process == nil && item.phase != runtimeFailed && item.phase != runtimePrepared) ||
+		(item.phase != runtimePrepared && item.phase != runtimeStarting && item.phase != runtimeHealthy && item.phase != runtimeFailed) {
 		m.mu.Unlock()
 		return runtimeHandle{}, errors.New("runtime has no stoppable supervisor-owned process or pending cleanup")
 	}
