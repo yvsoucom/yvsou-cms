@@ -41,7 +41,7 @@ type runtimeProcess interface {
 // runtimeBackend is a trusted, compiled-in host adapter. Prepare must roll
 // back any resources it created before returning an error. Start may return a
 // process handle together with an error if launch partially succeeded; the
-// manager will stop that handle before attempting identity revocation. Revoke
+// manager will stop that handle before attempting instance credential revocation. Revoke
 // must be idempotent because the manager retries it after partial failures.
 type runtimeBackend interface {
 	Prepare(context.Context, string, string) (runtimeLaunchSpec, error)
@@ -110,7 +110,7 @@ func (m *PluginSupervisorManager) prepare(ctx context.Context, plugin string) (r
 			}
 			m.instances[instanceID] = item
 			m.mu.Unlock()
-			return safeRuntimeHandle(item), fmt.Errorf("backend returned incomplete identity material; cleanup failed: %w", revokeErr)
+			return safeRuntimeHandle(item), fmt.Errorf("backend returned incomplete credential material; cleanup failed: %w", revokeErr)
 		}
 		return runtimeHandle{}, errors.New("backend returned an incomplete authenticated runtime specification")
 	}
@@ -170,7 +170,7 @@ func (m *PluginSupervisorManager) start(ctx context.Context, instanceID string) 
 		item.processStopped = false
 		if revokeErr != nil {
 			item.cleanupPending = true
-			return runtimeHandle{}, fmt.Errorf("start runtime process: %v; identity cleanup failed: %w", err, revokeErr)
+			return runtimeHandle{}, fmt.Errorf("start runtime process: %v; credential cleanup failed: %w", err, revokeErr)
 		}
 		item.cleanupPending = false
 		item.spec = runtimeLaunchSpec{}
@@ -204,7 +204,7 @@ func (m *PluginSupervisorManager) start(ctx context.Context, instanceID string) 
 		if revokeErr != nil {
 			return runtimeHandle{}, fmt.Errorf("backend did not return a valid process handle; identity cleanup failed: %w", revokeErr)
 		}
-		return runtimeHandle{}, errors.New("backend did not return a supervisor-owned process handle; identity revoked")
+		return runtimeHandle{}, errors.New("backend did not return a supervisor-owned process handle; instance credential revoked")
 	}
 	item.process = process
 	item.startedAt = m.now().UTC()
@@ -261,7 +261,7 @@ func (m *PluginSupervisorManager) checkHealth(ctx context.Context, instanceID st
 		}
 		m.mu.Unlock()
 		if stopErr != nil || revokeErr != nil {
-			return runtimeHandle{}, fmt.Errorf("authenticated runtime health check failed: %v; rollback stop error: %v; identity revoke error: %v", err, stopErr, revokeErr)
+			return runtimeHandle{}, fmt.Errorf("authenticated runtime health check failed: %v; rollback stop error: %v; instance credential revoke error: %v", err, stopErr, revokeErr)
 		}
 		return runtimeHandle{}, fmt.Errorf("authenticated runtime health check failed; process stopped and identity revoked: %w", err)
 	}
@@ -313,7 +313,7 @@ func (m *PluginSupervisorManager) stop(ctx context.Context, instanceID string) (
 		item.processStopped = true
 		m.mu.Unlock()
 	}
-	if item.cleanupPending || spec.ClientIdentity.PrivateKey != nil || len(spec.ClientIdentity.Certificate) > 0 {
+	if item.cleanupPending || spec.InstanceSecret != "" {
 		if err := m.backend.Revoke(ctx, instanceID, spec); err != nil {
 			m.mu.Lock()
 			item.phase = runtimeFailed
