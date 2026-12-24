@@ -274,11 +274,12 @@ func (m *PluginSupervisorManager) stop(ctx context.Context, instanceID string) (
 	}
 	if spec.ClientIdentity.PrivateKey != nil || len(spec.ClientIdentity.Certificate) > 0 {
 		if err := m.backend.Revoke(ctx, instanceID, spec); err != nil {
-		m.mu.Lock()
-		item.phase = runtimeFailed
-		handle := safeRuntimeHandle(item)
-		m.mu.Unlock()
-		return handle, fmt.Errorf("revoke runtime identity: %w", err)
+			m.mu.Lock()
+			item.phase = runtimeFailed
+			handle := safeRuntimeHandle(item)
+			m.mu.Unlock()
+			return handle, fmt.Errorf("revoke runtime identity: %w", err)
+		}
 	}
 	m.mu.Lock()
 	item.phase = runtimeStopped
