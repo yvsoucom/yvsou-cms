@@ -236,11 +236,13 @@ func (s *fileSecretStore) Revoke(instanceID string) error {
 	if !ok || record.Revoked {
 		return nil
 	}
+	old := record
 	record.Secret = ""
 	record.Endpoint = ""
 	record.Revoked = true
 	s.records[instanceID] = record
 	if err := s.persistLocked(); err != nil {
+		s.records[instanceID] = old
 		return err
 	}
 	return nil
