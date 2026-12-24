@@ -8,11 +8,14 @@ declare(strict_types=1);
 namespace Tests\Unit\Http\Controllers\Admin;
 
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 final class PluginControllerTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_guest_cannot_open_the_plugin_information_page(): void
     {
         $this->get(route('admin.plugins.index'))->assertRedirect(route('login'));
