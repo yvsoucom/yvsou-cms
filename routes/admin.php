@@ -53,7 +53,6 @@ Route::middleware(['auth',  'role:admin'])->prefix('admin')->name('admin.')->gro
 
     Route::prefix('plugins')->name('plugins.')->group(function () {
         Route::get('/', [PluginController::class, 'index'])->name('index');
-        Route::post('/upload', [PluginController::class, 'upload'])->name('upload');
 
     });
 

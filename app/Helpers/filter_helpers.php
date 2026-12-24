@@ -27,7 +27,6 @@
 namespace app\Helpers ;
 
 use App\Services\FilterManager;
-use App\Services\PluginFilterManager;
 
 /**
  * Apply a filter for app-global filters.
@@ -39,10 +38,6 @@ use App\Services\PluginFilterManager;
  */
 function apply_filters(string $tag, $value, ...$args)
 {
-    if (preg_match('/\\A([a-z][a-z0-9_-]{1,63})\\/([a-z][a-z0-9_-]{1,63})\\z/', $tag, $matches) === 1) {
-        return app(PluginFilterManager::class)->apply($matches[1], $matches[2], $value, $args);
-    }
-
     $manager = app(FilterManager::class);
     return $manager->applyFilters($tag, $value, ...$args);
 }
@@ -72,8 +67,8 @@ function add_filter(string $tag, callable $callback, int $priority = 10,$accepte
  */
 function apply_plugin_filters(string $pluginName, string $tag, $value, ...$args)
 {
-    $pluginManagers = app(PluginFilterManager::class);
-    return $pluginManagers->apply($pluginName, $tag, $value, $args);
+    // Plugin filters execute inside their independent application.
+    return $value;
 }
 
 /**

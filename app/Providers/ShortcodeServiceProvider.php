@@ -6,7 +6,6 @@
 
 namespace App\Providers;
 
-use App\Services\PluginShortcodeManager;
 use App\Services\ShortcodeManager;
 use Illuminate\Support\ServiceProvider;
 use RecursiveDirectoryIterator;
@@ -17,7 +16,6 @@ class ShortcodeServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(ShortcodeManager::class, fn () => new ShortcodeManager());
-        $this->app->singleton(PluginShortcodeManager::class);
     }
 
     public function boot(): void

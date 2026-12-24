@@ -27,7 +27,6 @@
 // app/Helpers/shortcode_helpers.php
 namespace App\Helpers;
 use App\Services\ShortcodeManager;
-use App\Services\PluginShortcodeManager;
 
 /**
  * Process content through app-global shortcodes.
@@ -41,8 +40,8 @@ function do_shortcodes(string $content, array $context = []): string
     $manager = app(ShortcodeManager::class);
     $content = $manager->process($content, $context);
 
-    // Namespaced plugin shortcodes are dispatched only after Core shortcodes.
-    return app(PluginShortcodeManager::class)->render($content, $context);
+    // Plugin shortcodes execute inside their independent application.
+    return $content;
 }
 
 /**
@@ -68,8 +67,8 @@ function add_shortcode(string $tag, callable $callback): void
  */
 function do_plugin_shortcodes(string $pluginName, string $content, array $context = []): string
 {
-    $pluginManagers = app(PluginShortcodeManager::class);
-    return $pluginManagers->render($content, $context);
+    // Core never dispatches or executes plugin code.
+    return $content;
 }
 
 /**
