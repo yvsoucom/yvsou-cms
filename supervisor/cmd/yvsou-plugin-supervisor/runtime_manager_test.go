@@ -227,6 +227,40 @@ func TestPluginSupervisorManagerRollsBackFailedHealthCheck(t *testing.T) {
 	}
 }
 
+func TestPluginSupervisorManagerStopsProcessBeforeRevokingIdentity(t *testing.T) {
+	process := &fakeRuntimeProcess{pid: 4321, stopError: errors.New("systemd stop timed out")}
+	backend := &fakeRuntimeBackend{spec: validFakeRuntimeSpec(), process: process}
+	manager, err := newPluginSupervisorManager(backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager.healthProbe = func(context.Context, runtimeHealthCandidate) error { return nil }
+	prepared, err := manager.prepare(context.Background(), "eduplugin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.start(context.Background(), prepared.InstanceID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.checkHealth(context.Background(), prepared.InstanceID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.stop(context.Background(), prepared.InstanceID); err == nil {
+		t.Fatal("expected process stop timeout")
+	}
+	if backend.revokeCalls != 0 {
+		t.Fatal("identity must not be revoked while process stop is unconfirmed")
+	}
+	process.stopError = nil
+	stopped, err := manager.stop(context.Background(), prepared.InstanceID)
+	if err != nil {
+		t.Fatalf("expected process stop and revocation retry to succeed: %v", err)
+	}
+	if backend.revokeCalls != 1 || stopped.Phase != runtimeStopped || stopped.PID != 0 {
+		t.Fatalf("unexpected cleanup result: revoke=%d handle=%+v", backend.revokeCalls, stopped)
+	}
+}
+
 func TestPluginSupervisorManagerRetriesFailedIdentityRevocation(t *testing.T) {
 	backend := &fakeRuntimeBackend{
 		spec:      validFakeRuntimeSpec(),
