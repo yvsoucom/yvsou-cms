@@ -32,13 +32,13 @@ func TestSystemdLifecycleUsesOnlyInstanceDerivedFixedUnits(t *testing.T) {
 	if err := adapter.start(context.Background(), "instance-1"); err != nil {
 		t.Fatal(err)
 	}
-	if runner.executable != systemctlPath || !reflect.DeepEqual(runner.args, []string{"start", "--no-block=false", "yvsou-plugin@instance-1.service"}) {
+	if runner.executable != systemctlPath || !reflect.DeepEqual(runner.args, []string{"start", "yvsou-plugin@instance-1.service"}) {
 		t.Fatalf("unexpected command: %q %#v", runner.executable, runner.args)
 	}
 	if err := adapter.stop(context.Background(), "instance-1"); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(runner.args, []string{"stop", "--no-block=false", "yvsou-plugin@instance-1.service"}) {
+	if !reflect.DeepEqual(runner.args, []string{"stop", "yvsou-plugin@instance-1.service"}) {
 		t.Fatalf("unexpected stop command: %#v", runner.args)
 	}
 }
