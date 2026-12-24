@@ -51,9 +51,14 @@ atomic publication to `/run/yvsou/plugin-supervisor/instances.json`.
 Core does not have permission to create system users, containers, systemd units,
 certificates, or runtime processes. Do not implement these operations in the Laravel
 request process. The privileged supervisor control channel and its authenticated
-request/response protocol are a separate required integration; until it is available,
-a successfully uploaded package remains staged and no instance is considered active.
-The Admin page lists only instances reported by the supervisor registry.
+request/response protocol are a separate required integration; until the production
+backend is wired to that channel and end-to-end checks pass, a successfully uploaded
+package remains staged and no instance is considered active.
+
+The current supervisor registry is an in-memory, validated snapshot. It is not a
+durable `instances.json` file and must not be treated as persistent state across
+supervisor restarts. The Admin page may list only fresh instances reported by the
+trusted supervisor; stale or missing observations must fail closed.
 
 ## Lifecycle
 
