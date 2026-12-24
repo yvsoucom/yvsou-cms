@@ -23,7 +23,8 @@ final class PluginDelegationIntrospectionTest extends TestCase
     {
         $user = $this->makeUser();
         $instanceId = 'inst-edu-0001';
-        $secret = app(PluginInstanceCredentialService::class)->provision('eduplugin', $instanceId);
+        $secret = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        app(PluginInstanceCredentialService::class)->registerFromSupervisor('eduplugin', $instanceId, $secret);
         $delegation = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render'], $instanceId);
 
         $this->withHeaders([
@@ -66,7 +67,8 @@ final class PluginDelegationIntrospectionTest extends TestCase
     public function test_wrong_instance_plugin_or_secret_cannot_authenticate(): void
     {
         $user = $this->makeUser();
-        $secret = app(PluginInstanceCredentialService::class)->provision('eduplugin', 'inst-edu-0001');
+        $secret = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        app(PluginInstanceCredentialService::class)->registerFromSupervisor('eduplugin', 'inst-edu-0001', $secret);
         $delegation = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render'], 'inst-edu-0001');
 
         $this->withHeaders([
@@ -93,8 +95,10 @@ final class PluginDelegationIntrospectionTest extends TestCase
     public function test_rotation_invalidates_old_secret_and_revocation_invalidates_new_secret(): void
     {
         $credentials = app(PluginInstanceCredentialService::class);
-        $old = $credentials->provision('eduplugin', 'inst-edu-0001');
-        $new = $credentials->rotate('eduplugin', 'inst-edu-0001');
+        $old = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $new = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $credentials->registerFromSupervisor('eduplugin', 'inst-edu-0001', $old);
+        $credentials->rotateFromSupervisor('eduplugin', 'inst-edu-0001', $new);
 
         self::assertFalse($credentials->authenticate('eduplugin', 'inst-edu-0001', $old));
         self::assertTrue($credentials->authenticate('eduplugin', 'inst-edu-0001', $new));
