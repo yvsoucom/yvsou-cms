@@ -63,6 +63,7 @@ final class PluginInstanceCredentialService
 
             DB::table('plugin_instances')->where('id', $instance->id)->update([
                 'credential_encrypted' => Crypt::encryptString($secret),
+                'enabled' => false,
                 'health_status' => 'unknown',
                 'last_healthy_at' => null,
                 'updated_at' => now(),
@@ -129,6 +130,15 @@ final class PluginInstanceCredentialService
         }
 
         return DB::transaction(function () use ($plugin, $instanceId, $secret): bool {
+            $instance = DB::table('plugin_instances')
+                ->where('plugin', $plugin)->where('instance_id', $instanceId)
+                ->where('status', 'registered')->where('enabled', true)
+                ->lockForUpdate()->first(['id']);
+
+            if ($instance === null) {
+                return false;
+            }
+
             $credential = DB::table('plugin_instance_credentials')
                 ->where('plugin', $plugin)->where('instance_id', $instanceId)
                 ->where('status', 'active')->lockForUpdate()->first(['id', 'credential_hash']);
