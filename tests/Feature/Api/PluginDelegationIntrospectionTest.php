@@ -24,7 +24,8 @@ final class PluginDelegationIntrospectionTest extends TestCase
         $user = $this->makeUser();
         $instanceId = 'inst-edu-0001';
         $secret = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-        app(PluginInstanceCredentialService::class)->registerFromSupervisor('eduplugin', $instanceId, $secret);
+        app(PluginInstanceCredentialService::class)->register('eduplugin', $instanceId, 'https://eduplugin.example.test');
+        app(\App\Services\PluginInstanceRegistry::class)->setEnabled('eduplugin', $instanceId, true);
         $delegation = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render'], $instanceId);
 
         $this->withHeaders([
@@ -68,7 +69,8 @@ final class PluginDelegationIntrospectionTest extends TestCase
     {
         $user = $this->makeUser();
         $secret = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-        app(PluginInstanceCredentialService::class)->registerFromSupervisor('eduplugin', 'inst-edu-0001', $secret);
+        app(PluginInstanceCredentialService::class)->register('eduplugin', 'inst-edu-0001', 'https://eduplugin.example.test');
+        app(\App\Services\PluginInstanceRegistry::class)->setEnabled('eduplugin', 'inst-edu-0001', true);
         $delegation = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render'], 'inst-edu-0001');
 
         $this->withHeaders([
@@ -97,10 +99,13 @@ final class PluginDelegationIntrospectionTest extends TestCase
         $credentials = app(PluginInstanceCredentialService::class);
         $old = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
         $new = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-        $credentials->registerFromSupervisor('eduplugin', 'inst-edu-0001', $old);
-        $credentials->rotateFromSupervisor('eduplugin', 'inst-edu-0001', $new);
+        $credentials->register('eduplugin', 'inst-edu-0001', 'https://eduplugin.example.test');
+        app(\App\Services\PluginInstanceRegistry::class)->setEnabled('eduplugin', 'inst-edu-0001', true);
+        $new = $credentials->rotate('eduplugin', 'inst-edu-0001');
 
         self::assertFalse($credentials->authenticate('eduplugin', 'inst-edu-0001', $old));
+        self::assertFalse($credentials->authenticate('eduplugin', 'inst-edu-0001', $new));
+        app(\App\Services\PluginInstanceRegistry::class)->setEnabled('eduplugin', 'inst-edu-0001', true);
         self::assertTrue($credentials->authenticate('eduplugin', 'inst-edu-0001', $new));
 
         $credentials->revoke('eduplugin', 'inst-edu-0001');

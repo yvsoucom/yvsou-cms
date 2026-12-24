@@ -7,7 +7,7 @@ namespace App\Services;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-final class PluginInstanceRegistry
+class PluginInstanceRegistry
 {
     public function all(): array
     {
