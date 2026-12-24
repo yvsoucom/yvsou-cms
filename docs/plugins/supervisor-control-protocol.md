@@ -205,6 +205,57 @@ A staged ZIP is not an installed runtime, and a running process is not a
 trusted plugin until every activation gate succeeds.
 
 
+## Systemd unit template acceptance contract
+
+The unit template is a host-owned security policy, not package metadata. The
+Supervisor may select a fixed template and substitute only a validated,
+immutable instance identifier and values resolved from trusted Supervisor
+state. It must reject package-supplied unit fragments, drop-ins, environment
+files, executable paths, working directories, writable paths, capabilities,
+and systemd properties. The template and any launcher it references must be
+installed by the host deployment as root-owned files that plugin workloads
+cannot modify.
+
+Every production plugin unit must satisfy these baseline properties:
+
+- `DynamicUser=yes`; do not create or persist a Unix account per plugin and do
+  not assume its numeric UID remains stable across starts.
+- `NoNewPrivileges=yes`, `PrivateTmp=yes`, `PrivateDevices=yes`,
+  `ProtectSystem=strict`, and `ProtectHome=yes`.
+- No ambient or bounding capabilities unless a separately reviewed host
+  runtime profile proves a specific capability is unavoidable.
+- A fixed, host-owned `ExecStart` launcher. It must not use a shell, `eval`,
+  or package-controlled command text. The plugin package must not choose the
+  executable, arbitrary arguments, or environment variables.
+- The immutable release is read-only. Writable state is limited to the
+  instance's dedicated `StateDirectory` and, where needed, its dedicated
+  `RuntimeDirectory`; no shared writable plugin directory is allowed.
+- Explicit CPU, memory, task-count, and file-descriptor limits are mandatory.
+  Network access is deny-by-default and must be granted only by a reviewed
+  per-runtime profile; inability to enforce that profile is a provisioning
+  failure, not a reason to silently widen access.
+
+`DynamicUser` is an ephemeral runtime identity, not a credential store. The
+Supervisor must not write a leaf private key into the release tree, package
+directory, Core database, unit file, command line, or environment. Credential
+delivery must use a protected per-unit systemd credential mechanism or an
+equivalently reviewed host facility, with restrictive source ownership and
+permissions. The service may necessarily read its own key at runtime; the
+security goal is to prevent other instances, Core, logs, and ordinary package
+files from obtaining it. Persistent instance data must use systemd-managed
+state directories or another explicitly provisioned ownership model rather
+than relying on a transient numeric UID.
+
+A trusted runtime profile must define the plugin's launch ABI (including the
+fixed host launcher, protocol/port contract, and any required runtime
+dependencies) before an `ExecStart` can be generated. The current repository
+does not yet define that ABI or provide a production launcher. Therefore this
+contract intentionally does not invent an `ExecStart`, and the systemd
+adapter must not create or start units yet. A unit that merely starts is not
+evidence of authenticated plugin identity or readiness; the existing mTLS and
+health-check activation gates still apply.
+
+
 ## Implementation increment: fixed-unit systemd adapter
 
 The Supervisor now contains a bounded adapter foundation for blocking
