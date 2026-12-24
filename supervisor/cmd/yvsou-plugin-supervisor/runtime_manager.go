@@ -216,19 +216,23 @@ func (m *PluginSupervisorManager) checkHealth(ctx context.Context, instanceID st
 
 	if err := m.healthProbe(ctx, candidate); err != nil {
 		stopErr := item.process.Stop(ctx)
-		revokeErr := m.backend.Revoke(ctx, instanceID, item.spec)
+		var revokeErr error
+		// Never revoke the instance identity while the process may still be
+		// running. A failed stop retains both the process handle and identity
+		// so an explicit stop retry can finish cleanup in the safe order.
+		if stopErr == nil {
+			revokeErr = m.backend.Revoke(ctx, instanceID, item.spec)
+		}
 		m.mu.Lock()
 		item.phase = runtimeFailed
 		if stopErr == nil {
 			item.process = nil
 			item.processStopped = false
 		}
-		if revokeErr != nil {
+		if stopErr != nil || revokeErr != nil {
 			item.cleanupPending = true
 		} else {
 			item.cleanupPending = false
-		}
-		if stopErr == nil && revokeErr == nil {
 			item.spec = runtimeLaunchSpec{}
 		}
 		m.mu.Unlock()
