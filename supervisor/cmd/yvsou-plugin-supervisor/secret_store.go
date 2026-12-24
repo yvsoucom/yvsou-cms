@@ -126,8 +126,17 @@ func ensurePrivateDirectory(path string) error {
 	if err != nil {
 		return err
 	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0077 != 0 {
-		return errors.New("Supervisor secret directory must be a real directory with mode 0700 or stricter")
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return errors.New("Supervisor secret directory must be a real directory")
+	}
+	if info.Mode().Perm()&0077 != 0 {
+		if err := os.Chmod(path, 0700); err != nil {
+			return errors.New("Supervisor secret directory cannot be restricted to mode 0700")
+		}
+		info, err = os.Lstat(path)
+		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0077 != 0 {
+			return errors.New("Supervisor secret directory must have mode 0700 or stricter")
+		}
 	}
 	return nil
 }
