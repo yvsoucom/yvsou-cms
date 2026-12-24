@@ -365,7 +365,6 @@ func TestPluginSupervisorManagerStopsPartialProcessBeforeRevokingAfterStartError
 	}
 }
 
-
 func TestPluginSupervisorManagerStopsInvalidPIDProcessBeforeRevokingIdentity(t *testing.T) {
 	process := &fakeRuntimeProcess{pid: 0, stopError: errors.New("invalid process stop timed out")}
 	backend := &fakeRuntimeBackend{spec: validFakeRuntimeSpec(), process: process}
