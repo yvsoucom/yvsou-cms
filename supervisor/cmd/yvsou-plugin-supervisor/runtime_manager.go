@@ -8,8 +8,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
-	"crypto/tls"
-	"encoding/hex"
+		"encoding/hex"
 	"errors"
 	"fmt"
 	"sync"
@@ -29,9 +28,7 @@ const (
 
 type runtimeLaunchSpec struct {
 	Endpoint       string
-	ClientIdentity tls.Certificate
-	IssuerTrust    *issuerTrustSet
-	Revocations    *durableRevocationStore
+	InstanceSecret string
 }
 
 // runtimeProcess is a handle returned only by the trusted backend. Stop must
@@ -87,7 +84,7 @@ func newPluginSupervisorManager(backend runtimeBackend) (*PluginSupervisorManage
 	manager := &PluginSupervisorManager{
 		backend: backend, instances: make(map[string]*managedRuntime), now: time.Now,
 	}
-	manager.healthProbe = manager.checkMTLSHealth
+	manager.healthProbe = manager.checkBearerHealth
 	return manager, nil
 }
 
@@ -103,8 +100,7 @@ func (m *PluginSupervisorManager) prepare(ctx context.Context, plugin string) (r
 	if err != nil {
 		return runtimeHandle{}, fmt.Errorf("prepare runtime instance: %w", err)
 	}
-	if spec.Endpoint == "" || len(spec.ClientIdentity.Certificate) == 0 ||
-		spec.ClientIdentity.PrivateKey == nil || spec.IssuerTrust == nil || spec.Revocations == nil {
+	if spec.Endpoint == "" || !instanceSecretPattern.MatchString(spec.InstanceSecret) {
 		revokeErr := m.backend.Revoke(ctx, instanceID, spec)
 		if revokeErr != nil {
 			m.mu.Lock()
@@ -277,18 +273,8 @@ func (m *PluginSupervisorManager) checkHealth(ctx context.Context, instanceID st
 	return handle, nil
 }
 
-func (m *PluginSupervisorManager) checkMTLSHealth(ctx context.Context, candidate runtimeHealthCandidate) error {
-	expectedServerURI := fmt.Sprintf(
-		"spiffe://%s/prod/plugins/%s/instances/%s",
-		candidate.IssuerTrust.trustDomain, candidate.Observed.Plugin, candidate.Observed.InstanceID,
-	)
-	clientTLS, err := newMTLSClientConfigWithIssuerTrustAndDurableRevocations(
-		candidate.ClientIdentity, candidate.IssuerTrust, expectedServerURI, candidate.Revocations,
-	)
-	if err != nil {
-		return fmt.Errorf("build instance-bound mTLS identity: %w", err)
-	}
-	return checkMTLSHealth(ctx, candidate.Endpoint, clientTLS, candidate.Observed.InstanceID)
+func (m *PluginSupervisorManager) checkBearerHealth(ctx context.Context, candidate runtimeHealthCandidate) error {
+	return checkBearerHealth(ctx, candidate.Endpoint, candidate.Observed.InstanceID, candidate.InstanceSecret, candidate.RootCAs)
 }
 
 func (m *PluginSupervisorManager) stop(ctx context.Context, instanceID string) (runtimeHandle, error) {
