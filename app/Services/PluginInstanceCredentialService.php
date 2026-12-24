@@ -97,29 +97,34 @@ final class PluginInstanceCredentialService
 
         try {
             $this->validateIdentity($plugin, $instanceId);
-        } catch (\InvalidArgumentException) {
+        } catch (\\InvalidArgumentException) {
             return false;
         }
 
-        $credential = DB::table('plugin_instance_credentials')
-            ->where('plugin', $plugin)
-            ->where('instance_id', $instanceId)
-            ->where('status', 'active')
-            ->first(['id', 'credential_hash']);
+        // Serialize verification with rotation/revocation so an old secret
+        // cannot win a read-before-rotate race and authenticate afterwards.
+        return DB::transaction(function () use ($plugin, $instanceId, $secret): bool {
+            $credential = DB::table('plugin_instance_credentials')
+                ->where('plugin', $plugin)
+                ->where('instance_id', $instanceId)
+                ->where('status', 'active')
+                ->lockForUpdate()
+                ->first(['id', 'credential_hash']);
 
-        if ($credential === null || !hash_equals(
-            (string) $credential->credential_hash,
-            hash('sha256', $secret)
-        )) {
-            return false;
-        }
+            if ($credential === null || !hash_equals(
+                (string) $credential->credential_hash,
+                hash('sha256', $secret)
+            )) {
+                return false;
+            }
 
-        DB::table('plugin_instance_credentials')
-            ->where('id', $credential->id)
-            ->where('status', 'active')
-            ->update(['last_used_at' => now(), 'updated_at' => now()]);
+            DB::table('plugin_instance_credentials')
+                ->where('id', $credential->id)
+                ->where('status', 'active')
+                ->update(['last_used_at' => now(), 'updated_at' => now()]);
 
-        return true;
+            return true;
+        });
     }
 
     private function newSecret(): string
