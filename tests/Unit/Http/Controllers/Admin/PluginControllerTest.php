@@ -34,12 +34,14 @@ final class PluginControllerTest extends TestCase
             ->get(route('admin.plugins.index'))
             ->assertOk()
             ->assertViewIs('admin.plugins.index')
-            ->assertSee('Independent plugin applications')
-            ->assertSee('frontend communicates directly with its REST API');
+            ->assertSee('Independent plugin services')
+            ->assertSee('Optional ZIP source scan')
+            ->assertSee('does not extract, install, or execute');
     }
 
-    public function test_core_does_not_expose_plugin_package_upload(): void
+    public function test_core_exposes_optional_scan_but_not_plugin_installation(): void
     {
+        self::assertTrue(Route::has('admin.plugins.scan'));
         self::assertFalse(Route::has('admin.plugins.upload'));
     }
 }
