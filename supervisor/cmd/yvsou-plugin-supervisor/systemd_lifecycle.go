@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	systemdLifecycleTimeout = 10 * time.Second
+	systemdLifecycleTimeout     = 10 * time.Second
 	systemdLifecycleOutputLimit = 8 * 1024
 )
 
@@ -132,4 +132,3 @@ func (a *systemdLifecycleAdapter) mainPID(ctx context.Context, instanceID string
 	}
 	return parsedPID, nil
 }
-
