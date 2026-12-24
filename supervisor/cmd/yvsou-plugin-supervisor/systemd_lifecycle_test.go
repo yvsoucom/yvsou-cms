@@ -15,9 +15,9 @@ import (
 
 type fakeSystemdLifecycleRunner struct {
 	executable string
-	args []string
-	output []byte
-	err error
+	args       []string
+	output     []byte
+	err        error
 }
 
 func (f *fakeSystemdLifecycleRunner) run(_ context.Context, executable string, args ...string) ([]byte, error) {
