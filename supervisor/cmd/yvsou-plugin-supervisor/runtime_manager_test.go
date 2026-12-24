@@ -8,8 +8,8 @@ package main
 import (
 	"context"
 	"errors"
-	"testing"
 	"strings"
+	"testing"
 )
 
 type fakeRuntimeProcess struct {
