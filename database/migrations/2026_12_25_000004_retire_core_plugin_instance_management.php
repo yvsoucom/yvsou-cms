@@ -7,27 +7,43 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
     public function up(): void
     {
+        if (Schema::hasTable('api_tokens')) {
+            DB::table('api_tokens')->where('type', 'plugin_delegation')->delete();
+        }
+
         Schema::dropIfExists('plugin_instance_credentials');
         Schema::dropIfExists('plugin_instances');
 
-        if (Schema::hasTable('api_tokens') && Schema::hasColumn('api_tokens', 'instance_id')) {
+        if (Schema::hasTable('api_tokens')) {
             Schema::table('api_tokens', function (Blueprint $table): void {
-                $table->dropIndex(['instance_id']);
-                $table->dropColumn('instance_id');
+                if (Schema::hasColumn('api_tokens', 'instance_id')) {
+                    $table->dropIndex(['instance_id']);
+                    $table->dropColumn('instance_id');
+                }
+                if (Schema::hasColumn('api_tokens', 'audience')) {
+                    $table->dropIndex(['audience']);
+                    $table->dropColumn('audience');
+                }
             });
         }
     }
 
     public function down(): void
     {
-        if (Schema::hasTable('api_tokens') && !Schema::hasColumn('api_tokens', 'instance_id')) {
+        if (Schema::hasTable('api_tokens')) {
             Schema::table('api_tokens', function (Blueprint $table): void {
-                $table->string('instance_id', 128)->nullable()->index();
+                if (!Schema::hasColumn('api_tokens', 'audience')) {
+                    $table->string('audience', 64)->nullable()->index();
+                }
+                if (!Schema::hasColumn('api_tokens', 'instance_id')) {
+                    $table->string('instance_id', 128)->nullable()->index();
+                }
             });
         }
 
