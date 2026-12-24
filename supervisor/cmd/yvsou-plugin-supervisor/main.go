@@ -33,8 +33,8 @@ const (
 )
 
 var (
-	idPattern             = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
-	pluginPattern         = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,63}$`)
+	idPattern     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+	pluginPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,63}$`)
 	instanceSecretPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 )
 
@@ -77,8 +77,8 @@ type server struct {
 }
 
 func main() {
-	allowedUID	uint32
-	allowedGID	uint32
+	allowedUID := flag.Uint("allowed-uid", 0, "exact Core peer UID allowed to connect")
+	allowedGID := flag.Uint("allowed-gid", 0, "exact Core peer GID allowed to connect")
 	flag.Parse()
 	if os.Geteuid() != 0 {
 		log.Fatal("supervisor must run as root")
