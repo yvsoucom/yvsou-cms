@@ -81,6 +81,9 @@ func newSystemdStatusAdapter() *systemdStatusAdapter {
 // establish plugin identity, health, or routability.
 func (a *systemdStatusAdapter) status(ctx context.Context, instanceID string) (systemdUnitStatus, error) {
 	var result systemdUnitStatus
+	if ctx == nil {
+		return result, errors.New("context is required")
+	}
 	if !idPattern.MatchString(instanceID) {
 		return result, errors.New("invalid instance ID")
 	}
