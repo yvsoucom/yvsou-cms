@@ -15,7 +15,6 @@ import (
 	"log"
 	"net"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sync"
 	"syscall"
@@ -75,39 +74,17 @@ type server struct {
 	registry       *runtimeRegistry
 	allowedUID     uint32
 	allowedGID     uint32
-	issuerTrust    *issuerTrustSet
-	issuerRotation *durableIssuerRotationStore
-	revocations    *durableRevocationStore
 }
 
 func main() {
 	allowedUID := flag.Uint("allowed-uid", 0, "exact Core peer UID allowed to connect")
 	allowedGID := flag.Uint("allowed-gid", 0, "exact Core peer GID allowed to connect")
-	mtlsTrustDomain := flag.String("mtls-trust-domain", "", "SPIFFE trust domain for durable mTLS PKI; requires --mtls-state-dir")
-	mtlsStateDir := flag.String("mtls-state-dir", "", "root-owned durable mTLS state directory; requires --mtls-trust-domain")
 	flag.Parse()
 	if os.Geteuid() != 0 {
 		log.Fatal("supervisor must run as root")
 	}
 	if *allowedUID == 0 || *allowedGID == 0 || *allowedUID > 1<<32-1 || *allowedGID > 1<<32-1 {
 		log.Fatal("peer UID/GID must be non-zero and within the platform range")
-	}
-	if (*mtlsTrustDomain == "") != (*mtlsStateDir == "") {
-		log.Fatal("--mtls-trust-domain and --mtls-state-dir must be supplied together")
-	}
-	var issuerTrust *issuerTrustSet
-	var issuerRotation *durableIssuerRotationStore
-	var revocations *durableRevocationStore
-	if *mtlsTrustDomain != "" {
-		if !filepath.IsAbs(*mtlsStateDir) || filepath.Clean(*mtlsStateDir) != *mtlsStateDir {
-			log.Fatal("--mtls-state-dir must be an absolute, clean path")
-		}
-		var err error
-		issuerTrust, issuerRotation, revocations, err = loadSupervisorPKI(*mtlsStateDir, *mtlsTrustDomain, 0, time.Now().UTC())
-		if err != nil {
-			log.Fatalf("load durable mTLS PKI state: %v", err)
-		}
-		log.Printf("durable mTLS issuer and revocation state restored; certificate issuance and activation remain disabled")
 	}
 	if err := validateAbstractSocketName(controlSocketName); err != nil {
 		log.Fatalf("invalid abstract socket name: %v", err)
@@ -119,14 +96,14 @@ func main() {
 	}
 	defer listener.Close()
 
-	s := &server{registry: newRuntimeRegistry(), allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID), issuerTrust: issuerTrust, issuerRotation: issuerRotation, revocations: revocations}
+	s := &server{registry: newRuntimeRegistry(), allowedUID: uint32(*allowedUID), allowedGID: uint32(*allowedGID)}
 	connections := make(chan struct{}, maxConcurrentConnections)
 	log.Printf("control socket ready; only configured Core UID/GID may connect")
 	for {
 		conn, err := listener.Accept()
 		if err != nil {
 			if ne, ok := err.(net.Error); ok && ne.Temporary() {
-				log.Printf("temporary accept error: %v", ne)
+				log.Printf("temporary accept error: %v", err)
 				time.Sleep(100 * time.Millisecond)
 				continue
 			}
