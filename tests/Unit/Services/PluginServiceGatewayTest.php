@@ -34,6 +34,7 @@ final class PluginServiceGatewayTest extends TestCase
                 'shortcodes/render',
                 ['tag' => 'course-list', 'attributes' => []],
                 'short-lived-plugin-audience-token',
+                'instance-edu-0001',
             );
             self::fail('Expected plugin activation to remain blocked.');
         } catch (RuntimeException $exception) {
