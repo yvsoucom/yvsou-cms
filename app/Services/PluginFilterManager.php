@@ -15,6 +15,7 @@ final class PluginFilterManager
     public function __construct(
         private readonly PluginServiceGatewayContract $gateway,
         private readonly ApiTokenService $tokens,
+        private readonly PluginSupervisorManager $supervisor,
     ) {
     }
 
@@ -27,12 +28,14 @@ final class PluginFilterManager
 
         $token = null;
         try {
-            $token = $this->tokens->issueDelegation($user, $plugin, ['filters.apply']);
+            $instance = $this->supervisor->getRunningInstance($plugin);
+            $instanceId = $instance['instance_id'];
+            $token = $this->tokens->issueDelegation($user, $plugin, ['filters.apply'], $instanceId);
             $result = $this->gateway->post($plugin, 'filters/apply', [
                 'tag' => $tag,
                 'value' => $value,
                 'arguments' => $arguments,
-            ], $token);
+            ], $token, $instanceId);
 
             if (!array_key_exists('value', $result)) {
                 return $value;
