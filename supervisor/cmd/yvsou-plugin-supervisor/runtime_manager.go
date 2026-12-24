@@ -53,6 +53,7 @@ type managedRuntime struct {
 	spec           runtimeLaunchSpec
 	process        runtimeProcess
 	processStopped bool
+	cleanupPending bool
 	startedAt      time.Time
 }
 
@@ -99,7 +100,14 @@ func (m *PluginSupervisorManager) prepare(ctx context.Context, plugin string) (r
 		spec.ClientIdentity.PrivateKey == nil || spec.IssuerTrust == nil || spec.Revocations == nil {
 		revokeErr := m.backend.Revoke(ctx, instanceID, spec)
 		if revokeErr != nil {
-			return runtimeHandle{}, fmt.Errorf("backend returned incomplete identity material; cleanup failed: %w", revokeErr)
+			m.mu.Lock()
+			item := &managedRuntime{
+				instanceID: instanceID, plugin: plugin, phase: runtimeFailed,
+				spec: spec, cleanupPending: true,
+			}
+			m.instances[instanceID] = item
+			m.mu.Unlock()
+			return safeRuntimeHandle(item), fmt.Errorf("backend returned incomplete identity material; cleanup failed: %w", revokeErr)
 		}
 		return runtimeHandle{}, errors.New("backend returned an incomplete authenticated runtime specification")
 	}
@@ -144,8 +152,10 @@ func (m *PluginSupervisorManager) start(ctx context.Context, instanceID string) 
 		revokeErr := m.backend.Revoke(ctx, instanceID, spec)
 		m.mu.Lock()
 		if revokeErr != nil {
+			item.cleanupPending = true
 			return runtimeHandle{}, fmt.Errorf("start runtime process: %v; identity cleanup failed: %w", err, revokeErr)
 		}
+		item.cleanupPending = false
 		item.spec = runtimeLaunchSpec{}
 		return runtimeHandle{}, fmt.Errorf("start runtime process: %w", err)
 	}
@@ -156,7 +166,10 @@ func (m *PluginSupervisorManager) start(ctx context.Context, instanceID string) 
 		revokeErr := m.backend.Revoke(ctx, instanceID, spec)
 		m.mu.Lock()
 		if revokeErr == nil {
+			item.cleanupPending = false
 			item.spec = runtimeLaunchSpec{}
+		} else {
+			item.cleanupPending = true
 		}
 		if revokeErr != nil {
 			return runtimeHandle{}, fmt.Errorf("backend did not return a valid process handle; identity cleanup failed: %w", revokeErr)
@@ -204,6 +217,11 @@ func (m *PluginSupervisorManager) checkHealth(ctx context.Context, instanceID st
 		if stopErr == nil {
 			item.process = nil
 			item.processStopped = false
+		}
+		if revokeErr != nil {
+			item.cleanupPending = true
+		} else {
+			item.cleanupPending = false
 		}
 		if stopErr == nil && revokeErr == nil {
 			item.spec = runtimeLaunchSpec{}
@@ -272,7 +290,7 @@ func (m *PluginSupervisorManager) stop(ctx context.Context, instanceID string) (
 		item.processStopped = true
 		m.mu.Unlock()
 	}
-	if spec.ClientIdentity.PrivateKey != nil || len(spec.ClientIdentity.Certificate) > 0 {
+	if item.cleanupPending || spec.ClientIdentity.PrivateKey != nil || len(spec.ClientIdentity.Certificate) > 0 {
 		if err := m.backend.Revoke(ctx, instanceID, spec); err != nil {
 			m.mu.Lock()
 			item.phase = runtimeFailed
@@ -280,6 +298,7 @@ func (m *PluginSupervisorManager) stop(ctx context.Context, instanceID string) (
 			m.mu.Unlock()
 			return handle, fmt.Errorf("revoke runtime identity: %w", err)
 		}
+		item.cleanupPending = false
 	}
 	m.mu.Lock()
 	item.phase = runtimeStopped
