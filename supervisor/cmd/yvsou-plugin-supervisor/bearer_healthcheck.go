@@ -20,13 +20,13 @@ import (
 )
 
 const (
-	bearerHealthPath = "/internal/healthz"
+	bearerHealthPath    = "/internal/healthz"
 	bearerHealthTimeout = 3 * time.Second
 	bearerHealthMaxBody = 4 * 1024
 )
 
 type bearerHealthResponse struct {
-	Status string `json:"status"`
+	Status     string `json:"status"`
 	InstanceID string `json:"instance_id"`
 }
 
@@ -58,12 +58,12 @@ func checkBearerHealth(ctx context.Context, endpoint, expectedInstanceID, instan
 
 	transport := &http.Transport{
 		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots},
-		Proxy: nil,
+		Proxy:           nil,
 	}
 	defer transport.CloseIdleConnections()
 	client := &http.Client{
-		Transport: transport,
-		Timeout: bearerHealthTimeout,
+		Transport:     transport,
+		Timeout:       bearerHealthTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	response, err := client.Do(request)
