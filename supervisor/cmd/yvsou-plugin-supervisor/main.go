@@ -35,7 +35,82 @@ const (
 
 var (
 	idPattern     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
-	pluginPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,63}$`)
+	pluginPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,63}// SPDX-FileCopyrightText: 2024-2026 Lican Huang
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
+//go:build linux
+
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"flag"
+	"io"
+	"log"
+	"net"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sync"
+	"syscall"
+	"time"
+	"unicode/utf8"
+)
+
+const (
+	controlSocketName        = "@yvsou-plugin-supervisor-control"
+	maxMessageBytes          = 64 * 1024
+	maxConcurrentConnections = 32
+	protocolVersion          = 1
+
+	heartbeatFreshness     = 90 * time.Second
+	maxHeartbeatFutureSkew = 5 * time.Second
+)
+
+var (
+	idPattern     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+	)
+	instanceSecretPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}// SPDX-FileCopyrightText: 2024-2026 Lican Huang
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
+
+//go:build linux
+
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"flag"
+	"io"
+	"log"
+	"net"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sync"
+	"syscall"
+	"time"
+	"unicode/utf8"
+)
+
+const (
+	controlSocketName        = "@yvsou-plugin-supervisor-control"
+	maxMessageBytes          = 64 * 1024
+	maxConcurrentConnections = 32
+	protocolVersion          = 1
+
+	heartbeatFreshness     = 90 * time.Second
+	maxHeartbeatFutureSkew = 5 * time.Second
+)
+
+var (
+	idPattern     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+	)
 )
 
 type request struct {
