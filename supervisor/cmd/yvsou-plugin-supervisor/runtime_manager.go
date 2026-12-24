@@ -152,7 +152,16 @@ func (m *PluginSupervisorManager) start(ctx context.Context, instanceID string) 
 	if process == nil || process.PID() <= 0 {
 		item.process = process
 		item.phase = runtimeFailed
-		return runtimeHandle{}, errors.New("backend did not return a supervisor-owned process handle")
+		m.mu.Unlock()
+		revokeErr := m.backend.Revoke(ctx, instanceID, spec)
+		m.mu.Lock()
+		if revokeErr == nil {
+			item.spec = runtimeLaunchSpec{}
+		}
+		if revokeErr != nil {
+			return runtimeHandle{}, fmt.Errorf("backend did not return a valid process handle; identity cleanup failed: %w", revokeErr)
+		}
+		return runtimeHandle{}, errors.New("backend did not return a supervisor-owned process handle; identity revoked")
 	}
 	item.process = process
 	item.startedAt = m.now().UTC()
@@ -240,9 +249,10 @@ func (m *PluginSupervisorManager) stop(ctx context.Context, instanceID string) (
 	defer item.opMu.Unlock()
 
 	m.mu.Lock()
-	if item.process == nil || (item.phase != runtimeStarting && item.phase != runtimeHealthy && item.phase != runtimeFailed) {
+	if (item.process == nil && item.phase != runtimeFailed) ||
+		(item.phase != runtimeStarting && item.phase != runtimeHealthy && item.phase != runtimeFailed) {
 		m.mu.Unlock()
-		return runtimeHandle{}, errors.New("runtime has no stoppable supervisor-owned process")
+		return runtimeHandle{}, errors.New("runtime has no stoppable supervisor-owned process or pending cleanup")
 	}
 	item.phase = runtimeStopping
 	process := item.process
@@ -250,7 +260,7 @@ func (m *PluginSupervisorManager) stop(ctx context.Context, instanceID string) (
 	spec := item.spec
 	m.mu.Unlock()
 
-	if !processStopped {
+	if process != nil && !processStopped {
 		if err := process.Stop(ctx); err != nil {
 			m.mu.Lock()
 			item.phase = runtimeFailed
@@ -262,7 +272,8 @@ func (m *PluginSupervisorManager) stop(ctx context.Context, instanceID string) (
 		item.processStopped = true
 		m.mu.Unlock()
 	}
-	if err := m.backend.Revoke(ctx, instanceID, spec); err != nil {
+	if spec.ClientIdentity.PrivateKey != nil || len(spec.ClientIdentity.Certificate) > 0 {
+		if err := m.backend.Revoke(ctx, instanceID, spec); err != nil {
 		m.mu.Lock()
 		item.phase = runtimeFailed
 		handle := safeRuntimeHandle(item)
