@@ -216,3 +216,20 @@ activation approval. Core-to-Supervisor authenticated IPC is implemented, but
 runtime discovery/reconciliation, lifecycle engine, package verifier, systemd
 adapter, durable desired-state handling, secure mTLS configuration delivery,
 and certificate authority are still pending.
+
+
+## Fixed-unit lifecycle adapter foundation
+
+A bounded systemd lifecycle adapter now issues only blocking `start` and
+`stop` operations against the fixed `yvsou-plugin@<instance-id>.service`
+template. The instance ID is validated before command construction; the
+executable and arguments are compiled in, execution has a deadline, and stdout
+and stderr are bounded. A strict `MainPID` query is available only as an
+internal process-control handle. PID and unit state do not establish identity
+or readiness.
+
+This is deliberately not yet a production runtime backend: the adapter is not
+wired into the lifecycle manager or IPC. There is no trusted package-to-unit
+provisioner, signed-release verifier, protected credential delivery, or
+approved unit template deployment contract. Lifecycle IPC mutations remain
+rejected, registry publication remains disabled, and plugins remain inactive.
