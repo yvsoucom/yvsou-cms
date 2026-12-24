@@ -23,8 +23,9 @@ final class PluginDelegationIntrospectionTest extends TestCase
     {
         $user = $this->makeUser();
         $instanceId = 'inst-edu-0001';
-        $secret = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-        app(PluginInstanceCredentialService::class)->register('eduplugin', $instanceId, 'https://eduplugin.example.test');
+        $credentials = app(PluginInstanceCredentialService::class);
+        $credentials->register('eduplugin', $instanceId, 'https://eduplugin.example.test');
+        $secret = $credentials->secretFor('eduplugin', $instanceId);
         app(\App\Services\PluginInstanceRegistry::class)->setEnabled('eduplugin', $instanceId, true);
         $delegation = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render'], $instanceId);
 
@@ -68,8 +69,9 @@ final class PluginDelegationIntrospectionTest extends TestCase
     public function test_wrong_instance_plugin_or_secret_cannot_authenticate(): void
     {
         $user = $this->makeUser();
-        $secret = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-        app(PluginInstanceCredentialService::class)->register('eduplugin', 'inst-edu-0001', 'https://eduplugin.example.test');
+        $credentials = app(PluginInstanceCredentialService::class);
+        $credentials->register('eduplugin', 'inst-edu-0001', 'https://eduplugin.example.test');
+        $secret = $credentials->secretFor('eduplugin', 'inst-edu-0001');
         app(\App\Services\PluginInstanceRegistry::class)->setEnabled('eduplugin', 'inst-edu-0001', true);
         $delegation = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render'], 'inst-edu-0001');
 
@@ -97,9 +99,7 @@ final class PluginDelegationIntrospectionTest extends TestCase
     public function test_rotation_invalidates_old_secret_and_revocation_invalidates_new_secret(): void
     {
         $credentials = app(PluginInstanceCredentialService::class);
-        $old = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-        $new = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-        $credentials->register('eduplugin', 'inst-edu-0001', 'https://eduplugin.example.test');
+        $old = $credentials->register('eduplugin', 'inst-edu-0001', 'https://eduplugin.example.test');
         app(\App\Services\PluginInstanceRegistry::class)->setEnabled('eduplugin', 'inst-edu-0001', true);
         $new = $credentials->rotate('eduplugin', 'inst-edu-0001');
 
