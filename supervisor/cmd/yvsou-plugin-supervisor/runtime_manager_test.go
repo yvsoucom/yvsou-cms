@@ -7,10 +7,9 @@ package main
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/tls"
 	"errors"
 	"testing"
+	"strings"
 )
 
 type fakeRuntimeProcess struct {
@@ -49,15 +48,9 @@ func (b *fakeRuntimeBackend) Revoke(context.Context, string, runtimeLaunchSpec) 
 
 func validFakeRuntimeSpec() runtimeLaunchSpec {
 	return runtimeLaunchSpec{
-		Endpoint:       "https://127.0.0.1:9443/health",
-		ClientIdentity: tlsCertificateForTest(),
-		IssuerTrust:    &issuerTrustSet{},
-		Revocations:    &durableRevocationStore{},
+		Endpoint:       "https://127.0.0.1:9443",
+		InstanceSecret: strings.Repeat("A", 43),
 	}
-}
-
-func tlsCertificateForTest() tls.Certificate {
-	return tls.Certificate{Certificate: [][]byte{{1}}, PrivateKey: &ecdsa.PrivateKey{}}
 }
 
 func TestPluginSupervisorManagerOwnsHandleAndSeparatesHealthyFromActive(t *testing.T) {
