@@ -15,6 +15,7 @@ final class PluginShortcodeManager
     public function __construct(
         private readonly PluginServiceGatewayContract $gateway,
         private readonly ApiTokenService $tokens,
+        private readonly PluginSupervisorManager $supervisor,
     ) {
     }
 
@@ -33,12 +34,14 @@ final class PluginShortcodeManager
 
             $token = null;
             try {
-                $token = $this->tokens->issueDelegation($user, $plugin, ['shortcodes.render']);
+                $instance = $this->supervisor->getRunningInstance($plugin);
+                $instanceId = $instance['instance_id'];
+                $token = $this->tokens->issueDelegation($user, $plugin, ['shortcodes.render'], $instanceId);
                 $result = $this->gateway->post($plugin, 'shortcodes/render', [
                     'tag' => $tag,
                     'attributes' => $this->parseAttributes($matches[3] ?? ''),
                     'content' => $matches[4] ?? '',
-                ], $token);
+                ], $token, $instanceId);
 
                 if (!isset($result['html']) || !is_string($result['html']) || strlen($result['html']) > 131072) {
                     return $this->unavailable($plugin);
