@@ -44,6 +44,7 @@ type request struct {
 	IdempotencyKey  string `json:"idempotency_key"`
 	Operation       string `json:"operation"`
 	InstanceID      string `json:"instance_id,omitempty"`
+	Plugin          string `json:"plugin,omitempty"`
 }
 
 type response struct {
@@ -238,14 +239,25 @@ func decodeRequest(body []byte) (request, error) {
 		!idPattern.MatchString(req.IdempotencyKey) {
 		return req, errors.New("invalid protocol envelope")
 	}
-	if req.Operation != "status" && req.Operation != "list" {
-		return req, errors.New("operation is not available in read-only phase")
-	}
-	if req.Operation == "status" && !idPattern.MatchString(req.InstanceID) {
-		return req, errors.New("invalid instance ID")
-	}
-	if req.Operation == "list" && req.InstanceID != "" {
-		return req, errors.New("list does not accept an instance ID")
+	switch req.Operation {
+	case "list":
+		if req.InstanceID != "" || req.Plugin != "" {
+			return req, errors.New("list does not accept instance or plugin fields")
+		}
+	case "status":
+		if !idPattern.MatchString(req.InstanceID) || req.Plugin != "" {
+			return req, errors.New("status requires only a valid instance ID")
+		}
+	case "prepare":
+		if !pluginPattern.MatchString(req.Plugin) || req.InstanceID != "" {
+			return req, errors.New("prepare requires only a valid plugin slug")
+		}
+	case "start", "stop", "remove", "rotate_identity":
+		if !idPattern.MatchString(req.InstanceID) || req.Plugin != "" {
+			return req, errors.New("lifecycle operation requires only a valid instance ID")
+		}
+	default:
+		return req, errors.New("unsupported control operation")
 	}
 	return req, nil
 }
@@ -352,6 +364,10 @@ func (r *runtimeRegistry) get(id string) (instance, bool) {
 }
 
 func (s *server) dispatch(req request) response {
+	switch req.Operation {
+	case "prepare", "start", "stop", "remove", "rotate_identity":
+		return response{ProtocolVersion: protocolVersion, Status: "error", Code: "lifecycle_disabled", Message: "lifecycle operations are disabled until the production backend and end-to-end security checks are complete"}
+	}
 	generation, updatedAt, instances := s.registry.snapshot()
 	if req.Operation == "list" {
 		items := make([]map[string]interface{}, 0, len(instances))
