@@ -46,7 +46,7 @@ After package staging, the host `PluginSupervisorManager` must provision an inst
 from the immutable package version. It is responsible for the isolated runtime,
 DynamicUser/container identity, instance-owned writable data directory, database
 provisioning, per-instance mTLS identity, health checks, restart/stop/removal, and
-atomic publication to `/run/yvsou/plugin-supervisor/instances.json`.
+publication of a fresh, validated in-memory supervisor registry snapshot.
 
 Core does not have permission to create system users, containers, systemd units,
 certificates, or runtime processes. Do not implement these operations in the Laravel
