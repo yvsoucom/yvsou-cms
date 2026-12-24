@@ -11,93 +11,59 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
 
-func TestReconcileRuntimeHealthPublishesOnlyAuthenticatedRunningInstances(t *testing.T) {
-	ca, caKey, _ := testMTLSAuthority(t)
-	trust, err := newIssuerTrustSet("yvsou.test", ca, caKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().UTC()
-	trust.now = func() time.Time { return now }
-
-	const coreURI = "spiffe://yvsou.test/prod/core/core-prod-01"
-	const pluginURI = "spiffe://yvsou.test/prod/plugins/eduplugin/instances/instance-1"
-	coreIdentity := testMTLSLeaf(t, ca, caKey, coreURI, x509.ExtKeyUsageClientAuth, false)
-	pluginIdentity := testMTLSLeaf(t, ca, caKey, pluginURI, x509.ExtKeyUsageServerAuth, false)
-	revocations, err := loadDurableRevocationStore(filepath.Join(t.TempDir(), "pki"), uint32(testEffectiveUID()), now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	serverTLS, err := newMTLSServerConfigWithIssuerTrustAndDurableRevocations(pluginIdentity, trust, coreURI, revocations)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != mtlsHealthPath || r.Method != http.MethodGet {
+func newBearerHealthServer(t *testing.T, reportedInstance string, expectedSecret string) (*httptest.Server, *x509.CertPool) {
+	t.Helper()
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != bearerHealthPath || r.Method != http.MethodGet {
 			http.NotFound(w, r)
 			return
 		}
+		if r.Header.Get("Authorization") != "Bearer "+expectedSecret ||
+			r.Header.Get("X-Plugin-Instance-ID") != "instance-1" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(mtlsHealthResponse{Status: mtlsHealthStatusGood, InstanceID: "instance-1"})
+		_ = json.NewEncoder(w).Encode(bearerHealthResponse{Status: "ok", InstanceID: reportedInstance})
 	}))
-	server.TLS = serverTLS
-	server.StartTLS()
+	roots := x509.NewCertPool()
+	roots.AddCert(server.Certificate())
+	return server, roots
+}
+
+func TestReconcileRuntimeHealthPublishesOnlyBearerAuthenticatedRunningInstances(t *testing.T) {
+	secret := strings.Repeat("S", 43)
+	server, roots := newBearerHealthServer(t, "instance-1", secret)
 	defer server.Close()
 
 	registry := newRuntimeRegistry()
 	candidate := runtimeHealthCandidate{
-		Observed: instance{InstanceID: "instance-1", Plugin: "eduplugin", Status: "running", HeartbeatAt: now.Unix()},
-		Endpoint: server.URL, ClientIdentity: coreIdentity, IssuerTrust: trust, Revocations: revocations,
+		Observed: instance{InstanceID: "instance-1", Plugin: "eduplugin", Status: "running", HeartbeatAt: time.Now().Unix()},
+		Endpoint: server.URL, InstanceSecret: secret, RootCAs: roots,
 	}
 	if err := reconcileRuntimeHealth(context.Background(), registry, []runtimeHealthCandidate{candidate}); err != nil {
 		t.Fatalf("reconcile authenticated runtime: %v", err)
 	}
 	_, _, items := registry.snapshot()
-	if len(items) != 1 || items[0].Status != "running" || items[0].HeartbeatAt < now.Unix() {
+	if len(items) != 1 || items[0].Status != "running" || items[0].HeartbeatAt < time.Now().Add(-time.Second).Unix() {
 		t.Fatalf("authenticated runtime was not published as healthy: %+v", items)
 	}
 }
 
-func TestReconcileRuntimeHealthDowngradesIdentityMismatch(t *testing.T) {
-	ca, caKey, _ := testMTLSAuthority(t)
-	trust, err := newIssuerTrustSet("yvsou.test", ca, caKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().UTC()
-	trust.now = func() time.Time { return now }
-
-	const coreURI = "spiffe://yvsou.test/prod/core/core-prod-01"
-	const pluginURI = "spiffe://yvsou.test/prod/plugins/eduplugin/instances/instance-1"
-	coreIdentity := testMTLSLeaf(t, ca, caKey, coreURI, x509.ExtKeyUsageClientAuth, false)
-	pluginIdentity := testMTLSLeaf(t, ca, caKey, pluginURI, x509.ExtKeyUsageServerAuth, false)
-	revocations, err := loadDurableRevocationStore(filepath.Join(t.TempDir(), "pki"), uint32(testEffectiveUID()), now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	serverTLS, err := newMTLSServerConfigWithIssuerTrustAndDurableRevocations(pluginIdentity, trust, coreURI, revocations)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(mtlsHealthResponse{Status: mtlsHealthStatusGood, InstanceID: "different-instance"})
-	}))
-	server.TLS = serverTLS
-	server.StartTLS()
+func TestReconcileRuntimeHealthDowngradesInstanceIdentityMismatch(t *testing.T) {
+	secret := strings.Repeat("S", 43)
+	server, roots := newBearerHealthServer(t, "different-instance", secret)
 	defer server.Close()
 
 	registry := newRuntimeRegistry()
 	candidate := runtimeHealthCandidate{
-		Observed: instance{InstanceID: "instance-1", Plugin: "moneyplugin", Status: "running", HeartbeatAt: now.Unix()},
-		Endpoint: server.URL, ClientIdentity: coreIdentity, IssuerTrust: trust, Revocations: revocations,
+		Observed: instance{InstanceID: "instance-1", Plugin: "moneyplugin", Status: "running", HeartbeatAt: time.Now().Unix()},
+		Endpoint: server.URL, InstanceSecret: secret, RootCAs: roots,
 	}
 	if err := reconcileRuntimeHealth(context.Background(), registry, []runtimeHealthCandidate{candidate}); err != nil {
 		t.Fatalf("reconcile failed-health runtime snapshot: %v", err)
@@ -105,6 +71,21 @@ func TestReconcileRuntimeHealthDowngradesIdentityMismatch(t *testing.T) {
 	_, _, items := registry.snapshot()
 	if len(items) != 1 || items[0].Status != "failed" {
 		t.Fatalf("identity mismatch must not publish a healthy instance: %+v", items)
+	}
+}
+
+func TestReconcileRuntimeHealthRejectsMissingInstanceSecret(t *testing.T) {
+	registry := newRuntimeRegistry()
+	candidate := runtimeHealthCandidate{
+		Observed: instance{InstanceID: "instance-1", Plugin: "eduplugin", Status: "running", HeartbeatAt: time.Now().Unix()},
+		Endpoint: "https://127.0.0.1:9443",
+	}
+	if err := reconcileRuntimeHealth(context.Background(), registry, []runtimeHealthCandidate{candidate}); err == nil {
+		t.Fatal("running instance without a bearer secret must be rejected")
+	}
+	_, _, items := registry.snapshot()
+	if len(items) != 0 {
+		t.Fatalf("invalid candidate unexpectedly changed registry: %+v", items)
 	}
 }
 
