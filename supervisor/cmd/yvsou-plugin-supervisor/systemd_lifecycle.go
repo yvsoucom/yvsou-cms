@@ -6,11 +6,11 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -81,7 +81,7 @@ func (a *systemdLifecycleAdapter) runUnitAction(ctx context.Context, instanceID,
 	bounded, cancel := context.WithTimeout(ctx, systemdLifecycleTimeout)
 	defer cancel()
 	unit := systemdUnitPrefix + instanceID + ".service"
-	_, err := a.runner.run(bounded, systemctlPath, action, "--no-block=false", unit)
+	_, err := a.runner.run(bounded, systemctlPath, action, unit)
 	return err
 }
 
@@ -127,12 +127,10 @@ func (a *systemdLifecycleAdapter) mainPID(ctx context.Context, instanceID string
 		return 0, errors.New("unexpected or incomplete systemd unit identity")
 	}
 	var pid int
-	if _, err := fmt.Sscanf(values["MainPID"], "%d", &pid); err != nil || pid <= 0 {
+	parsedPID, err := strconv.Atoi(values["MainPID"])
+	if err != nil || parsedPID <= 0 {
 		return 0, errors.New("systemd unit has no running main process")
 	}
-	return pid, nil
+	return parsedPID, nil
 }
 
-// Keep bytes imported here to make bounded command output explicit at this
-// security boundary; the shared boundedOutput owns the actual buffer.
-var _ = bytes.MinRead
