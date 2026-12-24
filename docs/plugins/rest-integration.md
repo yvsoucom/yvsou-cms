@@ -3,48 +3,80 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
 # Independent plugin REST integration
 
-## Architecture
+Plugins are independent applications with their own runtime, deployment,
+configuration, data, frontend, and REST API. Core never loads plugin PHP,
+installs packages, or manages plugin processes.
 
-Every plugin is a standalone application with its own frontend (when needed),
-REST API, runtime, configuration, database, authentication integration, and
-deployment. It can run on the same physical server as Core or on a remote
-server. A backend-only plugin is equally supported.
+## Configuration and routing
 
-Core does not register or identify plugin instances. It does not maintain
-plugin endpoints, instance credentials, health status, activation flags, or
-plugin-specific routing. It does not call plugin APIs from its PHP process or
-proxy browser traffic to plugin servers.
+Configure endpoints with `PLUGIN_SERVICES_JSON`, for example:
 
-## Browser-to-plugin communication
+```json
+{"eduplugin":"https://edu.example.com","moneyplugin":"https://money.example.com"}
+```
 
-Core navigation links to the plugin's independently deployed frontend. The
-browser calls that plugin's REST API directly. The plugin owns CORS policy,
-session handling, CSRF protection, API routing, response validation, and
-frontend assets. It must not expose Core administrator credentials or
-unrestricted long-lived user tokens to JavaScript.
+The host of each endpoint must also appear in `REMOTE_API_ALLOWED_HOSTS`.
+Only HTTPS URLs are accepted. These values are static routing configuration,
+not a database instance registry. No instance IDs, instance lifecycle state,
+or per-instance credential manager exist in Core.
 
-## Plugin-to-Core communication
+Core uses fixed paths only:
+- `POST /api/v1/core/shortcodes/render`
+- `POST /api/v1/core/filters/apply`
+- `GET /api/v1/health`
 
-A plugin calls Core's generic REST authentication, identity, and permission
-APIs when it needs Core-owned user or domain information. Core validates the
-user credential and applies its normal permission rules; it does not require
-a plugin slug, instance ID, instance secret, or client certificate.
+Redirects are disabled, TLS certificate verification is enabled, JSON response
+size is bounded, and failures return a safe shortcode placeholder or the
+original filter value.
 
-The plugin remains responsible for applying its own business authorization
-after validating the Core user identity and relevant permissions.
+## User delegation and plugin authentication
 
-## Failure isolation
+Set `PLUGIN_CREDENTIALS_JSON` to a JSON map of plugin slug to a strong,
+random backend-only bearer secret. Example (use a generated secret, not this
+placeholder):
 
-Plugin deployment, runtime, health checks, logs, monitoring, scaling, and
-recovery are owned by the plugin's hosting environment. Plugin failures do not
-block Core startup or unrelated Core functionality. Plugin-local operations
-may continue while Core is unavailable; Core-dependent operations fail
-closed and may be retried according to the plugin's own policy.
+```json
+{"eduplugin":"REPLACE_WITH_RANDOM_SECRET"}
+```
 
-## Removed Core responsibilities
+When Core calls a plugin on behalf of a logged-in user, it issues a short-lived
+(60-second default), one-time delegation token bound to the plugin, user, and
+narrow scope. Core sends that token to the plugin as its request bearer.
+The plugin backend then calls
+`POST /api/v1/plugins/{plugin}/introspect` with its own configured plugin
+bearer in `Authorization` and the delegation in `X-User-Delegation`.
+Core validates the plugin credential, atomically consumes the delegation,
+and returns user ID, plugin audience, scopes, and expiry. The plugin must
+enforce those scopes on its own operations. Never expose either credential
+to browser JavaScript or logs. Rotate plugin secrets through deployment
+configuration.
 
-The Core plugin instance registry, encrypted instance credential storage,
-health-check scheduler, server-to-plugin REST gateway, plugin-specific
-delegation introspection endpoint, and package staging workflow are retired.
-Core-owned shortcodes and filters remain available, but plugin callbacks run
-only inside their independent application.
+The introspection endpoint is not a general Core user token and does not
+grant admin access. Normal Core user bearer tokens remain separate.
+
+## Health checks
+
+Core checks configured `/api/v1/health` endpoints every minute. Results are
+cached briefly in application cache; no plugin instance table or health state
+is persisted. Health checks do not launch or recover processes.
+
+## Optional ZIP source scan
+
+Administrators may upload a ZIP for optional static inspection. Core reads
+archive entries without extracting them to disk, validates path and size
+limits, checks the root manifest, computes a SHA-256 digest, and reports
+simple suspicious-function heuristics. It does not install, stage, execute,
+or activate the package. Heuristic results are not a malware verdict or
+security certification; use a dedicated sandbox and dependency scanner for
+production review.
+
+## Rendering integration
+
+Namespaced shortcodes such as `[eduplugin/course-list category="math"]`
+are sent to the configured plugin REST endpoint. Plugin filters use
+`eduplugin/filter-name` names. Core sanitizes returned HTML and degrades
+gracefully when a plugin is unavailable. Core-owned shortcodes and filters
+continue to run locally.
+
+Plugin activation remains disabled until plugin-side endpoints and
+end-to-end authorization tests are verified.

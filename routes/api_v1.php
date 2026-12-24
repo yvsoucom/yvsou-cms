@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\ApiTokenController;
+use App\Http\Controllers\Api\V1\PluginDelegationController;
 use App\Http\Controllers\Api\V1\AdminSettingsController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\ApiUsageController;
@@ -36,6 +37,11 @@ use Illuminate\Support\Facades\Route;
 | Keep this file's prefix at /v1 so public URLs are /api/v1/...
 */
 Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(function (): void {
+    // Plugin backends validate short-lived, user-scoped delegation tokens here.
+    Route::post('/plugins/{plugin}/introspect', [PluginDelegationController::class, 'introspect'])
+        ->where('plugin', '[a-z][a-z0-9_-]{1,63}')
+        ->middleware('throttle:60,1');
+
     // Public OpenAPI document consumed by the static Swagger UI explorer.
     Route::get('/openapi.yaml', function () {
         $document = base_path('docs/api/openapi.yaml');
@@ -181,6 +187,5 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::delete('/demo/tasks/{id}', [DemoTaskController::class, 'destroy'])->whereNumber('id');
     });
 
-    // Plugin routes are not included into Core. Each plugin exposes its own
-    // REST service and is reached through the Core-managed plugin gateway.
+    // Plugin application APIs remain independent; Core only calls configured REST endpoints.
 });

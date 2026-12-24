@@ -1,23 +1,21 @@
 <?php
 /**
- * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
  * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
  */
-
 namespace App\Providers;
-
+use App\Services\PluginFilterManager;
+use App\Services\PluginServiceGateway;
+use App\Services\PluginServiceGatewayContract;
+use App\Services\PluginShortcodeManager;
 use Illuminate\Support\ServiceProvider;
 
-/**
- * Plugin code is never bootstrapped inside the Core PHP process.
- *
- * Plugins are independent applications. Core does not discover plugin
- * instances or communicate with plugin runtimes.
- */
+/** Registers REST integration only; never loads plugin PHP or manages plugin processes. */
 class PluginServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Plugin code and runtime metadata remain outside Core.
+        $this->app->singleton(PluginServiceGatewayContract::class, PluginServiceGateway::class);
+        $this->app->singleton(PluginShortcodeManager::class);
+        $this->app->singleton(PluginFilterManager::class);
     }
 }

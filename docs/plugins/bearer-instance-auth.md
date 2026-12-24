@@ -1,27 +1,26 @@
 SPDX-FileCopyrightText: 2026 Hangzhou Domain Zones Technology Co., Ltd.
-SPDX-FileContributor: Lican Huang
 SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
-# Plugin authentication boundary
+# Plugin bearer authentication
 
-There is no Core-managed plugin instance identity or permanent plugin bearer
-credential.
+Core and each plugin communicate over HTTPS. There is no mTLS requirement,
+instance ID, or Core-side instance credential manager.
 
-Plugins are independent REST applications. They use their own server-side
-configuration and validate user authentication through Core's generic,
-documented REST authentication and permission APIs. Core does not authenticate
-a plugin as a named instance and does not store credentials for calling a
-plugin.
+## Two separate credentials
 
-A plugin must not receive a Core administrator token or an unrestricted
-long-lived user token in browser code. User credentials must be appropriately
-scoped, protected in transit with HTTPS, and handled according to the Core
-API's normal token rules.
+- **Plugin backend bearer:** a long random secret configured in
+  `PLUGIN_CREDENTIALS_JSON`. It authenticates the plugin backend when it
+  calls Core's introspection endpoint. Keep it server-side and rotate it
+  through deployment configuration.
+- **User delegation bearer:** issued by Core for a specific plugin, user,
+  and narrow scope. It is short-lived and one-time. Core sends it to the
+  plugin backend for user-scoped rendering or filter operations.
 
-Plugins without a frontend use the same backend-to-Core REST authentication
-boundary. No browser pairing, instance registration, health handshake, client
-certificate, or secret-delivery workflow is required.
+For introspection, send the plugin backend bearer as `Authorization: Bearer`
+and the delegation as `X-User-Delegation` to
+`POST /api/v1/plugins/{plugin}/introspect`. Core atomically consumes the
+delegation and returns the subject ID, plugin audience, scopes, and expiry.
+The plugin must enforce the returned scopes.
 
-Each plugin owns its own secrets, rotation, revocation, storage, and operational
-recovery. Core owns only its users, credentials, scopes, and authorization
-decisions.
+Neither credential is an administrator credential. Never expose either in
+URLs, frontend code, logs, or error responses.

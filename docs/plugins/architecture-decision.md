@@ -5,68 +5,48 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
 ## Decision
 
-Plugins are completely independent REST applications. Core does not register,
-identify, install, activate, route to, monitor, or manage plugin instances.
-Core does not need plugin names, instance IDs, plugin credentials, plugin
-health endpoints, or plugin-specific lifecycle state.
-
-A plugin may run on the same physical server as Core or on a remote server.
-Its frontend, REST API, runtime, configuration, database, authentication
-integration, deployment, logs, health checks, scaling, and recovery belong to
-that plugin. A plugin can start and perform its local work while Core is
-unavailable.
+Plugins are independent applications with their own runtime, deployment,
+frontend, REST API, configuration, data, and process recovery. Core does not
+load plugin PHP, install packages, or supervise processes. There is no Go
+Supervisor or Core process manager.
 
 ## Core responsibilities
 
-Core provides generic user authentication, authorization, permission, and
-REST APIs. It does not know which plugin is calling those APIs and does not
-maintain plugin-specific trust or lifecycle records.
+Core provides a small REST integration layer:
+- static plugin-slug-to-HTTPS-endpoint configuration (no DB instance registry);
+- fixed REST calls for shortcodes, filters, and health checks;
+- short-lived user-bound delegation tokens;
+- plugin backend authentication for delegation introspection;
+- optional ZIP source inspection without extraction or execution.
 
-Core's frontend links to a plugin's independently deployed frontend. The
-browser communicates directly with that plugin's REST API. Core does not
-proxy plugin traffic or execute plugin PHP, JavaScript, routes, migrations,
-shortcodes, or filters.
+Core does not maintain plugin instance IDs, per-instance credential records,
+instance lifecycle state, or persisted health status. Plugin endpoint and
+backend secret configuration are deployment-owned environment settings.
 
-## Plugin responsibilities
+## Authentication
 
-Each plugin owns its own frontend and backend API. It validates user
-credentials or delegated user context using Core's documented generic
-authentication APIs, then applies its own authorization rules. It owns
-plugin-specific failures and operational recovery.
+Core-to-plugin user-scoped requests carry a short-lived one-time delegation
+bearer. The plugin backend authenticates to Core's introspection endpoint
+using its own backend-only bearer credential, then supplies the delegation
+token in `X-User-Delegation`. The resulting identity is bound to the plugin,
+user, scope, and expiry. This is not an admin token. Never expose credentials
+to plugin frontend JavaScript.
 
-A plugin may have no frontend at all. Such a plugin remains a standalone
-backend REST service and can be operated through its own deployment and API
-interfaces. No browser pairing or Core registration flow is required.
+## Security boundaries
 
-## Communication and security
+All remote plugin endpoints must use HTTPS and their exact host must be
+listed in `REMOTE_API_ALLOWED_HOSTS`. Redirects are disabled and TLS
+verification remains enabled. Only fixed REST paths are called. Remote
+failures cannot crash Core rendering: shortcode output degrades to a safe
+placeholder and filters preserve their input.
 
-- Browser-to-plugin calls go directly to the plugin's HTTPS REST endpoint.
-- Plugin-to-Core calls use Core's normal documented REST authentication and
-  permission APIs.
-- Core user credentials must be scoped and protected; plugins must not receive
-  administrator credentials or unrestricted long-lived tokens.
-- Remote connections use HTTPS with normal server-certificate and hostname
-  validation.
-- No mTLS, client certificates, plugin instance bearer, pairing protocol, or
-  Core-managed plugin secret is required.
-- Plugins must keep their own server-side secrets out of browser code, URLs,
-  logs, and error responses.
+ZIP scanning validates archive paths and expansion limits, reads files
+without extraction, and reports heuristic findings only. It never installs
+or executes source code. It is not a substitute for sandboxed security review.
 
-## Failure isolation
+## Activation gate
 
-A plugin outage, invalid configuration, failed deployment, compromised
-runtime, or broken release is handled on that plugin's side. It must not
-prevent Core from starting or serving unrelated users and applications.
-Core's own authentication and REST APIs remain independent of plugin runtime
-availability.
-
-## Migration status
-
-Core-side plugin instance registration, instance credentials, health polling,
-server-to-plugin gateway routing, plugin-specific delegation introspection,
-and Core-side package staging are being retired. Historical migrations are
-retained for upgrade compatibility; unused registry data will be removed by
-a follow-up migration.
-
-Plugin shortcode and filter callbacks must run inside their independent
-application. Core-owned shortcodes and filters continue to run normally.
+Keep activation disabled until plugin implementations support the documented
+health, shortcode, filter, and delegation-introspection contracts and
+end-to-end tests verify both REST directions. Runtime lifecycle remains
+owned by each plugin's deployment platform.
