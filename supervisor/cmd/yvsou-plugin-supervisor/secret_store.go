@@ -9,6 +9,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"syscall"
 )
 
 const secretStoreVersion = 1
@@ -79,7 +81,7 @@ func loadOrCreateSupervisorKey(path string) ([]byte, error) {
 	if err := ensurePrivateDirectory(filepath.Dir(filepath.Clean(path))); err != nil {
 		return nil, err
 	}
-	file, err := os.OpenFile(path, os.O_RDONLY|syscallNoFollow(), 0)
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
 	if err == nil {
 		defer file.Close()
 		info, statErr := file.Stat()
@@ -116,12 +118,6 @@ func loadOrCreateSupervisorKey(path string) ([]byte, error) {
 	return key[:], nil
 }
 
-func syscallNoFollow() int {
-	// O_NOFOLLOW prevents a privileged Supervisor from reading a symlink
-	// substituted for its key file.
-	return 0x20000
-}
-
 func ensurePrivateDirectory(path string) error {
 	if err := os.MkdirAll(path, 0700); err != nil {
 		return err
@@ -137,16 +133,21 @@ func ensurePrivateDirectory(path string) error {
 }
 
 func (s *fileSecretStore) load() error {
-	data, err := os.ReadFile(s.state)
+	file, err := os.OpenFile(s.state, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	info, err := os.Lstat(s.state)
+	defer file.Close()
+	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
 		return errors.New("Supervisor secret state must be a regular file with mode 0600 or stricter")
+	}
+	data, err := io.ReadAll(io.LimitReader(file, 4*1024*1024+1))
+	if err != nil || len(data) > 4*1024*1024 {
+		return errors.New("Supervisor secret state exceeds the size limit")
 	}
 	var envelope encryptedSecretFile
 	if err := json.Unmarshal(data, &envelope); err != nil || envelope.Version != secretStoreVersion {
@@ -310,4 +311,18 @@ func validSecretEndpoint(endpoint string) bool {
 	return err == nil && parsed.Scheme == "https" && parsed.Host != "" &&
 		parsed.User == nil && parsed.RawQuery == "" && parsed.Fragment == "" &&
 		(parsed.Path == "" || parsed.Path == "/")
+}
+
+func encodeBase64(data []byte) string {
+	return base64.RawStdEncoding.EncodeToString(data)
+}
+
+func decodeBase64(value string) ([]byte, error) {
+	return base64.RawStdEncoding.DecodeString(value)
+}
+
+func zeroBytes(data []byte) {
+	for i := range data {
+		data[i] = 0
+	}
 }
