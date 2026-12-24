@@ -16,15 +16,16 @@ in-process, or starts, stops, restarts, or supervises plugin processes.
 
 ## Identity and user context
 
-Two credentials are intentionally separate:
+Three bearer credentials are intentionally separate:
 
-- Instance credential: a random per-instance secret. Core stores an encrypted
+- Admin bearer: authorizes management operations in Core.
+- Instance bearer: a random per-instance secret. Core stores an encrypted
   copy for outbound REST calls and a SHA-256 hash for inbound plugin
   authentication. It is sent in `X-Plugin-Instance-Secret`, together with
   `X-Plugin-Instance-ID`.
-- User delegation: a short-lived, one-time Core token bound to the plugin,
-  exact instance ID, user, and scopes. Core sends it as `Authorization:
-  Bearer` when calling a plugin on behalf of a user.
+- User delegation bearer: a short-lived, one-time Core token bound to the
+  plugin, exact instance ID, user, and scopes. Core sends it as
+  `Authorization: Bearer` when calling a plugin on behalf of a user.
 
 A plugin calling Core's
 `POST /api/v1/plugins/{plugin}/introspect` sends the instance identity headers
@@ -42,8 +43,8 @@ Core calls only fixed operations on the registered endpoint:
 
 The endpoint comes from the Core database registry, never from user input,
 shortcode attributes, or plugin package metadata. Redirects are disabled;
-responses must be JSON and within configured size limits. Remote TLS
-certificate-chain and hostname verification remain enabled.
+responses must be JSON and within configured size limits. Remote HTTPS
+connections use standard server certificate-chain and hostname verification.
 
 ## Registry and routing
 
@@ -71,5 +72,5 @@ See [the health API contract](health-api-contract.md) and
 Production activation remains disabled until the plugin registration and
 one-time secret delivery flow is exposed to administrators, credential
 rotation/revocation and both REST directions pass end-to-end tests, and the
-plugin runtimes implement the exact health contract. No mTLS or Go Supervisor
-is required.
+plugin runtimes implement the exact health contract. Remote connections use
+HTTPS; same-host connections may use loopback HTTP.

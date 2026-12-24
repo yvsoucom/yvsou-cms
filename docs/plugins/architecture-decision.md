@@ -41,10 +41,9 @@ and data. Its process manager or hosting platform is outside Core.
 Both deployment modes use the same REST contract:
 
 - same server: loopback HTTP or HTTPS; never use PHP in-process calls;
-- remote server: HTTPS with normal certificate-chain and hostname
+- remote server: HTTPS with standard server certificate and hostname
   verification;
-- never expose credentials in URLs, browser code, logs, or error responses;
-- client certificates and mTLS are not required.
+- never expose credentials in URLs, browser code, logs, or error responses.
 
 ## Credential separation
 
@@ -54,8 +53,10 @@ Both deployment modes use the same REST contract:
 2. User bearer token represents the actual user and permissions. It is
    propagated for user-scoped operations and remains distinct from the
    instance credential.
+3. Admin bearer token authorizes administrative registration, configuration,
+   rotation, revocation, and enablement operations.
 
-Never substitute one credential for the other.
+Never substitute one credential for another.
 
 ## Current implementation
 
@@ -64,8 +65,8 @@ inbound authentication, rotation/revocation, REST gateway, and scheduled
 health checker are implemented on dev-4. New instances default to disabled;
 routing requires explicit enablement and a recent successful health check.
 
-The obsolete Go Supervisor, PHP process backends, local IPC manager, and
-mTLS lifecycle document have been removed.
+The obsolete Go Supervisor, PHP process backends, and local IPC manager have
+been removed.
 
 Still required before production activation:
 
