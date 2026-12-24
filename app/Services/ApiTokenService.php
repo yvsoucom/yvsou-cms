@@ -11,7 +11,6 @@ namespace App\Services;
 use App\Models\ApiToken;
 use App\Models\User;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\DB;
 
 class ApiTokenService
 {
@@ -68,7 +67,6 @@ class ApiTokenService
     {
         $token = ApiToken::where('token_hash', hash('sha256', $plainToken))->first();
         if ($token === null) return;
-        if ($token->type === 'plugin_delegation') { $token->delete(); return; }
         $token->update(['is_revoked' => true]);
     }
 

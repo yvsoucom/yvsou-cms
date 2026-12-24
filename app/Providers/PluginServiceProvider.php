@@ -11,13 +11,13 @@ use Illuminate\Support\ServiceProvider;
 /**
  * Plugin code is never bootstrapped inside the Core PHP process.
  *
- * Installed plugins are independent services. Core discovers only trusted
- * instance metadata and communicates with them through the REST gateway.
+ * Plugins are independent applications. Core does not discover plugin
+ * instances or communicate with plugin runtimes.
  */
 class PluginServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Deliberately do not scan plugin directories or require plugin PHP files.
+        // Plugin code and runtime metadata remain outside Core.
     }
 }
