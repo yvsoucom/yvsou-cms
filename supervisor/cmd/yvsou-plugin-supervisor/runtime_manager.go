@@ -34,6 +34,8 @@ type runtimeLaunchSpec struct {
 	Revocations    *durableRevocationStore
 }
 
+// runtimeProcess is a handle returned only by the trusted backend. Stop must
+// be safe to retry because a timeout can leave the process state uncertain.
 type runtimeProcess interface {
 	PID() int
 	Stop(context.Context) error
