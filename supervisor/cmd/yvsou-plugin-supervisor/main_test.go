@@ -87,14 +87,55 @@ func TestDecodeRequestRejectsDuplicateKeys(t *testing.T) {
 	}
 }
 
-func TestDecodeRequestRejectsLifecycleMutation(t *testing.T) {
-	for _, operation := range []string{"provision", "start", "stop", "remove", "rotate_identity", "exec"} {
+func TestDecodeRequestRecognizesButDoesNotEnableLifecycleOperations(t *testing.T) {
+	for _, operation := range []string{"start", "stop", "remove", "rotate_identity"} {
 		req := validRequest()
 		req.Operation = operation
+		req.InstanceID = "inst-123"
 		body, _ := json.Marshal(req)
-		if _, err := decodeRequest(body); err == nil {
-			t.Fatalf("operation %q must remain disabled", operation)
+		decoded, err := decodeRequest(body)
+		if err != nil || decoded.Operation != operation {
+			t.Fatalf("expected typed lifecycle request %q, got %+v, %v", operation, decoded, err)
 		}
+		resp := (&server{registry: newRuntimeRegistry()}).dispatch(decoded)
+		if resp.Code != "lifecycle_disabled" {
+			t.Fatalf("lifecycle operation %q unexpectedly enabled: %+v", operation, resp)
+		}
+	}
+	req := validRequest()
+	req.Operation = "prepare"
+	req.Plugin = "eduplugin"
+	body, _ := json.Marshal(req)
+	decoded, err := decodeRequest(body)
+	if err != nil {
+		t.Fatalf("expected typed prepare request, got %v", err)
+	}
+	if resp := (&server{registry: newRuntimeRegistry()}).dispatch(decoded); resp.Code != "lifecycle_disabled" {
+		t.Fatalf("prepare unexpectedly enabled: %+v", resp)
+	}
+	req = validRequest()
+	req.Operation = "exec"
+	body, _ = json.Marshal(req)
+	if _, err := decodeRequest(body); err == nil {
+		t.Fatal("arbitrary execution must remain an invalid operation")
+	}
+}
+
+func TestDecodeRequestRejectsLifecycleArgumentsWithWrongShape(t *testing.T) {
+	req := validRequest()
+	req.Operation = "prepare"
+	req.Plugin = "../escape"
+	body, _ := json.Marshal(req)
+	if _, err := decodeRequest(body); err == nil {
+		t.Fatal("invalid plugin slug must be rejected")
+	}
+	req = validRequest()
+	req.Operation = "stop"
+	req.InstanceID = "inst-123"
+	req.Plugin = "eduplugin"
+	body, _ = json.Marshal(req)
+	if _, err := decodeRequest(body); err == nil {
+		t.Fatal("stop must reject unrelated plugin field")
 	}
 }
 
