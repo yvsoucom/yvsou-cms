@@ -32,7 +32,7 @@ final class PluginControllerTest extends TestCase
         $this->actingAs($user)->post(route('admin.plugins.upload'))->assertForbidden();
     }
 
-    public function test_admin_sees_supervisor_registry_state_not_local_plugin_directories(): void
+    public function test_admin_sees_core_database_registry_not_local_plugin_directories(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
@@ -41,8 +41,8 @@ final class PluginControllerTest extends TestCase
             ->assertOk()
             ->assertViewIs('admin.plugins.index')
             ->assertViewHas('plugins')
-            ->assertViewHas('registryAvailable', false)
-            ->assertSee('PluginSupervisorManager registry is unavailable');
+            ->assertViewHas('registryAvailable', true)
+            ->assertSee('No plugins are currently installed.');
     }
 
     public function test_upload_stages_a_valid_package_outside_the_application_tree(): void

@@ -1,8 +1,5 @@
 <?php
-/**
- * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
- */
+/** SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary */
 declare(strict_types=1);
 
 namespace App\Services;
@@ -15,7 +12,7 @@ final class PluginShortcodeManager
     public function __construct(
         private readonly PluginServiceGatewayContract $gateway,
         private readonly ApiTokenService $tokens,
-        private readonly PluginSupervisorManager $supervisor,
+        private readonly PluginInstanceRegistry $registry,
     ) {
     }
 
@@ -27,14 +24,13 @@ final class PluginShortcodeManager
             $plugin = $matches[1];
             $tag = $matches[2];
             $user = Auth::user();
-
             if (!$user instanceof User) {
                 return $this->unavailable($plugin);
             }
 
             $token = null;
             try {
-                $instance = $this->supervisor->getRunningInstance($plugin);
+                $instance = $this->registry->routable($plugin);
                 $instanceId = $instance['instance_id'];
                 $token = $this->tokens->issueDelegation($user, $plugin, ['shortcodes.render'], $instanceId);
                 $result = $this->gateway->post($plugin, 'shortcodes/render', [
@@ -46,7 +42,6 @@ final class PluginShortcodeManager
                 if (!isset($result['html']) || !is_string($result['html']) || strlen($result['html']) > 131072) {
                     return $this->unavailable($plugin);
                 }
-
                 return (new \HTMLPurifier())->purify($result['html']);
             } catch (\Throwable $exception) {
                 report($exception);

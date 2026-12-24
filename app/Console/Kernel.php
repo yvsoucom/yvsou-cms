@@ -48,6 +48,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('tmp:cleanup')->dailyAt('02:00');
 
         $schedule->command('tokens:prune')->daily();
+        $schedule->command('plugins:health-check')->everyMinute()->withoutOverlapping();
 
     }
 

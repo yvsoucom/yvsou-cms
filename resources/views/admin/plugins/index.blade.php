@@ -20,7 +20,7 @@
     <x-form-error-summary />
 
     @unless ($registryAvailable)
-        <x-alert type="warning" class="mb-5">{{ __('The host PluginSupervisorManager registry is unavailable. No plugin instances can be managed or called until it is healthy.') }}</x-alert>
+        <x-alert type="warning" class="mb-5">{{ __('The Core plugin instance registry is unavailable. Plugin routing is disabled until the database is available.') }}</x-alert>
     @endunless
 
     <x-ui.panel class="overflow-hidden p-0">
@@ -65,7 +65,7 @@
                                 <pre class="max-w-xs overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ json_encode($plugin['dependencies'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
                             </td>
                             <td class="px-4 py-4 text-xs text-slate-500">
-                                {{ __('Lifecycle is controlled exclusively by the host PluginSupervisorManager.') }}
+                                {{ __('Core records REST health only. Plugin processes are managed by their own deployment environment.') }}
                             </td>
                         </tr>
                     @empty

@@ -1,8 +1,5 @@
 <?php
-/**
- * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
- */
+/** SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary */
 declare(strict_types=1);
 
 namespace App\Services;
@@ -15,7 +12,7 @@ final class PluginFilterManager
     public function __construct(
         private readonly PluginServiceGatewayContract $gateway,
         private readonly ApiTokenService $tokens,
-        private readonly PluginSupervisorManager $supervisor,
+        private readonly PluginInstanceRegistry $registry,
     ) {
     }
 
@@ -28,7 +25,7 @@ final class PluginFilterManager
 
         $token = null;
         try {
-            $instance = $this->supervisor->getRunningInstance($plugin);
+            $instance = $this->registry->routable($plugin);
             $instanceId = $instance['instance_id'];
             $token = $this->tokens->issueDelegation($user, $plugin, ['filters.apply'], $instanceId);
             $result = $this->gateway->post($plugin, 'filters/apply', [
@@ -40,15 +37,11 @@ final class PluginFilterManager
             if (!array_key_exists('value', $result)) {
                 return $value;
             }
-
             $filtered = $result['value'];
             if (is_string($filtered)) {
                 return (new \HTMLPurifier())->purify($filtered);
             }
-
-            return is_scalar($filtered) || is_array($filtered) || $filtered === null
-                ? $filtered
-                : $value;
+            return is_scalar($filtered) || is_array($filtered) || $filtered === null ? $filtered : $value;
         } catch (\Throwable $exception) {
             report($exception);
             return $value;
