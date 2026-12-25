@@ -2,11 +2,11 @@
 /** SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary */
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Security;
+namespace Tests\Unit\Security;
 
-use App\\Security\\PluginRequestSignature;
+use App\Security\PluginRequestSignature;
 use InvalidArgumentException;
-use PHPUnit\\Framework\\TestCase;
+use PHPUnit\Framework\TestCase;
 
 final class PluginRequestSignatureTest extends TestCase
 {
@@ -30,7 +30,7 @@ final class PluginRequestSignatureTest extends TestCase
 
         self::assertTrue(PluginRequestSignature::verify($message, $signature, $publicKey));
         self::assertFalse(PluginRequestSignature::verify($message . 'tampered', $signature, $publicKey));
-        self::assertFalse(PluginRequestSignature::verify($message, $signature, str_repeat("\\0", 32)));
+        self::assertFalse(PluginRequestSignature::verify($message, $signature, str_repeat("\0", 32)));
 
         sodium_memzero($secretKey);
         sodium_memzero($pair);
@@ -53,6 +53,6 @@ final class PluginRequestSignatureTest extends TestCase
 
     public function test_invalid_signature_encoding_fails_closed(): void
     {
-        self::assertFalse(PluginRequestSignature::verify('message', 'not-a-signature', str_repeat("\\0", 32)));
+        self::assertFalse(PluginRequestSignature::verify('message', 'not-a-signature', str_repeat("\0", 32)));
     }
 }
