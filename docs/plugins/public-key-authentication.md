@@ -51,7 +51,12 @@ A public key and an IP address by themselves never establish trust. A Core publi
 Core and plugin restarts are distinct events:
 
 - **Plugin process restart:** the process backend observes/reports the new process generation. Supervisor invalidates that instance's old challenge, bearer, and nonce window, then issues a fresh challenge. Only that instance re-registers.
-- **Core PHP runtime restart:** the in-memory registry and all runtime sessions are discarded. On startup, the same in-process Supervisor asks the process backend to rediscover managed plugin processes, verifies their process handles and immutable instance metadata, rebuilds the registry, and challenges every surviving process. Each surviving plugin must re-register before API access is restored.
+- **Core PHP runtime restart:** the in-memory registry and all runtime
+  sessions are discarded. On startup, the same in-process Supervisor rebuilds
+  local instances from trusted process-backend discovery and remote instances
+  from fresh authenticated deployment-agent reconciliation. Each surviving
+  plugin receives a fresh challenge and must re-register before API access
+  is restored.
 - **Machine restart:** Core initializes, the process backend starts or rediscovers configured plugins, and each plugin completes fresh registration.
 - **Unrelated plugin restart:** no other instance's registration or bearer is invalidated.
 
