@@ -77,7 +77,9 @@ final class PluginSupervisorManagerTest extends TestCase
         // fresh challenge can be issued.
         $restarted->observeManagedProcess('instance-a', 'eduplugin', 'generation-1');
         self::assertFalse($restarted->isRegistered('instance-a', 'generation-1', $keyId));
-        self::assertSame('challenged', $restarted->issueRegistrationChallenge('instance-a')['challenge_id'] !== '' ? 'challenged' : '');
+        $challenge = $restarted->issueRegistrationChallenge('instance-a');
+        self::assertNotSame('', $challenge['challenge_id']);
+        self::assertSame('challenged', $restarted->instance('instance-a')['state']);
     }
 
     public function test_unknown_instance_and_invalid_lifetime_are_rejected(): void
