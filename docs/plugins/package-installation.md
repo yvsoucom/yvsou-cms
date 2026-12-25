@@ -48,10 +48,23 @@ process handles or secrets in logs or admin responses.
 
 ## Remote deployment
 
-A plugin may instead run on another host or deployment platform. Core can
-call its configured HTTPS REST endpoints, but does not claim to manage that
-remote process lifecycle. Local process supervision and remote endpoint
-integration are separate deployment modes.
+A remote plugin runs on another host or deployment platform but remains
+registered with the same Core PHP Supervisor. Core owns the logical instance
+record, desired state, plugin public-key registration, scopes, health state,
+and revocation. It does not run remote OS commands itself.
+
+For remote start/stop/restart, install a trusted deployment agent or integrate
+a supported platform adapter on the remote host. The agent has its own
+provisioned identity and a narrow allowlist of instance IDs it may manage.
+It reports process-generation changes and lifecycle outcomes over an
+authenticated HTTPS control channel. Core verifies the agent identity,
+deployment scope, freshness, and event sequence before updating its in-memory
+registry. The plugin cannot submit its own process-generation attestation.
+
+Without that agent, Core can still register and call the plugin's HTTPS API,
+but remote process start/stop/restart is an external deployment operation.
+A static endpoint or health check alone does not grant process-control
+authority.
 
 ## Activation gate
 
