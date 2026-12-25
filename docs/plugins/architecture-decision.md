@@ -5,32 +5,70 @@ SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
 ## Decision
 
-Plugins are independent applications with their own runtime, deployment,
-frontend, REST API, configuration, data, and process recovery. Core does not
-load plugin PHP, install packages, or supervise processes. There is no Go
-Supervisor or Core process manager.
+Core owns one logical plugin Supervisor implemented as part of its PHP
+application and lifecycle layer. It is not a separate Go service, separately
+deployed daemon, or second application. The Supervisor coordinates plugin
+processes through small platform-specific process backends.
+
+Plugins remain independent applications: each owns its runtime code,
+dependencies, configuration, data, frontend, and REST API. Core does not load
+plugin PHP into the Core process.
 
 ## Core responsibilities
 
-Core provides a small REST integration layer:
-- static plugin-slug-to-HTTPS-endpoint configuration (no DB instance registry);
-- fixed REST calls for shortcodes, filters, and health checks;
-- short-lived user-bound delegation tokens;
-- plugin backend authentication for delegation introspection;
-- optional ZIP source inspection without extraction or execution.
+Core's plugin lifecycle layer:
+- owns the authoritative in-memory runtime instance registry;
+- assigns immutable instance IDs and provisions registration challenges;
+- starts, stops, and rediscovers locally managed plugin processes through a
+  platform process backend;
+- reconciles already-running managed processes after Core restarts;
+- validates plugin registration and runtime identity;
+- exposes only fixed, scoped REST integration operations;
+- keeps package inspection separate from installation and execution.
 
-Core does not maintain plugin instance IDs, per-instance credential records,
-instance lifecycle state, or persisted health status. Plugin endpoint and
-backend secret configuration are deployment-owned environment settings.
+The registry is runtime state, not a second persistent database registry.
+Installed package metadata and deployment configuration are durable inputs;
+process handles and registration sessions are reconstructed at runtime.
+The process backend must verify a discovered process identity before Core
+accepts it. A PID or IP address alone is never proof of identity.
+
+Remote plugin deployments may continue to use static HTTPS endpoint
+configuration. Core must not pretend to supervise a remote process it cannot
+control. Local process lifecycle management and remote REST integration are
+separate deployment modes.
+
+## Process model and recovery
+
+There is one logical Supervisor authority inside Core. It uses an in-memory
+registry and a narrow process-backend contract; it does not require a Go
+Supervisor, systemd observer, or separate registry service.
+
+On Core startup, the lifecycle layer asks the configured backend to discover
+previously managed processes, verifies each process handle and immutable
+instance identity, rebuilds its in-memory view, and issues fresh one-time
+registration challenges. A plugin that is still running must re-register
+before its API access is restored. A plugin process that has exited is
+restarted according to its configured restart policy.
+
+On an individual plugin restart, only that instance receives a new runtime
+registration session. Other instances remain registered. Old bearer tokens,
+challenges, and nonce windows must not be reused.
+
+The deployment must run a single authoritative lifecycle owner for a given
+local process set. Ordinary multi-worker PHP-FPM request workers must not each
+create independent competing Supervisor registries. Until a process-safe
+ownership mechanism is implemented and tested, lifecycle activation must
+fail closed in unsupported multi-owner configurations.
 
 ## Authentication
 
-Core-to-plugin user-scoped requests carry a short-lived one-time delegation
-bearer. The plugin backend authenticates to Core's introspection endpoint
-using its own backend-only bearer credential, then supplies the delegation
-token in `X-User-Delegation`. The resulting identity is bound to the plugin,
-user, scope, and expiry. This is not an admin token. Never expose credentials
-to plugin frontend JavaScript.
+Plugin instance identity is established through the Supervisor-backed
+public-key registration protocol documented in
+`public-key-authentication.md`. HTTPS is required; mTLS is not required.
+Ed25519 signing keys prove possession. Optional X25519 keys are separate and
+used only for encryption. Short-lived bearer credentials are bound to an
+instance and key generation. IP addresses are untrusted connection metadata,
+not authentication.
 
 ## Security boundaries
 
@@ -42,11 +80,12 @@ placeholder and filters preserve their input.
 
 ZIP scanning validates archive paths and expansion limits, reads files
 without extraction, and reports heuristic findings only. It never installs
-or executes source code. It is not a substitute for sandboxed security review.
+or executes source code. Package installation and process execution must use
+the lifecycle layer and configured process backend, not web-request ZIP
+extraction.
 
 ## Activation gate
 
-Keep activation disabled until plugin implementations support the documented
-health, shortcode, filter, and delegation-introspection contracts and
-end-to-end tests verify both REST directions. Runtime lifecycle remains
-owned by each plugin's deployment platform.
+Keep plugin activation disabled until process start/stop/recovery, Supervisor
+reconciliation, public-key registration, inbound request authorization,
+lifecycle revocation, and adversarial end-to-end tests pass.
