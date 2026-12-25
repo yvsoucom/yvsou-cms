@@ -9,27 +9,32 @@ use RuntimeException;
 /**
  * Process-local authority for plugin runtime registration.
  *
- * Only the trusted process backend may call observeManagedProcess() and
- * issueRegistrationChallenge(). Do not expose this service directly to HTTP
- * request input. A new Core lifecycle owner starts with an empty registry and
- * must repopulate it from verified process-backend discoveries.
+ * Only a trusted local process backend or authenticated remote deployment
+ * adapter may call observeVerifiedInstance() and issueRegistrationChallenge().
+ * The adapter must attest the instance identity and process generation; never
+ * pass values supplied only by an unauthenticated plugin HTTP request. A new
+ * Core lifecycle owner starts empty and rebuilds from trusted attestations.
  */
 final class PluginSupervisorManager
 {
     /** @var array<string, array<string, mixed>> */
     private array $instances = [];
 
-    public function observeManagedProcess(
+    public function observeVerifiedInstance(
         string $instanceId,
         string $plugin,
         string $processGeneration,
         array $scopes = [],
+        string $deploymentType = 'local',
     ): void {
         $this->assertIdentifier($instanceId, 'instance ID');
         if (!preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $plugin)) {
             throw new RuntimeException('Invalid plugin identity.');
         }
         $this->assertIdentifier($processGeneration, 'process generation');
+        if (!in_array($deploymentType, ['local', 'remote'], true)) {
+            throw new RuntimeException('Invalid plugin deployment type.');
+        }
 
         $normalizedScopes = [];
         foreach ($scopes as $scope) {
@@ -47,6 +52,9 @@ final class PluginSupervisorManager
             if (!hash_equals((string) ($current['plugin'] ?? ''), $plugin)) {
                 throw new RuntimeException('A process generation cannot change plugin identity.');
             }
+            if (($current['deployment_type'] ?? 'local') !== $deploymentType) {
+                throw new RuntimeException('A process generation cannot change deployment type.');
+            }
             $current['scopes'] = array_keys($normalizedScopes);
             $this->instances[$instanceId] = $current;
             return;
@@ -57,6 +65,7 @@ final class PluginSupervisorManager
             'instance_id' => $instanceId,
             'plugin' => $plugin,
             'process_generation' => $processGeneration,
+            'deployment_type' => $deploymentType,
             'scopes' => array_keys($normalizedScopes),
             'state' => 'running',
             'key_id' => null,
