@@ -119,4 +119,4 @@ trusted-proxy/IP spoofing.
 
 ## Current implementation boundary
 
-The current Core branch does not yet contain the PHP Supervisor authority, process backend, or inbound plugin authentication middleware. Do not create a Core database registry as a substitute. The signature and nonce classes are primitives only; no plugin route is protected by them yet. The legacy `/api/v1/plugins/{plugin}/introspect` endpoint returns `503` until the complete Supervisor-backed authentication path is connected. Keep activation disabled.
+The current Core branch contains an in-memory PHP Supervisor registration primitive, but it is not yet connected to a local process backend, remote deployment-agent adapter, registration HTTP endpoint, or inbound plugin authentication middleware. The signature and nonce classes remain primitives; no plugin route is protected by them yet. The legacy `/api/v1/plugins/{plugin}/introspect` endpoint returns `503` until the complete Supervisor-backed authentication path is connected. Keep activation disabled.
