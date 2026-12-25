@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Contracts\Plugins\PluginProcessBackend;
+use App\Data\Plugins\VerifiedPluginProcess;
 use RuntimeException;
 
 /**
@@ -20,21 +22,60 @@ final class PluginSupervisorManager
     /** @var array<string, array<string, mixed>> */
     private array $instances = [];
 
-    public function observeVerifiedInstance(
-        string $instanceId,
-        string $plugin,
-        string $processGeneration,
-        array $scopes = [],
-        string $deploymentType = 'local',
-    ): void {
+    /**
+     * Start an independently isolated plugin process through a trusted backend.
+     * The backend resolves executable and configuration data from trusted state.
+     *
+     * @return array{instance_id:string,plugin:string,deployment_type:string,state:string}
+     */
+    public function startInstance(PluginProcessBackend $backend, string $instanceId): array
+    {
+        $process = $backend->start($instanceId);
+        if (!$process instanceof VerifiedPluginProcess || !hash_equals($instanceId, $process->instanceId)) {
+            throw new RuntimeException('Process backend returned an invalid instance attestation.');
+        }
+
+        $this->observeVerifiedInstance($process);
+
+        return [
+            'instance_id' => $process->instanceId,
+            'plugin' => $process->plugin,
+            'deployment_type' => $process->deploymentType,
+            'state' => 'running',
+        ];
+    }
+
+    /** Rebuild runtime state only from trusted backend discovery results. */
+    public function reconcile(PluginProcessBackend $backend): int
+    {
+        $observed = 0;
+        foreach ($backend->discover() as $process) {
+            if (!$process instanceof VerifiedPluginProcess) {
+                throw new RuntimeException('Process backend returned an invalid discovery record.');
+            }
+            $this->observeVerifiedInstance($process);
+            $observed++;
+        }
+
+        return $observed;
+    }
+
+    /** Revoke runtime identity only after the backend confirms process stop. */
+    public function stopInstance(PluginProcessBackend $backend, string $instanceId): void
+    {
+        $backend->stop($instanceId);
+        $this->revoke($instanceId);
+    }
+
+    private function observeVerifiedInstance(VerifiedPluginProcess $process): void
+    {
+        $instanceId = $process->instanceId;
+        $plugin = $process->plugin;
+        $processGeneration = $process->processGeneration;
+        $scopes = $process->scopes;
+        $deploymentType = $process->deploymentType;
         $this->assertIdentifier($instanceId, 'instance ID');
-        if (!preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $plugin)) {
-            throw new RuntimeException('Invalid plugin identity.');
-        }
         $this->assertIdentifier($processGeneration, 'process generation');
-        if (!in_array($deploymentType, ['local', 'remote'], true)) {
-            throw new RuntimeException('Invalid plugin deployment type.');
-        }
 
         $normalizedScopes = [];
         foreach ($scopes as $scope) {
