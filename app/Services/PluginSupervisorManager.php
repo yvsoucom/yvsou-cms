@@ -11,11 +11,10 @@ use RuntimeException;
 /**
  * Process-local authority for plugin runtime registration.
  *
- * Only a trusted local process backend or authenticated remote deployment
- * adapter may call observeVerifiedInstance() and issueRegistrationChallenge().
- * The adapter must attest the instance identity and process generation; never
- * pass values supplied only by an unauthenticated plugin HTTP request. A new
- * Core lifecycle owner starts empty and rebuilds from trusted attestations.
+ * Lifecycle mutations enter through the typed PluginProcessBackend contract.
+ * Local and remote adapters must independently attest process identity and
+ * generation. Never derive attestations from plugin HTTP request data. A new
+ * Core lifecycle owner starts empty and rebuilds from trusted backend discovery.
  */
 final class PluginSupervisorManager
 {
@@ -49,12 +48,22 @@ final class PluginSupervisorManager
     public function reconcile(PluginProcessBackend $backend): int
     {
         $observed = 0;
+        $discoveredIds = [];
         foreach ($backend->discover() as $process) {
             if (!$process instanceof VerifiedPluginProcess) {
                 throw new RuntimeException('Process backend returned an invalid discovery record.');
             }
             $this->observeVerifiedInstance($process);
+            $discoveredIds[$process->instanceId] = true;
             $observed++;
+        }
+
+        // Discovery is authoritative: instances no longer reported by the
+        // trusted backend lose their runtime registration and challenge.
+        foreach (array_keys($this->instances) as $instanceId) {
+            if (!isset($discoveredIds[$instanceId])) {
+                $this->revoke($instanceId);
+            }
         }
 
         return $observed;
@@ -117,8 +126,8 @@ final class PluginSupervisorManager
     }
 
     /**
-     * Issue a one-time challenge to the verified local process through the
-     * trusted process backend. The returned challenge must never be logged.
+     * Issue a one-time challenge to the verified isolated process. The
+     * returned challenge must never be logged or exposed to another instance.
      *
      * @return array{challenge_id:string,challenge:string,expires_at:int}
      */
