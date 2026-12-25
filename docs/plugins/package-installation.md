@@ -10,6 +10,14 @@ runtime. Core's PHP lifecycle layer owns local plugin process orchestration
 through a platform-specific process backend. It is not a separate Go
 Supervisor or independently deployed daemon.
 
+Local and remote plugins have exactly the same isolation boundary: both run
+as separate OS processes with separate application runtimes, dependencies,
+configuration, data, and API surfaces. A local plugin is not loaded into Core
+or granted access to Core memory, PHP classes, database connections,
+filesystem, or secrets. Location changes only which deployment backend
+controls the independent process; plugin identity and Core communication
+contracts remain the same.
+
 Package upload, static inspection, installation, and activation are distinct
 operations. ZIP scanning alone never installs or activates a plugin. A
 package must pass validation before a separately authorized installation
