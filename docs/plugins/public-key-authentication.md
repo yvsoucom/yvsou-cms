@@ -1,6 +1,6 @@
 # Plugin instance public-key authentication
 
-Status: partial implementation. The Ed25519 canonical request-signature primitive, atomic nonce-claim service, and fail-closed legacy introspection endpoint are implemented. Core PHP Supervisor registration authority, process-backend reconciliation, inbound middleware, scoped route enforcement, and end-to-end security tests remain unfinished. Plugin activation remains disabled.
+Status: partial implementation. The Ed25519 canonical request-signature primitive, atomic nonce-claim service, fail-closed legacy introspection endpoint, in-memory registration authority, and typed process-backend contract are implemented. The Supervisor accepts process identity only through backend-produced immutable attestations and delegates start, stop, and discovery through that contract. Production local OS-isolation and remote authenticated-agent adapters, inbound middleware, scoped route enforcement, and end-to-end security tests remain unfinished. Plugin activation remains disabled.
 
 ## Trust model
 
