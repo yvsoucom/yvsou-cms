@@ -105,7 +105,17 @@ Stopping, uninstalling, disabling, or quarantining an instance revokes its token
 
 ## Required security tests
 
-Test valid registration; wrong instance/package/process generation; unknown, expired, or reused challenge; forged and malformed signatures; wrong Core audience; token/key mismatch; timestamp outside skew; duplicate nonce and concurrent replay; changed body/path/method; duplicate headers; path normalization; missing scope; forbidden admin/lifecycle endpoints; stopped/revoked/unhealthy instance; key rotation; Core restart with surviving plugin processes; plugin-only restart; PID reuse; duplicate-start prevention; unsupported multi-owner deployment; rate limiting; oversized body; and trusted-proxy/IP spoofing.
+Test valid registration; wrong instance/package/process generation; unknown,
+expired, or reused challenge; forged and malformed signatures; wrong Core
+audience; token/key mismatch; timestamp outside skew; duplicate nonce and
+concurrent replay; changed body/path/method; duplicate headers; path
+normalization; missing scope; forbidden admin/lifecycle endpoints;
+stopped/revoked/unhealthy instance; key rotation; Core restart with surviving
+local and remote plugin processes; plugin-only restart; PID reuse; duplicate
+local start prevention; remote agent identity/scope forgery; replayed or
+out-of-order remote lifecycle events; remote agent outage and failover;
+unsupported multi-owner deployment; rate limiting; oversized body; and
+trusted-proxy/IP spoofing.
 
 ## Current implementation boundary
 
