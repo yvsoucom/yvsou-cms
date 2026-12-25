@@ -44,7 +44,9 @@ final class PluginSupervisorManager
             (string) ($current['process_generation'] ?? ''),
             $processGeneration,
         )) {
-            $current['plugin'] = $plugin;
+            if (!hash_equals((string) ($current['plugin'] ?? ''), $plugin)) {
+                throw new RuntimeException('A process generation cannot change plugin identity.');
+            }
             $current['scopes'] = array_keys($normalizedScopes);
             $this->instances[$instanceId] = $current;
             return;
