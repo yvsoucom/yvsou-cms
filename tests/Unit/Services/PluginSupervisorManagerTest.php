@@ -131,9 +131,7 @@ final class PluginSupervisorManagerTest extends TestCase
 
         $manager->stopInstance($backend, 'instance-a');
         self::assertNull($manager->instance('instance-a'));
-        self::assertSame([], iterator_to_array((function () use ($backend) {
-            yield from $backend->discover();
-        })()));
+        self::assertSame([], $backend->discover());
     }
 
     private function process(
