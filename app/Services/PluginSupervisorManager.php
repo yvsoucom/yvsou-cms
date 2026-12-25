@@ -1,0 +1,210 @@
+<?php
+/** SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary */
+declare(strict_types=1);
+
+namespace App\Services;
+
+use RuntimeException;
+
+/**
+ * Process-local authority for plugin runtime registration.
+ *
+ * Only the trusted process backend may call observeManagedProcess() and
+ * issueRegistrationChallenge(). Do not expose this service directly to HTTP
+ * request input. A new Core lifecycle owner starts with an empty registry and
+ * must repopulate it from verified process-backend discoveries.
+ */
+final class PluginSupervisorManager
+{
+    /** @var array<string, array<string, mixed>> */
+    private array $instances = [];
+
+    public function observeManagedProcess(
+        string $instanceId,
+        string $plugin,
+        string $processGeneration,
+        array $scopes = [],
+    ): void {
+        $this->assertIdentifier($instanceId, 'instance ID');
+        if (!preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $plugin)) {
+            throw new RuntimeException('Invalid plugin identity.');
+        }
+        $this->assertIdentifier($processGeneration, 'process generation');
+
+        $normalizedScopes = [];
+        foreach ($scopes as $scope) {
+            if (!is_string($scope) || !preg_match('/\A[a-z][a-z0-9.*_-]{0,95}\z/D', $scope)) {
+                throw new RuntimeException('Invalid plugin scope.');
+            }
+            $normalizedScopes[$scope] = true;
+        }
+
+        $current = $this->instances[$instanceId] ?? null;
+        if (is_array($current) && hash_equals(
+            (string) ($current['process_generation'] ?? ''),
+            $processGeneration,
+        )) {
+            $current['plugin'] = $plugin;
+            $current['scopes'] = array_keys($normalizedScopes);
+            $this->instances[$instanceId] = $current;
+            return;
+        }
+
+        // A new process generation invalidates the old challenge and key session.
+        $this->instances[$instanceId] = [
+            'instance_id' => $instanceId,
+            'plugin' => $plugin,
+            'process_generation' => $processGeneration,
+            'scopes' => array_keys($normalizedScopes),
+            'state' => 'running',
+            'key_id' => null,
+            'public_key' => null,
+            'challenge' => null,
+            'registered_at' => null,
+        ];
+    }
+
+    /**
+     * Issue a one-time challenge to the verified local process through the
+     * trusted process backend. The returned challenge must never be logged.
+     *
+     * @return array{challenge_id:string,challenge:string,expires_at:int}
+     */
+    public function issueRegistrationChallenge(string $instanceId, int $ttlSeconds = 60): array
+    {
+        $this->assertIdentifier($instanceId, 'instance ID');
+        if ($ttlSeconds < 10 || $ttlSeconds > 300) {
+            throw new RuntimeException('Invalid registration challenge lifetime.');
+        }
+
+        $instance = $this->instances[$instanceId] ?? null;
+        if (!is_array($instance) || ($instance['state'] ?? null) !== 'running') {
+            throw new RuntimeException('Plugin process is not eligible for registration.');
+        }
+
+        $challengeId = self::base64UrlEncode(random_bytes(18));
+        $challenge = self::base64UrlEncode(random_bytes(32));
+        $expiresAt = time() + $ttlSeconds;
+        $instance['challenge'] = [
+            'id' => $challengeId,
+            'value_hash' => hash('sha256', $challenge),
+            'expires_at' => $expiresAt,
+        ];
+        $instance['state'] = 'challenged';
+        $this->instances[$instanceId] = $instance;
+
+        return [
+            'challenge_id' => $challengeId,
+            'challenge' => $challenge,
+            'expires_at' => $expiresAt,
+        ];
+    }
+
+    /**
+     * Verify proof of possession for the exact process generation that received
+     * the challenge. This accepts a key binding only; token issuance and Core
+     * receipt acknowledgement are deliberately separate future steps.
+     *
+     * @return array{instance_id:string,plugin:string,key_id:string,scopes:array,state:string}
+     */
+    public function acceptRegistrationProof(
+        string $instanceId,
+        string $challengeId,
+        string $challenge,
+        string $publicKey,
+        string $signature,
+    ): array {
+        $this->assertIdentifier($instanceId, 'instance ID');
+        $instance = $this->instances[$instanceId] ?? null;
+        $pending = is_array($instance) ? ($instance['challenge'] ?? null) : null;
+        if (!is_array($pending)
+            || ($instance['state'] ?? null) !== 'challenged'
+            || !is_string($pending['id'] ?? null)
+            || !hash_equals($pending['id'], $challengeId)
+            || !is_int($pending['expires_at'] ?? null)
+            || $pending['expires_at'] < time()
+            || !is_string($pending['value_hash'] ?? null)
+            || !hash_equals($pending['value_hash'], hash('sha256', $challenge))) {
+            throw new RuntimeException('Registration challenge is invalid or expired.');
+        }
+
+        $decodedKey = self::base64UrlDecode($publicKey);
+        $decodedSignature = self::base64UrlDecode($signature);
+        if ($decodedKey === null || strlen($decodedKey) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES
+            || $decodedSignature === null || strlen($decodedSignature) !== SODIUM_CRYPTO_SIGN_BYTES) {
+            throw new RuntimeException('Invalid plugin registration key or signature.');
+        }
+
+        $transcript = json_encode([
+            'version' => 'yvsou-plugin-registration-v1',
+            'instance_id' => $instanceId,
+            'plugin' => $instance['plugin'],
+            'process_generation' => $instance['process_generation'],
+            'challenge_id' => $challengeId,
+            'challenge' => $challenge,
+        ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+        if (!sodium_crypto_sign_verify_detached($decodedSignature, $transcript, $decodedKey)) {
+            throw new RuntimeException('Plugin registration proof failed.');
+        }
+
+        $keyId = substr(hash('sha256', $decodedKey), 0, 32);
+        $instance['key_id'] = $keyId;
+        $instance['public_key'] = $decodedKey;
+        $instance['challenge'] = null;
+        $instance['state'] = 'registered';
+        $instance['registered_at'] = time();
+        $this->instances[$instanceId] = $instance;
+
+        return [
+            'instance_id' => $instanceId,
+            'plugin' => $instance['plugin'],
+            'key_id' => $keyId,
+            'scopes' => $instance['scopes'],
+            'state' => 'registered',
+        ];
+    }
+
+    public function isRegistered(string $instanceId, string $processGeneration, string $keyId): bool
+    {
+        $instance = $this->instances[$instanceId] ?? null;
+        return is_array($instance)
+            && ($instance['state'] ?? null) === 'registered'
+            && is_string($instance['process_generation'] ?? null)
+            && hash_equals($instance['process_generation'], $processGeneration)
+            && is_string($instance['key_id'] ?? null)
+            && hash_equals($instance['key_id'], $keyId);
+    }
+
+    public function revoke(string $instanceId): void
+    {
+        unset($this->instances[$instanceId]);
+    }
+
+    /** @return array<string, mixed>|null Internal snapshot; never serialize to public API. */
+    public function instance(string $instanceId): ?array
+    {
+        return $this->instances[$instanceId] ?? null;
+    }
+
+    private function assertIdentifier(string $value, string $label): void
+    {
+        if (!preg_match('/\A[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\z/D', $value)) {
+            throw new RuntimeException('Invalid ' . $label . '.');
+        }
+    }
+
+    private static function base64UrlEncode(string $value): string
+    {
+        return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
+    }
+
+    private static function base64UrlDecode(string $value): ?string
+    {
+        if ($value === '' || !preg_match('/\A[A-Za-z0-9_-]+\z/D', $value)) {
+            return null;
+        }
+        $decoded = base64_decode(strtr($value, '-_', '+/') . str_repeat('=', (4 - strlen($value) % 4) % 4), true);
+        return is_string($decoded) ? $decoded : null;
+    }
+}
