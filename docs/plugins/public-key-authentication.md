@@ -1,6 +1,6 @@
 # Plugin instance public-key authentication
 
-Status: design contract only. Plugin activation remains disabled until implementation and security tests are complete.
+Status: partial implementation. The Ed25519 canonical request-signature primitive, atomic nonce-claim service, and fail-closed legacy introspection endpoint are implemented. Registration, Supervisor authority integration, inbound middleware, scoped route enforcement, and end-to-end security tests remain unfinished. Plugin activation remains disabled.
 
 ## Trust model
 
@@ -64,3 +64,7 @@ Stopping, uninstalling, disabling, or quarantining an instance revokes its token
 ## Required security tests
 
 Test valid registration; wrong instance/package; unknown, expired, or reused challenge; forged and malformed signatures; wrong Core audience; token/key mismatch; timestamp outside skew; duplicate nonce and concurrent replay; changed body/path/method; duplicate headers; path normalization; missing scope; forbidden admin/lifecycle endpoints; stopped/revoked/unhealthy instance; key rotation; rate limiting; oversized body; and trusted-proxy/IP spoofing.
+
+## Current implementation boundary
+
+The current Core branch does not yet contain the Supervisor-side registration authority or its authenticated local control adapter. Do not create a Core database/in-memory registry as a substitute. The signature and nonce classes are primitives only; no plugin route is protected by them yet. The legacy `/api/v1/plugins/{plugin}/introspect` endpoint returns `503` until the complete Supervisor-backed authentication path is connected. Keep activation disabled.
