@@ -13,7 +13,7 @@ final class PluginSupervisorManagerTest extends TestCase
     public function test_process_can_register_with_one_time_ed25519_challenge(): void
     {
         $manager = new PluginSupervisorManager();
-        $manager->observeManagedProcess('instance-a', 'eduplugin', 'pid-100-start-1', ['shortcodes.render']);
+        $manager->observeVerifiedInstance('instance-a', 'eduplugin', 'pid-100-start-1', ['shortcodes.render']);
         $challenge = $manager->issueRegistrationChallenge('instance-a');
         $pair = sodium_crypto_sign_keypair();
         $secret = sodium_crypto_sign_secretkey($pair);
@@ -51,11 +51,11 @@ final class PluginSupervisorManagerTest extends TestCase
     public function test_plugin_restart_invalidates_only_that_instances_registration(): void
     {
         $manager = new PluginSupervisorManager();
-        $manager->observeManagedProcess('instance-a', 'eduplugin', 'generation-1');
-        $manager->observeManagedProcess('instance-b', 'moneyplugin', 'generation-1');
+        $manager->observeVerifiedInstance('instance-a', 'eduplugin', 'generation-1');
+        $manager->observeVerifiedInstance('instance-b', 'moneyplugin', 'generation-1');
         $keyId = $this->register($manager, 'instance-a', 'eduplugin', 'generation-1');
 
-        $manager->observeManagedProcess('instance-a', 'eduplugin', 'generation-2');
+        $manager->observeVerifiedInstance('instance-a', 'eduplugin', 'generation-2');
 
         self::assertFalse($manager->isRegistered('instance-a', 'generation-1', $keyId));
         self::assertFalse($manager->isRegistered('instance-a', 'generation-2', $keyId));
@@ -66,7 +66,7 @@ final class PluginSupervisorManagerTest extends TestCase
     public function test_new_core_manager_starts_empty_and_requires_process_rediscovery(): void
     {
         $first = new PluginSupervisorManager();
-        $first->observeManagedProcess('instance-a', 'eduplugin', 'generation-1');
+        $first->observeVerifiedInstance('instance-a', 'eduplugin', 'generation-1');
         $keyId = $this->register($first, 'instance-a', 'eduplugin', 'generation-1');
 
         // A new Core lifecycle owner has no inherited runtime registration.
@@ -75,7 +75,7 @@ final class PluginSupervisorManagerTest extends TestCase
 
         // The trusted process backend must rediscover the process before a
         // fresh challenge can be issued.
-        $restarted->observeManagedProcess('instance-a', 'eduplugin', 'generation-1');
+        $restarted->observeVerifiedInstance('instance-a', 'eduplugin', 'generation-1');
         self::assertFalse($restarted->isRegistered('instance-a', 'generation-1', $keyId));
         $challenge = $restarted->issueRegistrationChallenge('instance-a');
         self::assertNotSame('', $challenge['challenge_id']);
@@ -92,7 +92,7 @@ final class PluginSupervisorManagerTest extends TestCase
             self::assertTrue(true);
         }
 
-        $manager->observeManagedProcess('instance-a', 'eduplugin', 'generation-1');
+        $manager->observeVerifiedInstance('instance-a', 'eduplugin', 'generation-1');
         $this->expectException(RuntimeException::class);
         $manager->issueRegistrationChallenge('instance-a', 301);
     }
