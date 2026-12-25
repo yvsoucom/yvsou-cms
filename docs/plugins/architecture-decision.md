@@ -32,10 +32,29 @@ process handles and registration sessions are reconstructed at runtime.
 The process backend must verify a discovered process identity before Core
 accepts it. A PID or IP address alone is never proof of identity.
 
-Remote plugin deployments may continue to use static HTTPS endpoint
-configuration. Core must not pretend to supervise a remote process it cannot
-control. Local process lifecycle management and remote REST integration are
-separate deployment modes.
+Remote plugin processes are first-class deployments, not merely static REST
+endpoints. Core's same PHP Supervisor owns their logical instance identity,
+desired state, registration, authorization, health, and revocation. It does
+not claim direct OS process control on the remote host.
+
+A trusted remote deployment agent or platform adapter is responsible for
+starting, stopping, and observing the remote process. It reports lifecycle
+events to Core over an authenticated control channel using a separately
+provisioned agent identity. Core accepts an event only after verifying the
+agent, its allowed deployment scope, immutable instance ID, and a fresh
+event sequence/generation. The plugin itself cannot self-assert that it is a
+new process generation. Plugin public-key registration remains a separate
+proof-of-possession step.
+
+Core can send desired-state commands to that agent (start, stop, restart)
+and receive acknowledged outcomes. If no trusted agent is installed, Core
+supports remote HTTPS integration and registration but cannot promise remote
+process start/stop/restart. A remote endpoint's availability is not proof
+that its process is managed by Core.
+
+Local process backends and remote deployment adapters implement the same
+narrow lifecycle contract, but use different transport and attestation
+mechanisms. Both feed the same in-memory Supervisor authority.
 
 ## Process model and recovery
 
