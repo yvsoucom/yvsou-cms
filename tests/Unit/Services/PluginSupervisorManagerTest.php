@@ -119,6 +119,23 @@ final class PluginSupervisorManagerTest extends TestCase
         self::assertSame('running', $manager->instance('remote-a')['state']);
     }
 
+    public function test_lifecycle_start_and_stop_are_delegated_to_backend(): void
+    {
+        $backend = new FakePluginProcessBackend();
+        $backend->add($this->process('instance-a', 'eduplugin', 'generation-1'));
+        $manager = new PluginSupervisorManager();
+
+        $started = $manager->startInstance($backend, 'instance-a');
+        self::assertSame('running', $started['state']);
+        self::assertSame('instance-a', $manager->instance('instance-a')['instance_id']);
+
+        $manager->stopInstance($backend, 'instance-a');
+        self::assertNull($manager->instance('instance-a'));
+        self::assertSame([], iterator_to_array((function () use ($backend) {
+            yield from $backend->discover();
+        })()));
+    }
+
     private function process(
         string $id,
         string $plugin,
