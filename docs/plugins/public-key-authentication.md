@@ -6,7 +6,19 @@ Status: partial implementation. The Ed25519 canonical request-signature primitiv
 
 The Core PHP lifecycle layer owns one logical Plugin Supervisor authority. It is not a separate Go service or independently deployed daemon. The Supervisor owns an in-memory runtime registry keyed by an immutable, cryptographically random instance ID. Each runtime record binds the instance ID to the approved plugin package/version, verified process handle, Ed25519 signing public key, optional X25519 encryption public key, observed source address, granted scopes, lifecycle state, and key generation.
 
-The Supervisor is the only authority for local runtime instance identity and lifecycle. Core request handlers must consult a validated Supervisor snapshot; they must not create a second authoritative plugin registry. Durable installation metadata and the identity needed to rediscover a managed process belong to the process backend's managed runtime metadata, not a Core plugin-instance database table.
+The Supervisor is the only authority for runtime instance identity and
+lifecycle, for both local and remote deployments. Core request handlers must
+consult a validated Supervisor snapshot; they must not create a second
+authoritative plugin registry. Durable installation/deployment metadata is
+configuration input, not a duplicate runtime registry.
+
+For local instances, a trusted process backend attests process identity and
+generation. For remote instances, a separately provisioned deployment agent
+or platform adapter attests the instance and process generation over its own
+authenticated control channel. The plugin's public-key signature proves
+possession of its plugin key; it does not prove that the claimed process
+generation or deployment location is true. Never accept process-generation
+claims from the plugin itself.
 
 A plugin-provided IP address is untrusted metadata. Core must derive the peer address from the accepted connection, account for trusted reverse proxies explicitly, and never use an IP address as proof of identity.
 
