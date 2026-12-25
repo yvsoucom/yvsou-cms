@@ -10,9 +10,18 @@ application and lifecycle layer. It is not a separate Go service, separately
 deployed daemon, or second application. The Supervisor coordinates plugin
 processes through small platform-specific process backends.
 
-Plugins remain independent applications: each owns its runtime code,
-dependencies, configuration, data, frontend, and REST API. Core does not load
-plugin PHP into the Core process.
+Plugins are independent applications. **Local and remote plugins have the
+same isolation boundary from Core**: each runs in its own OS process and
+application runtime, owns its code, dependencies, configuration, data,
+frontend, and REST API, and never loads or executes plugin PHP inside Core.
+A local plugin is not an in-process extension; local describes only where
+its independent process is deployed.
+
+Both deployment types use the same plugin identity, registration,
+authentication, authorization, REST integration, lifecycle-state, and
+revocation contracts. Neither receives direct access to Core's PHP runtime,
+memory, database connection, filesystem, or secrets. Communication with Core
+uses the defined authenticated HTTPS interfaces.
 
 ## Core responsibilities
 
@@ -52,9 +61,10 @@ supports remote HTTPS integration and registration but cannot promise remote
 process start/stop/restart. A remote endpoint's availability is not proof
 that its process is managed by Core.
 
-Local process backends and remote deployment adapters implement the same
-narrow lifecycle contract, but use different transport and attestation
-mechanisms. Both feed the same in-memory Supervisor authority.
+The local process backend and remote deployment adapter differ only in
+deployment-specific process control and process attestation. Both manage
+separate plugin processes and feed the same in-memory Supervisor authority;
+neither changes the plugin/Core isolation model or plugin-facing API contract.
 
 ## Process model and recovery
 
@@ -83,7 +93,7 @@ fail closed in unsupported multi-owner configurations.
 
 Plugin instance identity is established through the Supervisor-backed
 public-key registration protocol documented in
-`public-key-authentication.md`. HTTPS is required; mTLS is not required.
+public-key-authentication.md. HTTPS is required; mTLS is not required.
 Ed25519 signing keys prove possession. Optional X25519 keys are separate and
 used only for encryption. Short-lived bearer credentials are bound to an
 instance and key generation. IP addresses are untrusted connection metadata,
@@ -92,7 +102,7 @@ not authentication.
 ## Security boundaries
 
 All remote plugin endpoints must use HTTPS and their exact host must be
-listed in `REMOTE_API_ALLOWED_HOSTS`. Redirects are disabled and TLS
+listed in REMOTE_API_ALLOWED_HOSTS. Redirects are disabled and TLS
 verification remains enabled. Only fixed REST paths are called. Remote
 failures cannot crash Core rendering: shortcode output degrades to a safe
 placeholder and filters preserve their input.
