@@ -62,7 +62,14 @@ Core and plugin restarts are distinct events:
 
 The process backend must distinguish a reused OS PID from the original process (for example, by validating process start identity as well as PID). A PID, process name, or IP address alone is not identity proof. Do not start duplicate processes when a still-valid managed process is rediscovered.
 
-There must be one authoritative lifecycle owner for a local plugin process set. Multiple ordinary PHP-FPM workers must not each create competing in-memory registries or independently start/stop the same plugin. Until single-owner coordination is implemented and tested for a deployment mode, local lifecycle activation must fail closed in that mode.
+There must be one authoritative lifecycle owner for all instances managed by
+a Core deployment. Multiple ordinary PHP-FPM workers must not each create
+competing in-memory registries or independently issue lifecycle commands.
+Until single-owner coordination and shared runtime authority are implemented
+and tested, lifecycle activation must fail closed in that deployment mode.
+Remote deployment agents may be independently highly available, but must
+serialize commands per instance and provide authenticated monotonic event
+sequences so delayed events cannot roll state backwards.
 
 ## Signed request format
 
