@@ -17,7 +17,7 @@ return [
     // The Core introspection endpoint rejects them until public-key auth is active.
     'credentials' => $decode((string) env('PLUGIN_CREDENTIALS_JSON', '{}')),
     // Must be a shared atomic cache store across all Core web workers in production.
-    'auth_cache_store' => env('PLUGIN_AUTH_CACHE_STORE'),
+    'auth_cache_store' => env('PLUGIN_AUTH_CACHE_STORE'),\n    // Base64url-encoded Ed25519 64-byte secret key; provision out-of-band, never commit it.\n    'core_signing_secret_key' => env('PLUGIN_CORE_SIGNING_SECRET_KEY'),
     'health_path' => '/api/v1/health',
     'shortcode_path' => '/api/v1/core/shortcodes/render',
     'filter_path' => '/api/v1/core/filters/apply',
