@@ -81,6 +81,19 @@ final class PluginRegistrationController extends Controller
         }
     }
 
+    public function revoke(int $id, PluginRegistrationService $service): JsonResponse
+    {
+        try {
+            return response()->json([
+                'success' => true,
+                'revocation' => $service->revoke($id),
+            ])->header('Cache-Control', 'no-store, private');
+        } catch (Throwable $exception) {
+            report($exception);
+            return response()->json(['success' => false, 'message' => 'Plugin revocation failed.'], 422);
+        }
+    }
+
     public function index(): JsonResponse
     {
         return response()->json([
