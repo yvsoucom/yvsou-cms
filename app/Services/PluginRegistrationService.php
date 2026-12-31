@@ -87,7 +87,12 @@ final class PluginRegistrationService
 
     public function all(): array
     {
-        return $this->store->synchronized(static function (array &$data): array {\n            return array_map(static function (array $record): array {\n                unset($record['public_key']);\n                return $record;\n            }, array_values($data['registrations']));\n        });
+        return $this->store->synchronized(static function (array &$data): array {
+            return array_map(static function (array $record): array {
+                unset($record['public_key']);
+                return $record;
+            }, array_values($data['registrations']));
+        });
     }
     public function registrationResponse(array $record): array
     {
