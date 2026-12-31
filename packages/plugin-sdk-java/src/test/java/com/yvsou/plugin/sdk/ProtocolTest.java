@@ -1,3 +1,7 @@
+/*
+ * SPDX-FileCopyrightText: 2027 Hangzhou Domain Zones Technology Co., Ltd.
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 package com.yvsou.plugin.sdk;
 
 import org.junit.jupiter.api.Test;
