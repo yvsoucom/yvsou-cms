@@ -94,7 +94,7 @@ final class PluginRegistrationController extends Controller
         }
     }
 
-    public function index(): JsonResponse
+    public function index(PluginRegistrationService $service): JsonResponse
     {
         return response()->json([
             'registrations' => PluginRegistration::query()->orderByDesc('created_at')->get([
