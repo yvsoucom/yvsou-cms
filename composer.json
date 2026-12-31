@@ -6,7 +6,8 @@
   "require": {
     "php": "^8.2",
     "ext-json": "*",
-    "ext-sodium": "*"
+    "ext-sodium": "*",
+    "phpunit/phpunit": "^11.5"
   },
   "autoload": {
     "psr-4": {
@@ -17,5 +18,8 @@
     "psr-4": {
       "Yvsou\\PluginSdk\\Tests\\": "tests/"
     }
+  },
+  "scripts": {
+    "test": "phpunit"
   }
 }
