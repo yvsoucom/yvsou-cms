@@ -164,3 +164,8 @@ Every SDK MUST pass shared protocol vectors and tests for:
 - approval without enablement.
 
 A SDK is not production-ready merely because it can generate a keypair or submit a registration. It must conform to the complete lifecycle and must not bypass Core verification.
+
+
+## SDK distribution
+
+The framework-independent PHP implementation is distributed as the standalone Composer package root on the `plugin-sdk-v1` branch of this repository. Its current package baseline is `yvsou/plugin-sdk 1.1.0`. Consuming plugin repositories pin the exact SDK source commit in their Composer package-repository metadata. The SDK includes both protocol primitives and the reusable registration/HTTPS client; plugin-specific adapters should provide only deployment configuration and must not duplicate protocol signing or transcript logic.
