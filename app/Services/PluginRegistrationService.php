@@ -176,10 +176,19 @@ final class PluginRegistrationService
             throw new RuntimeException('Runtime metadata nonce was already used or replay protection is unavailable.');
         }
 
-        $record->runtime_metadata = $clean;
-        $record->observed_ip = $observedIp;
-        $record->last_seen_at = now();
-        $record->save();
+        $record = DB::transaction(function () use ($keyId, $clean, $observedIp): PluginRegistration {
+            $locked = PluginRegistration::query()->where('key_id', $keyId)->lockForUpdate()->first();
+            if (!$locked || $locked->status !== 'approved') {
+                throw new RuntimeException('Plugin registration was revoked before metadata could be accepted.');
+            }
+
+            $locked->runtime_metadata = $clean;
+            $locked->observed_ip = $observedIp;
+            $locked->last_seen_at = now();
+            $locked->save();
+
+            return $locked;
+        });
 
         return $this->registrationResponse($record);
     }
