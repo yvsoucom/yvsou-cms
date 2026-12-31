@@ -8,6 +8,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Api\V1\ApiTokenController;
 use App\Http\Controllers\Api\V1\PluginDelegationController;
 use App\Http\Controllers\Api\V1\PluginRegistrationController;
+use App\Http\Controllers\Api\V1\PluginCredentialController;
 use App\Http\Controllers\Api\V1\AdminSettingsController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\ApiUsageController;

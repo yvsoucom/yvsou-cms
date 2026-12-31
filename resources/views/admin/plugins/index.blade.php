@@ -11,8 +11,8 @@
     <x-ui.panel class="mb-6">
         <h2 class="text-base font-semibold">Plugin registration requests</h2>
         <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Approve Registration recognizes the cryptographic identity only. Enable Plugin separately grants Core API access. Disable and Revoke never stop or signal a plugin process.</p>
-        @php($pending = $registrations->where('status','pending'))
-        <p class="mt-3 text-sm font-medium">Pending requests: {{ $pending->count() }}</p>
+        @php($pending = array_filter($registrations, fn($item) => ($item['status'] ?? null) === 'pending'))
+        <p class="mt-3 text-sm font-medium">Pending requests: {{ count($pending) }}</p>
         @forelse($registrations as $registration)
             <article class="mt-4 rounded border border-slate-200 p-4 dark:border-slate-700">
                 <div class="flex flex-wrap items-start justify-between gap-3">
@@ -28,8 +28,9 @@
                     <div class="flex flex-wrap gap-2">
                         @if($registration['status']==='pending')
                             <form method="POST" action="{{ route('admin.plugins.approve',$registration['id']) }}" class="flex flex-wrap items-center gap-2">@csrf
-                                <input name="scopes[]" value="shortcodes.render" type="hidden">
-                                <input name="scopes[]" value="filters.apply" type="hidden">
+                                @foreach(($registration['requested_scopes'] ?? []) as $requestedScope)
+                                    <label class="flex items-center gap-1 text-xs"><input name="scopes[]" value="{{ $requestedScope }}" type="checkbox" checked> {{ $requestedScope }}</label>
+                                @endforeach
                                 <button class="rounded bg-blue-700 px-3 py-2 text-sm text-white" type="submit">Approve Registration</button>
                             </form>
                         @elseif(in_array($registration['status'],['registered','disabled'],true))
