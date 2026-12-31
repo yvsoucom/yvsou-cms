@@ -62,7 +62,7 @@ final class PluginRegistrationFileStore
                     'version'=>'',
                     'operator'=>'',
                     'deployment_type'=>in_array($old['deployment_type']??null,['local','remote'],true)?$old['deployment_type']:'remote',
-                    'requested_scopes'=>array_values(array_filter($scopes,'is_string')),
+                    'requested_scopes'=>array_values(array_filter($scopes,static fn($scope): bool => is_string($scope)&&preg_match('/\\A[a-z][a-z0-9._-]{0,95}\\z/D',$scope)===1)),
                     'status'=>$status,
                     'approved_scopes'=>$status==='registered'?array_values(array_filter($scopes,'is_string')):[],
                     'runtime_metadata'=>is_array($old['runtime_metadata']??null)?$old['runtime_metadata']:null,
