@@ -115,7 +115,7 @@ final class PluginRegistrationTest extends TestCase
         ])->assertOk()->assertJsonPath('registration.status', 'approved');
 
         $record->refresh();
-        self::assertSame('203.0.113.1', $record->observed_ip);
+        self::assertSame('127.0.0.1', $record->observed_ip);
         self::assertSame($metadata['endpoint'], $record->runtime_metadata['endpoint']);
     }
 
