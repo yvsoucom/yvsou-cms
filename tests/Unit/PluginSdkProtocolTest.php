@@ -10,7 +10,7 @@ namespace Tests\Unit;
 use PHPUnit\Framework\TestCase;
 use Yvsou\PluginSdk\Protocol;
 
-require_once __DIR__ . '/../../../packages/plugin-sdk-php/src/Protocol.php';
+require_once __DIR__ . '/../../packages/plugin-sdk-php/src/Protocol.php';
 
 final class PluginSdkProtocolTest extends TestCase
 {
