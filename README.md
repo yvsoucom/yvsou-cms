@@ -32,6 +32,8 @@ The `plugin-sdk-v1` branch is intentionally a standalone Composer package root. 
 
 ## API
 
+Package release baseline: **1.0.0** (source commit is pinned by consuming Composer manifests).
+
 Use `Yvsou\\PluginSdk\\Protocol` for canonical JSON, Base64url, Ed25519 key IDs, registration/poll/runtime metadata/request transcripts, signatures, and verification.
 
 The SDK provides protocol primitives. Applications still own secure durable key storage, outbound HTTPS transport, polling schedules/backoff, and process lifecycle. Core remains the authority for approval, enablement, scopes, disablement, and revocation.
