@@ -49,9 +49,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'optional-api' => \App\Http\Middleware\OptionalApiTokenMiddleware::class,
             'group.manager' => EnsureGroupManager::class,
             'api.file-uploads' => ThrottleApiFileUploads::class,
-            'plugin.signature' => \\App\\Http\\Middleware\\PluginRequestAuthentication::class,
-            'plugin.bearer' => \\App\\Http\\Middleware\\PluginBearerMiddleware::class,
-            'plugin.scope' => \\App\\Http\\Middleware\\CheckPluginScope::class,
+            'plugin.signature' => \App\Http\Middleware\\PluginRequestAuthentication::class,
+            'plugin.bearer' => \App\Http\Middleware\\PluginBearerMiddleware::class,
+            'plugin.scope' => \App\Http\Middleware\\CheckPluginScope::class,
         ]);
 
     })
