@@ -34,7 +34,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
     Route::get('/plugins/registrations/{id}/status',[PluginRegistrationController::class,'poll'])->middleware('throttle:60,1');
     Route::post('/plugins/runtime-metadata',[PluginRegistrationController::class,'updateMetadata'])->middleware('throttle:30,1');
     Route::post('/plugins/credentials',[PluginCredentialController::class,'issue'])->middleware(['plugin.signature','throttle:30,1']);
-    Route::middleware(['plugin.bearer'])->prefix('plugins/core')->group(function (): void {
+    Route::middleware(['plugin.signature','plugin.bearer'])->prefix('plugins/core')->group(function (): void {
         Route::get('/identity',function (\Illuminate\Http\Request $request) {
             $identity=$request->attributes->get('plugin_identity');
             return response()->json(['success'=>true,'registration_id'=>$identity['registration_id'],'key_id'=>$identity['key_id'],'scopes'=>$identity['scopes']]);

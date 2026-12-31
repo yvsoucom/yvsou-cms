@@ -132,10 +132,13 @@ final class PluginRegistrationTest extends TestCase
         $service->approve($record['id'],['identity.read']); $service->enable($record['id']);
         $identity=$service->enabledIdentity($record['id'],$record['key_id']);
         $credential=app(PluginCredentialService::class)->issue($identity,60);
-        $this->getJson('/api/v1/plugins/core/identity',['Authorization'=>'Bearer '.$credential['access_token']])
-            ->assertOk()->assertJsonPath('registration_id',$record['id']);
+        $timestamp=time(); $nonce=$this->nonce(); $path='/api/v1/plugins/core/identity';
+        $message=PluginRequestSignature::message('GET',$path,'',$record['id'],$record['key_id'],$timestamp,$nonce,config('app.url'));
+        $signature=$this->encode(sodium_crypto_sign_detached($message,$this->pluginSecret));
+        $headers=['Authorization'=>'Bearer '.$credential['access_token'],'X-Plugin-Registration-Id'=>$record['id'],'X-Plugin-Key-Id'=>$record['key_id'],'X-Plugin-Timestamp'=>(string)$timestamp,'X-Plugin-Nonce'=>$nonce,'X-Plugin-Signature'=>$signature];
+        $this->getJson($path,$headers)->assertOk()->assertJsonPath('registration_id',$record['id']);
         $service->disable($record['id']);
-        $this->getJson('/api/v1/plugins/core/identity',['Authorization'=>'Bearer '.$credential['access_token']])->assertUnauthorized();
+        $this->getJson($path,$headers)->assertForbidden();
     }
 
     public function test_request_signature_binds_method_path_body_identity_and_audience(): void
