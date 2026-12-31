@@ -124,6 +124,20 @@ final class PluginRegistrationTest extends TestCase
         $service->disable($record['id']);
         self::assertNull(app(PluginCredentialService::class)->resolve($credential['access_token']));
     }
+
+    public function test_plugin_bearer_accesses_only_explicitly_scoped_core_route_and_disable_blocks_it(): void
+    {
+        $this->postJson('/api/v1/plugins/registrations',$this->registrationInput())->assertAccepted();
+        $service=app(PluginRegistrationService::class); $record=$service->all()[0];
+        $service->approve($record['id'],['identity.read']); $service->enable($record['id']);
+        $identity=$service->enabledIdentity($record['id'],$record['key_id']);
+        $credential=app(PluginCredentialService::class)->issue($identity,60);
+        $this->getJson('/api/v1/plugins/core/identity',['Authorization'=>'Bearer '.$credential['access_token']])
+            ->assertOk()->assertJsonPath('registration_id',$record['id']);
+        $service->disable($record['id']);
+        $this->getJson('/api/v1/plugins/core/identity',['Authorization'=>'Bearer '.$credential['access_token']])->assertUnauthorized();
+    }
+
     public function test_request_signature_binds_method_path_body_identity_and_audience(): void
     {
         $message=PluginRequestSignature::message('POST','/api/v1/plugins/credentials','{}','123e4567-e89b-12d3-a456-426614174000',str_repeat('a',32),time(),$this->nonce(),config('app.url'));
@@ -162,7 +176,7 @@ final class PluginRegistrationTest extends TestCase
     }
     private function registrationInput(): array
     {
-        $details=['display_name'=>'Education Plugin','description'=>'Example independent plugin','version'=>'1.2.3','operator'=>'Example operator','deployment_type'=>'remote','requested_scopes'=>['posts.read','shortcodes.render']];
+        $details=['display_name'=>'Education Plugin','description'=>'Example independent plugin','version'=>'1.2.3','operator'=>'Example operator','deployment_type'=>'remote','requested_scopes'=>['posts.read','shortcodes.render','identity.read']];
         $public=$this->encode($this->pluginPublic); $nonce=$this->nonce(); $timestamp=time();
         $message=json_encode(['protocol'=>'yvsou-plugin-registration-v1','details'=>$details,'public_key'=>$public,'nonce'=>$nonce,'timestamp'=>$timestamp],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
         return $details+['public_key'=>$public,'nonce'=>$nonce,'timestamp'=>$timestamp,'signature'=>$this->encode(sodium_crypto_sign_detached($message,$this->pluginSecret))];
