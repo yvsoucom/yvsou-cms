@@ -16,7 +16,7 @@ class PluginServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(PluginSupervisorManager::class);
+        $this->app->singleton(PluginSupervisorManager::class);\n        $this->app->singleton(PluginRegistrationService::class);
         $this->app->singleton(PluginServiceGatewayContract::class, PluginServiceGateway::class);
         $this->app->singleton(PluginShortcodeManager::class);
         $this->app->singleton(PluginFilterManager::class);
