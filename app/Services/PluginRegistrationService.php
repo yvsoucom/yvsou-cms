@@ -19,6 +19,7 @@ final class PluginRegistrationService
     /** @return array<string, mixed> */
     public function requestRegistration(array $input): array
     {
+        $this->coreKeyId(); // Fail before consuming a nonce or persisting a request if Core cannot sign receipts.
         $slug = (string) ($input['plugin_slug'] ?? '');
         $deployment = (string) ($input['deployment_type'] ?? '');
         $publicKey = (string) ($input['public_key'] ?? '');
@@ -83,6 +84,7 @@ final class PluginRegistrationService
     /** @param list<string> $scopes */
     public function approve(int $id, array $scopes): array
     {
+        $this->coreKeyId();
         $normalized = [];
         foreach ($scopes as $scope) {
             if (!is_string($scope) || !preg_match('/\A[a-z][a-z0-9.*_-]{0,95}\z/D', $scope)) {
@@ -110,6 +112,7 @@ final class PluginRegistrationService
     /** @return array<string, mixed> */
     public function updateRuntimeMetadata(string $keyId, array $metadata, string $signature, string $nonce, int $timestamp, string $observedIp): array
     {
+        $this->coreKeyId();
         if (abs(time() - $timestamp) > 180) {
             throw new RuntimeException('Signed metadata timestamp is outside the allowed window.');
         }
@@ -129,6 +132,12 @@ final class PluginRegistrationService
             if (array_key_exists($field, $metadata) && (is_string($metadata[$field]) || is_int($metadata[$field]))) {
                 $clean[$field] = $metadata[$field];
             }
+        }
+        if (isset($clean['ip_address']) && filter_var($clean['ip_address'], FILTER_VALIDATE_IP) === false) {
+            throw new RuntimeException('Plugin-reported IP address is invalid.');
+        }
+        if (isset($clean['port']) && (!is_int($clean['port']) || $clean['port'] < 1 || $clean['port'] > 65535)) {
+            throw new RuntimeException('Plugin-reported port is invalid.');
         }
         if (isset($clean['endpoint'])) {
             $url = parse_url((string) $clean['endpoint']);
