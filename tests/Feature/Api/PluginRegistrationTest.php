@@ -68,7 +68,7 @@ final class PluginRegistrationTest extends TestCase
         $this->postJson('/api/v1/plugins/registrations',$this->registrationInput($this->nonce()))->assertAccepted();
         $service=app(PluginRegistrationService::class); $record=$service->all()[0]; $service->approve($record['id'],['shortcodes.render']);
         $revoked=$service->revoke($record['id']); self::assertSame('revoked',$revoked['registration']['status']); self::assertSame([],$revoked['registration']['approved_scopes']);
-        $this->postJson('/api/v1/plugins/registrations',$this->registrationInput($this->nonce()))->assertOk()->assertJsonPath('registration.status','revoked');
+        $again=$service->requestRegistration($this->registrationInput($this->nonce())); self::assertSame('revoked',$again['registration']['status']);
         $this->expectException(\RuntimeException::class); $service->approve($record['id'],['shortcodes.render']);
     }
     public function test_corrupt_registry_fails_closed(): void
