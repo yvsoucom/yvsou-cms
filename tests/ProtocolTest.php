@@ -5,10 +5,10 @@
  */
 declare(strict_types=1);
 
-namespace Yvsou\\PluginSdk\\Tests;
+namespace Yvsou\PluginSdk\Tests;
 
-use PHPUnit\\Framework\\TestCase;
-use Yvsou\\PluginSdk\\Protocol;
+use PHPUnit\Framework\TestCase;
+use Yvsou\PluginSdk\Protocol;
 
 final class ProtocolTest extends TestCase
 {
