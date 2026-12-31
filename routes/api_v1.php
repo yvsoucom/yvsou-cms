@@ -32,6 +32,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
     Route::post('/plugins/registrations',[PluginRegistrationController::class,'register'])->middleware('throttle:10,1');
     Route::get('/plugins/registrations/{id}/status',[PluginRegistrationController::class,'poll'])->middleware('throttle:60,1');
     Route::post('/plugins/runtime-metadata',[PluginRegistrationController::class,'updateMetadata'])->middleware('throttle:30,1');
+    Route::post('/plugins/credentials',[PluginCredentialController::class,'issue'])->middleware(['plugin.signature','throttle:30,1']);
     Route::post('/plugins/{plugin}/introspect',[PluginDelegationController::class,'introspect'])->where('plugin','[a-z][a-z0-9_-]{1,63}')->middleware('throttle:60,1');
     Route::get('/openapi.yaml',function () {
         $document=base_path('docs/api/openapi.yaml'); abort_unless(is_file($document)&&is_readable($document),404);
