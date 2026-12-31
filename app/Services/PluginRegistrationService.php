@@ -85,6 +85,29 @@ final class PluginRegistrationService
         return $this->registrationResponse($record);
     }
 
+    /** Return the durable approval grant for an exact plugin deployment identity. */
+    public function approvedScopesFor(string $pluginSlug, string $deploymentType): ?array
+    {
+        return $this->store->synchronized(static function (array &$data) use ($pluginSlug, $deploymentType): ?array {
+            foreach ($data['registrations'] as $record) {
+                if (($record['plugin_slug'] ?? null) !== $pluginSlug
+                    || ($record['deployment_type'] ?? null) !== $deploymentType
+                    || ($record['status'] ?? null) !== 'approved') {
+                    continue;
+                }
+
+                $scopes = $record['approved_scopes'] ?? [];
+                return is_array($scopes) ? array_values(array_unique(array_filter(
+                    $scopes,
+                    static fn ($scope): bool => is_string($scope)
+                        && preg_match('/\\A[a-z][a-z0-9.*_-]{0,95}\\z/D', $scope) === 1,
+                ))) : [];
+            }
+
+            return null;
+        });
+    }
+
     public function all(): array
     {
         return $this->store->synchronized(static function (array &$data): array {
