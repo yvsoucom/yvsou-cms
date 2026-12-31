@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\ApiTokenController;
 use App\Http\Controllers\Api\V1\PluginDelegationController;
+use App\Http\Controllers\Api\V1\PluginRegistrationController;
 use App\Http\Controllers\Api\V1\AdminSettingsController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\ApiUsageController;
@@ -37,6 +38,10 @@ use Illuminate\Support\Facades\Route;
 | Keep this file's prefix at /v1 so public URLs are /api/v1/...
 */
 Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(function (): void {
+    // Plugin identity registration is separate from the in-memory runtime Supervisor.
+    Route::post('/plugins/registrations', [PluginRegistrationController::class, 'register'])->middleware('throttle:10,1');
+    Route::post('/plugins/runtime-metadata', [PluginRegistrationController::class, 'updateMetadata'])->middleware('throttle:30,1');
+
     // Plugin backends validate short-lived, user-scoped delegation tokens here.
     Route::post('/plugins/{plugin}/introspect', [PluginDelegationController::class, 'introspect'])
         ->where('plugin', '[a-z][a-z0-9_-]{1,63}')
@@ -77,6 +82,12 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::get('/auth/me', [UserController::class, 'me']);
         Route::get('/auth/permissions', [CurrentUserPermissionsController::class, 'show']);
         Route::post('/auth/logout', [UserController::class, 'logout']);
+
+        // Plugin approval requires a normal Core API credential with settings.manage scope.
+        Route::middleware(['scope:settings.manage'])->group(function (): void {
+            Route::get('/admin/plugin-registrations', [PluginRegistrationController::class, 'index']);
+            Route::post('/admin/plugin-registrations/{id}/approve', [PluginRegistrationController::class, 'approve'])->whereNumber('id');
+        });
 
         // Only primary token-management credentials may mint or revoke scoped tokens.
         Route::middleware(['scope:settings.manage'])->group(function (): void {
