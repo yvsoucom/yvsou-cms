@@ -109,6 +109,22 @@ final class PluginRegistrationService
         return $this->registrationResponse($registration);
     }
 
+    /** Revoke a plugin identity permanently; a replacement key must register as a new identity. */
+    public function revoke(int $id): array
+    {
+        $this->coreKeyId();
+        $registration = DB::transaction(function () use ($id): PluginRegistration {
+            $record = PluginRegistration::query()->lockForUpdate()->findOrFail($id);
+            $record->status = 'revoked';
+            $record->approved_scopes = [];
+            $record->revoked_at = now();
+            $record->save();
+            return $record;
+        });
+
+        return $this->registrationResponse($registration);
+    }
+
     /** @return array<string, mixed> */
     public function updateRuntimeMetadata(string $keyId, array $metadata, string $signature, string $nonce, int $timestamp, string $observedIp): array
     {
