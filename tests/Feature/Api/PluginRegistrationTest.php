@@ -119,6 +119,25 @@ final class PluginRegistrationTest extends TestCase
         self::assertSame($metadata['endpoint'], $record->runtime_metadata['endpoint']);
     }
 
+    public function test_revoked_registration_returns_signed_revoked_state_and_cannot_be_reapproved(): void
+    {
+        $this->postJson('/api/v1/plugins/registrations', $this->registrationInput($this->nonce()))
+            ->assertAccepted();
+
+        $record = PluginRegistration::query()->firstOrFail();
+        app(PluginRegistrationService::class)->approve($record->id, ['shortcodes.render']);
+        $revocation = app(PluginRegistrationService::class)->revoke($record->id);
+        self::assertSame('revoked', $revocation['registration']['status']);
+        self::assertSame([], $revocation['registration']['approved_scopes']);
+
+        $this->postJson('/api/v1/plugins/registrations', $this->registrationInput($this->nonce()))
+            ->assertOk()
+            ->assertJsonPath('registration.status', 'revoked');
+
+        $this->expectException(\\RuntimeException::class);
+        app(PluginRegistrationService::class)->approve($record->id, ['shortcodes.render']);
+    }
+
     private function registrationInput(string $nonce): array
     {
         $timestamp = time();
