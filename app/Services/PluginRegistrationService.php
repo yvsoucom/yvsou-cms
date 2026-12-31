@@ -70,6 +70,8 @@ final class PluginRegistrationService
         $this->coreKeyId(); $normalized=$this->normalizeScopes($scopes);
         $record=$this->store->synchronized(function(array &$data) use($id,$normalized): array {
             $i=$this->indexById($data,$id); if($i===null) throw new RuntimeException('Plugin registration not found.');
+            $requested=$data['registrations'][$i]['requested_scopes']??[];
+            if(array_diff($normalized,is_array($requested)?$requested:[])!==[]) throw new RuntimeException('Approved scopes must be among the scopes requested by the plugin.');
             $status=$data['registrations'][$i]['status'];
             if($status!=='pending') throw new RuntimeException('Only pending registrations can be approved.');
             $data['registrations'][$i]['status']='registered';
