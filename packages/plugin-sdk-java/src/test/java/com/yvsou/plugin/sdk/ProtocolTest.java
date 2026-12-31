@@ -20,7 +20,7 @@ class ProtocolTest {
         String transcript = Protocol.requestTranscript("get", "/api/v1/plugins/core/identity",
                 new byte[0], "00000000-0000-4000-8000-000000000001", keyId,
                 1800000000L, nonce, "https://core.example.test");
-        assertTrue(transcript.startsWith("[\"yvsou-plugin-request-v1\",\"GET\",\"/api/v1/plugins/core/identity\""));
+        assertEquals("[\"yvsou-plugin-request-v1\",\"GET\",\"/api/v1/plugins/core/identity\",\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"00000000-0000-4000-8000-000000000001\",\"" + keyId + "\",\"1800000000\",\"" + nonce + "\",\"https://core.example.test\"]", transcript);
         String signature = Protocol.sign(transcript, pair.getPrivate());
         assertTrue(Protocol.verify(transcript, signature, pair.getPublic()));
         assertFalse(Protocol.verify(transcript + "x", signature, pair.getPublic()));
