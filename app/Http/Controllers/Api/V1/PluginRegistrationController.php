@@ -104,4 +104,34 @@ final class PluginRegistrationController extends Controller
             ]),
         ])->header('Cache-Control', 'no-store, private');
     }
+}        return response()->json([\n            'registrations' => $service->all(),\n        ])->header('Cache-Control', 'no-store, private');
+        } catch (Throwable $exception) {
+            report($exception);
+            return response()->json(['success' => false, 'message' => 'Plugin approval failed.'], 422);
+        }
+    }
+
+    public function revoke(int $id, PluginRegistrationService $service): JsonResponse
+    {
+        try {
+            return response()->json([
+                'success' => true,
+                'revocation' => $service->revoke($id),
+            ])->header('Cache-Control', 'no-store, private');
+        } catch (Throwable $exception) {
+            report($exception);
+            return response()->json(['success' => false, 'message' => 'Plugin revocation failed.'], 422);
+        }
+    }
+
+    public function index(PluginRegistrationService $service): JsonResponse
+    {
+        return response()->json([
+            'registrations' => PluginRegistration::query()->orderByDesc('created_at')->get([
+                'id', 'plugin_slug', 'key_id', 'deployment_type', 'status',
+                'approved_scopes', 'runtime_metadata', 'observed_ip',
+                'approved_at', 'revoked_at', 'last_seen_at', 'created_at',
+            ]),
+        ])->header('Cache-Control', 'no-store, private');
+    }
 }
