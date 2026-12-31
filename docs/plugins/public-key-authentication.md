@@ -88,8 +88,8 @@ audience, and atomic nonce claim before issuing a random short-lived bearer
 (maximum 300 seconds). The token is stored hashed and bound to registration
 ID, key ID, and approved scopes.
 
-Protected plugin-facing routes must explicitly use plugin.bearer and
-plugin.scope:<scope>. The bearer middleware checks durable current
+Protected plugin-facing routes must explicitly use plugin.signature,
+plugin.bearer, and plugin.scope:<scope> on every request. The bearer middleware checks durable current
 registration state on every request and intersects token scopes with current
 grants. Disable and revoke therefore invalidate existing credentials
 immediately. Do not put plugin bearer middleware on ordinary user/admin
@@ -97,6 +97,9 @@ routes or allow plugin credentials to become user sessions. Deny by default;
 each plugin-facing route needs an explicit scope and method/path mapping.
 
 The middleware aliases are plugin.signature, plugin.bearer, and plugin.scope.
+The signature middleware runs before bearer validation on every protected
+plugin request; the bearer identity must match the signed registration ID
+and key ID.
 
 ## Key and secret handling
 

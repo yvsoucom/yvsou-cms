@@ -36,8 +36,10 @@ and clears scopes. Neither action stops or signals a plugin process.
 
 ## Required middleware
 
-Plugin-facing Core routes must explicitly apply plugin.bearer and
-plugin.scope:<scope>. Signed bootstrap operations use plugin.signature.
+Plugin-facing Core routes must explicitly apply plugin.signature,
+plugin.bearer, and plugin.scope:<scope> on every request. The signature
+identity and bearer identity must match. Signed bootstrap operations use
+plugin.signature without a bearer.
 Do not apply these middleware to ordinary user/admin routes or treat plugin
 credentials as user sessions. Routes without an explicit plugin scope are
 not available to plugins.
