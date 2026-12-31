@@ -87,6 +87,27 @@ final class PluginRegistrationTest extends TestCase
         $again=$service->requestRegistration($this->registrationInput($this->nonce())); self::assertSame('revoked',$again['registration']['status']);
         $this->expectException(\RuntimeException::class); $service->approve($record['id'],['shortcodes.render']);
     }
+
+    public function test_short_lived_bearer_is_bound_to_identity_and_invalidated_by_disable(): void
+    {
+        $this->postJson('/api/v1/plugins/registrations',$this->registrationInput())->assertAccepted();
+        $service=app(PluginRegistrationService::class); $record=$service->all()[0];
+        $service->approve($record['id'],['posts.read']); $identity=$service->enable($record['id']);
+        $identity= $service->enabledIdentity($record['id'],$record['key_id']);
+        $credential=app(PluginCredentialService::class)->issue($identity,60);
+        self::assertNotNull(app(PluginCredentialService::class)->resolve($credential['access_token']));
+        $service->disable($record['id']);
+        self::assertNull(app(PluginCredentialService::class)->resolve($credential['access_token']));
+    }
+
+    public function test_signed_request_signature_binds_method_path_body_identity_and_audience(): void
+    {
+        $message=PluginRequestSignature::message('POST','/api/v1/plugins/credentials','{}','123e4567-e89b-12d3-a456-426614174000',str_repeat('a',32),time(),$this->nonce(),config('app.url'));
+        $signature=$this->encode(sodium_crypto_sign_detached($message,$this->pluginSecret));
+        self::assertTrue(PluginRequestSignature::verify($message,$signature,$this->pluginPublic));
+        self::assertFalse(PluginRequestSignature::verify($message.'x',$signature,$this->pluginPublic));
+    }
+
     public function test_corrupt_registry_fails_closed(): void
     {
         mkdir($this->storeDirectory,0700,true); file_put_contents($this->storeDirectory.'/registry.json','{broken');
