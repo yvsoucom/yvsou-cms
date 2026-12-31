@@ -182,7 +182,7 @@ final class PluginRegistrationService
     {
         if(!is_array($scopes)) throw new RuntimeException('Invalid plugin scopes.');
         $normalized=[];
-        foreach($scopes as $scope) { if(!is_string($scope)||!preg_match('/\A[a-z][a-z0-9.*_-]{0,95}\z/D',$scope)) throw new RuntimeException('Invalid plugin scope.'); $normalized[$scope]=true; }
+        foreach($scopes as $scope) { if(!is_string($scope)||!preg_match('/\A[a-z][a-z0-9._-]{0,95}\z/D',$scope)) throw new RuntimeException('Invalid plugin scope.'); $normalized[$scope]=true; }
         return array_keys($normalized);
     }
     private function cleanText(mixed $value,int $max): string { return is_string($value)?mb_substr(trim(strip_tags($value)),0,$max):''; }
