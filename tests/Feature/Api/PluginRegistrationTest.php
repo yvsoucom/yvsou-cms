@@ -138,7 +138,7 @@ final class PluginRegistrationTest extends TestCase
         $message=PluginRequestSignature::message('GET',$path,'',$record['id'],$record['key_id'],$timestamp,$nonce,rtrim((string)config('app.url'),'/'));
         $signature=$this->encode(sodium_crypto_sign_detached($message,$this->pluginSecret));
         $headers=['Authorization'=>'Bearer '.$credential['access_token'],'X-Plugin-Registration-Id'=>$record['id'],'X-Plugin-Key-Id'=>$record['key_id'],'X-Plugin-Timestamp'=>(string)$timestamp,'X-Plugin-Nonce'=>$nonce,'X-Plugin-Signature'=>$signature];
-        $response=$this->getJson($path,$headers);
+        $response=$this->withHeaders($headers)->get($path);
         self::assertSame(200,$response->status(),$response->getContent());
         $response->assertJsonPath('registration_id',$record['id']);
         $service->disable($record['id']);
