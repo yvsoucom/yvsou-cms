@@ -49,10 +49,11 @@ Core does not require a remote deployment agent or a local process backend.
 
 ## Enable, disable, and revoke
 
-- **Enable/approve** grants the explicitly approved scopes to a valid
-  registered public key.
-- **Disable** suspends authorization immediately but preserves the identity
-  and approval record so an administrator can enable it again later.
+- **Approve Registration** accepts a pending identity and selected requested
+  scopes, completing registration in the registered-but-disabled state.
+- **Enable Plugin** separately activates Core API access for the approved scopes.
+- **Disable Plugin** suspends authorization immediately but preserves identity
+  and grants so an administrator can enable it again later.
 - **Revoke** permanently invalidates that identity and its grants. Returning
   requires a new identity and registration.
 - Disable and revoke do not stop, signal, restart, or otherwise control the
@@ -79,7 +80,7 @@ execution or process-management mechanism.
 
 ## Activation gate
 
-Keep plugin activation disabled until registration approval is connected to
-the inbound API authorization guard, signed requests and nonce replay
-protection are complete, disable/revocation take effect immediately, and
-adversarial end-to-end authorization tests pass.
+Keep plugin activation disabled until plugin-facing Core API routes are
+explicitly mapped to signed request/bearer authentication and per-route scope
+guards, disable/revocation take effect immediately, and adversarial
+end-to-end authorization tests pass.

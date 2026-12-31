@@ -131,6 +131,29 @@ final class PluginRegistrationTest extends TestCase
         self::assertTrue(PluginRequestSignature::verify($message,$signature,$this->pluginPublic));
         self::assertFalse(PluginRequestSignature::verify($message.'x',$signature,$this->pluginPublic));
     }
+
+    public function test_legacy_approved_registry_migrates_to_registered_but_disabled_uuid_identity(): void
+    {
+        mkdir($this->storeDirectory,0700,true);
+        file_put_contents($this->storeDirectory.'/registry.json',json_encode([
+            'version'=>1,'next_id'=>2,'registrations'=>[[
+                'id'=>1,'plugin_slug'=>'old-plugin','key_id'=>substr(hash('sha256',$this->pluginPublic),0,32),
+                'public_key'=>$this->encode($this->pluginPublic),'deployment_type'=>'remote','status'=>'approved',
+                'approved_scopes'=>['posts.read'],'runtime_metadata'=>null,'observed_ip'=>null,
+                'approved_at'=>now()->toISOString(),'revoked_at'=>null,'last_seen_at'=>null,
+                'created_at'=>now()->toISOString(),'updated_at'=>now()->toISOString()
+            ]]
+        ],JSON_THROW_ON_ERROR));
+        $service=app(PluginRegistrationService::class);
+        $record=$service->all()[0];
+        self::assertSame('registered',$record['status']);
+        self::assertSame(['posts.read'],$record['approved_scopes']);
+        self::assertMatchesRegularExpression('/\A[0-9a-f-]{36}\z/',$record['id']);
+        self::assertArrayNotHasKey('plugin_slug',$record);
+        self::assertSame(2,json_decode(file_get_contents($this->storeDirectory.'/registry.json'),true)['version']);
+        self::assertNull($service->enabledIdentity($record['id'],$record['key_id']));
+    }
+
     public function test_corrupt_registry_fails_closed(): void
     {
         mkdir($this->storeDirectory,0700,true); file_put_contents($this->storeDirectory.'/registry.json','{broken');
