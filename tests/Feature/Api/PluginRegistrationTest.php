@@ -52,6 +52,22 @@ final class PluginRegistrationTest extends TestCase
         $this->postJson('/api/v1/plugins/registrations',$input)->assertUnprocessable();
         self::assertCount(0,app(PluginRegistrationService::class)->all());
     }
+    public function test_approval_grants_are_scoped_to_exact_plugin_and_deployment_and_revoke_immediately(): void
+    {
+        $this->postJson('/api/v1/plugins/registrations', $this->registrationInput($this->nonce()))->assertAccepted();
+        $service = app(PluginRegistrationService::class);
+
+        self::assertNull($service->approvedScopesFor('eduplugin', 'remote'));
+        $record = $service->all()[0];
+        $service->approve($record['id'], ['shortcodes.render', 'filters.apply']);
+        self::assertSame(['shortcodes.render', 'filters.apply'], $service->approvedScopesFor('eduplugin', 'remote'));
+        self::assertNull($service->approvedScopesFor('eduplugin', 'local'));
+        self::assertNull($service->approvedScopesFor('moneyplugin', 'remote'));
+
+        $service->revoke($record['id']);
+        self::assertNull($service->approvedScopesFor('eduplugin', 'remote'));
+    }
+
     public function test_only_approved_identity_can_update_signed_runtime_metadata(): void
     {
         $this->postJson('/api/v1/plugins/registrations',$this->registrationInput($this->nonce()))->assertAccepted();
