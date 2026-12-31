@@ -1,6 +1,0 @@
-# SPDX-FileCopyrightText: Laravel contributors
-# SPDX-License-Identifier: MIT
-*
-!private/
-!public/
-!.gitignore
