@@ -21,7 +21,7 @@ final class RegistrationClientTest extends TestCase
         $this->directory = sys_get_temp_dir() . '/yvsou-plugin-sdk-' . bin2hex(random_bytes(8));
         $this->path = $this->directory . '/identity.json';
         $pair = sodium_crypto_sign_keypair();
-        $this->corePublic = \\Yvsou\\PluginSdk\\Protocol::encode(sodium_crypto_sign_publickey($pair));
+        $this->corePublic = \Yvsou\PluginSdk\Protocol::encode(sodium_crypto_sign_publickey($pair));
     }
 
     protected function tearDown(): void
