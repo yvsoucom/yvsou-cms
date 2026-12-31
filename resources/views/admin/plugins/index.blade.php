@@ -5,7 +5,7 @@
 @section('admin-breadcrumb', __('dashboard.plugins'))
 @section('admin-content')
 <x-ui.page>
-    <x-admin.page-heading :title="__('plugin.Plugin Manager')" :description="'Review plugin identities and control their access to Core APIs. Plugin processes remain independently managed.'" />
+    <x-admin.page-heading :title="__('plugin.Plugin Manager')" :description="'Independent plugin services are separately managed applications. Review their identities and control their access to Core APIs; Core never manages plugin process lifecycles.'" />
     @if(session('status')) <div role="status" class="mb-4 rounded border border-green-300 bg-green-50 p-3 text-sm text-green-800">{{ session('status') }}</div> @endif
     @if($errors->has('registration')) <div role="alert" class="mb-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{{ $errors->first('registration') }}</div> @endif
     <x-ui.panel class="mb-6">

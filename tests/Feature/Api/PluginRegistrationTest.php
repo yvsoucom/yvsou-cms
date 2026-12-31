@@ -6,11 +6,13 @@ use App\Security\PluginRequestSignature;
 use App\Services\PluginCredentialService;
 use App\Services\PluginRegistrationFileStore;
 use App\Services\PluginRegistrationService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 final class PluginRegistrationTest extends TestCase
 {
+    use RefreshDatabase;
     private string $pluginSecret;
     private string $pluginPublic;
     private string $coreSecret;
@@ -136,7 +138,9 @@ final class PluginRegistrationTest extends TestCase
         $message=PluginRequestSignature::message('GET',$path,'',$record['id'],$record['key_id'],$timestamp,$nonce,config('app.url'));
         $signature=$this->encode(sodium_crypto_sign_detached($message,$this->pluginSecret));
         $headers=['Authorization'=>'Bearer '.$credential['access_token'],'X-Plugin-Registration-Id'=>$record['id'],'X-Plugin-Key-Id'=>$record['key_id'],'X-Plugin-Timestamp'=>(string)$timestamp,'X-Plugin-Nonce'=>$nonce,'X-Plugin-Signature'=>$signature];
-        $this->getJson($path,$headers)->assertOk()->assertJsonPath('registration_id',$record['id']);
+        $response=$this->getJson($path,$headers);
+        self::assertSame(200,$response->status(),$response->getContent());
+        $response->assertJsonPath('registration_id',$record['id']);
         $service->disable($record['id']);
         $this->getJson($path,$headers)->assertForbidden();
     }
