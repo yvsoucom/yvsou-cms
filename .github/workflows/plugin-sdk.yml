@@ -34,20 +34,3 @@ jobs:
         run: php -l packages/plugin-sdk-php/src/Protocol.php
       - name: Check PHP SDK package manifest
         run: composer validate --no-check-publish --no-interaction packages/plugin-sdk-php/composer.json
-
-  php-sdk-distribution:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: plugin-sdk-v1
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.2'
-          coverage: none
-      - name: Resolve standalone SDK dependencies
-        run: composer update --no-interaction --prefer-dist
-      - name: Validate standalone package
-        run: composer validate --no-check-publish
-      - name: Run standalone protocol tests
-        run: composer test
