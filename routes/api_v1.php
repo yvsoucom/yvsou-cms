@@ -87,6 +87,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::middleware(['scope:settings.manage'])->group(function (): void {
             Route::get('/admin/plugin-registrations', [PluginRegistrationController::class, 'index']);
             Route::post('/admin/plugin-registrations/{id}/approve', [PluginRegistrationController::class, 'approve'])->whereNumber('id');
+            Route::post('/admin/plugin-registrations/{id}/revoke', [PluginRegistrationController::class, 'revoke'])->whereNumber('id');
         });
 
         // Only primary token-management credentials may mint or revoke scoped tokens.
