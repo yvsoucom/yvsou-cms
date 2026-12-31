@@ -1,81 +1,60 @@
 SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
 SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
-# Plugin package installation and lifecycle
+# Plugin package inspection and independent deployment
 
 ## Trust boundary
 
 Plugins are independent applications and do not execute inside the Core PHP
-runtime. Core's PHP lifecycle layer owns local plugin process orchestration
-through a platform-specific process backend. It is not a separate Go
-Supervisor or independently deployed daemon.
+runtime. Core does not own plugin processes, start or stop them, discover
+them, or maintain a runtime process registry.
 
 Local and remote plugins have exactly the same isolation boundary: both run
 as separate OS processes with separate application runtimes, dependencies,
 configuration, data, and API surfaces. A local plugin is not loaded into Core
 or granted access to Core memory, PHP classes, database connections,
-filesystem, or secrets. Location changes only which deployment backend
-controls the independent process; plugin identity and Core communication
-contracts remain the same.
+filesystem, or secrets. Location changes only where the independent process
+is deployed; plugin identity and Core communication contracts remain the
+same.
 
-Package upload, static inspection, installation, and activation are distinct
-operations. ZIP scanning alone never installs or activates a plugin. A
-package must pass validation before a separately authorized installation
-operation can make it available to the lifecycle manager.
+Plugin source packages and runtime deployment are managed independently of
+Core registration. Core does not require a plugin installation slot, package
+directory, source tree, or vendor dependencies in order to register or
+authorize a plugin.
 
 ## Optional ZIP scan
 
-An administrator may upload a ZIP for static inspection. Core:
+The existing ZIP upload and static inspection capability may be used for
+review. Core:
 - enforces archive byte, entry-count, per-file, and expanded-size limits;
-- rejects unsafe paths and packages without a valid root `plugin.json`;
+- rejects unsafe paths and packages without a valid root plugin.json;
 - calculates the archive SHA-256 digest;
 - checks a limited set of PHP source patterns and reports review findings.
 
 The scanner reads archive entries without extracting files to disk. It never
-executes source code. Findings are heuristic and may produce false positives
-or miss malicious behavior. This is not a malware verdict or a substitute
-for sandboxed execution, dependency auditing, and manual review.
+executes source code, installs a package, or starts a process. Findings are
+heuristic and may produce false positives or miss malicious behavior. This
+is not a malware verdict or a substitute for sandboxed execution, dependency
+auditing, and manual review.
 
-## Local process lifecycle
+## Independent deployment
 
-For locally managed plugins, Core persists installation/configuration inputs
-outside the runtime registry and asks the configured process backend to
-start or stop the plugin application. The Supervisor keeps the authoritative
-active-instance registry in memory. It must not create a duplicate Core
-database registry of runtime instances or credentials.
+Plugin owners deploy and operate their own local or remote plugin
+applications. They are responsible for process start, stop, restart,
+monitoring, recovery, runtime dependencies, and endpoint availability.
 
-After a Core restart, the Supervisor asks the backend to rediscover managed
-processes, verifies process identity, rebuilds its runtime registry, and
-requires each surviving plugin to complete fresh registration. After an
-individual plugin restart, only that instance re-registers.
+Core's role begins with registration and authorization. An administrator
+approves a plugin identity and grants explicit scopes. Core communicates with
+the independently deployed plugin through configured authenticated HTTPS
+endpoints and enforces authorization on plugin-to-Core requests.
 
-The process backend must use bounded arguments, explicit working directories,
-a minimal environment, timeouts, and verified process identity. Never build
-shell commands by concatenating plugin-controlled strings. Do not expose
-process handles or secrets in logs or admin responses.
-
-## Remote deployment
-
-A remote plugin runs on another host or deployment platform but remains
-registered with the same Core PHP Supervisor. Core owns the logical instance
-record, desired state, plugin public-key registration, scopes, health state,
-and revocation. It does not run remote OS commands itself.
-
-For remote start/stop/restart, install a trusted deployment agent or integrate
-a supported platform adapter on the remote host. The agent has its own
-provisioned identity and a narrow allowlist of instance IDs it may manage.
-It reports process-generation changes and lifecycle outcomes over an
-authenticated HTTPS control channel. Core verifies the agent identity,
-deployment scope, freshness, and event sequence before updating its in-memory
-registry. The plugin cannot submit its own process-generation attestation.
-
-Without that agent, Core can still register and call the plugin's HTTPS API,
-but remote process start/stop/restart is an external deployment operation.
-A static endpoint or health check alone does not grant process-control
-authority.
+No local process backend, remote deployment agent, lifecycle manager, or
+process-generation attestation is required by Core. A plugin's IP address or
+health endpoint is not proof of identity.
 
 ## Activation gate
 
-Do not enable installation-to-activation transitions until process backend
-safety, recovery, registration, scoped API authorization, and lifecycle
-revocation have automated coverage.
+Keep plugin activation disabled until registration approval is connected to
+the inbound API authorization guard, signed requests and nonce replay
+protection are complete, disable/revocation take effect immediately, and
+adversarial end-to-end authorization tests pass.
