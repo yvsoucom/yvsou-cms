@@ -1,6 +1,6 @@
 # YVSOU Plugin SDK for PHP
 
-Framework-independent PHP 8.2+ SDK primitives for the YVSOU Plugin Registration Protocol v1.
+Framework-independent PHP 8.2+ SDK for the YVSOU Plugin Registration Protocol v1.
 
 ## Requirements
 
@@ -8,34 +8,50 @@ Framework-independent PHP 8.2+ SDK primitives for the YVSOU Plugin Registration 
 - ext-sodium
 - ext-json
 
-The package has no Laravel, Symfony, HTTP-client, database, scheduler, or process-manager dependency. It is suitable for Laravel, Symfony, native PHP, CLI workers, and other PHP applications.
+The package has no Laravel, Symfony, HTTP-client, database, scheduler, or process-manager dependency. It can be used from Laravel, Symfony, native PHP, CLI workers, and other PHP applications.
 
-## Install from this VCS package branch
+## Install from the versioned VCS distribution
 
-Add the repository to the consuming project's `composer.json`:
+Add the repository to the consuming project's `composer.json` as a package repository pinned to the SDK source commit:
 
 ```json
 {
   "repositories": [
     {
-      "type": "vcs",
-      "url": "https://github.com/yvsoucom/yvsou-cms"
+      "type": "package",
+      "package": {
+        "name": "yvsou/plugin-sdk",
+        "version": "1.1.0",
+        "type": "library",
+        "source": {
+          "type": "git",
+          "url": "https://github.com/yvsoucom/yvsou-cms.git",
+          "reference": "PINNED_SDK_COMMIT"
+        },
+        "autoload": {
+          "psr-4": {
+            "Yvsou\\PluginSdk\\": "src/"
+          }
+        }
+      }
     }
   ],
   "require": {
-    "yvsou/plugin-sdk": "dev-plugin-sdk-v1"
+    "yvsou/plugin-sdk": "1.1.0"
   }
 }
 ```
 
-The `plugin-sdk-v1` branch is intentionally a standalone Composer package root. It contains its own root `composer.json`, SDK source, and protocol specification. This lets Composer install the package from the Core repository without copying the SDK into each plugin.
+The `plugin-sdk-v1` branch is a standalone Composer package root. It contains its own root `composer.json`, SDK source, tests, and normative protocol specification. Consumers pin the exact source commit to avoid floating branch updates.
 
-## API
+## Shared implementation
 
-Package release baseline: **1.0.0** (source commit is pinned by consuming Composer manifests).
+- `Yvsou\\PluginSdk\\Protocol`: canonical JSON, Base64url, Ed25519 key IDs, registration/poll/runtime metadata/request transcripts, signing and verification.
+- `Yvsou\\PluginSdk\\RegistrationClient`: Ed25519 identity generation and durable storage, registration submission, signed approval polling, pinned Core receipt verification, short-lived credential request, and signed Core API requests over HTTPS.
+- `Yvsou\\PluginSdk\\RegistrationClient` has no framework dependencies. It uses a durable local identity file with restrictive permissions; applications can configure its path with the constructor or `PLUGIN_IDENTITY_FILE`.
 
-Use `Yvsou\\PluginSdk\\Protocol` for canonical JSON, Base64url, Ed25519 key IDs, registration/poll/runtime metadata/request transcripts, signatures, and verification.
+The plugin-specific adapters should only supply deployment-specific configuration such as the identity-file path. They must not reimplement protocol transcripts or signing.
 
-The SDK provides protocol primitives. Applications still own secure durable key storage, outbound HTTPS transport, polling schedules/backoff, and process lifecycle. Core remains the authority for approval, enablement, scopes, disablement, and revocation.
+Core remains authoritative for registration approval, explicit API enablement, scopes, disablement, and revocation. Plugin process lifecycle remains owner-managed.
 
-See [protocol-v1.md](protocol-v1.md) for the normative wire contract.
+See [protocol-v1.md](protocol-v1.md) for the normative wire contract. Run `composer test` for the SDK conformance suite.
