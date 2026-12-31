@@ -1,6 +1,6 @@
 # Plugin instance public-key authentication
 
-Status: partial implementation. The Ed25519 canonical request-signature primitive, atomic nonce-claim service, fail-closed legacy introspection endpoint, in-memory registration authority, and typed process-backend contract are implemented. The Supervisor accepts process identity only through backend-produced immutable attestations and delegates start, stop, and discovery through that contract. Production local OS-isolation and remote authenticated-agent adapters, inbound middleware, scoped route enforcement, and end-to-end security tests remain unfinished. Plugin activation remains disabled.
+Status: partial implementation. The Ed25519 registration proof, persistent plugin identity/approval records, Core-signed registration receipts, signed runtime metadata submission, atomic nonce-claim service, in-memory runtime Supervisor, and typed process-backend contract are implemented. The Supervisor accepts process identity only through backend-produced immutable attestations and delegates start, stop, and discovery through that contract. Production local OS-isolation and remote authenticated-agent adapters, complete plugin request middleware/token issuance, registration polling/key rotation/revocation workflows, admin UI, and end-to-end security tests remain unfinished. Plugin activation remains disabled.
 
 ## Trust model
 
@@ -119,4 +119,4 @@ trusted-proxy/IP spoofing.
 
 ## Current implementation boundary
 
-The current Core branch contains an in-memory PHP Supervisor registration primitive, but it is not yet connected to a local process backend, remote deployment-agent adapter, registration HTTP endpoint, or inbound plugin authentication middleware. The signature and nonce classes remain primitives; no plugin route is protected by them yet. The legacy `/api/v1/plugins/{plugin}/introspect` endpoint returns `503` until the complete Supervisor-backed authentication path is connected. Keep activation disabled.
+The branch now has a durable `plugin_registrations` identity/approval table and initial registration, approval, and signed metadata API endpoints. This table stores plugin public keys and approval information only; it is not a runtime process registry. The runtime Supervisor remains in memory. The endpoints are not yet a complete plugin authentication gateway: short-lived token issuance, signed request middleware on plugin-facing Core routes, polling, key rotation/revocation UX, and production local/remote process adapters remain unfinished. The legacy `/api/v1/plugins/{plugin}/introspect` endpoint returns `503` until the complete Supervisor-backed authentication path is connected. Keep activation disabled.
