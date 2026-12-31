@@ -19,7 +19,8 @@ return [
     // Must be a shared atomic cache store across all Core web workers in production.
     'auth_cache_store' => env('PLUGIN_AUTH_CACHE_STORE'),
     // Base64url-encoded Ed25519 64-byte secret key; provision out-of-band, never commit it.
-    'registration_path' => env('PLUGIN_REGISTRATION_PATH', storage_path('app/private/plugin-registrations')),\n    'core_signing_secret_key' => env('PLUGIN_CORE_SIGNING_SECRET_KEY'),
+    'registration_path' => env('PLUGIN_REGISTRATION_PATH', storage_path('app/private/plugin-registrations')),
+    'core_signing_secret_key' => env('PLUGIN_CORE_SIGNING_SECRET_KEY'),
     'health_path' => '/api/v1/health',
     'shortcode_path' => '/api/v1/core/shortcodes/render',
     'filter_path' => '/api/v1/core/filters/apply',
