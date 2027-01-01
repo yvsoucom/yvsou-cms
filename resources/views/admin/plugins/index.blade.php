@@ -26,12 +26,12 @@
                         @if(!empty($registration['runtime_metadata'])) <p class="mt-1 break-all text-xs text-slate-500">Runtime metadata: {{ json_encode($registration['runtime_metadata']) }}</p> @endif
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        @if($registration['status']==='pending')
+                        @if($registration['status']==='pending' || !empty($registration['pending_scope_approval']))
                             <form method="POST" action="{{ route('admin.plugins.approve',$registration['id']) }}" class="flex flex-wrap items-center gap-2">@csrf
-                                @foreach(($registration['requested_scopes'] ?? []) as $requestedScope)
+                                @foreach(($registration['status']==='pending' ? ($registration['requested_scopes'] ?? []) : ($registration['pending_scope_approval'] ?? [])) as $requestedScope)
                                     <label class="flex items-center gap-1 text-xs"><input name="scopes[]" value="{{ $requestedScope }}" type="checkbox" checked> {{ $requestedScope }}</label>
                                 @endforeach
-                                <button class="rounded bg-blue-700 px-3 py-2 text-sm text-white" type="submit">Approve Registration</button>
+                                <button class="rounded bg-blue-700 px-3 py-2 text-sm text-white" type="submit">{{ $registration['status']==='pending' ? 'Approve Registration' : 'Approve Scope Changes' }}</button>
                             </form>
                         @elseif(in_array($registration['status'],['registered','disabled'],true))
                             <form method="POST" action="{{ route('admin.plugins.enable',$registration['id']) }}">@csrf<button class="rounded bg-green-700 px-3 py-2 text-sm text-white" type="submit">Enable Plugin</button></form>

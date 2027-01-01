@@ -39,10 +39,16 @@ final class PluginRegistrationService
                 if (($existing['key_id']??null)!==$keyId) continue;
                 if (!hash_equals((string)$existing['public_key'],$publicKey)) throw new RuntimeException('Registration key collision.');
                 if (($existing['status']??null)==='revoked') throw new RuntimeException('This plugin identity has been revoked permanently.');
+                $requested = array_values(array_unique(array_merge((array)($existing['requested_scopes']??[]), $details['requested_scopes'])));
+                $approved = (array)($existing['approved_scopes']??[]);
+                $existing['requested_scopes'] = $requested;
+                $existing['pending_scope_approval'] = array_values(array_diff($requested, $approved));
+                $existing['updated_at'] = now()->toISOString();
+                $data['registrations'][$this->indexById($data,(string)$existing['id'])] = $existing;
                 return $existing;
             }
             $record=['id'=>(string)\Illuminate\Support\Str::uuid(),'key_id'=>$keyId,'public_key'=>$publicKey]+$details+[
-                'status'=>'pending','credential_generation'=>0,'approved_scopes'=>[],'runtime_metadata'=>null,'observed_ip'=>null,
+                'status'=>'pending','credential_generation'=>0,'approved_scopes'=>[],'pending_scope_approval'=>[],'runtime_metadata'=>null,'observed_ip'=>null,
                 'approved_at'=>null,'enabled_at'=>null,'disabled_at'=>null,'revoked_at'=>null,
                 'last_seen_at'=>null,'created_at'=>now()->toISOString(),'updated_at'=>now()->toISOString()
             ];
@@ -73,9 +79,19 @@ final class PluginRegistrationService
             $requested=$data['registrations'][$i]['requested_scopes']??[];
             if(array_diff($normalized,is_array($requested)?$requested:[])!==[]) throw new RuntimeException('Approved scopes must be among the scopes requested by the plugin.');
             $status=$data['registrations'][$i]['status'];
-            if($status!=='pending') throw new RuntimeException('Only pending registrations can be approved.');
-            $data['registrations'][$i]['status']='registered';
-            $data['registrations'][$i]['approved_scopes']=$normalized;
+            $pending = (array)($data['registrations'][$i]['pending_scope_approval'] ?? []);
+            if ($status === 'pending') {
+                $allowed = is_array($requested) ? $requested : [];
+                $data['registrations'][$i]['status'] = 'registered';
+                $data['registrations'][$i]['approved_scopes'] = $normalized;
+            } elseif (in_array($status, ['registered','enabled','disabled'], true) && $pending !== []) {
+                $allowed = $pending;
+                $data['registrations'][$i]['approved_scopes'] = array_values(array_unique(array_merge((array)($data['registrations'][$i]['approved_scopes'] ?? []), $normalized)));
+                $data['registrations'][$i]['pending_scope_approval'] = array_values(array_diff($pending, $normalized));
+            } else {
+                throw new RuntimeException('There is no pending registration or scope approval request.');
+            }
+            if (array_diff($normalized, $allowed) !== []) throw new RuntimeException('Approved scopes must be among the scopes awaiting approval.');
             $data['registrations'][$i]['approved_at']=now()->toISOString();
             $data['registrations'][$i]['updated_at']=now()->toISOString();
             return $data['registrations'][$i];
