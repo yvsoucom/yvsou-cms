@@ -131,11 +131,11 @@ final class PluginRegistrationService
         if(!$record||!in_array($record['status'],['registered','enabled','disabled'],true)) throw new RuntimeException('Plugin registration is not approved.');
         $key=self::decode((string)$record['public_key']); $sig=self::decode($signature);
         if(!$key||!$sig||strlen($sig)!==SODIUM_CRYPTO_SIGN_BYTES) throw new RuntimeException('Invalid signed metadata request.');
-        $allowed=['endpoint','ip_address','port','version','health_endpoint']; $clean=[];
+        $allowed=['endpoint','ip_address','port','version']; $clean=[];
         foreach($allowed as $field) if(array_key_exists($field,$metadata)&&(is_string($metadata[$field])||is_int($metadata[$field]))) $clean[$field]=$metadata[$field];
         if(isset($clean['ip_address'])&&filter_var($clean['ip_address'],FILTER_VALIDATE_IP)===false) throw new RuntimeException('Plugin-reported IP address is invalid.');
         if(isset($clean['port'])&&(!is_int($clean['port'])||$clean['port']<1||$clean['port']>65535)) throw new RuntimeException('Plugin-reported port is invalid.');
-        foreach(['endpoint','health_endpoint'] as $field) if(isset($clean[$field])) { $url=parse_url((string)$clean[$field]); if(!is_array($url)||($url['scheme']??null)!=='https'||empty($url['host'])||isset($url['user'])||isset($url['pass'])) throw new RuntimeException('Plugin endpoints must be HTTPS URLs without embedded credentials.'); }
+        foreach(['endpoint'] as $field) if(isset($clean[$field])) { $url=parse_url((string)$clean[$field]); if(!is_array($url)||($url['scheme']??null)!=='https'||empty($url['host'])||isset($url['user'])||isset($url['pass'])) throw new RuntimeException('Plugin endpoints must be HTTPS URLs without embedded credentials.'); }
         $transcript=self::canonical(['protocol'=>'yvsou-plugin-runtime-metadata-v1','registration_id'=>$record['id'],'key_id'=>$keyId,'metadata'=>$clean,'nonce'=>$nonce,'timestamp'=>$timestamp]);
         if(!sodium_crypto_sign_verify_detached($sig,$transcript,$key)) throw new RuntimeException('Runtime metadata signature verification failed.');
         if(!$this->nonces->claim('registration-'.$record['id'],$keyId,$nonce,300)) throw new RuntimeException('Runtime metadata nonce replay detected.');
