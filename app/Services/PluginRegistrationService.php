@@ -163,7 +163,7 @@ final class PluginRegistrationService
     {
         $record=$this->findById($id);
         if(!$record||$record['status']!=='enabled'||!hash_equals((string)$record['key_id'],$keyId)) return null;
-        return ['id'=>$record['id'],'key_id'=>$record['key_id'],'public_key'=>$record['public_key'],'scopes'=>$record['approved_scopes'],'credential_generation'=>(int)($record['credential_generation']??0)];
+        return ['id'=>$record['id'],'key_id'=>$record['key_id'],'public_key'=>$record['public_key'],'namespace'=>(string)($record['runtime_metadata']['namespace']??''),'scopes'=>$record['approved_scopes'],'credential_generation'=>(int)($record['credential_generation']??0)];
     }
 
     /** Resolve an enabled plugin endpoint only when the requested capability is approved. */
