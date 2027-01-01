@@ -44,7 +44,7 @@ final class PluginDelegationSessionService
         return $handle;
     }
 
-    public function issueToken(string $handle, array $pluginIdentity, string $operation, string $resource): string
+    public function issueToken(string $handle, array $pluginIdentity, string $pluginNamespace, string $operation, string $resource): string
     {
         if ($handle === '' || strlen($handle) > 256 || !preg_match('/\A[A-Za-z0-9_-]{32,256}\z/D', $handle)) {
             throw new RuntimeException('Invalid delegation session handle.');
@@ -63,7 +63,7 @@ final class PluginDelegationSessionService
         if (!is_array($record)
             || !hash_equals((string) ($record['registration_id'] ?? ''), (string) ($pluginIdentity['id'] ?? ''))
             || !hash_equals((string) ($record['key_id'] ?? ''), (string) ($pluginIdentity['key_id'] ?? ''))
-            || !hash_equals((string) ($record['plugin'] ?? ''), (string) ($pluginIdentity['namespace'] ?? ''))) {
+            || !hash_equals((string) ($record['plugin'] ?? ''), $pluginNamespace)) {
             throw new RuntimeException('Delegation session does not belong to this plugin identity.');
         }
 
