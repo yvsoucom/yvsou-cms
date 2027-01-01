@@ -239,7 +239,7 @@ final class PluginDelegationIntrospectionTest extends TestCase
     private function user(): User
     {
         return User::query()->create([
-            'name' => 'plugin-test',
+            'name' => 'plugin-test-' . bin2hex(random_bytes(4)),
             'alias_name' => 'plugin-test-' . bin2hex(random_bytes(4)),
             'email' => 'plugin-test-' . bin2hex(random_bytes(4)) . '@example.test',
             'password' => Hash::make('test-password'),
