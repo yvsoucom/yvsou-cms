@@ -62,6 +62,7 @@ final class PluginCredentialService
             return [
                 'registration_id' => $identity['id'],
                 'key_id' => $identity['key_id'],
+                'namespace' => $identity['namespace'],
                 'scopes' => $scopes,
             ];
         } catch (\Throwable $exception) {
