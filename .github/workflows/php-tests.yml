@@ -88,9 +88,13 @@ jobs:
             -addext "basicConstraints=critical,CA:TRUE"
           php -r '$pair=sodium_crypto_sign_keypair(); $encode=static fn($v)=>rtrim(strtr(base64_encode($v),"+/","-_"),"="); file_put_contents("storage/plugin-sdk-integration/core-keys.env", "PLUGIN_CORE_SIGNING_SECRET_KEY=".$encode(sodium_crypto_sign_secretkey($pair))."\nPLUGIN_CORE_PUBLIC_KEY=".$encode(sodium_crypto_sign_publickey($pair))."\n");'
           cat storage/plugin-sdk-integration/core-keys.env >> .env
+          mkdir -p storage/plugin-process-integration
+          touch "$PWD/storage/plugin-process-integration/core.sqlite"
+          sed -i 's#^DB_DATABASE=.*#DB_DATABASE='"$PWD"'/storage/plugin-process-integration/core.sqlite#' .env
           sed -i 's#^APP_URL=.*#APP_URL=https://localhost:8443#' .env
           printf '\nPLUGIN_REGISTRATION_PATH=%s\nREMOTE_API_ALLOWED_HOSTS=localhost\n' "$PWD/storage/plugin-sdk-integration/registry" >> .env
           php artisan config:clear
+          php artisan migrate --force
           cat > "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.conf" <<EOF
           foreground = yes
           [core-https]
