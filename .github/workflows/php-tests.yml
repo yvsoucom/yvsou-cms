@@ -68,7 +68,7 @@ jobs:
             php -l "plugins/$plugin/runtime/router.php"
             php -l "plugins/$plugin/runtime/register.php"
             grep -q 'new PluginApiKernel' "plugins/$plugin/runtime/router.php"
-            grep -q 'introspectDelegation' "plugins/$plugin/runtime/router.php"
+            grep -Eq 'introspectDelegation|new DelegationVerifier' "plugins/$plugin/runtime/router.php"
             ! grep -Eq 'healthz|api/health' "plugins/$plugin/runtime/router.php"
             php -r 'json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR);' "plugins/$plugin/plugin.json"
           done
