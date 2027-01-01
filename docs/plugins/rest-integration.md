@@ -26,8 +26,11 @@ These actions affect authorization only. They never signal or manage the
 plugin process. A plugin may run locally or remotely; both are independent
 applications from Core's perspective.
 
-Plugin registration, replay protection, and Core-issued plugin credentials
-are stored in protected files, not in a database or Laravel cache driver.
+Plugin registration, replay protection, Core-issued plugin API bearer credentials,
+and one-time user delegation tokens are stored in protected files, not in a
+database or Laravel cache driver. Delegation tokens are atomically consumed
+from the same protected credential ledger and bound to the plugin registration
+generation.
 The configured registration, nonce, and credential directories must remain
 outside the public web root and accessible only to the dedicated Core OS
 account. The file-backed authentication implementation currently supports
