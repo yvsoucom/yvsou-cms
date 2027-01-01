@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Auth;
 
 final class PluginShortcodeManager
 {
-    public function __construct(private readonly PluginServiceGatewayContract $gateway, private readonly ApiTokenService $tokens) {}
+    public function __construct(private readonly PluginServiceGatewayContract $gateway, private readonly PluginDelegationService $delegations) {}
 
     public function render(string $content, array $context = []): string
     {
@@ -18,7 +18,7 @@ final class PluginShortcodeManager
             if (!$user instanceof User) return $this->unavailable($plugin);
             $token = null;
             try {
-                $token = $this->tokens->issueDelegation($user, $plugin, ['shortcodes.render']);
+                $token = $this->delegations->issue($user, $plugin, ['shortcodes.render']);
                 $result = $this->gateway->post($plugin, 'shortcodes/render', [
                     'tag' => $tag, 'attributes' => $this->parseAttributes($m[3] ?? ''), 'content' => $m[4] ?? '',
                 ], $token);
@@ -27,7 +27,7 @@ final class PluginShortcodeManager
             } catch (\Throwable $e) {
                 report($e); return $this->unavailable($plugin);
             } finally {
-                if (is_string($token)) $this->tokens->revoke($token);
+                if (is_string($token)) ;
             }
         }, $content) ?? $content;
     }
