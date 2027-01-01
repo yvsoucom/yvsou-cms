@@ -135,10 +135,10 @@ $gateway = new class($kernel) implements PluginServiceGatewayContract {
         return $response['body'];
     }
 };
-Auth::login($user);
+Auth::setUser($user);
 $rendered = (new PluginShortcodeManager($gateway, $app->make(PluginDelegationService::class)))
     ->render('[sdkfixture/integration-card]');
-Auth::logout();
+Auth::forgetGuards();
 check(str_contains($rendered, 'SDK shortcode OK'), 'Core shortcode manager did not delegate to the isolated SDK handler.');
 
 $filterToken = $app->make(PluginDelegationService::class)->issue($user, 'sdkfixture', ['filters.apply']);
