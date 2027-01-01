@@ -28,7 +28,8 @@ final class PluginFilterManager
         } catch (\Throwable $e) {
             report($e); return $value;
         } finally {
-            if (is_string($token)) $this->delegations->discard($token, $plugin);\n            if (is_string($sessionHandle)) $this->sessions->revoke($sessionHandle);
+            if (is_string($token)) $this->delegations->discard($token, $plugin);
+            if (is_string($sessionHandle)) $this->sessions->revoke($sessionHandle);
         }
     }
 }
