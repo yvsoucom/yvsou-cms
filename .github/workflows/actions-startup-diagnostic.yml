@@ -1,0 +1,17 @@
+name: Actions startup diagnostic
+
+on:
+  push:
+    branches: [dev-4]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm runner provisioning
+        run: |
+          echo "GitHub Actions runner started"
+          uname -a
