@@ -70,6 +70,11 @@ class AppServiceProvider extends ServiceProvider
             $modelClass = $models[$parts[2]] ?? null;
             if (!is_string($modelClass) || !class_exists($modelClass)) return false;
             $httpMethod = $parts[1];
+            if ((str_ends_with($operation, '.read') && $httpMethod !== 'GET')
+                || (str_ends_with($operation, '.write') && $httpMethod === 'GET')
+                || (!str_ends_with($operation, '.read') && !str_ends_with($operation, '.write'))) return false;
+            $scopeResource = explode('.', $operation, 2)[0];
+            if ($scopeResource !== $parts[2]) return false;
             $id = $parts[3] ?? null;
             $ability = match ($httpMethod) {
                 'GET' => $id === null ? 'viewAny' : 'view',
