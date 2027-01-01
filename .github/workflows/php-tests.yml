@@ -122,6 +122,10 @@ jobs:
             cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.log"
             exit 1
           fi
+          echo "---- Unsigned registration endpoint diagnostic (422 JSON expected) ----"
+          curl --silent --show-error --cacert "$RUNNER_TEMP/yvsou-plugin-tls/core.crt" -i \
+            -H 'Accept: application/json' -H 'Content-Type: application/json' \
+            -d '{}' https://localhost:8443/api/v1/plugins/registrations || true
           PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-sdk-integration/identity.json" \
             php -d "openssl.cafile=$RUNNER_TEMP/yvsou-plugin-tls/core.crt" tests/Integration/plugin-sdk-core.php "$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
       - name: Install PHP PostgreSQL driver for isolated plugin runtimes
