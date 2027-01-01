@@ -10,7 +10,11 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v5
+      - name: Lint application workflow
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@latest -color .github/workflows/php-tests.yml
       - name: Confirm runner provisioning
         run: |
           echo "GitHub Actions runner started"
