@@ -59,8 +59,12 @@ jobs:
       - name: Run the complete PHPUnit suite
         run: php artisan test --exclude-group=installer
 
-      - name: Initialize pinned independent plugin submodules for integration tests
-        run: git submodule update --init plugins/YVSOU-Plugin-SDK plugins/EduPlugin
+      - name: Check out pinned EduPlugin repository for integration tests
+        uses: actions/checkout@v5
+        with:
+          repository: yvsoucom/EduPlugin
+          ref: b367a39f9dbf3b000334aaa1d773ce7664b160b9
+          path: plugins/EduPlugin
       - name: Enforce API-only Core/plugin boundary
         run: |
           set -eu
