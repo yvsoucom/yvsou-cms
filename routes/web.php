@@ -17,6 +17,7 @@ use App\Http\Controllers\ProtectedFileController;
 use App\Http\Controllers\CaptchaController;
 use App\Http\Controllers\Lang\LangController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\Admin\PluginStartPageController;
 
 
 
