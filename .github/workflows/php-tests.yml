@@ -107,7 +107,7 @@ jobs:
           EOF
           stunnel4 "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.conf" > "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.pid"
-          PHP_CLI_SERVER_WORKERS=4 php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/yvsou-plugin-tls/laravel.log" 2>&1 &
+          PHP_CLI_SERVER_WORKERS=4 php artisan serve --no-reload --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/yvsou-plugin-tls/laravel.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid"
           ready=false
           for attempt in $(seq 1 60); do
@@ -175,6 +175,8 @@ jobs:
           if ! env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" php -d "openssl.cafile=$CERT" plugins/EduPlugin/runtime/register.php register; then
             echo "---- Core Laravel log ----"
             cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.log" || true
+            echo "---- Laravel application log ----"
+            tail -200 storage/logs/laravel.log || true
             echo "---- Core HTTPS proxy log ----"
             cat "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.log" || true
             echo "---- EduPlugin runtime log ----"
