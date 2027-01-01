@@ -5,16 +5,25 @@ declare(strict_types=1);
 namespace Tests\Unit\Security;
 
 use App\Security\PluginRequestNonceStore;
-use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 final class PluginRequestNonceStoreTest extends TestCase
 {
+    private string $directory;
+
     protected function setUp(): void
     {
         parent::setUp();
-        config(['plugins.auth_cache_store' => 'file']);
-        Cache::store('file')->flush();
+        $this->directory = sys_get_temp_dir() . '/yvsou-nonce-ledger-' . bin2hex(random_bytes(8));
+        config(['plugins.nonce_path' => $this->directory]);
+    }
+
+    protected function tearDown(): void
+    {
+        @unlink($this->directory . '/nonce-ledger.json');
+        @unlink($this->directory . '/.nonce-ledger.lock');
+        @rmdir($this->directory);
+        parent::tearDown();
     }
 
     public function test_nonce_can_only_be_claimed_once_for_an_instance_and_key(): void
@@ -25,6 +34,8 @@ final class PluginRequestNonceStoreTest extends TestCase
         self::assertFalse($store->claim('instance-1', 'key-1', '0123456789abcdef'));
         self::assertTrue($store->claim('instance-2', 'key-1', '0123456789abcdef'));
         self::assertTrue($store->claim('instance-1', 'key-2', '0123456789abcdef'));
+        self::assertSame(0600, fileperms($this->directory . '/nonce-ledger.json') & 0777);
+        self::assertSame(0600, fileperms($this->directory . '/.nonce-ledger.lock') & 0777);
     }
 
     public function test_invalid_nonce_claims_are_rejected(): void
@@ -36,20 +47,17 @@ final class PluginRequestNonceStoreTest extends TestCase
         self::assertFalse($store->claim('instance-1', 'key-1', '0123456789abcdef', 901));
     }
 
-    public function test_database_and_array_cache_are_rejected_for_plugin_replay_protection(): void
+    public function test_corrupt_ledger_fails_closed_without_resetting_replay_history(): void
     {
-        $store = new PluginRequestNonceStore();
+        mkdir($this->directory, 0700, true);
+        file_put_contents($this->directory . '/nonce-ledger.json', '{broken');
 
-        config(['plugins.auth_cache_store' => 'database']);
-        self::assertFalse($store->claim('instance-1', 'key-1', '0123456789abcdef'));
-
-        config(['plugins.auth_cache_store' => 'array']);
-        self::assertFalse($store->claim('instance-1', 'key-1', '0123456789abcdef'));
+        self::assertFalse((new PluginRequestNonceStore())->claim('instance-1', 'key-1', '0123456789abcdef'));
     }
 
-    public function test_missing_plugin_cache_configuration_fails_closed(): void
+    public function test_missing_nonce_path_fails_closed(): void
     {
-        config(['plugins.auth_cache_store' => null]);
+        config(['plugins.nonce_path' => null]);
 
         self::assertFalse((new PluginRequestNonceStore())->claim('instance-1', 'key-1', '0123456789abcdef'));
     }
