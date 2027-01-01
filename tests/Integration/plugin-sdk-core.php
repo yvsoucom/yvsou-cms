@@ -105,6 +105,7 @@ expectCoreRejection(
     'HTTP 401',
 );
 
+$sessionHandleSeen = false;
 $kernel = new PluginApiKernel(
     'sdkfixture',
     static function (string $token, string $operation, string $resource) use ($client): array {
@@ -113,8 +114,10 @@ $kernel = new PluginApiKernel(
         return $claims;
     },
     [
-        'integration-card' => static fn (array $attributes, string $content, array $claims): string =>
-            '<section data-subject="' . (int) $claims['subject_id'] . '">SDK shortcode OK</section>',
+        'integration-card' => static function (array $attributes, string $content, array $claims) use (&$sessionHandleSeen): string {
+            $sessionHandleSeen = is_string($claims['delegation_session_handle'] ?? null);
+            return '<section data-subject="' . (int) $claims['subject_id'] . '">SDK shortcode OK</section>';
+        },
     ],
     [
         'integration-count' => static fn (mixed $value, array $arguments, array $claims): int =>
@@ -143,6 +146,7 @@ $rendered = (new PluginShortcodeManager($gateway, $app->make(PluginDelegationSer
     ->render('[sdkfixture/integration-card]');
 Auth::forgetGuards();
 check(str_contains($rendered, 'SDK shortcode OK'), 'Core shortcode manager did not delegate to the isolated SDK handler.');
+check($sessionHandleSeen, 'Core did not pass a short-lived delegation session handle to the plugin handler.');
 
 $filterToken = $app->make(PluginDelegationService::class)->issue($user, 'sdkfixture', ['filters.apply'], 'filter:integration-count');
 $filterResponse = $kernel->handle(
