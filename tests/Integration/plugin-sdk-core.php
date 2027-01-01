@@ -62,14 +62,14 @@ $initial = $client->register([
     'version' => '1.0.0',
     'operator' => 'CI',
     'deployment_type' => 'remote',
-    'requested_scopes' => ['identity.read', 'shortcodes.render', 'filters.apply'],
+    'requested_scopes' => ['identity.read', 'shortcodes.render', 'filters.apply', 'posts.read'],
 ]);
 $registrationId = (string) ($initial['registration_id'] ?? '');
 check($registrationId !== '', 'Core did not return a registration ID.');
 check(($initial['status'] ?? null) === 'pending', 'A new registration must remain pending.');
 check(($client->poll()['status'] ?? null) === 'pending', 'The pending registration could not be polled.');
 
-$registrations->approve($registrationId, ['identity.read', 'shortcodes.render', 'filters.apply']);
+$registrations->approve($registrationId, ['identity.read', 'shortcodes.render', 'filters.apply', 'posts.read']);
 check(($client->poll()['status'] ?? null) === 'registered', 'Approval must not enable Core API access.');
 
 $client->updateRuntimeMetadata([
@@ -86,7 +86,7 @@ $oldBearer = (string) ($credential['access_token'] ?? '');
 check($oldBearer !== '', 'Core did not issue a bearer credential.');
 $identity = $client->signedRequest('GET', '/api/v1/plugins/core/identity', '', $oldBearer);
 check(($identity['registration_id'] ?? null) === $registrationId, 'The protected identity endpoint returned a different registration.');
-check(($identity['scopes'] ?? null) === ['identity.read', 'shortcodes.render', 'filters.apply'], 'The protected identity endpoint returned unexpected scopes.');
+check(($identity['scopes'] ?? null) === ['identity.read', 'shortcodes.render', 'filters.apply', 'posts.read'], 'The protected identity endpoint returned unexpected scopes.');
 
 $user = User::query()->create([
     'name' => 'SDK integration user',
@@ -106,6 +106,54 @@ expectCoreRejection(
 );
 
 $sessionHandleSeen = false;
+// Exercise Core-issued reusable session handles with two distinct users.
+// Each handle can mint only fresh one-time tokens for the registered plugin's approved scopes.
+$secondUser = User::query()->create([
+    'name' => 'SDK integration second user',
+    'alias_name' => 'sdk-integration-second-' . bin2hex(random_bytes(4)),
+    'email' => 'sdk-integration-second-' . bin2hex(random_bytes(4)) . '@example.test',
+    'password' => Hash::make(bin2hex(random_bytes(16))),
+    'role' => 'user',
+]);
+Gate::define('viewAny', static fn ($actor, $modelClass): bool => $modelClass === \\App\\Models\\Post::class);
+$sessionService = $app->make(PluginDelegationSessionService::class);
+$sessionA = $sessionService->create($user, 'sdkfixture');
+$sessionB = $sessionService->create($secondUser, 'sdkfixture');
+$issueForSession = static function (string $handle) use ($client): array {
+    return $client->signedRequest(
+        'POST',
+        '/api/v1/plugins/sdkfixture/delegation-sessions/token',
+        \\Yvsou\\PluginSdk\\Protocol::canonicalJson([
+            'session_handle' => $handle,
+            'operation' => 'posts.read',
+            'resource' => 'api:GET:/api/v1/posts',
+        ]),
+    );
+};
+$tokenAResponse = $issueForSession($sessionA);
+$tokenBResponse = $issueForSession($sessionB);
+$tokenA = (string) ($tokenAResponse['delegation_token'] ?? '');
+$tokenB = (string) ($tokenBResponse['delegation_token'] ?? '');
+check($tokenA !== '' && $tokenB !== '' && !hash_equals($tokenA, $tokenB), 'Core did not issue separate one-time tokens for two users.');
+$delegationService = $app->make(PluginDelegationService::class);
+$claimsA = $delegationService->consume($tokenA, 'sdkfixture');
+$claimsB = $delegationService->consume($tokenB, 'sdkfixture');
+check(($claimsA['subject_id'] ?? null) === $user->id, 'User A session produced the wrong delegated subject.');
+check(($claimsB['subject_id'] ?? null) === $secondUser->id, 'User B session produced the wrong delegated subject.');
+check($delegationService->consume($tokenA, 'sdkfixture') === null, 'A consumed user proxy token was replayable.');
+expectCoreRejection(
+    fn () => $client->signedRequest(
+        'POST',
+        '/api/v1/plugins/sdkfixture/delegation-sessions/token',
+        \\Yvsou\\PluginSdk\\Protocol::canonicalJson([
+            'session_handle' => $sessionA,
+            'operation' => 'posts.read',
+            'resource' => 'api:DELETE:/api/v1/posts/1',
+        ]),
+    ),
+    'HTTP 403',
+);
+
 $kernel = new PluginApiKernel(
     'sdkfixture',
     static function (string $token, string $operation, string $resource) use ($client): array {
