@@ -28,7 +28,7 @@ final class PluginFilterManager
         } catch (\Throwable $e) {
             report($e); return $value;
         } finally {
-            if (is_string($token)) ;
+            if (is_string($token)) $this->delegations->discard($token, $plugin);
         }
     }
 }
