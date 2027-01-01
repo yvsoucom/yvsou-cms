@@ -83,6 +83,32 @@ final class PluginDelegationIntrospectionTest extends TestCase
         $this->signedIntrospection($token, $this->nonce())->assertUnauthorized();
     }
 
+
+    public function test_two_users_receive_distinct_resource_bound_delegations(): void
+    {
+        $firstUser = $this->user();
+        $secondUser = $this->user();
+
+        $firstToken = app(PluginDelegationService::class)->issue(
+            $firstUser, 'eduplugin', ['shortcodes.render'], 'shortcode:course-list'
+        );
+        $secondToken = app(PluginDelegationService::class)->issue(
+            $secondUser, 'eduplugin', ['shortcodes.render'], 'shortcode:course-list'
+        );
+
+        self::assertNotSame($firstToken, $secondToken);
+
+        $firstResponse = $this->signedIntrospection($firstToken, $this->nonce());
+        $secondResponse = $this->signedIntrospection($secondToken, $this->nonce());
+
+        $firstResponse->assertOk()
+            ->assertJsonPath('subject_id', $firstUser->id)
+            ->assertJsonPath('resource', 'shortcode:course-list');
+        $secondResponse->assertOk()
+            ->assertJsonPath('subject_id', $secondUser->id)
+            ->assertJsonPath('resource', 'shortcode:course-list');
+    }
+
     public function test_disabled_plugin_cannot_introspect_delegation(): void
     {
         $user = $this->user();
