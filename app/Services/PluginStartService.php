@@ -1,8 +1,8 @@
 <?php
 /** SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary */
 declare(strict_types=1);
-namespace App\\Services;
-use App\\Models\\User;
+namespace App\Services;
+use App\Models\User;
 use HTMLPurifier;
 use RuntimeException;
 final class PluginStartService
@@ -19,14 +19,14 @@ final class PluginStartService
                 $tree=$result['menu']??null;
                 if(!is_array($tree)||!$this->validTree($tree))continue;
                 $plugins[]=['plugin'=>$namespace,'label'=>(string)$plugin['display_name'],'menu'=>$tree];
-            }catch(\\Throwable $e){report($e);}
+            }catch(\Throwable $e){report($e);}
             finally{if(is_string($token))$this->delegations->discard($token,$namespace);}
         }
         return ['plugins'=>$plugins];
     }
     public function execute(User $user,string $plugin,string $action,array $arguments=[]): array
     {
-        if(!preg_match('/\\A[a-z][a-z0-9_-]{1,63}\\z/D',$plugin)||!preg_match('/\\A[a-z][a-z0-9_-]{0,63}\\z/D',$action)||count($arguments)>32)throw new RuntimeException('Invalid plugin action request.');
+        if(!preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D',$plugin)||!preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D',$action)||count($arguments)>32)throw new RuntimeException('Invalid plugin action request.');
         $available=false;foreach($this->registrations->enabledPluginsForScope('menus.read') as $p)if(($p['namespace']??null)===$plugin){$available=true;break;}
         if(!$available)throw new RuntimeException('Plugin is not available in the Start menu.');
         $menuToken=$this->delegations->issue($user,$plugin,['menus.read'],'menu:tree');
@@ -46,9 +46,9 @@ final class PluginStartService
     {
         if($depth>8||count($nodes)>100)return false;
         foreach($nodes as $n){
-            if(!is_array($n)||!is_string($n['id']??null)||!preg_match('/\\A[a-z][a-z0-9_-]{0,63}\\z/D',$n['id'])||isset($ids[$n['id']])||!is_string($n['label']??null)||trim($n['label'])===''||strlen($n['label'])>120)return false;
+            if(!is_array($n)||!is_string($n['id']??null)||!preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D',$n['id'])||isset($ids[$n['id']])||!is_string($n['label']??null)||trim($n['label'])===''||strlen($n['label'])>120)return false;
             $ids[$n['id']]=true;$children=$n['children']??[];$action=$n['action']??null;
-            if(!is_array($children)||($children!==[]&&$action!==null)||($children===[]&&(!is_string($action)||!preg_match('/\\A[a-z][a-z0-9_-]{0,63}\\z/D',$action))))return false;
+            if(!is_array($children)||($children!==[]&&$action!==null)||($children===[]&&(!is_string($action)||!preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D',$action))))return false;
             if($children!==[]&&!$this->validTree($children,$depth+1,$ids))return false;
         }return true;
     }

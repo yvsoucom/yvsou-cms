@@ -135,7 +135,7 @@ final class PluginRegistrationService
         foreach($metadata as $field=>$value) if(isset($allowed[$field])&&(is_string($value)||is_int($value))) $clean[$field]=$value;
         if(isset($clean['ip_address'])&&filter_var($clean['ip_address'],FILTER_VALIDATE_IP)===false) throw new RuntimeException('Plugin-reported IP address is invalid.');
         if(isset($clean['port'])&&(!is_int($clean['port'])||$clean['port']<1||$clean['port']>65535)) throw new RuntimeException('Plugin-reported port is invalid.');
-        if(isset($clean['namespace'])&&!preg_match('/\\A[a-z][a-z0-9_-]{1,63}\\z/D',(string)$clean['namespace'])) throw new RuntimeException('Plugin namespace is invalid.');
+        if(isset($clean['namespace'])&&!preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D',(string)$clean['namespace'])) throw new RuntimeException('Plugin namespace is invalid.');
         if(isset($clean['namespace'])!==isset($clean['endpoint'])) throw new RuntimeException('Plugin namespace and endpoint must be published together.');
         foreach(['endpoint'] as $field) if(isset($clean[$field])) { $url=parse_url((string)$clean[$field]); if(!is_array($url)||($url['scheme']??null)!=='https'||empty($url['host'])||isset($url['user'])||isset($url['pass'])) throw new RuntimeException('Plugin endpoints must be HTTPS URLs without embedded credentials.'); }
         $transcript=self::canonical(['protocol'=>'yvsou-plugin-runtime-metadata-v1','registration_id'=>$record['id'],'key_id'=>$keyId,'metadata'=>$clean,'nonce'=>$nonce,'timestamp'=>$timestamp]);
@@ -200,7 +200,7 @@ final class PluginRegistrationService
 
     public function enabledPluginsForScope(string $scope): array
     {
-        if (!preg_match('/\\A[a-z][a-z0-9._-]{0,95}\\z/D', $scope)) return [];
+        if (!preg_match('/\A[a-z][a-z0-9._-]{0,95}\z/D', $scope)) return [];
         return $this->store->synchronized(static function(array &$data) use($scope): array {
             $plugins = [];
             foreach ($data['registrations'] as $record) {

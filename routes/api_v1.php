@@ -54,7 +54,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
     Route::get('/comments',[CommentController::class,'index'])->middleware('optional-api:comments.read');
     Route::get('/comments/{id}',[CommentController::class,'show'])->whereNumber('id')->middleware('optional-api:comments.read');
     Route::get('/domains',[DomainController::class,'index'])->middleware('optional-api:domains.read');
-    Route::get('/domains/{id}',[DomainController::class,'show'])->where('id','(?:[0-9]+\\.)*[0-9]+')->middleware('optional-api:domains.read');
+    Route::get('/domains/{id}',[DomainController::class,'show'])->where('id','(?:[0-9]+\.)*[0-9]+')->middleware('optional-api:domains.read');
     Route::get('/demo/tasks',[DemoTaskController::class,'index'])->middleware([EnsureDemoTasksTable::class,'optional-api:demo.tasks.read']);
     Route::get('/demo/tasks/{id}',[DemoTaskController::class,'show'])->whereNumber('id')->middleware([EnsureDemoTasksTable::class,'optional-api:demo.tasks.read']);
     Route::get('/search',[SearchController::class,'index'])->middleware('optional-api:search.read');
@@ -97,24 +97,24 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::middleware(['scope:domains.write'])->group(function (): void {
             Route::get('/domains/trash',[DomainController::class,'trashIndex']);
             Route::post('/domains',[DomainController::class,'store']);
-            Route::post('/domains/{id}/restore',[DomainController::class,'restore'])->where('id','(?:[0-9]+\\.)*[0-9]+');
-            Route::delete('/domains/{id}/permanent',[DomainController::class,'permanentlyDestroy'])->where('id','(?:[0-9]+\\.)*[0-9]+');
-            Route::match(['put','patch'],'/domains/{id}',[DomainController::class,'update'])->where('id','(?:[0-9]+\\.)*[0-9]+');
-            Route::delete('/domains/{id}',[DomainController::class,'destroy'])->where('id','(?:[0-9]+\\.)*[0-9]+');
+            Route::post('/domains/{id}/restore',[DomainController::class,'restore'])->where('id','(?:[0-9]+\.)*[0-9]+');
+            Route::delete('/domains/{id}/permanent',[DomainController::class,'permanentlyDestroy'])->where('id','(?:[0-9]+\.)*[0-9]+');
+            Route::match(['put','patch'],'/domains/{id}',[DomainController::class,'update'])->where('id','(?:[0-9]+\.)*[0-9]+');
+            Route::delete('/domains/{id}',[DomainController::class,'destroy'])->where('id','(?:[0-9]+\.)*[0-9]+');
         });
         Route::middleware(['scope:domains.permissions'])->group(function (): void {
-            Route::get('/domains/{domainId}/grants',[DomainPermissionController::class,'index'])->where('domainId','(?:[0-9]+\\.)*[0-9]+');
-            Route::post('/domains/{domainId}/grants',[DomainPermissionController::class,'store'])->where('domainId','(?:[0-9]+\\.)*[0-9]+');
-            Route::delete('/domains/{domainId}/grants/{type}/{grantId}',[DomainPermissionController::class,'destroy'])->whereNumber('grantId')->where('domainId','(?:[0-9]+\\.)*[0-9]+');
+            Route::get('/domains/{domainId}/grants',[DomainPermissionController::class,'index'])->where('domainId','(?:[0-9]+\.)*[0-9]+');
+            Route::post('/domains/{domainId}/grants',[DomainPermissionController::class,'store'])->where('domainId','(?:[0-9]+\.)*[0-9]+');
+            Route::delete('/domains/{domainId}/grants/{type}/{grantId}',[DomainPermissionController::class,'destroy'])->whereNumber('grantId')->where('domainId','(?:[0-9]+\.)*[0-9]+');
         });
         Route::middleware(['scope:domains.members'])->group(function (): void {
-            Route::get('/domains/{domainId}/membership',[DomainMembershipController::class,'status'])->where('domainId','(?:[0-9]+\\.)*[0-9]+');
-            Route::post('/domains/{domainId}/membership',[DomainMembershipController::class,'join'])->where('domainId','(?:[0-9]+\\.)*[0-9]+');
-            Route::delete('/domains/{domainId}/membership',[DomainMembershipController::class,'leave'])->where('domainId','(?:[0-9]+\\.)*[0-9]+');
-            Route::get('/domains/{domainId}/members',[DomainMembershipController::class,'members'])->where('domainId','(?:[0-9]+\\.)*[0-9]+');
-            Route::get('/domains/{domainId}/membership-requests',[DomainMembershipController::class,'requests'])->where('domainId','(?:[0-9]+\\.)*[0-9]+');
-            Route::patch('/domains/{domainId}/membership-requests/{userId}/approve',[DomainMembershipController::class,'approve'])->whereNumber('userId')->where('domainId','(?:[0-9]+\\.)*[0-9]+');
-            Route::delete('/domains/{domainId}/members/{userId}',[DomainMembershipController::class,'remove'])->whereNumber('userId')->where('domainId','(?:[0-9]+\\.)*[0-9]+');
+            Route::get('/domains/{domainId}/membership',[DomainMembershipController::class,'status'])->where('domainId','(?:[0-9]+\.)*[0-9]+');
+            Route::post('/domains/{domainId}/membership',[DomainMembershipController::class,'join'])->where('domainId','(?:[0-9]+\.)*[0-9]+');
+            Route::delete('/domains/{domainId}/membership',[DomainMembershipController::class,'leave'])->where('domainId','(?:[0-9]+\.)*[0-9]+');
+            Route::get('/domains/{domainId}/members',[DomainMembershipController::class,'members'])->where('domainId','(?:[0-9]+\.)*[0-9]+');
+            Route::get('/domains/{domainId}/membership-requests',[DomainMembershipController::class,'requests'])->where('domainId','(?:[0-9]+\.)*[0-9]+');
+            Route::patch('/domains/{domainId}/membership-requests/{userId}/approve',[DomainMembershipController::class,'approve'])->whereNumber('userId')->where('domainId','(?:[0-9]+\.)*[0-9]+');
+            Route::delete('/domains/{domainId}/members/{userId}',[DomainMembershipController::class,'remove'])->whereNumber('userId')->where('domainId','(?:[0-9]+\.)*[0-9]+');
         });
         Route::middleware(['scope:files.read'])->group(function (): void {
             Route::get('/files',[FileController::class,'index']);

@@ -1,13 +1,13 @@
 <?php
 /** SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary */
 declare(strict_types=1);
-namespace App\\Http\\Controllers\\Api\\V1;
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\User;
-use App\\Services\\PluginStartService;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Auth;
+namespace App\Http\Controllers\Api\V1;
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\PluginStartService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Throwable;
 final class PluginStartController extends Controller
 {
