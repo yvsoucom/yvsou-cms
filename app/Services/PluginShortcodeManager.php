@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Auth;
 
 final class PluginShortcodeManager
 {
-    public function __construct(private readonly PluginServiceGatewayContract $gateway, private readonly PluginDelegationService $delegations) {}
+    public function __construct(private readonly PluginServiceGatewayContract $gateway, private readonly PluginDelegationService $delegations, private readonly PluginDelegationSessionService $sessions) {}
 
     public function render(string $content, array $context = []): string
     {
@@ -21,13 +21,13 @@ final class PluginShortcodeManager
                 $token = $this->delegations->issue($user, $plugin, ['shortcodes.render'], 'shortcode:' . $tag);
                 $result = $this->gateway->post($plugin, 'shortcodes/render', [
                     'tag' => $tag, 'attributes' => $this->parseAttributes($m[3] ?? ''), 'content' => $m[4] ?? '',
-                ], $token);
+                ], $token, $sessionHandle);
                 if (!isset($result['html']) || !is_string($result['html']) || strlen($result['html']) > 131072) return $this->unavailable($plugin);
                 return (new \HTMLPurifier())->purify($result['html']);
             } catch (\Throwable $e) {
                 report($e); return $this->unavailable($plugin);
             } finally {
-                if (is_string($token)) $this->delegations->discard($token, $plugin);
+                if (is_string($token)) $this->delegations->discard($token, $plugin);\n                if (is_string($sessionHandle)) $this->sessions->revoke($sessionHandle);
             }
         }, $content) ?? $content;
     }
