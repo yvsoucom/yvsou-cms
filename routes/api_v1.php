@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\ApiTokenController;
 use App\Http\Controllers\Api\V1\PluginDelegationController;
 use App\Http\Controllers\Api\V1\PluginDelegationSessionController;
 use App\Http\Controllers\Api\V1\PluginRegistrationController;
+use App\Http\Controllers\Api\V1\PluginStartController;
 use App\Http\Controllers\Api\V1\PluginCredentialController;
 use App\Http\Controllers\Api\V1\AdminSettingsController;
 use App\Http\Controllers\Api\V1\BookingController;
