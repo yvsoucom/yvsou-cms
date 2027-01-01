@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 namespace App\Security;
 
-use Illuminate\Support\Facades\Cache;
+use RuntimeException;
 use Throwable;
 
 /**
- * Atomically claims a signed-request nonce after identity and signature checks.
- *
- * The configured cache backend must be shared by every Core web worker. The
- * default file cache supports workers on one host when they share the same
- * storage filesystem. Do not use the array or database cache for plugin auth.
- * Cache failures deliberately reject the request.
+ * File-backed replay protection. All workers on a host coordinate through
+ * one flock-protected ledger. A claim is successful only after durable rename.
  */
 final class PluginRequestNonceStore
 {
@@ -26,24 +22,105 @@ final class PluginRequestNonceStore
             return false;
         }
 
-        $store = config('plugins.auth_cache_store');
-        // Never silently fall back to Laravel's default cache (often database).
-        if (!is_string($store) || $store === '' || $store === 'array' || $store === 'database') {
+        $directory = config('plugins.nonce_path');
+        if (!is_string($directory) || $directory === '') {
             return false;
         }
 
-        $key = 'plugin-request-nonce:' . hash('sha256', implode("\0", [
-            $instanceId,
-            $keyId,
-            $nonce,
-        ]));
+        $lockPath = rtrim($directory, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . '.nonce-ledger.lock';
+        $ledgerPath = rtrim($directory, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'nonce-ledger.json';
+        $lock = null;
+        $temporary = null;
 
         try {
-            // Cache::add is an atomic "insert if absent" operation on supported stores.
-            return Cache::store($store)->add($key, 1, $ttlSeconds);
+            if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
+                return false;
+            }
+            @chmod($directory, 0700);
+            if (is_link($directory) || is_link($lockPath) || is_link($ledgerPath)) {
+                return false;
+            }
+
+            $lock = @fopen($lockPath, 'c+b');
+            if ($lock === false || !@chmod($lockPath, 0600) || !flock($lock, LOCK_EX)) {
+                return false;
+            }
+
+            $ledger = [];
+            if (is_file($ledgerPath)) {
+                $raw = @file_get_contents($ledgerPath);
+                if (!is_string($raw)) {
+                    return false;
+                }
+                $decoded = json_decode($raw, true);
+                if (!is_array($decoded)) {
+                    // Corruption must never reset replay history.
+                    return false;
+                }
+                foreach ($decoded as $entry => $expiry) {
+                    if (!is_string($entry) || !is_int($expiry) || $expiry < 1) {
+                        return false;
+                    }
+                    if ($expiry > time()) {
+                        $ledger[$entry] = $expiry;
+                    }
+                }
+            }
+
+            $claim = hash('sha256', implode("\0", [$instanceId, $keyId, $nonce]));
+            if (isset($ledger[$claim])) {
+                return false;
+            }
+            $ledger[$claim] = time() + $ttlSeconds;
+
+            $temporary = @tempnam($directory, '.nonce-ledger-');
+            if (!is_string($temporary)) {
+                return false;
+            }
+            $handle = @fopen($temporary, 'wb');
+            if ($handle === false) {
+                return false;
+            }
+            try {
+                if (!@chmod($temporary, 0600)) {
+                    return false;
+                }
+                $json = json_encode($ledger, JSON_THROW_ON_ERROR);
+                $written = 0;
+                $length = strlen($json);
+                while ($written < $length) {
+                    $count = fwrite($handle, substr($json, $written));
+                    if ($count === false || $count === 0) {
+                        return false;
+                    }
+                    $written += $count;
+                }
+                if (!fflush($handle)) {
+                    return false;
+                }
+                if (function_exists('fsync') && !fsync($handle)) {
+                    return false;
+                }
+            } finally {
+                fclose($handle);
+            }
+
+            if (!@rename($temporary, $ledgerPath)) {
+                return false;
+            }
+            $temporary = null;
+            return true;
         } catch (Throwable $exception) {
             report($exception);
             return false;
+        } finally {
+            if (is_string($temporary) && is_file($temporary)) {
+                @unlink($temporary);
+            }
+            if (is_resource($lock)) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
         }
     }
 }
