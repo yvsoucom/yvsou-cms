@@ -13,8 +13,8 @@ final class PluginRequestNonceStoreTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['plugins.auth_cache_store' => 'array']);
-        Cache::store('array')->flush();
+        config(['plugins.auth_cache_store' => 'file']);
+        Cache::store('file')->flush();
     }
 
     public function test_nonce_can_only_be_claimed_once_for_an_instance_and_key(): void
