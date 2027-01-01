@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Auth;
 
 final class PluginFilterManager
 {
-    public function __construct(private readonly PluginServiceGatewayContract $gateway, private readonly ApiTokenService $tokens) {}
+    public function __construct(private readonly PluginServiceGatewayContract $gateway, private readonly PluginDelegationService $delegations) {}
 
     public function apply(string $plugin, string $tag, mixed $value, array $arguments = []): mixed
     {
@@ -17,7 +17,7 @@ final class PluginFilterManager
            ) return $value;
         $token = null;
         try {
-            $token = $this->tokens->issueDelegation($user, $plugin, ['filters.apply']);
+            $token = $this->delegations->issue($user, $plugin, ['filters.apply']);
             $result = $this->gateway->post($plugin, 'filters/apply', [
                 'tag' => $tag, 'value' => $value, 'arguments' => $arguments,
             ], $token);
@@ -28,7 +28,7 @@ final class PluginFilterManager
         } catch (\Throwable $e) {
             report($e); return $value;
         } finally {
-            if (is_string($token)) $this->tokens->revoke($token);
+            if (is_string($token)) ;
         }
     }
 }
