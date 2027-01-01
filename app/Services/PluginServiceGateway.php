@@ -11,19 +11,22 @@ final class PluginServiceGateway implements PluginServiceGatewayContract
 {
     private const MAX_RESPONSE_BYTES = 262144;
 
+    public function __construct(private readonly PluginRegistrationService $registrations) {}
+
     public function post(string $plugin, string $operation, array $payload, string $delegationToken): array
     {
         if (!preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $plugin) || $delegationToken === '') {
             throw new RuntimeException('Invalid plugin request.');
         }
-        $path = match ($operation) {
-            'shortcodes/render' => config('plugins.shortcode_path'),
-            'filters/apply' => config('plugins.filter_path'),
+        [$path, $scope] = match ($operation) {
+            'shortcodes/render' => [config('plugins.shortcode_path'), 'shortcodes.render'],
+            'filters/apply' => [config('plugins.filter_path'), 'filters.apply'],
             default => throw new RuntimeException('Unsupported plugin operation.'),
         };
-        $base = config("plugins.services.{$plugin}");
+        $service = $this->registrations->enabledService($plugin, $scope);
+        $base = is_array($service) ? ($service['endpoint'] ?? null) : null;
         if (!is_string($base) || !$this->validBaseUrl($base)) {
-            throw new RuntimeException('Plugin service is not configured.');
+            throw new RuntimeException('Plugin is not registered, enabled, scoped, or has no valid endpoint.');
         }
 
         try {
@@ -34,7 +37,7 @@ final class PluginServiceGateway implements PluginServiceGatewayContract
                 ->post(rtrim($base, '/') . $path, $payload);
         } catch (ConnectionException $exception) {
             report($exception);
-            throw new RuntimeException('Plugin service is unavailable.', 0, $exception);
+            throw new RuntimeException('Plugin service is unavailable for this request.', 0, $exception);
         }
 
         if (!$response->successful() || strlen($response->body()) > self::MAX_RESPONSE_BYTES
