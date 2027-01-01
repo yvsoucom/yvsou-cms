@@ -23,7 +23,43 @@ final class PluginCredentialFileStore
         }
 
         $this->synchronized(function (array &$data) use ($tokenHash, $record): void {
+            $record['kind'] = $record['kind'] ?? 'plugin_api_bearer';
             $data['credentials'][$tokenHash] = $record;
+        });
+    }
+
+    public function putDelegation(string $tokenHash, array $record): void
+    {
+        if (!preg_match('/\A[a-f0-9]{64}\z/D', $tokenHash)
+            || !isset($record['registration_id'], $record['key_id'], $record['audience'], $record['subject_id'],
+                $record['scopes'], $record['credential_generation'], $record['expires_at'])
+            || !is_string($record['registration_id']) || !is_string($record['key_id'])
+            || !is_string($record['audience']) || !is_int($record['subject_id']) || $record['subject_id'] < 1
+            || !is_array($record['scopes']) || !is_int($record['credential_generation'])
+            || !is_int($record['expires_at']) || $record['expires_at'] <= time()) {
+            throw new RuntimeException('Invalid plugin delegation record.');
+        }
+        $record['kind'] = 'user_delegation';
+        $this->synchronized(function (array &$data) use ($tokenHash, $record): void {
+            $data['credentials'][$tokenHash] = $record;
+        });
+    }
+
+    /** Atomically consume a one-time delegation token for its exact plugin audience. */
+    public function consumeDelegation(string $tokenHash, string $audience): ?array
+    {
+        if (!preg_match('/\A[a-f0-9]{64}\z/D', $tokenHash)
+            || !preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $audience)) return null;
+
+        return $this->synchronized(function (array &$data) use ($tokenHash, $audience): ?array {
+            $record = $data['credentials'][$tokenHash] ?? null;
+            if (!is_array($record) || ($record['kind'] ?? null) !== 'user_delegation'
+                || !hash_equals((string) ($record['audience'] ?? ''), $audience)
+                || !is_int($record['expires_at'] ?? null) || $record['expires_at'] <= time()) {
+                return null;
+            }
+            unset($data['credentials'][$tokenHash]);
+            return $record;
         });
     }
 
