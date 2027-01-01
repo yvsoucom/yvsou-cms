@@ -5,11 +5,11 @@
  */
 declare(strict_types=1);
 
-use App\\Models\\User;
-use App\\Services\\PluginRegistrationService;
-use App\\Services\\PluginStartService;
-use Illuminate\\Contracts\\Console\\Kernel;
-use Illuminate\\Support\\Facades\\Hash;
+use App\Models\User;
+use App\Services\PluginRegistrationService;
+use App\Services\PluginStartService;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\Hash;
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 $app = require dirname(__DIR__, 2) . '/bootstrap/app.php';
