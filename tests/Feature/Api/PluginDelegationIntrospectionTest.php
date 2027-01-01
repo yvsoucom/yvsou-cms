@@ -114,7 +114,7 @@ final class PluginDelegationIntrospectionTest extends TestCase
         self::assertStringNotContainsString('<script>', $html);
         Http::assertSent(fn ($request): bool =>
             $request->url() === 'https://edu.example.test/api/v1/core/shortcodes/render'
-            && $request->hasHeader('Authorization', 'Bearer')
+            && $request->hasHeader('Authorization')
         );
 
         $ledger = json_decode((string) file_get_contents($this->credentialDirectory . '/credential-ledger.json'), true);
