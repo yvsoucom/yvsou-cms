@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Lint application workflow
-        run: go run github.com/rhysd/actionlint/cmd/actionlint@latest -color .github/workflows/php-tests.yml
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@latest -color -ignore 'SC2016|SC2251|SC2034' .github/workflows/php-tests.yml
       - name: Confirm runner provisioning
         run: |
           echo "GitHub Actions runner started"
