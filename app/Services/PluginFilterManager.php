@@ -20,9 +20,9 @@ final class PluginFilterManager
             ],$token,$sessionHandle);
             if (!array_key_exists('value',$result)) return $value;
             $filtered=$result['value'];
-            if (is_string($filtered)) return (new \\HTMLPurifier())->purify($filtered);
+            if (is_string($filtered)) return (new \HTMLPurifier())->purify($filtered);
             return is_scalar($filtered)||is_array($filtered)||$filtered===null?$filtered:$value;
-        } catch (\\Throwable $e) { report($e); return $value; }
+        } catch (\Throwable $e) { report($e); return $value; }
         finally {
             if (is_string($token)) $this->delegations->discard($token,$plugin);
             if (is_string($sessionHandle)) $this->sessions->revoke($sessionHandle);
