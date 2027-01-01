@@ -121,9 +121,11 @@ final class PluginDelegationIntrospectionTest extends TestCase
             'X-Plugin-Signature' => $this->encode(sodium_crypto_sign_detached($message, $this->pluginSecret)),
         ];
 
-        return $this->withHeaders($headers)->call(
-            'POST', $path, [], [], [], ['CONTENT_TYPE' => 'application/json'], $body
-        );
+        $response = $this->withHeaders($headers)->postJson($path, ['delegation_token' => $delegationToken]);
+        if ($response->status() === 401) {
+            fwrite(STDERR, 'Delegation introspection returned 401: ' . json_encode($response->json()) . PHP_EOL);
+        }
+        return $response;
     }
 
     private function registerEnabledPlugin(): string
