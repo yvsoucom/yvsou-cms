@@ -58,8 +58,20 @@ jobs:
       - name: Run the complete PHPUnit suite
         run: php artisan test --exclude-group=installer
 
-      - name: Initialize the pinned independent Plugin SDK submodule
-        run: git submodule update --init plugins/YVSOU-Plugin-SDK
+      - name: Initialize pinned independent plugin submodules for integration tests
+        run: git submodule update --init plugins/YVSOU-Plugin-SDK plugins/MoneyPlugin plugins/EduPlugin
+      - name: Enforce API-only Core/plugin boundary
+        run: |
+          set -eu
+          php -r '$j=json_decode(file_get_contents("composer.json"), true, 512, JSON_THROW_ON_ERROR); if (isset($j["autoload"]["psr-4"]["Plugins\\\\"])) { fwrite(STDERR, "Core must not Composer-autoload plugin source.\\n"); exit(1); }'
+          for plugin in MoneyPlugin EduPlugin; do
+            php -l "plugins/$plugin/runtime/router.php"
+            php -l "plugins/$plugin/runtime/register.php"
+            grep -q 'new PluginApiKernel' "plugins/$plugin/runtime/router.php"
+            grep -q 'introspectDelegation' "plugins/$plugin/runtime/router.php"
+            ! grep -Eq 'healthz|api/health' "plugins/$plugin/runtime/router.php"
+            php -r 'json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR);' "plugins/$plugin/plugin.json"
+          done
       - name: Install local TLS proxy
         run: |
           sudo apt-get update
