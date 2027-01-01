@@ -1,10 +1,10 @@
 <?php
 /** SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary */
 declare(strict_types=1);
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Security\\PluginCredentialFileStore;
-use Illuminate\\Support\\Str;
+use App\Security\PluginCredentialFileStore;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final class PluginCredentialService
@@ -63,7 +63,7 @@ final class PluginCredentialService
                 'key_id' => $identity['key_id'],
                 'scopes' => $scopes,
             ];
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             report($exception);
             return null;
         }
