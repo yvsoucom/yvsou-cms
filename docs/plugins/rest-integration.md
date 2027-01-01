@@ -66,9 +66,14 @@ as introspectDelegation(). The plugin must enforce the returned scopes before
 running a handler. Do not configure static plugin bearer secrets or treat
 endpoint reachability as plugin activation.
 
-The Core gateway and introspection protocol are implemented and covered by
-Core tests. The independent HTTP shortcode/filter handlers in each plugin
-still need to be deployed and verified before enabling real plugin rendering.
+The independent PHP HTTP runtimes now use the public SDK PluginApiKernel and
+RegistrationClient for request dispatch and signed Core introspection. MoneyPlugin
+currently exposes the read-only account-summary shortcode and account-count filter;
+EduPlugin exposes the read-only course-list shortcode and course-count filter. Both
+plugin CI workflows validate the runtime and build their standalone container images.
+Core integration tests exercise the SDK kernel against real signed Core delegation.
+A deployed-endpoint test through the Core HTTPS gateway is still required before
+production plugin access is enabled.
 
 ## Optional ZIP source scan
 
