@@ -125,11 +125,10 @@ jobs:
           PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-sdk-integration/identity.json" \
             php -d "openssl.cafile=$RUNNER_TEMP/yvsou-plugin-tls/core.crt" tests/Integration/plugin-sdk-core.php "$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
       - name: Install PHP PostgreSQL driver for isolated plugin runtimes
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          extensions: pdo_pgsql
-          coverage: none
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes php-pgsql
+          php -r 'if (! extension_loaded("pdo_pgsql")) { fwrite(STDERR, "pdo_pgsql extension is unavailable.".PHP_EOL); exit(1); }'
       - name: Start EduPlugin as an independent process
         run: |
           set -euo pipefail
