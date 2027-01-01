@@ -65,6 +65,25 @@ final class PluginCredentialFileStoreTest extends TestCase
         self::assertNull($store->get($hash));
     }
 
+    public function test_user_delegations_are_atomically_consumed_once_and_bound_to_audience(): void
+    {
+        $store = new PluginCredentialFileStore();
+        $hash = hash('sha256', 'one-time-user-delegation');
+        $store->putDelegation($hash, [
+            'registration_id' => '123e4567-e89b-12d3-a456-426614174000',
+            'key_id' => str_repeat('a', 32),
+            'audience' => 'eduplugin',
+            'subject_id' => 42,
+            'scopes' => ['shortcodes.render'],
+            'credential_generation' => 3,
+            'expires_at' => time() + 120,
+        ]);
+
+        self::assertNull($store->consumeDelegation($hash, 'moneyplugin'));
+        self::assertSame(42, $store->consumeDelegation($hash, 'eduplugin')['subject_id']);
+        self::assertNull($store->consumeDelegation($hash, 'eduplugin'));
+    }
+
     public function test_corrupt_credential_ledger_fails_closed(): void
     {
         mkdir($this->directory, 0700, true);
