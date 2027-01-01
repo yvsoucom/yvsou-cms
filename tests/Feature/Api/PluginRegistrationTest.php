@@ -113,7 +113,7 @@ final class PluginRegistrationTest extends TestCase
     {
         $this->postJson('/api/v1/plugins/registrations',$this->registrationInput())->assertAccepted();
         $service=app(PluginRegistrationService::class); $record=$service->all()[0]; $service->approve($record['id'],['posts.read']);
-        $metadata=['endpoint'=>'https://plugin.example.test/api','ip_address'=>'203.0.113.20','version'=>'1.2.3'];
+        $metadata=['namespace'=>'eduplugin','endpoint'=>'https://plugin.example.test/api','ip_address'=>'203.0.113.20','version'=>'1.2.3'];
         $nonce=$this->nonce(); $timestamp=time();
         $message=json_encode(['protocol'=>'yvsou-plugin-runtime-metadata-v1','registration_id'=>$record['id'],'key_id'=>$record['key_id'],'metadata'=>$metadata,'nonce'=>$nonce,'timestamp'=>$timestamp],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
         $signature=sodium_crypto_sign_detached($message,$this->pluginSecret);
