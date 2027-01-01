@@ -18,6 +18,15 @@ class OptionalApiTokenMiddleware
 {
     public function handle(Request $request, Closure $next, string $scope = ''): mixed
     {
+        if ($request->headers->has('X-Plugin-Registration-Id') || $request->headers->has('X-Plugin-Key-Id') || $request->headers->has('X-Plugin-Signature')) {
+            return app(ApiTokenMiddleware::class)->handle($request, function (Request $authenticated) use ($next, $scope) {
+                $delegated = $authenticated->attributes->get('delegated_user_context');
+                if (!is_array($delegated) || !in_array($scope, (array) ($delegated['scopes'] ?? []), true)) {
+                    return ApiResponse::error('Delegated plugin token lacks the required Core API scope', ['required_scope' => $scope], 403);
+                }
+                return $next($authenticated);
+            });
+        }
         $token = (string) $request->bearerToken();
         if ($token === '') {
             return $next($request);
