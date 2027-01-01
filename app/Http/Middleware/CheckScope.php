@@ -18,6 +18,13 @@ class CheckScope
 {
     public function handle(Request $request, Closure $next, string $scope): mixed
     {
+        $delegated = $request->attributes->get('delegated_user_context');
+        if (is_array($delegated)) {
+            if (!in_array($scope, (array) ($delegated['scopes'] ?? []), true)) {
+                return ApiResponse::error('Delegated plugin token lacks the required Core API scope', ['required_scope' => $scope], 403);
+            }
+            return $next($request);
+        }
         $token = (string) $request->bearerToken();
         if ($token === '') {
             return ApiResponse::error('Unauthorized', null, 401);
