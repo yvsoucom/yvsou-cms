@@ -42,7 +42,7 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::get('/posts',[PostController::class,'index'])->middleware('plugin.scope:posts.read');
         Route::get('/posts/{id}',[PostController::class,'show'])->whereNumber('id')->middleware('plugin.scope:posts.read');
     });
-    Route::post('/plugins/{plugin}/introspect',[PluginDelegationController::class,'introspect'])->where('plugin','[a-z][a-z0-9_-]{1,63}')->middleware('throttle:60,1');
+    Route::post('/plugins/{plugin}/introspect',[PluginDelegationController::class,'introspect'])->where('plugin','[a-z][a-z0-9_-]{1,63}')->middleware(['plugin.signature','throttle:60,1']);
     Route::get('/openapi.yaml',function () {
         $document=base_path('docs/api/openapi.yaml'); abort_unless(is_file($document)&&is_readable($document),404);
         return response(file_get_contents($document),200,['Content-Type'=>'application/vnd.oai.openapi; charset=UTF-8','Cache-Control'=>'public, max-age=300']);
