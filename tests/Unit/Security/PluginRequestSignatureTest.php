@@ -20,7 +20,7 @@ final class PluginRequestSignatureTest extends TestCase
             '/api/v1/plugin/callback?mode=render',
             '{"value":"hello"}',
             'instance-123',
-            'key-1',
+            '0123456789abcdef0123456789abcdef',
             1798190000,
             '0123456789abcdef',
             'https://core.example.test',
@@ -36,6 +36,25 @@ final class PluginRequestSignatureTest extends TestCase
         sodium_memzero($pair);
     }
 
+    public function test_request_transcript_matches_shared_sdk_conformance_vector(): void
+    {
+        $message = PluginRequestSignature::message(
+            'get',
+            '/api/v1/plugins/core/identity',
+            '',
+            '00000000-0000-4000-8000-000000000001',
+            '0123456789abcdef0123456789abcdef',
+            1800000000,
+            'AAECAwQFBgcICQoLDA0ODxAREhMUFRYX',
+            'https://core.example.test',
+        );
+
+        self::assertSame(
+            '["yvsou-plugin-request-v1","GET","/api/v1/plugins/core/identity","e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","00000000-0000-4000-8000-000000000001","0123456789abcdef0123456789abcdef","1800000000","AAECAwQFBgcICQoLDA0ODxAREhMUFRYX","https://core.example.test"]',
+            $message,
+        );
+    }
+
     public function test_canonical_message_rejects_invalid_identity_and_request_fields(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -44,8 +63,23 @@ final class PluginRequestSignatureTest extends TestCase
             'api/v1/plugin/callback',
             '',
             'instance-123',
-            'key-1',
+            '0123456789abcdef0123456789abcdef',
             1798190000,
+            '0123456789abcdef',
+            'https://core.example.test',
+        );
+    }
+
+    public function test_canonical_message_rejects_non_protocol_key_id(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        PluginRequestSignature::message(
+            'GET',
+            '/api/v1/plugins/core/identity',
+            '',
+            'instance-123',
+            'key-1',
+            1800000000,
             '0123456789abcdef',
             'https://core.example.test',
         );

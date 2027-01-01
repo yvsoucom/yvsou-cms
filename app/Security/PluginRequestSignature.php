@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Security;
 
 use InvalidArgumentException;
-use JsonException;
 
 final class PluginRequestSignature
 {
@@ -33,7 +32,7 @@ final class PluginRequestSignature
         if (!preg_match('/\A[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\z/D', $instanceId)) {
             throw new InvalidArgumentException('Invalid plugin instance ID.');
         }
-        if (!preg_match('/\A[A-Za-z0-9._:-]{1,128}\z/D', $keyId)) {
+        if (!preg_match('/\A[a-f0-9]{32}\z/D', $keyId)) {
             throw new InvalidArgumentException('Invalid plugin key ID.');
         }
         if ($timestamp <= 0) {
