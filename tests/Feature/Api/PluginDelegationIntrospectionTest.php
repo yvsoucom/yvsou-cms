@@ -75,6 +75,7 @@ final class PluginDelegationIntrospectionTest extends TestCase
         $ledger = file_get_contents($this->credentialDirectory . '/credential-ledger.json');
         self::assertIsString($ledger);
         self::assertStringNotContainsString(hash('sha256', $token), $ledger);
+        $this->assertDatabaseMissing('api_tokens', ['token_hash' => hash('sha256', $token)]);
 
         $this->signedIntrospection($token, $this->nonce())->assertUnauthorized();
     }
@@ -89,6 +90,7 @@ final class PluginDelegationIntrospectionTest extends TestCase
         $ledger = file_get_contents($this->credentialDirectory . '/credential-ledger.json');
         self::assertIsString($ledger);
         self::assertStringContainsString(hash('sha256', $token), $ledger);
+        $this->assertDatabaseMissing('api_tokens', ['token_hash' => hash('sha256', $token)]);
     }
 
     public function test_plugin_signature_cannot_be_replayed(): void
