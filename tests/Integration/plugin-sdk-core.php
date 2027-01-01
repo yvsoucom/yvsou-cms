@@ -6,7 +6,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
-use App\Services\ApiTokenService;
+use App\Services\PluginDelegationService;
 use App\Services\PluginRegistrationService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Contracts\Console\Kernel;
@@ -88,7 +88,7 @@ $user = User::query()->create([
     'password' => Hash::make(bin2hex(random_bytes(16))),
     'role' => 'user',
 ]);
-$delegation = $app->make(ApiTokenService::class)->issueDelegation($user, 'sdkfixture', ['shortcodes.render']);
+$delegation = $app->make(PluginDelegationService::class)->issue($user, 'sdkfixture', ['shortcodes.render']);
 $delegated = $client->introspectDelegation('sdkfixture', $delegation);
 check(($delegated['subject_id'] ?? null) === $user->id, 'Signed plugin delegation did not resolve the user subject.');
 check(($delegated['scopes'] ?? null) === ['shortcodes.render'], 'Signed plugin delegation returned unexpected scopes.');
