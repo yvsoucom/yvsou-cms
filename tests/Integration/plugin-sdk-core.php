@@ -10,11 +10,13 @@ use App\Services\PluginDelegationService;
 use App\Services\PluginRegistrationService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Contracts\Console\Kernel;
+use Yvsou\PluginSdk\PluginApiKernel;
 use Yvsou\PluginSdk\RegistrationClient;
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/Protocol.php';
 require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/RegistrationClient.php';
+require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/PluginApiKernel.php';
 
 function check(bool $condition, string $message): void
 {
@@ -55,14 +57,14 @@ $initial = $client->register([
     'version' => '1.0.0',
     'operator' => 'CI',
     'deployment_type' => 'remote',
-    'requested_scopes' => ['identity.read', 'shortcodes.render'],
+    'requested_scopes' => ['identity.read', 'shortcodes.render', 'filters.apply'],
 ]);
 $registrationId = (string) ($initial['registration_id'] ?? '');
 check($registrationId !== '', 'Core did not return a registration ID.');
 check(($initial['status'] ?? null) === 'pending', 'A new registration must remain pending.');
 check(($client->poll()['status'] ?? null) === 'pending', 'The pending registration could not be polled.');
 
-$registrations->approve($registrationId, ['identity.read', 'shortcodes.render']);
+$registrations->approve($registrationId, ['identity.read', 'shortcodes.render', 'filters.apply']);
 check(($client->poll()['status'] ?? null) === 'registered', 'Approval must not enable Core API access.');
 
 $client->updateRuntimeMetadata([
@@ -79,7 +81,7 @@ $oldBearer = (string) ($credential['access_token'] ?? '');
 check($oldBearer !== '', 'Core did not issue a bearer credential.');
 $identity = $client->signedRequest('GET', '/api/v1/plugins/core/identity', '', $oldBearer);
 check(($identity['registration_id'] ?? null) === $registrationId, 'The protected identity endpoint returned a different registration.');
-check(($identity['scopes'] ?? null) === ['identity.read', 'shortcodes.render'], 'The protected identity endpoint returned unexpected scopes.');
+check(($identity['scopes'] ?? null) === ['identity.read', 'shortcodes.render', 'filters.apply'], 'The protected identity endpoint returned unexpected scopes.');
 
 $user = User::query()->create([
     'name' => 'SDK integration user',
@@ -96,6 +98,42 @@ expectCoreRejection(
     fn () => $client->introspectDelegation('sdkfixture', $delegation),
     'HTTP 401',
 );
+
+$kernel = new PluginApiKernel(
+    'sdkfixture',
+    static function (string $token, string $operation) use ($client): array {
+        $claims = $client->introspectDelegation('sdkfixture', $token);
+        check(in_array($operation, $claims['scopes'] ?? [], true), 'Core delegation omitted the requested operation scope.');
+        return $claims;
+    },
+    [
+        'integration-card' => static fn (array $attributes, string $content, array $claims): string =>
+            '<section data-subject="' . (int) $claims['subject_id'] . '">SDK shortcode OK</section>',
+    ],
+    [
+        'integration-count' => static fn (mixed $value, array $arguments, array $claims): int =>
+            (int) $claims['subject_id'] + (int) ($arguments['offset'] ?? 0),
+    ],
+);
+$kernelToken = $app->make(PluginDelegationService::class)->issue($user, 'sdkfixture', ['shortcodes.render']);
+$kernelResponse = $kernel->handle(
+    'POST',
+    '/api/v1/core/shortcodes/render',
+    ['Authorization' => 'Bearer ' . $kernelToken],
+    json_encode(['tag' => 'integration-card', 'attributes' => [], 'content' => ''], JSON_THROW_ON_ERROR),
+);
+check($kernelResponse['status'] === 200, 'SDK plugin API kernel did not accept a valid Core delegation.');
+check(str_contains((string) ($kernelResponse['body']['html'] ?? ''), 'SDK shortcode OK'), 'SDK plugin API kernel did not dispatch the shortcode handler.');
+
+$filterToken = $app->make(PluginDelegationService::class)->issue($user, 'sdkfixture', ['filters.apply']);
+$filterResponse = $kernel->handle(
+    'POST',
+    '/api/v1/core/filters/apply',
+    ['Authorization' => 'Bearer ' . $filterToken],
+    json_encode(['tag' => 'integration-count', 'value' => 0, 'arguments' => ['offset' => 2]], JSON_THROW_ON_ERROR),
+);
+check($filterResponse['status'] === 200, 'SDK plugin API kernel did not accept a valid filter delegation.');
+check(($filterResponse['body']['value'] ?? null) === ((int) $user->id + 2), 'SDK plugin API kernel returned an incorrect filter result.');
 
 $registrations->disable($registrationId);
 check(($client->poll()['status'] ?? null) === 'disabled', 'The plugin did not observe the disabled status.');
