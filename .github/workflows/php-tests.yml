@@ -106,7 +106,7 @@ jobs:
             exit 1
           fi
           PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-sdk-integration/identity.json" \
-            php tests/Integration/plugin-sdk-core.php "$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
+            php -d "openssl.cafile=$RUNNER_TEMP/yvsou-plugin-tls/core.crt" tests/Integration/plugin-sdk-core.php "$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
       - name: Stop SDK/Core integration servers
         if: always()
         run: |
