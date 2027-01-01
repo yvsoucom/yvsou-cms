@@ -2,10 +2,9 @@
 /** SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary */
 declare(strict_types=1);
 
-namespace App\\Security;
+namespace App\Security;
 
 use RuntimeException;
-use Throwable;
 
 /**
  * File-backed short-lived plugin bearer credentials.
@@ -15,7 +14,7 @@ final class PluginCredentialFileStore
 {
     public function put(string $tokenHash, array $record): void
     {
-        if (!preg_match('/\\A[a-f0-9]{64}\\z/D', $tokenHash)
+        if (!preg_match('/\A[a-f0-9]{64}\z/D', $tokenHash)
             || !isset($record['registration_id'], $record['key_id'], $record['scopes'], $record['credential_generation'], $record['expires_at'])
             || !is_string($record['registration_id']) || !is_string($record['key_id'])
             || !is_array($record['scopes']) || !is_int($record['credential_generation'])
@@ -30,7 +29,7 @@ final class PluginCredentialFileStore
 
     public function get(string $tokenHash): ?array
     {
-        if (!preg_match('/\\A[a-f0-9]{64}\\z/D', $tokenHash)) return null;
+        if (!preg_match('/\A[a-f0-9]{64}\z/D', $tokenHash)) return null;
         return $this->synchronized(function (array &$data) use ($tokenHash): ?array {
             $record = $data['credentials'][$tokenHash] ?? null;
             return is_array($record) ? $record : null;
@@ -73,14 +72,14 @@ final class PluginCredentialFileStore
                 if (!is_string($raw)) throw new RuntimeException('Plugin credential ledger cannot be read.');
                 try {
                     $decoded = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
-                } catch (\\JsonException $exception) {
+                } catch (\JsonException $exception) {
                     throw new RuntimeException('Plugin credential ledger is corrupt; refusing to continue.', 0, $exception);
                 }
                 if (!is_array($decoded) || ($decoded['version'] ?? null) !== 1 || !is_array($decoded['credentials'] ?? null)) {
                     throw new RuntimeException('Plugin credential ledger has an unsupported format.');
                 }
                 foreach ($decoded['credentials'] as $hash => $entry) {
-                    if (!is_string($hash) || !preg_match('/\\A[a-f0-9]{64}\\z/D', $hash)
+                    if (!is_string($hash) || !preg_match('/\A[a-f0-9]{64}\z/D', $hash)
                         || !is_array($entry) || !is_int($entry['expires_at'] ?? null)) {
                         throw new RuntimeException('Plugin credential ledger contains an invalid record.');
                     }
@@ -101,7 +100,7 @@ final class PluginCredentialFileStore
     {
         try {
             $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        } catch (\\JsonException $exception) {
+        } catch (\JsonException $exception) {
             throw new RuntimeException('Plugin credential ledger could not be encoded.', 0, $exception);
         }
         $temporary = @tempnam($directory, '.credential-ledger-');
