@@ -10,6 +10,7 @@ use App\Services\PluginDelegationService;
 use App\Services\PluginRegistrationService;
 use App\Services\PluginServiceGatewayContract;
 use App\Services\PluginShortcodeManager;
+use App\Services\PluginDelegationSessionService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Contracts\Console\Kernel;
