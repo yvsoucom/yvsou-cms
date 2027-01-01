@@ -65,6 +65,12 @@ jobs:
           repository: yvsoucom/EduPlugin
           ref: b367a39f9dbf3b000334aaa1d773ce7664b160b9
           path: plugins/EduPlugin
+      - name: Check out pinned MoneyPlugin repository for integration tests
+        uses: actions/checkout@v5
+        with:
+          repository: yvsoucom/MoneyPlugin
+          ref: b07f90e8d16f9a3270287e2e31b3c72a66b04d93
+          path: plugins/MoneyPlugin
       - name: Check out pinned Plugin SDK for protocol integration tests
         uses: actions/checkout@v5
         with:
@@ -75,7 +81,7 @@ jobs:
         run: |
           set -eu
           php -r '$j=json_decode(file_get_contents("composer.json"), true, 512, JSON_THROW_ON_ERROR); if (isset($j["autoload"]["psr-4"]["Plugins".chr(92)])) { fwrite(STDERR, "Core must not Composer-autoload plugin source.".PHP_EOL); exit(1); }'
-          for plugin in EduPlugin; do
+          for plugin in EduPlugin MoneyPlugin; do
             php -l "plugins/$plugin/runtime/router.php"
             php -l "plugins/$plugin/runtime/register.php"
             grep -q 'new PluginApiKernel' "plugins/$plugin/runtime/router.php"
@@ -184,16 +190,70 @@ jobs:
           test "$status_https" = "401"
           test "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid")" | tr -d ' ')" != "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.pid")" | tr -d ' ')"
           env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" php -d "openssl.cafile=$CERT" plugins/EduPlugin/runtime/register.php register
+          echo "EduPlugin is running independently and has submitted its registration request."
+      - name: Start MoneyPlugin as a separate process with its own database
+        run: |
+          set -euo pipefail
+          CERT="$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
+          KEY="$RUNNER_TEMP/yvsou-plugin-tls/core.key"
+          docker run -d --name moneyplugin-pg -e POSTGRES_DB=moneyplugin -e POSTGRES_USER=moneyplugin -e POSTGRES_PASSWORD=moneyplugin-ci -p 127.0.0.1:5433:5432 postgres:17-alpine
+          for attempt in $(seq 1 40); do
+            docker exec moneyplugin-pg pg_isready -U moneyplugin -d moneyplugin >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec moneyplugin-pg pg_isready -U moneyplugin -d moneyplugin
+          composer install --working-dir=plugins/MoneyPlugin --no-interaction --prefer-dist --no-progress
+          cat > "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin-stunnel.conf" <<EOF
+          foreground = yes
+          [moneyplugin-https]
+          accept = 127.0.0.1:9445
+          connect = 127.0.0.1:8099
+          cert = $CERT
+          key = $KEY
+          EOF
+          stunnel4 "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin-stunnel.conf" > "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin-stunnel.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin-stunnel.pid"
+          mkdir -p storage/plugin-process-integration/money
+          source storage/plugin-sdk-integration/core-keys.env
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/money/identity.json" DB_HOST=127.0.0.1 DB_PORT=5433 DB_DATABASE=moneyplugin DB_USERNAME=moneyplugin DB_PASSWORD=moneyplugin-ci php -S 127.0.0.1:8099 -t plugins/MoneyPlugin/runtime plugins/MoneyPlugin/runtime/router.php > "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin.pid"
+          status_http=""
+          for attempt in $(seq 1 40); do
+            status_http="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8099/api/v1/core/menu/tree || true)"
+            [ "$status_http" = "401" ] && break
+            sleep 1
+          done
+          test "$status_http" = "401"
+          status_https=""
+          for attempt in $(seq 1 40); do
+            status_https="$(curl --silent --show-error --cacert "$CERT" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' https://localhost:9445/api/v1/core/menu/tree || true)"
+            [ "$status_https" = "401" ] && break
+            sleep 1
+          done
+          test "$status_https" = "401"
+          test "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid")" | tr -d ' ')" != "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin.pid")" | tr -d ' ')"
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/money/identity.json" PLUGIN_DISPLAY_NAME=MoneyPlugin php -d "openssl.cafile=$CERT" plugins/MoneyPlugin/runtime/register.php register
+          echo "MoneyPlugin is running independently and has submitted its registration request."
+      - name: Approve, enable, and execute both independent plugins through Core
+        run: |
+          set -euo pipefail
+          CERT="$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
           php -d "openssl.cafile=$CERT" tests/Integration/plugin-processes.php approve
+          source storage/plugin-sdk-integration/core-keys.env
           env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" PLUGIN_PUBLIC_BASE_URL=https://localhost:9444 php -d "openssl.cafile=$CERT" plugins/EduPlugin/bin/publish-runtime-metadata.php
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/money/identity.json" PLUGIN_PUBLIC_BASE_URL=https://localhost:9445 php -d "openssl.cafile=$CERT" plugins/MoneyPlugin/bin/publish-runtime-metadata.php
           php -d "openssl.cafile=$CERT" tests/Integration/plugin-processes.php verify
-          echo "Core and EduPlugin ran as separate application processes and completed the HTTPS delegation lifecycle."
+          echo "PASS: Core, EduPlugin, and MoneyPlugin completed independent HTTPS registration, approval, menu discovery, and delegated action execution."
       - name: Stop independent plugin process integration server
         if: always()
         run: |
-          if [ -f "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.pid" ]; then kill "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.pid")" 2>/dev/null || true; fi
-          if [ -f "$RUNNER_TEMP/yvsou-plugin-tls/plugins-stunnel.pid" ]; then kill "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/plugins-stunnel.pid")" 2>/dev/null || true; fi
-          docker rm -f eduplugin-pg >/dev/null 2>&1 || true
+          for name in eduplugin moneyplugin; do
+            if [ -f "$RUNNER_TEMP/yvsou-plugin-tls/$name.pid" ]; then kill "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/$name.pid")" 2>/dev/null || true; fi
+          done
+          for name in plugins-stunnel moneyplugin-stunnel; do
+            if [ -f "$RUNNER_TEMP/yvsou-plugin-tls/$name.pid" ]; then kill "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/$name.pid")" 2>/dev/null || true; fi
+          done
+          docker rm -f eduplugin-pg moneyplugin-pg >/dev/null 2>&1 || true
       - name: Stop SDK/Core integration servers
         if: always()
         run: |
