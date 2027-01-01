@@ -21,8 +21,8 @@ final class PluginRegistrationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['plugins.auth_cache_store'=>'array']);
-        Cache::store('array')->flush();
+        config(['plugins.auth_cache_store'=>'file']);
+        Cache::store('file')->flush();
         $this->storeDirectory=sys_get_temp_dir().'/yvsou-plugin-registry-'.bin2hex(random_bytes(8));
         $this->app->singleton(PluginRegistrationFileStore::class,fn()=>new PluginRegistrationFileStore($this->storeDirectory));
         $plugin=sodium_crypto_sign_keypair();
