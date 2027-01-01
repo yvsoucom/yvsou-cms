@@ -11,16 +11,16 @@ final class PluginRegistrationFileStore
     /** @param callable(array<string, mixed>&):mixed $callback */
     public function synchronized(callable $callback): mixed
     {
-        $directory=$this->directory??storage_path('app/private/plugin-registrations');
+        $directory=$this->directory??(string)config('plugins.registration_path',storage_path('app/private/plugin-registrations'));
         if(!is_dir($directory)&&!@mkdir($directory,0700,true)&&!is_dir($directory)) throw new RuntimeException('Plugin registration storage is unavailable.');
-        @chmod($directory,0700);
+        if(is_link($directory)||!@chmod($directory,0700)) throw new RuntimeException('Plugin registration storage directory is unsafe.');
         $lockPath=$directory.DIRECTORY_SEPARATOR.'.registry.lock';
+        $path=$directory.DIRECTORY_SEPARATOR.'registry.json';
+        if(is_link($lockPath)||is_link($path)) throw new RuntimeException('Plugin registration storage contains an unsafe symbolic link.');
         $lock=@fopen($lockPath,'c+b');
         if($lock===false) throw new RuntimeException('Plugin registration lock is unavailable.');
         try {
-            if(!flock($lock,LOCK_EX)) throw new RuntimeException('Could not lock plugin registration storage.');
-            @chmod($lockPath,0600);
-            $path=$directory.DIRECTORY_SEPARATOR.'registry.json';
+            if(is_link($lockPath)||!@chmod($lockPath,0600)||!flock($lock,LOCK_EX)) throw new RuntimeException('Could not safely lock plugin registration storage.');
             $data=$this->read($path);
             $result=$callback($data);
             $this->write($path,$data);
@@ -33,6 +33,7 @@ final class PluginRegistrationFileStore
 
     private function read(string $path): array
     {
+        if(is_link($path)) throw new RuntimeException('Plugin registration file must not be a symbolic link.');
         if(!is_file($path)) return ['version'=>2,'registrations'=>[]];
         $raw=@file_get_contents($path);
         if(!is_string($raw)) throw new RuntimeException('Plugin registration storage cannot be read.');
@@ -90,7 +91,7 @@ final class PluginRegistrationFileStore
         $handle=@fopen($temporary,'xb');
         if($handle===false) throw new RuntimeException('Could not create temporary plugin registration file.');
         try {
-            @chmod($temporary,0600);
+            if(!@chmod($temporary,0600)) throw new RuntimeException('Could not protect temporary plugin registration file.');
             $length=strlen($json); $written=0;
             while($written<$length) {
                 $count=fwrite($handle,substr($json,$written));
@@ -100,7 +101,7 @@ final class PluginRegistrationFileStore
             if(!fflush($handle)) throw new RuntimeException('Could not flush plugin registration file.');
             if(function_exists('fsync')&&!fsync($handle)) throw new RuntimeException('Could not sync plugin registration file.');
         } finally { fclose($handle); }
-        if(!@rename($temporary,$path)) { @unlink($temporary); throw new RuntimeException('Could not atomically replace plugin registration file.'); }
-        @chmod($path,0600);
+        if(is_link($path)||!@rename($temporary,$path)) { @unlink($temporary); throw new RuntimeException('Could not atomically replace plugin registration file.'); }
+        if(!@chmod($path,0600)) throw new RuntimeException('Could not protect plugin registration file.');
     }
 }
