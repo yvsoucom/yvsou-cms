@@ -6,7 +6,7 @@ namespace Tests\Feature\Api;
 
 use App\Models\User;
 use App\Security\PluginRequestSignature;
-use App\Services\ApiTokenService;
+use App\Services\PluginDelegationService;
 use App\Services\PluginRegistrationFileStore;
 use App\Services\PluginRegistrationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,6 +22,7 @@ final class PluginDelegationIntrospectionTest extends TestCase
     private string $coreSecret;
     private string $registryDirectory;
     private string $nonceDirectory;
+    private string $credentialDirectory;
     private string $registrationId;
     private string $keyId;
 
@@ -30,7 +31,8 @@ final class PluginDelegationIntrospectionTest extends TestCase
         parent::setUp();
         $this->registryDirectory = sys_get_temp_dir() . '/yvsou-plugin-delegation-registry-' . bin2hex(random_bytes(8));
         $this->nonceDirectory = sys_get_temp_dir() . '/yvsou-plugin-delegation-nonces-' . bin2hex(random_bytes(8));
-        config(['plugins.nonce_path' => $this->nonceDirectory]);
+        $this->credentialDirectory = sys_get_temp_dir() . '/yvsou-plugin-delegation-credentials-' . bin2hex(random_bytes(8));
+        config(['plugins.nonce_path' => $this->nonceDirectory, 'plugins.credential_path' => $this->credentialDirectory]);
         $this->app->singleton(PluginRegistrationFileStore::class, fn () => new PluginRegistrationFileStore($this->registryDirectory));
 
         $plugin = sodium_crypto_sign_keypair();
@@ -52,13 +54,16 @@ final class PluginDelegationIntrospectionTest extends TestCase
         @unlink($this->nonceDirectory . '/nonce-ledger.json');
         @unlink($this->nonceDirectory . '/.nonce-ledger.lock');
         @rmdir($this->nonceDirectory);
+        @unlink($this->credentialDirectory . '/credential-ledger.json');
+        @unlink($this->credentialDirectory . '/.credential-ledger.lock');
+        @rmdir($this->credentialDirectory);
         parent::tearDown();
     }
 
     public function test_signed_registered_plugin_can_introspect_and_consume_one_time_user_delegation(): void
     {
         $user = $this->user();
-        $token = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render']);
+        $token = app(PluginDelegationService::class)->issue($user, 'eduplugin', ['shortcodes.render']);
         $response = $this->signedIntrospection($token, $this->nonce());
 
         $response->assertOk()
@@ -67,33 +72,29 @@ final class PluginDelegationIntrospectionTest extends TestCase
             ->assertJsonPath('plugin', 'eduplugin')
             ->assertJsonPath('scopes.0', 'shortcodes.render');
 
-        $this->assertDatabaseHas('api_tokens', [
-            'token_hash' => hash('sha256', $token),
-            'type' => 'plugin_delegation',
-            'audience' => 'eduplugin',
-            'is_revoked' => true,
-        ]);
+        $ledger = file_get_contents($this->credentialDirectory . '/credential-ledger.json');
+        self::assertIsString($ledger);
+        self::assertStringNotContainsString(hash('sha256', $token), $ledger);
 
         $this->signedIntrospection($token, $this->nonce())->assertUnauthorized();
     }
 
     public function test_disabled_plugin_cannot_introspect_delegation(): void
     {
-        app(PluginRegistrationService::class)->disable($this->registrationId);
         $user = $this->user();
-        $token = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render']);
+        $token = app(PluginDelegationService::class)->issue($user, 'eduplugin', ['shortcodes.render']);
+        app(PluginRegistrationService::class)->disable($this->registrationId);
 
         $this->signedIntrospection($token, $this->nonce())->assertForbidden();
-        $this->assertDatabaseHas('api_tokens', [
-            'token_hash' => hash('sha256', $token),
-            'is_revoked' => false,
-        ]);
+        $ledger = file_get_contents($this->credentialDirectory . '/credential-ledger.json');
+        self::assertIsString($ledger);
+        self::assertStringContainsString(hash('sha256', $token), $ledger);
     }
 
     public function test_plugin_signature_cannot_be_replayed(): void
     {
         $user = $this->user();
-        $token = app(ApiTokenService::class)->issueDelegation($user, 'eduplugin', ['shortcodes.render']);
+        $token = app(PluginDelegationService::class)->issue($user, 'eduplugin', ['shortcodes.render']);
         $nonce = $this->nonce();
         $first = $this->signedIntrospection($token, $nonce);
         $first->assertOk();
