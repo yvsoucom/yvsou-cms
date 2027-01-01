@@ -60,12 +60,12 @@ class AppServiceProvider extends ServiceProvider
                 return false;
             }
             $models = [
-                'posts' => \\App\\Models\\Post::class,
-                'comments' => \\App\\Models\\Comment::class,
-                'domains' => \\App\\Models\\Domain::class,
-                'users' => \\App\\Models\\User::class,
-                'bookings' => \\App\\Models\\Booking::class,
-                'messages' => \\App\\Models\\Message::class,
+                'posts' => \App\Models\Post::class,
+                'comments' => \App\Models\Comment::class,
+                'domains' => \App\Models\Domain::class,
+                'users' => \App\Models\User::class,
+                'bookings' => \App\Models\Booking::class,
+                'messages' => \App\Models\Message::class,
             ];
             $modelClass = $models[$parts[2]] ?? null;
             if (!is_string($modelClass) || !class_exists($modelClass)) return false;
