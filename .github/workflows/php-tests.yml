@@ -107,11 +107,15 @@ jobs:
           cat storage/plugin-sdk-integration/core-keys.env >> .env
           mkdir -p storage/plugin-process-integration
           touch "$PWD/storage/plugin-process-integration/core.sqlite"
+          # Override the job-level :memory: value for every CLI and server process.
+          export DB_CONNECTION=sqlite
+          export DB_DATABASE="$PWD/storage/plugin-process-integration/core.sqlite"
           sed -i 's#^DB_DATABASE=.*#DB_DATABASE='"$PWD"'/storage/plugin-process-integration/core.sqlite#' .env
           sed -i 's#^APP_URL=.*#APP_URL=https://localhost:8443#' .env
           printf '\nPLUGIN_REGISTRATION_PATH=%s\nREMOTE_API_ALLOWED_HOSTS=localhost\n' "$PWD/storage/plugin-sdk-integration/registry" >> .env
           php artisan config:clear
           php artisan migrate --force
+          php -r '$pdo = new PDO("sqlite:" . getenv("DB_DATABASE")); $tables = $pdo->query("SELECT name FROM sqlite_master WHERE type = \"table\"")->fetchAll(PDO::FETCH_COLUMN); if (! in_array("users", $tables, true)) { fwrite(STDERR, "Core database is missing its users table.\\n"); exit(1); } if (in_array("edu_courses", $tables, true) || in_array("moneyplugin_accounts", $tables, true)) { fwrite(STDERR, "Plugin business tables must not exist in the Core database.\\n"); exit(1); } echo "PASS: Core uses a persistent, isolated SQLite database.\\n";'
           touch storage/installed.lock
           cat > "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.conf" <<EOF
           foreground = yes
@@ -243,7 +247,17 @@ jobs:
           env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" PLUGIN_PUBLIC_BASE_URL=https://localhost:9444 php -d "openssl.cafile=$CERT" plugins/EduPlugin/bin/publish-runtime-metadata.php
           env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/money/identity.json" PLUGIN_PUBLIC_BASE_URL=https://localhost:9445 php -d "openssl.cafile=$CERT" plugins/MoneyPlugin/bin/publish-runtime-metadata.php
           php -d "openssl.cafile=$CERT" tests/Integration/plugin-processes.php verify
-          echo "PASS: Core, EduPlugin, and MoneyPlugin completed independent HTTPS registration, approval, menu discovery, and delegated action execution."
+          # Confirm each runtime created only its own business tables.
+          test "$(docker exec eduplugin-pg psql -U eduplugin -d eduplugin -Atqc 'SELECT current_database()')" = "eduplugin"
+          test "$(docker exec moneyplugin-pg psql -U moneyplugin -d moneyplugin -Atqc 'SELECT current_database()')" = "moneyplugin"
+          test "$(docker exec eduplugin-pg psql -U eduplugin -d eduplugin -Atqc "SELECT to_regclass('public.edu_courses') IS NOT NULL")" = "t"
+          test "$(docker exec eduplugin-pg psql -U eduplugin -d eduplugin -Atqc "SELECT to_regclass('public.moneyplugin_accounts') IS NULL")" = "t"
+          test "$(docker exec eduplugin-pg psql -U eduplugin -d eduplugin -Atqc "SELECT to_regclass('public.users') IS NULL")" = "t"
+          test "$(docker exec moneyplugin-pg psql -U moneyplugin -d moneyplugin -Atqc "SELECT to_regclass('public.moneyplugin_accounts') IS NOT NULL")" = "t"
+          test "$(docker exec moneyplugin-pg psql -U moneyplugin -d moneyplugin -Atqc "SELECT to_regclass('public.edu_courses') IS NULL")" = "t"
+          test "$(docker exec moneyplugin-pg psql -U moneyplugin -d moneyplugin -Atqc "SELECT to_regclass('public.users') IS NULL")" = "t"
+          php -r '$pdo = new PDO("sqlite:" . getenv("DB_DATABASE")); $tables = $pdo->query("SELECT name FROM sqlite_master WHERE type = \"table\"")->fetchAll(PDO::FETCH_COLUMN); foreach (["edu_courses", "moneyplugin_accounts"] as $table) { if (in_array($table, $tables, true)) { fwrite(STDERR, "Core database contains plugin-owned table: " . $table . PHP_EOL); exit(1); } } echo "PASS: Core, EduPlugin, and MoneyPlugin databases are isolated.\\n";'
+          echo "PASS: Core, EduPlugin, and MoneyPlugin completed independent HTTPS registration, approval, menu discovery, delegated action execution, and database isolation."
       - name: Stop independent plugin process integration server
         if: always()
         run: |
