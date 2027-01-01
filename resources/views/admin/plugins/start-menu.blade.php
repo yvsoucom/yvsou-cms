@@ -1,3 +1,4 @@
+<?php /* SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary */ ?>
 <section class="admin-card" id="plugin-start" aria-labelledby="plugin-start-title">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
