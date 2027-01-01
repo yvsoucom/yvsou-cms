@@ -193,6 +193,7 @@ jobs:
           test "$status_money_https" = "401"
           test "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid")" | tr -d ' ')" != "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.pid")" | tr -d ' ')"
           test "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid")" | tr -d ' ')" != "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin.pid")" | tr -d ' ')"
+          test "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.pid")" | tr -d ' ')" != "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin.pid")" | tr -d ' ')"
           env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" php -d "openssl.cafile=$CERT" plugins/EduPlugin/runtime/register.php register
           env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/money/identity.json" php -d "openssl.cafile=$CERT" plugins/MoneyPlugin/runtime/register.php register
           php -d "openssl.cafile=$CERT" tests/Integration/plugin-processes.php approve
