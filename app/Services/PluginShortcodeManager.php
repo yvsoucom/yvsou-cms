@@ -27,7 +27,7 @@ final class PluginShortcodeManager
             } catch (\Throwable $e) {
                 report($e); return $this->unavailable($plugin);
             } finally {
-                if (is_string($token)) ;
+                if (is_string($token)) $this->delegations->discard($token, $plugin);
             }
         }, $content) ?? $content;
     }
