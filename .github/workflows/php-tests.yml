@@ -63,7 +63,7 @@ jobs:
       - name: Enforce API-only Core/plugin boundary
         run: |
           set -eu
-          php -r '$j=json_decode(file_get_contents("composer.json"), true, 512, JSON_THROW_ON_ERROR); if (isset($j["autoload"]["psr-4"]["Plugins\\\\"])) { fwrite(STDERR, "Core must not Composer-autoload plugin source.\\n"); exit(1); }'
+          php -r '$j=json_decode(file_get_contents("composer.json"), true, 512, JSON_THROW_ON_ERROR); if (isset($j["autoload"]["psr-4"]["Plugins".chr(92)])) { fwrite(STDERR, "Core must not Composer-autoload plugin source.".PHP_EOL); exit(1); }'
           for plugin in MoneyPlugin EduPlugin; do
             php -l "plugins/$plugin/runtime/router.php"
             php -l "plugins/$plugin/runtime/register.php"
