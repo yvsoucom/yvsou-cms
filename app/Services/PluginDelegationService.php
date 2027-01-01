@@ -24,17 +24,17 @@ final class PluginDelegationService
             || count($scopes) !== 1 || !is_string($scopes[0] ?? null)) {
             throw new InvalidArgumentException('Invalid plugin delegation request.');
         }
-        $expectedPrefix = match ($scopes[0]) {
-            'shortcodes.render' => 'shortcode:',
-            'filters.apply' => 'filter:',
-            default => null,
-        };
-        if ($expectedPrefix === null || !str_starts_with($resource, $expectedPrefix)
-            || !preg_match('/\\A(?:shortcode|filter):[a-z][a-z0-9_-]{0,63}\\z/D', $resource)) {
+        $scope = $scopes[0];
+        $resourceValid = in_array($scope, ['shortcodes.render', 'filters.apply'], true)
+            ? (($scope === 'shortcodes.render' && str_starts_with($resource, 'shortcode:'))
+                || ($scope === 'filters.apply' && str_starts_with($resource, 'filter:')))
+                && (bool) preg_match('/\\A(?:shortcode|filter):[a-z][a-z0-9_-]{0,63}\\z/D', $resource)
+            : (bool) preg_match('~\\Aapi:(?:GET|POST|PUT|PATCH|DELETE):/api/v1/[A-Za-z0-9_/-]+\\z~D', $resource);
+        if (!$resourceValid) {
             throw new InvalidArgumentException('Delegation resource does not match the requested operation.');
         }
         foreach ($scopes as $scope) {
-            if (!is_string($scope) || !preg_match('/\\\\A[a-z][a-z0-9._-]{0,95}\\\\z/D', $scope)
+            if (!is_string($scope) || !preg_match('/\\A[a-z][a-z0-9._-]{0,95}\\z/D', $scope)
                 || $this->registrations->enabledService($plugin, $scope) === null) {
                 throw new InvalidArgumentException('Plugin is not enabled for the requested delegation scope.');
             }
