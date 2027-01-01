@@ -23,7 +23,6 @@ final class PluginCredentialFileStore
         }
 
         $this->synchronized(function (array &$data) use ($tokenHash, $record): void {
-            $record['kind'] = $record['kind'] ?? 'plugin_api_bearer';
             $data['credentials'][$tokenHash] = $record;
         });
     }
