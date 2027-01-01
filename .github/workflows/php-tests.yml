@@ -96,6 +96,7 @@ jobs:
           printf '\nPLUGIN_REGISTRATION_PATH=%s\nREMOTE_API_ALLOWED_HOSTS=localhost\n' "$PWD/storage/plugin-sdk-integration/registry" >> .env
           php artisan config:clear
           php artisan migrate --force
+          touch storage/installed.lock
           cat > "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.conf" <<EOF
           foreground = yes
           [core-https]
