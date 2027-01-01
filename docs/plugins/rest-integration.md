@@ -74,6 +74,56 @@ Core integration tests exercise the SDK kernel against real signed Core delegati
 A deployed-endpoint test through the Core HTTPS gateway is still required before
 production plugin access is enabled.
 
+
+## Shared Core business APIs: frontend and plugin modes
+
+Core exposes one set of business API routes to Vue and independent plugins. The
+route/controller and Core authorization policies are shared; authentication
+selects one of two mutually exclusive modes:
+
+- **Frontend mode:** Vue sends the user's normal Core access token as
+  `Authorization: Bearer ...`.
+- **Plugin mode:** the plugin sends its registered Ed25519-signed identity,
+  its own short-lived plugin credential as the bearer token, and a separate
+  Core-issued user proxy token in `X-User-Proxy-Token`.
+
+Core never chooses a mode from a caller-supplied `mode` parameter. Signed
+plugin identity headers select plugin mode; an incomplete or invalid plugin
+identity is rejected without falling back to frontend authentication.
+
+When Core dispatches a plugin shortcode/filter, it creates a random,
+short-lived delegation session handle bound to that plugin registration,
+credential generation, and the authenticated Core user. The handle is
+delivered only to the plugin runtime for that dispatch. It is not a business
+API bearer token and cannot directly access Core APIs.
+
+For each subsequent Core business API operation, the plugin SDK uses the
+session handle to request a new token from
+`POST /api/v1/plugins/{plugin}/delegation-sessions/token`. The request is
+signed by the plugin's registered Ed25519 identity and names one approved
+Core API scope plus the exact method/path resource (for example,
+`posts.read` and `api:GET:/api/v1/posts`). Core rechecks current plugin
+enablement, approved scope, credential generation, the user's current Core
+policy for the requested resource, and session expiry before issuing a
+60-second, single-use user proxy token.
+
+The plugin then calls the same business API route as Vue, using its plugin
+credential in the Authorization bearer header and the one-time token in
+`X-User-Proxy-Token`. Core atomically consumes the proxy token, verifies the
+signed plugin identity and plugin credential, checks exact method/path binding,
+and attaches the delegated user context. Existing route scope middleware and
+controller policies still run as the authenticated user. Vue continues to use
+its ordinary user bearer token and never receives plugin credentials or
+delegation session handles.
+
+A session handle can mint multiple tokens only during its short lifetime; each
+token is fresh, single-use, and bound to one operation/resource. A token cannot
+be reused by another user, plugin, route, or HTTP method. Plugin registration
+must explicitly request each Core API scope and an administrator must approve
+it. Missing Core policies fail closed. Session and token records remain in the
+protected file-backed store; no database or cache is used for this security
+state.
+
 ## Optional ZIP source scan
 
 Administrators may upload a ZIP for optional static inspection. Core reads
