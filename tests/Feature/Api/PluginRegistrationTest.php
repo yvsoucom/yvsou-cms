@@ -177,7 +177,7 @@ final class PluginRegistrationTest extends TestCase
         $credential=$credentials->issue($service->enabledIdentity($record['id'],$record['key_id']),60);
         $service->revoke($record['id']);
         self::assertNull($credentials->resolve($credential['access_token']));
-        $this->expectException(\\RuntimeException::class);
+        $this->expectException(\RuntimeException::class);
         $service->enable($record['id']);
     }
 
