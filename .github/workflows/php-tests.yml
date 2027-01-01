@@ -181,6 +181,16 @@ jobs:
           done
           test "$status_edu" = "401"
           test "$status_money" = "401"
+          status_edu_https=""
+          status_money_https=""
+          for attempt in $(seq 1 40); do
+            status_edu_https="$(curl --silent --show-error --cacert "$CERT" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' https://localhost:9444/api/v1/core/menu/tree || true)"
+            status_money_https="$(curl --silent --show-error --cacert "$CERT" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' https://localhost:9445/api/v1/core/menu/tree || true)"
+            [ "$status_edu_https" = "401" ] && [ "$status_money_https" = "401" ] && break
+            sleep 1
+          done
+          test "$status_edu_https" = "401"
+          test "$status_money_https" = "401"
           test "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid")" | tr -d ' ')" != "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.pid")" | tr -d ' ')"
           test "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid")" | tr -d ' ')" != "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin.pid")" | tr -d ' ')"
           env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" php -d "openssl.cafile=$CERT" plugins/EduPlugin/runtime/register.php register
