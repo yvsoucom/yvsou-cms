@@ -38,7 +38,7 @@ use Illuminate\Support\Facades\Auth;
 
 class ApiTokenMiddleware
 {
-    public function __construct(private readonly ApiTokenService $tokenService, private readonly PluginRequestAuthentication $pluginRequests, private readonly PluginBearerMiddleware $pluginBearer, private readonly PluginDelegationService $delegations)
+    public function __construct(private readonly ApiTokenService $tokenService, private readonly ?PluginRequestAuthentication $pluginRequests = null, private readonly ?PluginBearerMiddleware $pluginBearer = null, private readonly ?PluginDelegationService $delegations = null)
     {
     }
 
@@ -47,6 +47,9 @@ class ApiTokenMiddleware
         if ($request->headers->has('X-Plugin-Registration-Id')
             || $request->headers->has('X-Plugin-Key-Id')
             || $request->headers->has('X-Plugin-Signature')) {
+            if ($this->pluginRequests === null || $this->pluginBearer === null || $this->delegations === null) {
+                return response()->json(['success' => false, 'message' => 'Plugin authentication is unavailable.'], 401);
+            }
             $authenticated = false;
             $result = $this->pluginRequests->handle($request, function (Request $signed) use (&$authenticated) {
                 return $this->pluginBearer->handle($signed, function () use (&$authenticated) {
