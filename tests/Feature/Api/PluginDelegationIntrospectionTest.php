@@ -7,6 +7,8 @@ namespace Tests\Feature\Api;
 use App\Models\User;
 use App\Security\PluginRequestSignature;
 use App\Services\PluginDelegationService;
+use App\Services\PluginShortcodeManager;
+use Illuminate\Support\Facades\Http;
 use App\Services\PluginRegistrationFileStore;
 use App\Services\PluginRegistrationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -91,6 +93,32 @@ final class PluginDelegationIntrospectionTest extends TestCase
         self::assertIsString($ledger);
         self::assertStringContainsString(hash('sha256', $token), $ledger);
         $this->assertDatabaseMissing('api_tokens', ['token_hash' => hash('sha256', $token)]);
+    }
+
+    public function test_core_page_shortcode_delegates_to_registered_process_and_sanitizes_html(): void
+    {
+        $user = $this->user();
+        $this->actingAs($user);
+        config(['remote_api.allowed_hosts' => ['edu.example.test']]);
+        Http::fake([
+            'edu.example.test/api/v1/core/shortcodes/render' => Http::response(
+                ['html' => '<strong>EduPlugin connected</strong><script>alert(1)</script>'],
+                200,
+                ['Content-Type' => 'application/json'],
+            ),
+        ]);
+
+        $html = app(PluginShortcodeManager::class)->render('Before [eduplugin/sdk-status] After');
+
+        self::assertStringContainsString('EduPlugin connected', $html);
+        self::assertStringNotContainsString('<script>', $html);
+        Http::assertSent(fn ($request): bool =>
+            $request->url() === 'https://edu.example.test/api/v1/core/shortcodes/render'
+            && $request->hasHeader('Authorization', 'Bearer')
+        );
+
+        $ledger = json_decode((string) file_get_contents($this->credentialDirectory . '/credential-ledger.json'), true);
+        self::assertSame([], $ledger['credentials'] ?? null);
     }
 
     public function test_plugin_signature_cannot_be_replayed(): void
