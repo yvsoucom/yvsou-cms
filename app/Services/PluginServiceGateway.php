@@ -13,7 +13,7 @@ final class PluginServiceGateway implements PluginServiceGatewayContract
 
     public function __construct(private readonly PluginRegistrationService $registrations) {}
 
-    public function post(string $plugin, string $operation, array $payload, string $delegationToken): array
+    public function post(string $plugin, string $operation, array $payload, string $delegationToken, ?string $delegationSessionHandle = null): array
     {
         if (!preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $plugin) || $delegationToken === '') {
             throw new RuntimeException('Invalid plugin request.');
@@ -30,7 +30,7 @@ final class PluginServiceGateway implements PluginServiceGatewayContract
         }
 
         try {
-            $response = Http::acceptJson()->asJson()->withToken($delegationToken)
+            $request = Http::acceptJson()->asJson()->withToken($delegationToken);\n            if (is_string($delegationSessionHandle) && $delegationSessionHandle !== '') {\n                $request = $request->withHeaders(['X-Plugin-Delegation-Session' => $delegationSessionHandle]);\n            }\n            $response = $request
                 ->connectTimeout((int) config('plugins.connect_timeout', 2))
                 ->timeout((int) config('plugins.timeout', 4))
                 ->withOptions(['allow_redirects' => false, 'verify' => true])
