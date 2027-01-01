@@ -119,6 +119,75 @@ jobs:
           fi
           PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-sdk-integration/identity.json" \
             php -d "openssl.cafile=$RUNNER_TEMP/yvsou-plugin-tls/core.crt" tests/Integration/plugin-sdk-core.php "$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
+      - name: Start EduPlugin and MoneyPlugin as separate OS processes
+        run: |
+          set -euo pipefail
+          CERT="$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
+          KEY="$RUNNER_TEMP/yvsou-plugin-tls/core.key"
+          sudo cp "$CERT" /usr/local/share/ca-certificates/yvsou-plugin-ci.crt
+          sudo update-ca-certificates
+          docker run -d --name eduplugin-pg -e POSTGRES_DB=eduplugin -e POSTGRES_USER=eduplugin -e POSTGRES_PASSWORD=eduplugin-ci -p 127.0.0.1:5432:5432 postgres:17-alpine
+          docker run -d --name moneyplugin-pg -e POSTGRES_DB=moneyplugin -e POSTGRES_USER=moneyplugin -e POSTGRES_PASSWORD=moneyplugin-ci -p 127.0.0.1:5433:5432 postgres:17-alpine
+          for attempt in $(seq 1 40); do
+            docker exec eduplugin-pg pg_isready -U eduplugin -d eduplugin >/dev/null 2>&1 && break
+            sleep 2
+          done
+          for attempt in $(seq 1 40); do
+            docker exec moneyplugin-pg pg_isready -U moneyplugin -d moneyplugin >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec eduplugin-pg pg_isready -U eduplugin -d eduplugin
+          docker exec moneyplugin-pg pg_isready -U moneyplugin -d moneyplugin
+          composer install --working-dir=plugins/EduPlugin --no-interaction --prefer-dist --no-progress
+          composer install --working-dir=plugins/MoneyPlugin --no-interaction --prefer-dist --no-progress
+          cat > "$RUNNER_TEMP/yvsou-plugin-tls/plugins-stunnel.conf" <<EOF
+          foreground = yes
+          [eduplugin-https]
+          accept = 127.0.0.1:9444
+          connect = 127.0.0.1:8098
+          cert = $CERT
+          key = $KEY
+          [moneyplugin-https]
+          accept = 127.0.0.1:9445
+          connect = 127.0.0.1:8099
+          cert = $CERT
+          key = $KEY
+          EOF
+          stunnel4 "$RUNNER_TEMP/yvsou-plugin-tls/plugins-stunnel.conf" > "$RUNNER_TEMP/yvsou-plugin-tls/plugins-stunnel.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/yvsou-plugin-tls/plugins-stunnel.pid"
+          mkdir -p storage/plugin-process-integration/edu storage/plugin-process-integration/money
+          source storage/plugin-sdk-integration/core-keys.env
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=eduplugin DB_USERNAME=eduplugin DB_PASSWORD=eduplugin-ci php -S 127.0.0.1:8098 -t plugins/EduPlugin/runtime plugins/EduPlugin/runtime/router.php > "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.pid"
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/money/identity.json" DB_HOST=127.0.0.1 DB_PORT=5433 DB_DATABASE=moneyplugin DB_USERNAME=moneyplugin DB_PASSWORD=moneyplugin-ci php -S 127.0.0.1:8099 -t plugins/MoneyPlugin/runtime plugins/MoneyPlugin/runtime/router.php > "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin.pid"
+          status_edu=""
+          status_money=""
+          for attempt in $(seq 1 40); do
+            status_edu="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8098/api/v1/core/menu/tree || true)"
+            status_money="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8099/api/v1/core/menu/tree || true)"
+            [ "$status_edu" = "401" ] && [ "$status_money" = "401" ] && break
+            sleep 1
+          done
+          test "$status_edu" = "401"
+          test "$status_money" = "401"
+          test "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid")" | tr -d ' ')" != "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.pid")" | tr -d ' ')"
+          test "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid")" | tr -d ' ')" != "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin.pid")" | tr -d ' ')"
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" php -d "openssl.cafile=$CERT" plugins/EduPlugin/runtime/register.php register
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/money/identity.json" php -d "openssl.cafile=$CERT" plugins/MoneyPlugin/runtime/register.php register
+          php -d "openssl.cafile=$CERT" tests/Integration/plugin-processes.php approve
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" PLUGIN_PUBLIC_BASE_URL=https://localhost:9444 php -d "openssl.cafile=$CERT" plugins/EduPlugin/bin/publish-runtime-metadata.php
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/money/identity.json" PLUGIN_PUBLIC_BASE_URL=https://localhost:9445 php -d "openssl.cafile=$CERT" plugins/MoneyPlugin/bin/publish-runtime-metadata.php
+          php -d "openssl.cafile=$CERT" tests/Integration/plugin-processes.php verify
+          echo "All three application processes were independently started and exercised."
+      - name: Stop independent plugin process integration servers
+        if: always()
+        run: |
+          for name in eduplugin moneyplugin; do
+            if [ -f "$RUNNER_TEMP/yvsou-plugin-tls/$name.pid" ]; then kill "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/$name.pid")" 2>/dev/null || true; fi
+          done
+          if [ -f "$RUNNER_TEMP/yvsou-plugin-tls/plugins-stunnel.pid" ]; then kill "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/plugins-stunnel.pid")" 2>/dev/null || true; fi
+          docker rm -f eduplugin-pg moneyplugin-pg >/dev/null 2>&1 || true
       - name: Stop SDK/Core integration servers
         if: always()
         run: |
