@@ -7,9 +7,11 @@ on:
     branches: [main, dev-4]
   workflow_dispatch:
 
+# Keep each commit's test run independent. Rapid pushes must not cancel a
+# pending application run before GitHub has provisioned its runner.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -18,6 +20,7 @@ jobs:
   php-tests:
     name: PHP syntax and full PHPUnit suite
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       APP_ENV: testing
       DB_CONNECTION: sqlite
@@ -27,8 +30,6 @@ jobs:
       QUEUE_CONNECTION: sync
     steps:
       - uses: actions/checkout@v5
-      - name: Verify preinstalled PHP and Composer
-        run: php --version && composer --version
       - name: Validate Composer configuration
         run: composer validate --no-check-publish
       - name: Verify preinstalled PHP, Composer, Node.js, and npm
@@ -219,6 +220,7 @@ jobs:
   frontend-tests:
     name: Frontend unit, browser, and production build tests
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       APP_ENV: testing
       APP_DEBUG: true
