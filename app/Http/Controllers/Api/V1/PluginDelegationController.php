@@ -5,21 +5,30 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Services\ApiTokenService;
+use App\Services\PluginRegistrationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 final class PluginDelegationController extends Controller
 {
-    public function introspect(Request $request, string $plugin): JsonResponse
+    public function introspect(Request $request, string $plugin, ApiTokenService $tokens, PluginRegistrationService $registrations): JsonResponse
     {
-        // Static per-plugin bearer secrets do not prove possession of the
-        // registered instance key and are vulnerable to credential theft.
-        // Keep this endpoint closed until the Supervisor-backed signed
-        // instance-authentication protocol is wired end-to-end.
-        return response()->json([
-            'success' => false,
-            'message' => 'Plugin authentication is unavailable until instance public-key verification is enforced.',
-        ], 503)
+        $identity = $request->attributes->get('plugin_identity');
+        if (!is_array($identity) || !isset($identity['id'])
+            || !$registrations->identityMatchesNamespace((string) $identity['id'], $plugin)) {
+            return response()->json(['success' => false, 'message' => 'Plugin identity is not registered for this namespace.'], 403)
+                ->header('Cache-Control', 'no-store, private');
+        }
+
+        $input = $request->validate(['delegation_token' => ['required', 'string', 'max:256']]);
+        $delegation = $tokens->resolveDelegation($input['delegation_token'], $plugin);
+        if ($delegation === null) {
+            return response()->json(['success' => false, 'message' => 'Delegation is invalid, expired, or already consumed.'], 401)
+                ->header('Cache-Control', 'no-store, private');
+        }
+
+        return response()->json(['success' => true] + $delegation)
             ->header('Cache-Control', 'no-store, private')
             ->header('Pragma', 'no-cache');
     }
