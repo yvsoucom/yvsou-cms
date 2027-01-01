@@ -131,15 +131,23 @@ final class PluginRegistrationService
         if(!$record||!in_array($record['status'],['registered','enabled','disabled'],true)) throw new RuntimeException('Plugin registration is not approved.');
         $key=self::decode((string)$record['public_key']); $sig=self::decode($signature);
         if(!$key||!$sig||strlen($sig)!==SODIUM_CRYPTO_SIGN_BYTES) throw new RuntimeException('Invalid signed metadata request.');
-        $allowed=['endpoint','ip_address','port','version']; $clean=[];
+        $allowed=['endpoint','namespace','ip_address','port','version']; $clean=[];
         foreach($allowed as $field) if(array_key_exists($field,$metadata)&&(is_string($metadata[$field])||is_int($metadata[$field]))) $clean[$field]=$metadata[$field];
         if(isset($clean['ip_address'])&&filter_var($clean['ip_address'],FILTER_VALIDATE_IP)===false) throw new RuntimeException('Plugin-reported IP address is invalid.');
         if(isset($clean['port'])&&(!is_int($clean['port'])||$clean['port']<1||$clean['port']>65535)) throw new RuntimeException('Plugin-reported port is invalid.');
+        if(isset($clean['namespace'])&&!preg_match('/\\A[a-z][a-z0-9_-]{1,63}\\z/D',(string)$clean['namespace'])) throw new RuntimeException('Plugin namespace is invalid.');
+        if(isset($clean['namespace'])!==isset($clean['endpoint'])) throw new RuntimeException('Plugin namespace and endpoint must be published together.');
         foreach(['endpoint'] as $field) if(isset($clean[$field])) { $url=parse_url((string)$clean[$field]); if(!is_array($url)||($url['scheme']??null)!=='https'||empty($url['host'])||isset($url['user'])||isset($url['pass'])) throw new RuntimeException('Plugin endpoints must be HTTPS URLs without embedded credentials.'); }
         $transcript=self::canonical(['protocol'=>'yvsou-plugin-runtime-metadata-v1','registration_id'=>$record['id'],'key_id'=>$keyId,'metadata'=>$clean,'nonce'=>$nonce,'timestamp'=>$timestamp]);
         if(!sodium_crypto_sign_verify_detached($sig,$transcript,$key)) throw new RuntimeException('Runtime metadata signature verification failed.');
         if(!$this->nonces->claim('registration-'.$record['id'],$keyId,$nonce,300)) throw new RuntimeException('Runtime metadata nonce replay detected.');
         $record=$this->store->synchronized(function(array &$data) use($record,$clean,$observedIp): array {
+            foreach($data['registrations'] as $other) {
+                if(($other['id']??null)!==$record['id'] && ($other['status']??null)!=='revoked'
+                    && isset($clean['namespace']) && ($other['runtime_metadata']['namespace']??null)===$clean['namespace']) {
+                    throw new RuntimeException('Plugin namespace is already registered.');
+                }
+            }
             $i=$this->indexById($data,$record['id']);
             if($i===null||!in_array($data['registrations'][$i]['status'],['registered','enabled','disabled'],true)) throw new RuntimeException('Registration state changed before metadata update.');
             $data['registrations'][$i]['runtime_metadata']=$clean;
@@ -156,6 +164,38 @@ final class PluginRegistrationService
         $record=$this->findById($id);
         if(!$record||$record['status']!=='enabled'||!hash_equals((string)$record['key_id'],$keyId)) return null;
         return ['id'=>$record['id'],'key_id'=>$record['key_id'],'public_key'=>$record['public_key'],'scopes'=>$record['approved_scopes'],'credential_generation'=>(int)($record['credential_generation']??0)];
+    }
+
+    /** Resolve an enabled plugin endpoint only when the requested capability is approved. */
+    public function enabledService(string $namespace, string $scope): ?array
+    {
+        if (!preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $namespace)
+            || !preg_match('/\A[a-z][a-z0-9._-]{0,95}\z/D', $scope)) return null;
+        return $this->store->synchronized(static function(array &$data) use($namespace,$scope): ?array {
+            foreach($data['registrations'] as $record) {
+                $metadata=$record['runtime_metadata']??null;
+                if(($record['status']??null)!=='enabled'||!is_array($metadata)
+                    ||($metadata['namespace']??null)!==$namespace
+                    ||!in_array($scope,(array)($record['approved_scopes']??[]),true)
+                    ||!is_string($metadata['endpoint']??null)) continue;
+                return ['registration_id'=>$record['id'],'key_id'=>$record['key_id'],
+                    'endpoint'=>$metadata['endpoint'],'namespace'=>$namespace,'scopes'=>$record['approved_scopes']];
+            }
+            return null;
+        });
+    }
+
+    public function identityMatchesNamespace(string $registrationId, string $namespace): bool
+    {
+        return $this->store->synchronized(static function(array &$data) use($registrationId,$namespace): bool {
+            foreach($data['registrations'] as $record) {
+                if(($record['id']??null)===$registrationId) {
+                    return ($record['status']??null)==='enabled'
+                        && ($record['runtime_metadata']['namespace']??null)===$namespace;
+                }
+            }
+            return false;
+        });
     }
 
     public function all(): array
