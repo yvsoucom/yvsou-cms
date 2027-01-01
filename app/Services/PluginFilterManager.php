@@ -14,7 +14,7 @@ final class PluginFilterManager
     {
         $user = Auth::user();
         if (!$user instanceof User || !preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $plugin)
-            || !is_string(config("plugins.services.{$plugin}"))) return $value;
+           ) return $value;
         $token = null;
         try {
             $token = $this->tokens->issueDelegation($user, $plugin, ['filters.apply']);
