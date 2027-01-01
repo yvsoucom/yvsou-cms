@@ -25,6 +25,7 @@ final class PluginCredentialService
         $plain = Str::random(80);
         $expiresAt = time() + $ttlSeconds;
         $this->store->put(hash('sha256', $plain), [
+            'kind' => 'plugin_api_bearer',
             'registration_id' => $identity['id'],
             'key_id' => $identity['key_id'],
             'scopes' => array_values(array_filter($identity['scopes'], 'is_string')),
@@ -45,7 +46,7 @@ final class PluginCredentialService
         if ($plain === '' || strlen($plain) > 256) return null;
         try {
             $stored = $this->store->get(hash('sha256', $plain));
-            if (!is_array($stored)) return null;
+            if (!is_array($stored) || !in_array($stored['kind'] ?? 'plugin_api_bearer', ['plugin_api_bearer'], true)) return null;
             $identity = $this->registrations->enabledIdentity(
                 (string) $stored['registration_id'],
                 (string) $stored['key_id'],
