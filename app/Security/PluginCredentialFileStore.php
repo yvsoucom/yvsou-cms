@@ -34,8 +34,10 @@ final class PluginCredentialFileStore
             || !isset($record['registration_id'], $record['key_id'], $record['audience'], $record['subject_id'],
                 $record['scopes'], $record['credential_generation'], $record['expires_at'])
             || !is_string($record['registration_id']) || !is_string($record['key_id'])
-            || !is_string($record['audience']) || !is_int($record['subject_id']) || $record['subject_id'] < 1
-            || !is_array($record['scopes']) || !is_int($record['credential_generation'])
+            || !is_string($record['audience']) || !preg_match('/\\A[a-z][a-z0-9_-]{1,63}\\z/D', $record['audience'])
+            || !is_int($record['subject_id']) || $record['subject_id'] < 1
+            || !is_array($record['scopes']) || array_filter($record['scopes'], 'is_string') !== $record['scopes']
+            || !is_int($record['credential_generation'])
             || !is_int($record['expires_at']) || $record['expires_at'] <= time()) {
             throw new RuntimeException('Invalid plugin delegation record.');
         }
