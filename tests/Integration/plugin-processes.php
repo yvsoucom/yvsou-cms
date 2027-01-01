@@ -5,11 +5,11 @@
  */
 declare(strict_types=1);
 
-use App\\Models\\User;
-use App\\Services\\PluginRegistrationService;
-use App\\Services\\PluginStartService;
-use Illuminate\\Contracts\\Console\\Kernel;
-use Illuminate\\Support\\Facades\\Hash;
+use App\Models\User;
+use App\Services\PluginRegistrationService;
+use App\Services\PluginStartService;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\Hash;
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 $app = require dirname(__DIR__, 2) . '/bootstrap/app.php';
@@ -41,7 +41,7 @@ if ($phase === 'approve') {
     ensure(is_array($record), 'Missing pending registration for EduPlugin.');
     ensure(($record['status'] ?? null) === 'pending', 'EduPlugin must start pending.');
     $registrations->approve((string) $record['id'], (array) $record['requested_scopes']);
-    echo "EduPlugin identity approved; plugin has not yet been enabled.\\n";
+    echo "EduPlugin identity approved; plugin has not yet been enabled.\n";
     exit(0);
 }
 
@@ -101,6 +101,6 @@ ensure(is_array($tree) && $hasAction($tree, 'course-list'), 'EduPlugin did not p
 $result = $start->execute($user, $namespace, 'course-list');
 ensure(str_contains((string) ($result['html'] ?? ''), 'No courses available.'), 'EduPlugin action did not execute in its independent process.');
 
-echo "PASS: Core discovered EduPlugin's live menu over HTTPS.\\n";
-echo "PASS: Core executed course-list in the independent EduPlugin process.\\n";
-echo "PASS: EduPlugin used Core-issued delegated user identity.\\n";
+echo "PASS: Core discovered EduPlugin's live menu over HTTPS.\n";
+echo "PASS: Core executed course-list in the independent EduPlugin process.\n";
+echo "PASS: EduPlugin used Core-issued delegated user identity.\n";
