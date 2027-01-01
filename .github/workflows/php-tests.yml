@@ -172,7 +172,15 @@ jobs:
           done
           test "$status_https" = "401"
           test "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid")" | tr -d ' ')" != "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.pid")" | tr -d ' ')"
-          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" php -d "openssl.cafile=$CERT" plugins/EduPlugin/runtime/register.php register
+          if ! env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" php -d "openssl.cafile=$CERT" plugins/EduPlugin/runtime/register.php register; then
+            echo "---- Core Laravel log ----"
+            cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.log" || true
+            echo "---- Core HTTPS proxy log ----"
+            cat "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.log" || true
+            echo "---- EduPlugin runtime log ----"
+            cat "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.log" || true
+            exit 1
+          fi
           php -d "openssl.cafile=$CERT" tests/Integration/plugin-processes.php approve
           env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" PLUGIN_PUBLIC_BASE_URL=https://localhost:9444 php -d "openssl.cafile=$CERT" plugins/EduPlugin/bin/publish-runtime-metadata.php
           php -d "openssl.cafile=$CERT" tests/Integration/plugin-processes.php verify
