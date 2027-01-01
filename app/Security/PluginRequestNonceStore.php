@@ -10,9 +10,10 @@ use Throwable;
 /**
  * Atomically claims a signed-request nonce after identity and signature checks.
  *
- * The configured cache backend must be shared by every Core web worker. A local
- * array cache is unsuitable for production because it cannot prevent cross-worker
- * replay. Cache failures deliberately reject the request.
+ * The configured cache backend must be shared by every Core web worker. The
+ * default file cache supports workers on one host when they share the same
+ * storage filesystem. Do not use the array or database cache for plugin auth.
+ * Cache failures deliberately reject the request.
  */
 final class PluginRequestNonceStore
 {
@@ -25,6 +26,12 @@ final class PluginRequestNonceStore
             return false;
         }
 
+        $store = config('plugins.auth_cache_store');
+        // Never silently fall back to Laravel's default cache (often database).
+        if (!is_string($store) || $store === '' || $store === 'array' || $store === 'database') {
+            return false;
+        }
+
         $key = 'plugin-request-nonce:' . hash('sha256', implode("\0", [
             $instanceId,
             $keyId,
@@ -32,9 +39,8 @@ final class PluginRequestNonceStore
         ]));
 
         try {
-            // Cache::add is an atomic "insert if absent" operation on supported
-            // shared stores (e.g. Redis and database), preventing concurrent replay.
-            return Cache::store(config('plugins.auth_cache_store'))->add($key, 1, $ttlSeconds);
+            // Cache::add is an atomic "insert if absent" operation on supported stores.
+            return Cache::store($store)->add($key, 1, $ttlSeconds);
         } catch (Throwable $exception) {
             report($exception);
             return false;
