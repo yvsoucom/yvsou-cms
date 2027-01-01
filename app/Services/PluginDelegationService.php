@@ -23,7 +23,6 @@ final class PluginDelegationService
             || $scopes === [] || $ttlSeconds < 10 || $ttlSeconds > 300) {
             throw new InvalidArgumentException('Invalid plugin delegation request.');
         }
-        $scopes = array_values(array_unique($scopes));
         foreach ($scopes as $scope) {
             if (!is_string($scope) || !in_array($scope, ['shortcodes.render', 'filters.apply'], true)
                 || $this->registrations->enabledService($plugin, $scope) === null) {
@@ -31,6 +30,7 @@ final class PluginDelegationService
             }
         }
 
+        $scopes = array_values(array_unique($scopes));
         $service = $this->registrations->enabledService($plugin, $scopes[0]);
         if (!is_array($service)) {
             throw new InvalidArgumentException('Plugin registration is not enabled.');
@@ -54,6 +54,13 @@ final class PluginDelegationService
             'expires_at' => time() + $ttlSeconds,
         ]);
         return $plain;
+    }
+
+    public function discard(string $plainToken, string $plugin): void
+    {
+        if ($plainToken !== '' && preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $plugin)) {
+            $this->store->consumeDelegation(hash('sha256', $plainToken), $plugin);
+        }
     }
 
     public function consume(string $plainToken, string $plugin): ?array
