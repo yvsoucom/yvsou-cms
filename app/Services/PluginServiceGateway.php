@@ -30,7 +30,11 @@ final class PluginServiceGateway implements PluginServiceGatewayContract
         }
 
         try {
-            $request = Http::acceptJson()->asJson()->withToken($delegationToken);\n            if (is_string($delegationSessionHandle) && $delegationSessionHandle !== '') {\n                $request = $request->withHeaders(['X-Plugin-Delegation-Session' => $delegationSessionHandle]);\n            }\n            $response = $request
+            $request = Http::acceptJson()->asJson()->withToken($delegationToken);
+            if (is_string($delegationSessionHandle) && $delegationSessionHandle !== '') {
+                $request = $request->withHeaders(['X-Plugin-Delegation-Session' => $delegationSessionHandle]);
+            }
+            $response = $request
                 ->connectTimeout((int) config('plugins.connect_timeout', 2))
                 ->timeout((int) config('plugins.timeout', 4))
                 ->withOptions(['allow_redirects' => false, 'verify' => true])
