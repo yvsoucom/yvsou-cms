@@ -39,6 +39,7 @@ final class PluginDelegationSessionService
             'plugin' => $plugin,
             'subject_id' => (int) $user->getAuthIdentifier(),
             'credential_generation' => (int) $identity['credential_generation'],
+            'scopes' => array_values((array) $identity['scopes']),
             'expires_at' => time() + $ttlSeconds,
         ]);
         return $handle;
@@ -55,14 +56,16 @@ final class PluginDelegationSessionService
             throw new RuntimeException('Invalid delegation session handle.');
         }
         $scope = $operation;
-        if (!in_array($scope, ['shortcodes.render', 'filters.apply'], true)) {
-            throw new RuntimeException('Unsupported delegated operation.');
+        if (!preg_match('/\\A[a-z][a-z0-9._-]{0,95}\\z/D', $scope)) {
+            throw new RuntimeException('Unsupported delegated operation scope.');
         }
-        $prefix = $scope === 'shortcodes.render' ? 'shortcode:' : 'filter:';
-        if (!str_starts_with($resource, $prefix)
-            || !preg_match('/\A(?:shortcode|filter):[a-z][a-z0-9_-]{0,63}\z/D', $resource)) {
-            throw new RuntimeException('Delegation resource does not match the operation.');
-        }
+        $resourceValid = in_array($scope, ['shortcodes.render', 'filters.apply'], true)
+            ? (($scope === 'shortcodes.render' && str_starts_with($resource, 'shortcode:'))
+                || ($scope === 'filters.apply' && str_starts_with($resource, 'filter:')))
+                && (bool) preg_match('/\\A(?:shortcode|filter):[a-z][a-z0-9_-]{0,63}\\z/D', $resource)
+            : (bool) preg_match('~\\Aapi:(?:GET|POST|PUT|PATCH|DELETE):/api/v1/[A-Za-z0-9_/-]+\\z~D', $resource);
+        if (!$resourceValid) throw new RuntimeException('Delegation resource does not match the operation.');
+
 
         $record = $this->sessions->get(hash('sha256', $handle));
         if (!is_array($record)
@@ -74,7 +77,8 @@ final class PluginDelegationSessionService
 
         $identity = $this->registrations->enabledIdentity((string) $record['registration_id'], (string) $record['key_id']);
         if (!is_array($identity) || (int) $record['credential_generation'] !== (int) $identity['credential_generation']
-            || !in_array($scope, (array) $identity['scopes'], true)) {
+            || !in_array($scope, (array) $identity['scopes'], true)
+            || !in_array($scope, (array) ($record['scopes'] ?? []), true)) {
             throw new RuntimeException('Plugin is disabled, revoked, or lacks the approved scope.');
         }
 
