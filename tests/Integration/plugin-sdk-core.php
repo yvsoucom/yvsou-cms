@@ -19,6 +19,8 @@ use Illuminate\Contracts\Console\Kernel;
 use Yvsou\PluginSdk\PluginApiKernel;
 use Yvsou\PluginSdk\RegistrationClient;
 use Yvsou\PluginSdk\Protocol;
+use Yvsou\PluginSdk\DelegatedCoreApiClient;
+use Yvsou\PluginSdk\DelegationSessionClient;
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/Protocol.php';
@@ -65,7 +67,7 @@ $initial = $client->register([
     'version' => '1.0.0',
     'operator' => 'CI',
     'deployment_type' => 'remote',
-    'requested_scopes' => ['identity.read', 'shortcodes.render', 'filters.apply', 'posts.read'],
+    'requested_scopes' => ['identity.read', 'shortcodes.render', 'filters.apply', 'posts.read', 'users.read'],
 ]);
 $registrationId = (string) ($initial['registration_id'] ?? '');
 check($registrationId !== '', 'Core did not return a registration ID.');
@@ -119,6 +121,7 @@ $secondUser = User::query()->create([
     'role' => 'user',
 ]);
 Gate::define('viewAny', static fn ($actor, $modelClass): bool => $modelClass === Post::class);
+Gate::define('view', static fn ($actor, $model): bool => $model instanceof User && (int) $actor->id === (int) $model->id);
 $sessionService = $app->make(PluginDelegationSessionService::class);
 $sessionA = $sessionService->create($user, 'sdkfixture');
 $sessionB = $sessionService->create($secondUser, 'sdkfixture');
@@ -155,6 +158,36 @@ expectCoreRejection(
         ]),
     ),
     'HTTP 403',
+);
+
+// Exercise the shared Core business API through plugin mode. Both users call the
+// same /users/{id} route, but Core policy checks keep their delegated contexts isolated.
+$coreApi = new DelegatedCoreApiClient($client, 'sdkfixture');
+$apiSessionA = $sessionService->create($user, 'sdkfixture');
+$apiSessionB = $sessionService->create($secondUser, 'sdkfixture');
+$userAResponse = $coreApi->request($apiSessionA, 'users.read', 'GET', '/api/v1/users/' . $user->id);
+$userBResponse = $coreApi->request($apiSessionB, 'users.read', 'GET', '/api/v1/users/' . $secondUser->id);
+check(is_array($userAResponse) && is_array($userBResponse), 'Plugin mode could not call the shared Core API for both users.');
+expectCoreRejection(
+    fn () => $coreApi->request($apiSessionA, 'users.read', 'GET', '/api/v1/users/' . $secondUser->id),
+    'HTTP 403',
+);
+
+// A proxy token is consumed by the shared API middleware and cannot be replayed.
+$replaySession = $sessionService->create($user, 'sdkfixture');
+$proxy = (new DelegationSessionClient($client))->requestToken(
+    'sdkfixture',
+    $replaySession,
+    'users.read',
+    'api:GET:/api/v1/users/' . $user->id,
+);
+$proxyToken = (string) ($proxy['delegation_token'] ?? '');
+$pluginCredential = (string) (($client->issueCredential()['access_token'] ?? ''));
+check($proxyToken !== '' && $pluginCredential !== '', 'Core did not issue the required plugin and user credentials.');
+$client->callDelegatedApi('GET', '/api/v1/users/' . $user->id, '', $pluginCredential, $proxyToken);
+expectCoreRejection(
+    fn () => $client->callDelegatedApi('GET', '/api/v1/users/' . $user->id, '', $pluginCredential, $proxyToken),
+    'HTTP 401',
 );
 
 $kernel = new PluginApiKernel(
