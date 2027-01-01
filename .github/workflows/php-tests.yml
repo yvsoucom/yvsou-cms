@@ -37,13 +37,13 @@ jobs:
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare test environment
         run: |
-          printf 'APP_NAME=YVSOU\\nAPP_ENV=testing\\nAPP_KEY=\\nAPP_DEBUG=true\\nAPP_URL=http://127.0.0.1:8000\\nDB_CONNECTION=sqlite\\nDB_DATABASE=:memory:\\nCACHE_STORE=array\\nSESSION_DRIVER=array\\nQUEUE_CONNECTION=sync\\nMAIL_MAILER=array\\nMAIL_FROM_ADDRESS=hello@example.com\\nMAIL_FROM_NAME=YVSOU\\n' > .env
+          printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://127.0.0.1:8000\nDB_CONNECTION=sqlite\nDB_DATABASE=:memory:\nCACHE_STORE=array\nSESSION_DRIVER=array\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\nMAIL_FROM_ADDRESS=hello@example.com\nMAIL_FROM_NAME=YVSOU\n' > .env
           php artisan key:generate --force
       - name: Exercise the complete web installation wizard before application tests
         run: php artisan test --filter=InstallerWizardTest
       - name: Restore the isolated PHPUnit environment after installer testing
         run: |
-          printf 'APP_NAME=YVSOU\\nAPP_ENV=testing\\nAPP_KEY=\\nAPP_DEBUG=true\\nAPP_URL=http://127.0.0.1:8000\\nDB_CONNECTION=sqlite\\nDB_DATABASE=:memory:\\nCACHE_STORE=array\\nSESSION_DRIVER=array\\nQUEUE_CONNECTION=sync\\nMAIL_MAILER=array\\nMAIL_FROM_ADDRESS=hello@example.com\\nMAIL_FROM_NAME=YVSOU\\n' > .env
+          printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://127.0.0.1:8000\nDB_CONNECTION=sqlite\nDB_DATABASE=:memory:\nCACHE_STORE=array\nSESSION_DRIVER=array\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\nMAIL_FROM_ADDRESS=hello@example.com\nMAIL_FROM_NAME=YVSOU\n' > .env
           php artisan key:generate --force
           php artisan config:clear
           php artisan route:clear
@@ -68,15 +68,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/yvsou-plugin-tls" storage/plugin-sdk-integration
-          openssl req -x509 -newkey rsa:2048 -nodes \\
-            -keyout "$RUNNER_TEMP/yvsou-plugin-tls/core.key" \\
-            -out "$RUNNER_TEMP/yvsou-plugin-tls/core.crt" \\
-            -days 1 -subj "/CN=localhost" \\
-            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \\
+          openssl req -x509 -newkey rsa:2048 -nodes \
+            -keyout "$RUNNER_TEMP/yvsou-plugin-tls/core.key" \
+            -out "$RUNNER_TEMP/yvsou-plugin-tls/core.crt" \
+            -days 1 -subj "/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
             -addext "basicConstraints=critical,CA:TRUE"
-          php -r '$pair=sodium_crypto_sign_keypair(); $encode=static fn($v)=>rtrim(strtr(base64_encode($v),"+/","-_"),"="); file_put_contents("storage/plugin-sdk-integration/core-keys.env", "PLUGIN_CORE_SIGNING_SECRET_KEY=".$encode(sodium_crypto_sign_secretkey($pair))."\\nPLUGIN_CORE_PUBLIC_KEY=".$encode(sodium_crypto_sign_publickey($pair))."\\n");'
+          php -r '$pair=sodium_crypto_sign_keypair(); $encode=static fn($v)=>rtrim(strtr(base64_encode($v),"+/","-_"),"="); file_put_contents("storage/plugin-sdk-integration/core-keys.env", "PLUGIN_CORE_SIGNING_SECRET_KEY=".$encode(sodium_crypto_sign_secretkey($pair))."\nPLUGIN_CORE_PUBLIC_KEY=".$encode(sodium_crypto_sign_publickey($pair))."\n");'
           cat storage/plugin-sdk-integration/core-keys.env >> .env
-          printf '\\nAPP_URL=https://localhost:8443\\nPLUGIN_REGISTRATION_PATH=%s\\n' "$PWD/storage/plugin-sdk-integration/registry" >> .env
+          printf '\nAPP_URL=https://localhost:8443\nPLUGIN_REGISTRATION_PATH=%s\n' "$PWD/storage/plugin-sdk-integration/registry" >> .env
           php artisan config:clear
           cat > "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.conf" <<EOF
           foreground = yes
@@ -104,9 +104,8 @@ jobs:
             cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.log"
             exit 1
           fi
-          PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-sdk-integration/identity.json" \\
+          PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-sdk-integration/identity.json" \
             php tests/Integration/plugin-sdk-core.php "$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
-        if: always()
       - name: Stop SDK/Core integration servers
         if: always()
         run: |
@@ -136,7 +135,7 @@ jobs:
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare Laravel test environment
         run: |
-          printf 'APP_NAME=YVSOU\\nAPP_ENV=testing\\nAPP_KEY=\\nAPP_DEBUG=true\\nAPP_URL=http://127.0.0.1:8000\\nDB_CONNECTION=sqlite\\nDB_DATABASE=storage/testing.sqlite\\nCACHE_STORE=array\\nSESSION_DRIVER=file\\nQUEUE_CONNECTION=sync\\nMAIL_MAILER=array\\n' > .env
+          printf 'APP_NAME=YVSOU\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://127.0.0.1:8000\nDB_CONNECTION=sqlite\nDB_DATABASE=storage/testing.sqlite\nCACHE_STORE=array\nSESSION_DRIVER=file\nQUEUE_CONNECTION=sync\nMAIL_MAILER=array\n' > .env
           php artisan key:generate --force
           mkdir -p storage
           touch storage/testing.sqlite
