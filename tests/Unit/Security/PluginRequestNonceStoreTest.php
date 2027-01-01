@@ -34,6 +34,7 @@ final class PluginRequestNonceStoreTest extends TestCase
         self::assertFalse($store->claim('instance-1', 'key-1', '0123456789abcdef'));
         self::assertTrue($store->claim('instance-2', 'key-1', '0123456789abcdef'));
         self::assertTrue($store->claim('instance-1', 'key-2', '0123456789abcdef'));
+        self::assertSame(0700, fileperms($this->directory) & 0777);
         self::assertSame(0600, fileperms($this->directory . '/nonce-ledger.json') & 0777);
         self::assertSame(0600, fileperms($this->directory . '/.nonce-ledger.lock') & 0777);
     }
@@ -51,6 +52,16 @@ final class PluginRequestNonceStoreTest extends TestCase
     {
         mkdir($this->directory, 0700, true);
         file_put_contents($this->directory . '/nonce-ledger.json', '{broken');
+
+        self::assertFalse((new PluginRequestNonceStore())->claim('instance-1', 'key-1', '0123456789abcdef'));
+    }
+
+    public function test_symbolic_link_ledger_fails_closed(): void
+    {
+        mkdir($this->directory, 0700, true);
+        $target = $this->directory . '/outside.json';
+        file_put_contents($target, '{}');
+        symlink($target, $this->directory . '/nonce-ledger.json');
 
         self::assertFalse((new PluginRequestNonceStore())->claim('instance-1', 'key-1', '0123456789abcdef'));
     }
