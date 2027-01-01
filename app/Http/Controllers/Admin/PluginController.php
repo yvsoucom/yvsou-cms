@@ -1,65 +1,49 @@
 <?php
-/**
- * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
- */
-
+/** SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary */
 declare(strict_types=1);
-
 namespace App\Http\Controllers\Admin;
-
 use App\Http\Controllers\Controller;
-use App\Services\PluginPackageManager;
-use App\Services\PluginSupervisorManager;
+use App\Services\PluginPackageScanner;
+use App\Services\PluginRegistrationService;
 use Illuminate\Http\Request;
-use RuntimeException;
+use Throwable;
 
 final class PluginController extends Controller
 {
-    public function index(PluginSupervisorManager $supervisor)
+    public function index(PluginRegistrationService $registrations)
     {
-        try {
-            $instances = $supervisor->instances();
-            $registryAvailable = true;
-        } catch (RuntimeException $exception) {
-            report($exception);
-            $instances = [];
-            $registryAvailable = false;
-        }
-
-        $plugins = collect($instances)->map(static fn (array $instance): array => [
-            'name' => $instance['plugin'] . ' · ' . $instance['instance_id'],
-            'plugin' => $instance['plugin'],
-            'instance_id' => $instance['instance_id'],
-            'enabled' => $instance['status'] === 'running',
-            'status' => $instance['status'],
-            'version' => $instance['version'] ?? 'managed by supervisor',
-            'type' => 'application',
-            'dependencies' => [],
-            'activated' => false,
-        ]);
-
-        return view('admin.plugins.index', compact('plugins', 'registryAvailable'));
+        return view('admin.plugins.index',['registrations'=>$registrations->all()]);
     }
 
-    public function upload(Request $request, PluginPackageManager $packages)
+    public function approve(Request $request,string $id,PluginRegistrationService $service)
     {
-        $request->validate([
-            'plugin_zip' => ['required', 'file', 'mimes:zip', 'max:51200'],
-        ]);
+        $input=$request->validate(['scopes'=>['sometimes','array','max:64'],'scopes.*'=>['string','max:96']]);
+        try { $service->approve($id,$input['scopes']??[]); return back()->with('status','Plugin registration approved. The plugin is registered but Core API access remains disabled.'); }
+        catch(Throwable $e) { report($e); return back()->withErrors(['registration'=>'Registration approval failed.']); }
+    }
 
-        try {
-            $package = $packages->install($request->file('plugin_zip'));
-        } catch (RuntimeException|\JsonException $exception) {
-            report($exception);
-            return back()->withErrors([
-                'plugin_zip' => 'Plugin package validation or installation failed: ' . $exception->getMessage(),
-            ]);
-        }
+    public function enable(string $id,PluginRegistrationService $service)
+    {
+        try { $service->enable($id); return back()->with('status','Plugin Core API access enabled.'); }
+        catch(Throwable $e) { report($e); return back()->withErrors(['registration'=>'Plugin could not be enabled.']); }
+    }
 
-        return redirect()->route('admin.plugins.index')->with(
-            'success',
-            'Plugin package ' . $package['id'] . ' ' . $package['version'] . ' was securely staged. The host PluginSupervisorManager must provision and health-check an instance before Core can call it.'
-        );
+    public function disable(string $id,PluginRegistrationService $service)
+    {
+        try { $service->disable($id); return back()->with('status','Plugin Core API access disabled. The plugin process was not affected.'); }
+        catch(Throwable $e) { report($e); return back()->withErrors(['registration'=>'Plugin could not be disabled.']); }
+    }
+
+    public function revoke(string $id,PluginRegistrationService $service)
+    {
+        try { $service->revoke($id); return back()->with('status','Plugin identity revoked permanently.'); }
+        catch(Throwable $e) { report($e); return back()->withErrors(['registration'=>'Plugin revocation failed.']); }
+    }
+
+    public function scan(Request $request, PluginPackageScanner $scanner)
+    {
+        $request->validate(['plugin_zip' => ['required', 'file', 'mimes:zip', 'max:51200']]);
+        try { $result=$scanner->scan($request->file('plugin_zip')); return back()->with('plugin_scan_result',$result); }
+        catch(Throwable $e) { report($e); return back()->withErrors(['plugin_zip'=>'Plugin archive scan failed.']); }
     }
 }

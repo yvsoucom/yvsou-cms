@@ -1,68 +1,60 @@
 SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
-SPDX-FileContributor: Lican Huang
 SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
-# Plugin package installation and runtime provisioning
+# Plugin package inspection and independent deployment
 
 ## Trust boundary
 
-Core accepts a ZIP only from an authenticated administrator. The upload is a release
-package, not executable code and not a running plugin. Core must never include uploaded
-plugin PHP in Composer autoloading, load it with `require`, run its migrations, or
-extract it below the application web root.
+Plugins are independent applications and do not execute inside the Core PHP
+runtime. Core does not own plugin processes, start or stop them, discover
+them, or maintain a runtime process registry.
 
-The current package store is:
+Local and remote plugins have exactly the same isolation boundary: both run
+as separate OS processes with separate application runtimes, dependencies,
+configuration, data, and API surfaces. A local plugin is not loaded into Core
+or granted access to Core memory, PHP classes, database connections,
+filesystem, or secrets. Location changes only where the independent process
+is deployed; plugin identity and Core communication contracts remain the
+same.
 
-```text
-/var/lib/yvsou/plugin-packages/<plugin-id>/<version>/
-```
+Plugin source packages and runtime deployment are managed independently of
+Core registration. Core does not require a plugin installation slot, package
+directory, source tree, or vendor dependencies in order to register or
+authorize a plugin.
 
-The upload staging area is a private temporary directory below
-`/var/lib/yvsou/plugin-packages/.staging`. Production deployment must provision this
-directory outside the web root, owned by the Core upload worker, with restrictive
-permissions. The final package tree is made read-only for the application worker.
-Package publication uses a same-filesystem rename so incomplete extraction is not
-published as an installed version.
+## Optional ZIP scan
 
-## ZIP and manifest requirements
+The existing ZIP upload and static inspection capability may be used for
+review. Core:
+- enforces archive byte, entry-count, per-file, and expanded-size limits;
+- rejects unsafe paths and packages without a valid root plugin.json;
+- calculates the archive SHA-256 digest;
+- checks a limited set of PHP source patterns and reports review findings.
 
-A package ZIP contains exactly one top-level directory and a `plugin.json` at that
-directory's root. The manifest must contain:
+The scanner reads archive entries without extracting files to disk. It never
+executes source code, installs a package, or starts a process. Findings are
+heuristic and may produce false positives or miss malicious behavior. This
+is not a malware verdict or a substitute for sandboxed execution, dependency
+auditing, and manual review.
 
-- `id`: lowercase stable identifier matching `[a-z][a-z0-9_-]{1,63}`
-- `version`: non-empty release version matching the package manager's conservative
-  version character allowlist
-- `name`: non-empty display name, at most 128 bytes
+## Independent deployment
 
-The ZIP validator rejects absolute paths, drive-prefixed paths, dot and parent
-segments, duplicate normalized paths, symbolic links and special files, more than
-2,000 entries, an expanded archive above 100 MiB, or an individual entry above
-20 MiB. Files are streamed into staging rather than extracted with ZipArchive's
-bulk extraction routine. Plugin code is not executed during validation or extraction.
+Plugin owners deploy and operate their own local or remote plugin
+applications. They are responsible for process start, stop, restart,
+monitoring, recovery, runtime dependencies, and endpoint availability.
 
-## Runtime provisioning is a separate privileged operation
+Core's role begins with registration and authorization. An administrator
+approves a plugin identity and grants explicit scopes. Core communicates with
+the independently deployed plugin through configured authenticated HTTPS
+endpoints and enforces authorization on plugin-to-Core requests.
 
-After package staging, the host `PluginSupervisorManager` must provision an instance
-from the immutable package version. It is responsible for the isolated runtime,
-DynamicUser/container identity, instance-owned writable data directory, database
-provisioning, per-instance mTLS identity, health checks, restart/stop/removal, and
-atomic publication to `/run/yvsou/plugin-supervisor/instances.json`.
+No local process backend, remote deployment agent, lifecycle manager, or
+process-generation attestation is required by Core. A plugin's IP address or
+health endpoint is not proof of identity.
 
-Core does not have permission to create system users, containers, systemd units,
-certificates, or runtime processes. Do not implement these operations in the Laravel
-request process. The privileged supervisor control channel and its authenticated
-request/response protocol are a separate required integration; until it is available,
-a successfully uploaded package remains staged and no instance is considered active.
-The Admin page lists only instances reported by the supervisor registry.
+## Activation gate
 
-## Lifecycle
-
-1. Upload and validate the package.
-2. Publish the immutable package version in the package store.
-3. Request host-supervisor provisioning through its dedicated control channel.
-4. Supervisor creates an isolated instance and unique mTLS identity.
-5. Supervisor performs health checks and publishes a fresh registry entry.
-6. Core may call only a fresh, healthy, running registry instance.
-
-An uploaded package must never cause Core to trust its own manifest as an instance
-registry, endpoint, certificate source, or authorization policy.
+Keep plugin activation disabled until registration approval is connected to
+the inbound API authorization guard, signed requests and nonce replay
+protection are complete, disable/revocation take effect immediately, and
+adversarial end-to-end authorization tests pass.

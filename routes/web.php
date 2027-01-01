@@ -17,6 +17,7 @@ use App\Http\Controllers\ProtectedFileController;
 use App\Http\Controllers\CaptchaController;
 use App\Http\Controllers\Lang\LangController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\Admin\PluginStartPageController;
 
 
 
@@ -44,6 +45,11 @@ Route::post('/install/set-locale', function (Illuminate\Http\Request $request) {
 })->name('install.setLocale');
 
 
+
+Route::middleware(['auth'])->group(function (): void {
+    Route::get('/dashboard/plugin-start/menu', [PluginStartPageController::class, 'menu'])->name('dashboard.plugin-start.menu');
+    Route::post('/dashboard/plugin-start/{plugin}/{action}', [PluginStartPageController::class, 'execute'])->where('plugin', '[a-z][a-z0-9_-]{1,63}')->where('action', '[a-z][a-z0-9_-]{0,63}')->name('dashboard.plugin-start.execute');
+});
 
 Route::middleware(['auth'])->get('/dashboard', function () {
     return view('admin.dashboard');

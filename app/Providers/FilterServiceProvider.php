@@ -7,7 +7,6 @@
 namespace App\Providers;
 
 use App\Services\FilterManager;
-use App\Services\PluginFilterManager;
 use Illuminate\Support\ServiceProvider;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -18,7 +17,6 @@ class FilterServiceProvider extends ServiceProvider
     {
         $this->app->singleton(FilterManager::class, fn () => new FilterManager());
         $this->app->alias(FilterManager::class, 'filter');
-        $this->app->singleton(PluginFilterManager::class);
     }
 
     public function boot(): void

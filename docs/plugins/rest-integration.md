@@ -1,133 +1,135 @@
 SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
-SPDX-FileContributor: Lican Huang
 SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
 
-# Isolated plugin REST integration
+# Independent plugin REST integration
 
-## Trust boundary
+Plugins are independent applications with their own runtime, deployment,
+configuration, data, frontend, and REST API. Each plugin process is owned and
+operated by its own deployment environment. Core does not install, start,
+stop, restart, supervise, or health-check plugin processes.
 
-Core remains the only browser-facing authentication authority. It mints a random,
-short-lived delegation credential for the authenticated user and one plugin
-instance. The database stores only its SHA-256 hash, plugin audience, narrow
-operation scope, and expiry. Core revokes and deletes the credential after the
-plugin request completes. It cannot authenticate against ordinary Core API
-routes.
+## Registration and access management
 
-A plugin verifies the credential by calling:
+A plugin generates its own Ed25519 identity and submits a signed registration
+request to Core. Core stores the pending registration in its protected,
+file-backed registry. An administrator uses the four registration actions:
 
-`POST /api/v1/plugins/{plugin}/introspect`
+1. **Approve Registration** — records the approved identity and scopes; it
+   does not enable API access.
+2. **Enable Plugin** — grants the registered identity access to Core APIs
+   within its approved scopes.
+3. **Disable Plugin** — immediately blocks API access while preserving the
+   registration and approved scopes.
+4. **Revoke** — permanently invalidates the identity and its credentials.
 
-with the delegation credential as its bearer token. Core returns only the
-initiating Core user ID, exact audience, allowed scopes, and expiry. The plugin
-must reject a mismatched audience or missing operation scope. It must not accept
-a browser's personal Core token or a user ID from the request payload as proof
-of identity.
+These actions affect authorization only. They never signal or manage the
+plugin process. A plugin may run locally or remotely; both are independent
+applications from Core's perspective.
 
-## Plugin instance discovery
+Plugin registration, replay protection, Core-issued plugin API bearer credentials,
+and one-time user delegation tokens are stored in protected files, not in a
+database or Laravel cache driver. Delegation tokens are atomically consumed
+from the same protected credential ledger and bound to the plugin registration
+generation.
+The configured registration, nonce, and credential directories must remain
+outside the public web root and accessible only to the dedicated Core OS
+account. The file-backed authentication implementation currently supports
+one Core host with all workers sharing the same local filesystem.
 
-Core does not use `config/plugins.php`, `.env` plugin settings, plugin
-directories, or plugin-provided metadata to discover or enable services.
+## API and shortcode delegation
 
-The Core `PluginSupervisorManager` obtains a validated runtime snapshot
-from the host Plugin Supervisor over the Linux abstract Unix socket, with
-`SO_PEERCRED` authentication in both directions. The active registry exists
-only in Supervisor memory; there is no `instances.json` file or file-backed
-runtime source of truth. Core keeps only a request-scoped validated snapshot.
-The current read-only protocol exposes immutable instance ID, plugin slug,
-status, and heartbeat timestamp. It deliberately does not expose endpoints,
-certificate paths, private keys, credentials, or DSNs. Runtime reconciliation
-and secure mTLS configuration delivery are not implemented, so the gateway
-cannot route plugin requests and activation remains blocked. See
-[the supervisor runtime registry contract](supervisor-runtime-registry.md)
-and [the Supervisor control protocol](supervisor-control-protocol.md).
+Core-owned shortcodes and filters execute inside Core. Plugin-owned
+namespaced shortcodes (for example, [eduplugin/course-list
+category="math"]) are delegated over HTTPS to the independently running
+plugin service. Core must authenticate the registered plugin identity,
+check that it is currently enabled, and enforce the approved
+shortcodes.render scope before delegating. Returned HTML is size-bounded
+and sanitized before it is rendered.
 
-Only a fresh `running` instance with authenticated mTLS health checks
-will eventually be eligible. At present the Supervisor starts with an empty
-registry and has no trusted runtime reconciler, so no plugin instance is
-eligible. Multiple instances per slug are not routable until an explicit pool
-selection policy binds the delegation audience and instance identity.
+Plugin filters follow the same independent-process boundary and require the
+approved filters.apply scope. A disabled or revoked plugin cannot receive
+new delegated calls. If a plugin endpoint cannot be reached, Core returns a
+safe unavailable placeholder for its shortcode or preserves the original
+filter value. This is ordinary request failure handling, not health monitoring.
 
-## mTLS lifecycle
+A plugin publishes its namespace and HTTPS API endpoint as signed runtime
+metadata using the shared SDK. Core stores this metadata with the registration;
+it does not poll the endpoint. Core resolves shortcode routes only from an
+enabled registration whose approved scopes include the requested operation.
 
-The required instance identity, private-PKI, provisioning, renewal, rotation,
-revocation, compromise recovery, auditing, and activation requirements are
-defined in [mTLS identity and certificate lifecycle](mtls-lifecycle.md).
-The Core gateway presents the instance-specific client certificate and
-validates the plugin server against the instance's private CA bundle. Normal
-hostname verification remains enabled and redirects are disabled.
+For each request, Core sends a short-lived, one-time user delegation token to
+the plugin. The plugin must call Core's plugin-specific introspection endpoint
+using its own signed registration identity. Core checks that the caller is
+enabled and owns the namespace, atomically consumes the delegation token, and
+returns the user subject, audience, operation, exact resource, scopes, and expiry. The SDK exposes this
+as introspectDelegation(). The plugin SDK verifies the returned audience, operation scope, exact shortcode/filter resource, and expiry before running a handler. Do not configure static plugin bearer secrets or treat
+endpoint reachability as plugin activation.
 
-This Core integration does not create a CA, issue certificates, provision
-plugin keys, configure the inbound Core listener, or make plugin runtimes
-mTLS-capable. The host-level Plugin SupervisorManager and deployment layer
-must implement those functions. Keep EduPlugin and MoneyPlugin unavailable
-until bidirectional mTLS, plugin-to-Core peer identity verification, delegation
-audience binding, revocation and end-to-end authorization tests pass.
+The independent PHP HTTP runtimes now use the public SDK PluginApiKernel and
+RegistrationClient for request dispatch and signed Core introspection. MoneyPlugin
+currently exposes the read-only account-summary shortcode and account-count filter;
+EduPlugin exposes the read-only course-list shortcode and course-count filter. Both
+plugin CI workflows validate the runtime and build their standalone container images.
+Core integration tests exercise the SDK kernel against real signed Core delegation.
+A deployed-endpoint test through the Core HTTPS gateway is still required before
+production plugin access is enabled.
 
-## Plugin instance authentication gap
 
-The one-time delegation credential proves the initiating Core user and limits
-the credential to one plugin audience and one successful introspection. It
-does **not** authenticate which network caller is performing that first
-introspection. A party that steals the credential before the legitimate plugin
-uses it could win the first-use race. One-time consumption limits replay after
-that point; it does not solve first-use theft.
+## Shared Core business APIs: frontend and plugin modes
 
-Therefore, the current bearer-only introspection exchange is not a complete
-plugin-instance authentication protocol. Do not enable production plugin
-traffic until both directions authenticate the peer instance with the
-registered mTLS identity. Any identity asserted through proxy headers must be
-stripped at the public edge and re-injected only by a trusted ingress that the
-application explicitly authenticates. A client-supplied plugin ID or
-forwarded-certificate header is not proof of instance identity.
+Core exposes one set of business API routes to Vue and independent plugins. The
+route/controller and Core authorization policies are shared; authentication
+selects one of two mutually exclusive modes:
 
-## Core-to-plugin operations
+- **Frontend mode:** Vue sends the user's normal Core access token as
+  `Authorization: Bearer ...`.
+- **Plugin mode:** the plugin sends its registered Ed25519-signed identity,
+  its own short-lived plugin credential as the bearer token, and a separate
+  Core-issued user proxy token in `X-User-Proxy-Token`.
 
-Core calls only endpoints resolved from the supervisor-generated runtime
-registry:
+Core never chooses a mode from a caller-supplied `mode` parameter. Signed
+plugin identity headers select plugin mode; an incomplete or invalid plugin
+identity is rejected without falling back to frontend authentication.
 
-- `POST /api/v1/core/shortcodes/render` with `shortcodes.render`
-- `POST /api/v1/core/filters/apply` with `filters.apply`
+When Core dispatches a plugin shortcode/filter, it creates a random,
+short-lived delegation session handle bound to that plugin registration,
+credential generation, and the authenticated Core user. The handle is
+delivered only to the plugin runtime for that dispatch. It is not a business
+API bearer token and cannot directly access Core APIs.
 
-Shortcode response contract: JSON object with a string `html` field. Core
-sanitizes the returned markup with HTMLPurifier before rendering it. Slash
-namespaced shortcodes such as `[eduplugin/course-list]` are dispatched from
-the normal Core shortcode rendering path.
+For each subsequent Core business API operation, the plugin SDK uses the
+session handle to request a new token from
+`POST /api/v1/plugins/{plugin}/delegation-sessions/token`. The request is
+signed by the plugin's registered Ed25519 identity and names one approved
+Core API scope plus the exact method/path resource (for example,
+`posts.read` and `api:GET:/api/v1/posts`). Core rechecks current plugin
+enablement, approved scope, credential generation, the user's current Core
+policy for the requested resource, and session expiry before issuing a
+60-second, single-use user proxy token.
 
-Filter response contract: JSON object with a `value` field. Core accepts only
-JSON-compatible scalar, array, or null values; returned strings are sanitized.
-Slash-namespaced filters such as `eduplugin/course-count` are routed to the
-isolated plugin filter endpoint. Unqualified filters remain Core-owned.
+The plugin then calls the same business API route as Vue, using its plugin
+credential in the Authorization bearer header and the one-time token in
+`X-User-Proxy-Token`. Core atomically consumes the proxy token, verifies the
+signed plugin identity and plugin credential, checks exact method/path binding,
+and attaches the delegated user context. Existing route scope middleware and
+controller policies still run as the authenticated user. Vue continues to use
+its ordinary user bearer token and never receives plugin credentials or
+delegation session handles.
 
-The gateway requires HTTPS and per-instance mutual TLS, disables redirects,
-uses short connect/total timeouts, rejects non-JSON or oversized responses,
-and never reads endpoints from shortcode attributes or request data.
+A session handle can mint multiple tokens only during its short lifetime; each
+token is fresh, single-use, and bound to one operation/resource. A token cannot
+be reused by another user, plugin, route, or HTTP method. Plugin registration
+must explicitly request each Core API scope and an administrator must approve
+it. Missing Core policies fail closed. Session and token records remain in the
+protected file-backed store; no database or cache is used for this security
+state.
 
-## Current functional slice
+## Optional ZIP source scan
 
-EduPlugin currently implements:
-- `[eduplugin/course-list]`: lists only courses whose
-  `core_owner_user_id` matches the authenticated Core subject.
-- `eduplugin/course-count`: returns that same user's course count.
-
-MoneyPlugin currently implements:
-- `[moneyplugin/account-summary]`: lists only the authenticated Core user's
-  own account codes, currencies, and statuses.
-- `moneyplugin/account-count`: returns that same user's account count.
-
-Both runtimes initialize only the minimum plugin-owned tables needed for
-those read operations. HTML values are escaped in the plugin and sanitized
-again by Core.
-
-## Explicitly not enabled
-
-The current vertical slices are read-only. Course creation/editing, Core
-domain membership-dependent EduPlugin operations, exam authoring, question
-banks, attempts, grading, MoneyPlugin account provisioning, ledger posting,
-balance calculation, payment orders, callbacks, settlement, refunds, and
-legacy financial-data import remain disabled.
-
-The plugin-to-Core delegated API exchange and authenticated domain-membership
-client must verify the registered peer instance before activation. Do not infer
-domain membership from ownership or from a shortcode request. Do not enable
-either plugin in production until that bidirectional identity contract and its
-object-level authorization tests are complete.
+Administrators may upload a ZIP for optional static inspection. Core reads
+archive entries without extracting them to disk, validates path and size
+limits, checks the root manifest, computes a SHA-256 digest, and reports
+simple suspicious-function heuristics. It does not install, stage, execute,
+or activate the package. Heuristic results are not a malware verdict or
+security certification; use a dedicated sandbox and dependency scanner for
+production review.

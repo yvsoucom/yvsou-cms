@@ -1,0 +1,53 @@
+{
+  "protocol": "yvsou-plugin-sdk-conformance-v1",
+  "version": 1,
+  "canonical_json": {
+    "encoding": "UTF-8",
+    "whitespace": "none",
+    "escape_slashes": false,
+    "escape_unicode": false,
+    "object_member_order": "insertion order as defined by protocol",
+    "floating_point_values": "forbidden"
+  },
+  "request_transcript": [
+    "yvsou-plugin-request-v1",
+    "GET",
+    "/api/v1/plugins/core/identity",
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "00000000-0000-4000-8000-000000000001",
+    "0123456789abcdef0123456789abcdef",
+    "1800000000",
+    "AAECAwQFBgcICQoLDA0ODxAREhMUFRYX",
+    "https://core.example.test"
+  ],
+  "registration_transcript_shape": {
+    "protocol": "yvsou-plugin-registration-v1",
+    "details": {
+      "display_name": "Example",
+      "description": "",
+      "version": "1.0.0",
+      "operator": "",
+      "deployment_type": "remote",
+      "requested_scopes": ["identity.read"]
+    },
+    "public_key": "BASE64URL_PUBLIC_KEY",
+    "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYX",
+    "timestamp": 1800000000
+  },
+  "poll_transcript_shape": {
+    "protocol": "yvsou-plugin-registration-poll-v1",
+    "registration_id": "00000000-0000-4000-8000-000000000001",
+    "key_id": "0123456789abcdef0123456789abcdef",
+    "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYX",
+    "timestamp": 1800000000
+  },
+  "metadata_transcript_shape": {
+    "protocol": "yvsou-plugin-runtime-metadata-v1",
+    "registration_id": "00000000-0000-4000-8000-000000000001",
+    "key_id": "0123456789abcdef0123456789abcdef",
+    "metadata": {"endpoint": "https://plugin.example.test"},
+    "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYX",
+    "timestamp": 1800000000
+  },
+  "note": "Placeholder public keys and signatures are intentionally not presented as valid cryptographic fixtures. Implementations must generate deterministic Ed25519 fixtures in tests and compare transcript bytes against this shape."
+}

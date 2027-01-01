@@ -19,7 +19,7 @@
         :eyebrow="config('app.name', 'yvsou-cms')"
     />
 
-    <section class="admin-card-grid" aria-label="{{ __('Quick access') }}">
+    @include('admin.plugins.start-menu')\n\n    <section class="admin-card-grid" aria-label="{{ __('Quick access') }}">
         <a href="{{ route('domainview.index', ['groupid' => '0']) }}" class="admin-feature-card">
             <span class="admin-feature-icon" aria-hidden="true">▦</span>
             <span class="admin-feature-title">{{ __('header.rootdomaintool') }}</span>

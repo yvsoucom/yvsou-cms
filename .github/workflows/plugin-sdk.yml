@@ -1,0 +1,36 @@
+name: Plugin SDK conformance
+on:
+  push:
+    branches: [dev-4]
+    paths:
+      - 'packages/plugin-sdk-java/**'
+      - 'packages/plugin-sdk-php/**'
+      - 'docs/plugins/protocol-v1.md'
+      - '.github/workflows/plugin-sdk.yml'
+  pull_request:
+    paths:
+      - 'packages/plugin-sdk-java/**'
+      - 'packages/plugin-sdk-php/**'
+      - 'docs/plugins/protocol-v1.md'
+      - '.github/workflows/plugin-sdk.yml'
+jobs:
+  java-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Run Java SDK conformance tests
+        working-directory: packages/plugin-sdk-java
+        run: mvn --batch-mode --no-transfer-progress test
+  php-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check PHP SDK syntax
+        run: php -l packages/plugin-sdk-php/src/Protocol.php
+      - name: Check PHP SDK package manifest
+        run: composer validate --no-check-publish --no-interaction packages/plugin-sdk-php/composer.json

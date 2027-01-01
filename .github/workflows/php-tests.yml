@@ -7,9 +7,11 @@ on:
     branches: [main, dev-4]
   workflow_dispatch:
 
+# Keep each commit's test run independent. Rapid pushes must not cancel a
+# pending application run before GitHub has provisioned its runner.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -18,6 +20,7 @@ jobs:
   php-tests:
     name: PHP syntax and full PHPUnit suite
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       APP_ENV: testing
       DB_CONNECTION: sqlite
@@ -27,8 +30,6 @@ jobs:
       QUEUE_CONNECTION: sync
     steps:
       - uses: actions/checkout@v5
-      - name: Verify preinstalled PHP and Composer
-        run: php --version && composer --version
       - name: Validate Composer configuration
         run: composer validate --no-check-publish
       - name: Verify preinstalled PHP, Composer, Node.js, and npm
@@ -58,9 +59,242 @@ jobs:
       - name: Run the complete PHPUnit suite
         run: php artisan test --exclude-group=installer
 
+      - name: Check out pinned EduPlugin repository for integration tests
+        uses: actions/checkout@v5
+        with:
+          repository: yvsoucom/EduPlugin
+          ref: b367a39f9dbf3b000334aaa1d773ce7664b160b9
+          path: plugins/EduPlugin
+      - name: Check out pinned MoneyPlugin repository for integration tests
+        uses: actions/checkout@v5
+        with:
+          repository: yvsoucom/MoneyPlugin
+          ref: b07f90e8d16f9a3270287e2e31b3c72a66b04d93
+          path: plugins/MoneyPlugin
+      - name: Check out pinned Plugin SDK for protocol integration tests
+        uses: actions/checkout@v5
+        with:
+          repository: yvsoucom/YVSOU-Plugin-SDK
+          ref: f53f5898bacad44d49095569f2cad36eb3bd1a4c
+          path: plugins/YVSOU-Plugin-SDK
+      - name: Enforce API-only Core/plugin boundary
+        run: |
+          set -eu
+          php -r '$j=json_decode(file_get_contents("composer.json"), true, 512, JSON_THROW_ON_ERROR); if (isset($j["autoload"]["psr-4"]["Plugins".chr(92)])) { fwrite(STDERR, "Core must not Composer-autoload plugin source.".PHP_EOL); exit(1); }'
+          for plugin in EduPlugin MoneyPlugin; do
+            php -l "plugins/$plugin/runtime/router.php"
+            php -l "plugins/$plugin/runtime/register.php"
+            grep -q 'new PluginApiKernel' "plugins/$plugin/runtime/router.php"
+            grep -Eq 'introspectDelegation|new DelegationVerifier' "plugins/$plugin/runtime/router.php"
+            ! grep -Eq 'healthz|api/health' "plugins/$plugin/runtime/router.php"
+            php -r 'json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR);' "plugins/$plugin/plugin.json"
+          done
+      - name: Install local TLS proxy
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes stunnel4
+      - name: Run independent SDK-to-Core HTTPS lifecycle integration
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/yvsou-plugin-tls" storage/plugin-sdk-integration
+          openssl req -x509 -newkey rsa:2048 -nodes \
+            -keyout "$RUNNER_TEMP/yvsou-plugin-tls/core.key" \
+            -out "$RUNNER_TEMP/yvsou-plugin-tls/core.crt" \
+            -days 1 -subj "/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+            -addext "basicConstraints=critical,CA:TRUE"
+          php -r '$pair=sodium_crypto_sign_keypair(); $encode=static fn($v)=>rtrim(strtr(base64_encode($v),"+/","-_"),"="); file_put_contents("storage/plugin-sdk-integration/core-keys.env", "PLUGIN_CORE_SIGNING_SECRET_KEY=".$encode(sodium_crypto_sign_secretkey($pair))."\nPLUGIN_CORE_PUBLIC_KEY=".$encode(sodium_crypto_sign_publickey($pair))."\n");'
+          cat storage/plugin-sdk-integration/core-keys.env >> .env
+          mkdir -p storage/plugin-process-integration
+          touch "$PWD/storage/plugin-process-integration/core.sqlite"
+          # Override the job-level :memory: value for every CLI and server process.
+          export DB_CONNECTION=sqlite
+          export DB_DATABASE="$PWD/storage/plugin-process-integration/core.sqlite"
+          sed -i 's#^DB_DATABASE=.*#DB_DATABASE='"$PWD"'/storage/plugin-process-integration/core.sqlite#' .env
+          sed -i 's#^APP_URL=.*#APP_URL=https://localhost:8443#' .env
+          printf '\nPLUGIN_REGISTRATION_PATH=%s\nREMOTE_API_ALLOWED_HOSTS=localhost\n' "$PWD/storage/plugin-sdk-integration/registry" >> .env
+          php artisan config:clear
+          php artisan migrate --force
+          php -r '$pdo = new PDO("sqlite:" . getenv("DB_DATABASE")); $tables = $pdo->query("SELECT name FROM sqlite_master WHERE type = \"table\"")->fetchAll(PDO::FETCH_COLUMN); if (! in_array("users", $tables, true)) { fwrite(STDERR, "Core database is missing its users table.\\n"); exit(1); } if (in_array("edu_courses", $tables, true) || in_array("moneyplugin_accounts", $tables, true)) { fwrite(STDERR, "Plugin business tables must not exist in the Core database.\\n"); exit(1); } echo "PASS: Core uses a persistent, isolated SQLite database.\\n";'
+          touch storage/installed.lock
+          cat > "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.conf" <<EOF
+          foreground = yes
+          [core-https]
+          client = no
+          accept = 127.0.0.1:8443
+          connect = 127.0.0.1:8000
+          cert = $RUNNER_TEMP/yvsou-plugin-tls/core.crt
+          key = $RUNNER_TEMP/yvsou-plugin-tls/core.key
+          EOF
+          stunnel4 "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.conf" > "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.pid"
+          PHP_CLI_SERVER_WORKERS=4 php artisan serve --no-reload --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/yvsou-plugin-tls/laravel.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid"
+          ready=false
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --cacert "$RUNNER_TEMP/yvsou-plugin-tls/core.crt" https://localhost:8443/login > /dev/null; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            cat "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.log"
+            cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.log"
+            exit 1
+          fi
+          PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-sdk-integration/identity.json" \
+            php -d "openssl.cafile=$RUNNER_TEMP/yvsou-plugin-tls/core.crt" tests/Integration/plugin-sdk-core.php "$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
+      - name: Install PHP PostgreSQL driver for isolated plugin runtimes
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes php-pgsql
+          php -r 'if (! extension_loaded("pdo_pgsql")) { fwrite(STDERR, "pdo_pgsql extension is unavailable.".PHP_EOL); exit(1); }'
+      - name: Start EduPlugin as an independent process
+        run: |
+          set -euo pipefail
+          CERT="$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
+          KEY="$RUNNER_TEMP/yvsou-plugin-tls/core.key"
+          sudo cp "$CERT" /usr/local/share/ca-certificates/yvsou-plugin-ci.crt
+          sudo update-ca-certificates
+          docker run -d --name eduplugin-pg -e POSTGRES_DB=eduplugin -e POSTGRES_USER=eduplugin -e POSTGRES_PASSWORD=eduplugin-ci -p 127.0.0.1:5432:5432 postgres:17-alpine
+          for attempt in $(seq 1 40); do
+            docker exec eduplugin-pg pg_isready -U eduplugin -d eduplugin >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec eduplugin-pg pg_isready -U eduplugin -d eduplugin
+          composer install --working-dir=plugins/EduPlugin --no-interaction --prefer-dist --no-progress
+          cat > "$RUNNER_TEMP/yvsou-plugin-tls/plugins-stunnel.conf" <<EOF
+          foreground = yes
+          [eduplugin-https]
+          accept = 127.0.0.1:9444
+          connect = 127.0.0.1:8098
+          cert = $CERT
+          key = $KEY
+          EOF
+          stunnel4 "$RUNNER_TEMP/yvsou-plugin-tls/plugins-stunnel.conf" > "$RUNNER_TEMP/yvsou-plugin-tls/plugins-stunnel.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/yvsou-plugin-tls/plugins-stunnel.pid"
+          mkdir -p storage/plugin-process-integration/edu
+          source storage/plugin-sdk-integration/core-keys.env
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=eduplugin DB_USERNAME=eduplugin DB_PASSWORD=eduplugin-ci php -S 127.0.0.1:8098 -t plugins/EduPlugin/runtime plugins/EduPlugin/runtime/router.php > "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.pid"
+          status_http=""
+          for attempt in $(seq 1 40); do
+            status_http="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8098/api/v1/core/menu/tree || true)"
+            [ "$status_http" = "401" ] && break
+            sleep 1
+          done
+          test "$status_http" = "401"
+          status_https=""
+          for attempt in $(seq 1 40); do
+            status_https="$(curl --silent --show-error --cacert "$CERT" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' https://localhost:9444/api/v1/core/menu/tree || true)"
+            [ "$status_https" = "401" ] && break
+            sleep 1
+          done
+          test "$status_https" = "401"
+          test "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid")" | tr -d ' ')" != "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/eduplugin.pid")" | tr -d ' ')"
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" php -d "openssl.cafile=$CERT" plugins/EduPlugin/runtime/register.php register
+          echo "EduPlugin is running independently and has submitted its registration request."
+      - name: Start MoneyPlugin as a separate process with its own database
+        run: |
+          set -euo pipefail
+          CERT="$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
+          KEY="$RUNNER_TEMP/yvsou-plugin-tls/core.key"
+          docker run -d --name moneyplugin-pg -e POSTGRES_DB=moneyplugin -e POSTGRES_USER=moneyplugin -e POSTGRES_PASSWORD=moneyplugin-ci -p 127.0.0.1:5433:5432 postgres:17-alpine
+          for attempt in $(seq 1 40); do
+            docker exec moneyplugin-pg pg_isready -U moneyplugin -d moneyplugin >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec moneyplugin-pg pg_isready -U moneyplugin -d moneyplugin
+          composer install --working-dir=plugins/MoneyPlugin --no-interaction --prefer-dist --no-progress
+          cat > "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin-stunnel.conf" <<EOF
+          foreground = yes
+          [moneyplugin-https]
+          accept = 127.0.0.1:9445
+          connect = 127.0.0.1:8099
+          cert = $CERT
+          key = $KEY
+          EOF
+          stunnel4 "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin-stunnel.conf" > "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin-stunnel.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin-stunnel.pid"
+          mkdir -p storage/plugin-process-integration/money
+          source storage/plugin-sdk-integration/core-keys.env
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/money/identity.json" DB_HOST=127.0.0.1 DB_PORT=5433 DB_DATABASE=moneyplugin DB_USERNAME=moneyplugin DB_PASSWORD=moneyplugin-ci php -S 127.0.0.1:8099 -t plugins/MoneyPlugin/runtime plugins/MoneyPlugin/runtime/router.php > "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin.pid"
+          status_http=""
+          for attempt in $(seq 1 40); do
+            status_http="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8099/api/v1/core/menu/tree || true)"
+            [ "$status_http" = "401" ] && break
+            sleep 1
+          done
+          test "$status_http" = "401"
+          status_https=""
+          for attempt in $(seq 1 40); do
+            status_https="$(curl --silent --show-error --cacert "$CERT" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' https://localhost:9445/api/v1/core/menu/tree || true)"
+            [ "$status_https" = "401" ] && break
+            sleep 1
+          done
+          test "$status_https" = "401"
+          test "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid")" | tr -d ' ')" != "$(ps -o pid= -p "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/moneyplugin.pid")" | tr -d ' ')"
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/money/identity.json" PLUGIN_DISPLAY_NAME=MoneyPlugin php -d "openssl.cafile=$CERT" plugins/MoneyPlugin/runtime/register.php register
+          echo "MoneyPlugin is running independently and has submitted its registration request."
+      - name: Approve, enable, and execute both independent plugins through Core
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: storage/plugin-process-integration/core.sqlite
+        run: |
+          set -euo pipefail
+          CERT="$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
+          php -d "openssl.cafile=$CERT" tests/Integration/plugin-processes.php approve
+          source storage/plugin-sdk-integration/core-keys.env
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" PLUGIN_PUBLIC_BASE_URL=https://localhost:9444 php -d "openssl.cafile=$CERT" plugins/EduPlugin/bin/publish-runtime-metadata.php
+          env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/money/identity.json" PLUGIN_PUBLIC_BASE_URL=https://localhost:9445 php -d "openssl.cafile=$CERT" plugins/MoneyPlugin/bin/publish-runtime-metadata.php
+          if ! php -d "openssl.cafile=$CERT" tests/Integration/plugin-processes.php verify; then
+            echo "::group::Core Laravel diagnostics"
+            if [ -f storage/logs/laravel.log ]; then tail -n 160 storage/logs/laravel.log; fi
+            echo "::endgroup::"
+            for name in eduplugin moneyplugin plugins-stunnel moneyplugin-stunnel; do
+              log="$RUNNER_TEMP/yvsou-plugin-tls/$name.log"
+              if [ -f "$log" ]; then
+                echo "::group::$name diagnostics"
+                tail -n 100 "$log"
+                echo "::endgroup::"
+              fi
+            done
+            exit 1
+          fi
+          # Confirm each runtime created only its own business tables.
+          test "$(docker exec eduplugin-pg psql -U eduplugin -d eduplugin -Atqc 'SELECT current_database()')" = "eduplugin"
+          test "$(docker exec moneyplugin-pg psql -U moneyplugin -d moneyplugin -Atqc 'SELECT current_database()')" = "moneyplugin"
+          test "$(docker exec eduplugin-pg psql -U eduplugin -d eduplugin -Atqc "SELECT to_regclass('public.edu_courses') IS NOT NULL")" = "t"
+          test "$(docker exec eduplugin-pg psql -U eduplugin -d eduplugin -Atqc "SELECT to_regclass('public.moneyplugin_accounts') IS NULL")" = "t"
+          test "$(docker exec eduplugin-pg psql -U eduplugin -d eduplugin -Atqc "SELECT to_regclass('public.users') IS NULL")" = "t"
+          test "$(docker exec moneyplugin-pg psql -U moneyplugin -d moneyplugin -Atqc "SELECT to_regclass('public.moneyplugin_accounts') IS NOT NULL")" = "t"
+          test "$(docker exec moneyplugin-pg psql -U moneyplugin -d moneyplugin -Atqc "SELECT to_regclass('public.edu_courses') IS NULL")" = "t"
+          test "$(docker exec moneyplugin-pg psql -U moneyplugin -d moneyplugin -Atqc "SELECT to_regclass('public.users') IS NULL")" = "t"
+          php -r '$pdo = new PDO("sqlite:" . getenv("DB_DATABASE")); $tables = $pdo->query("SELECT name FROM sqlite_master WHERE type = \"table\"")->fetchAll(PDO::FETCH_COLUMN); foreach (["edu_courses", "moneyplugin_accounts"] as $table) { if (in_array($table, $tables, true)) { fwrite(STDERR, "Core database contains plugin-owned table: " . $table . PHP_EOL); exit(1); } } echo "PASS: Core, EduPlugin, and MoneyPlugin databases are isolated.\\n";'
+          echo "PASS: Core, EduPlugin, and MoneyPlugin completed independent HTTPS registration, approval, menu discovery, delegated action execution, and database isolation."
+      - name: Stop independent plugin process integration server
+        if: always()
+        run: |
+          for name in eduplugin moneyplugin; do
+            if [ -f "$RUNNER_TEMP/yvsou-plugin-tls/$name.pid" ]; then kill "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/$name.pid")" 2>/dev/null || true; fi
+          done
+          for name in plugins-stunnel moneyplugin-stunnel; do
+            if [ -f "$RUNNER_TEMP/yvsou-plugin-tls/$name.pid" ]; then kill "$(cat "$RUNNER_TEMP/yvsou-plugin-tls/$name.pid")" 2>/dev/null || true; fi
+          done
+          docker rm -f eduplugin-pg moneyplugin-pg >/dev/null 2>&1 || true
+      - name: Stop SDK/Core integration servers
+        if: always()
+        run: |
+          for pidfile in "$RUNNER_TEMP/yvsou-plugin-tls/laravel.pid" "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.pid"; do
+            if [ -f "$pidfile" ]; then kill "$(cat "$pidfile")" 2>/dev/null || true; fi
+          done
+
   frontend-tests:
     name: Frontend unit, browser, and production build tests
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       APP_ENV: testing
       APP_DEBUG: true

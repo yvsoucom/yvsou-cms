@@ -25,9 +25,6 @@
 
 namespace App\Providers;
 
-use App\Services\PluginServiceGateway;
-use App\Services\PluginSupervisorManager;
-use App\Services\PluginServiceGatewayContract;
 use App\Http\Middleware;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\App;
@@ -43,8 +40,6 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->scoped(PluginSupervisorManager::class);
-        $this->app->bind(PluginServiceGatewayContract::class, PluginServiceGateway::class);
     }
 
     /**
@@ -54,6 +49,48 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::define('admin', function ($user) {
             return $user->role === 'admin'; // or $user->is_admin, etc.
+        });
+
+        // Resolve a delegated API scope through the same resource policies used by Core.
+        // If the resource model or policy is absent, authorization fails closed.
+        Gate::define('plugin.api', function ($user, string $plugin, string $operation, string $resource) {
+            if (!preg_match('/\\A[a-z][a-z0-9_-]{1,63}\\z/D', $plugin)
+                || !preg_match('/\\A[a-z][a-z0-9._-]{0,95}\\z/D', $operation)
+                || !preg_match('~\\Aapi:(GET|POST|PUT|PATCH|DELETE):/api/v1/([a-z-]+)(?:/([0-9]+))?~D', $resource, $parts)) {
+                return false;
+            }
+            $models = [
+                'posts' => \App\Models\Post::class,
+                'comments' => \App\Models\Comment::class,
+                'domains' => \App\Models\Domain::class,
+                'users' => \App\Models\User::class,
+                'bookings' => \App\Models\Booking::class,
+                'messages' => \App\Models\Message::class,
+            ];
+            $modelClass = $models[$parts[2]] ?? null;
+            if (!is_string($modelClass) || !class_exists($modelClass)) return false;
+            $httpMethod = $parts[1];
+            if ((str_ends_with($operation, '.read') && $httpMethod !== 'GET')
+                || (str_ends_with($operation, '.write') && $httpMethod === 'GET')
+                || (!str_ends_with($operation, '.read') && !str_ends_with($operation, '.write'))) return false;
+            $scopeResource = explode('.', $operation, 2)[0];
+            if ($scopeResource !== $parts[2]) return false;
+            $id = $parts[3] ?? null;
+            $ability = match ($httpMethod) {
+                'GET' => $id === null ? 'viewAny' : 'view',
+                'POST' => 'create',
+                'PUT', 'PATCH' => 'update',
+                'DELETE' => 'delete',
+                default => null,
+            };
+            if ($ability === null) return false;
+            if ($id === null) {
+                return $ability === 'viewAny'
+                    ? Gate::forUser($user)->allows($ability, [$modelClass])
+                    : Gate::forUser($user)->allows($ability, [$modelClass]);
+            }
+            $model = $modelClass::query()->find($id);
+            return $model !== null && Gate::forUser($user)->allows($ability, [$model]);
         });
 
         try {

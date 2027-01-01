@@ -53,7 +53,11 @@ Route::middleware(['auth',  'role:admin'])->prefix('admin')->name('admin.')->gro
 
     Route::prefix('plugins')->name('plugins.')->group(function () {
         Route::get('/', [PluginController::class, 'index'])->name('index');
-        Route::post('/upload', [PluginController::class, 'upload'])->name('upload');
+        Route::post('/{id}/approve', [PluginController::class, 'approve'])->name('approve');
+        Route::post('/{id}/enable', [PluginController::class, 'enable'])->name('enable');
+        Route::post('/{id}/disable', [PluginController::class, 'disable'])->name('disable');
+        Route::post('/{id}/revoke', [PluginController::class, 'revoke'])->name('revoke');
+        Route::post('/scan', [PluginController::class, 'scan'])->name('scan');
 
     });
 

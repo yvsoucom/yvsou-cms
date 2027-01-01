@@ -1,23 +1,31 @@
 <?php
-/**
- * SPDX-FileCopyrightText: 2025-2026 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary
- */
+/** SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary */
+declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Security\PluginCredentialFileStore;
+use App\Services\PluginCredentialService;
+use App\Services\PluginDelegationService;
+use App\Services\PluginFilterManager;
+use App\Services\PluginRegistrationFileStore;
+use App\Services\PluginRegistrationService;
+use App\Services\PluginServiceGateway;
+use App\Services\PluginServiceGatewayContract;
+use App\Services\PluginShortcodeManager;
 use Illuminate\Support\ServiceProvider;
 
-/**
- * Plugin code is never bootstrapped inside the Core PHP process.
- *
- * Installed plugins are independent services. Core discovers only trusted
- * instance metadata and communicates with them through the REST gateway.
- */
-class PluginServiceProvider extends ServiceProvider
+final class PluginServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Deliberately do not scan plugin directories or require plugin PHP files.
+        $this->app->singleton(PluginRegistrationFileStore::class, fn () => new PluginRegistrationFileStore(config('plugins.registration_path')));
+        $this->app->singleton(PluginRegistrationService::class);
+        $this->app->singleton(PluginCredentialFileStore::class);
+        $this->app->singleton(PluginCredentialService::class);
+        $this->app->singleton(PluginDelegationService::class);
+        $this->app->singleton(PluginServiceGatewayContract::class, PluginServiceGateway::class);
+        $this->app->singleton(PluginShortcodeManager::class);
+        $this->app->singleton(PluginFilterManager::class);
     }
 }
