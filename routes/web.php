@@ -45,7 +45,7 @@ Route::post('/install/set-locale', function (Illuminate\Http\Request $request) {
 
 
 
-Route::middleware(['auth'])->get('/dashboard', function () {
+Route::middleware(['auth'])->group(function (): void {\n    Route::get('/dashboard/plugin-start/menu', [PluginStartPageController::class, 'menu'])->name('dashboard.plugin-start.menu');\n    Route::post('/dashboard/plugin-start/{plugin}/{action}', [PluginStartPageController::class, 'execute'])->where('plugin', '[a-z][a-z0-9_-]{1,63}')->where('action', '[a-z][a-z0-9_-]{0,63}')->name('dashboard.plugin-start.execute');\n});\n\nRoute::middleware(['auth'])->get('/dashboard', function () {
     return view('admin.dashboard');
 })->name('dashboard'); // ← this "name" is required
 
