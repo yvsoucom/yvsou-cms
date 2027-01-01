@@ -30,7 +30,7 @@ For a Core page containing a plugin shortcode:
 
 1. Core parses the shortcode name and attributes.
 2. Core checks that the plugin registration is currently enabled, that the requested scope is approved, and that a registered HTTPS endpoint is present.
-3. Core creates a short-lived, audience-bound, one-time user delegation token in the protected file-backed credential ledger.
+3. Core creates a short-lived, audience-bound, one-time user delegation token in the protected file-backed credential ledger. The token is bound to the exact shortcode or filter resource (for example, `shortcode:course-list`) as well as its operation scope.
 4. Core sends the shortcode request to the plugin HTTPS endpoint with the token as a Bearer credential.
 5. The plugin's SDK `PluginApiKernel` validates the request shape and required operation.
 6. The plugin SDK `RegistrationClient` sends the delegation token to Core's introspection endpoint in a signed Ed25519 request body. The token is never put in a URL.
@@ -38,7 +38,7 @@ For a Core page containing a plugin shortcode:
 8. The plugin executes its own handler using the returned Core user subject identifier and its own database.
 9. Core validates and sanitizes the returned HTML before inserting it into the page.
 
-The plugin never trusts a user ID, role, or scope supplied by shortcode attributes or browser input.
+The plugin never trusts a user ID, role, scope, or resource supplied by shortcode attributes or browser input. The user subject and delegated resource are derived from Core's one-time token record.
 
 ## Current read-only runtime contract
 

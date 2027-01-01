@@ -17,7 +17,7 @@ final class PluginFilterManager
            ) return $value;
         $token = null;
         try {
-            $token = $this->delegations->issue($user, $plugin, ['filters.apply']);
+            $token = $this->delegations->issue($user, $plugin, ['filters.apply'], 'filter:' . $tag);
             $result = $this->gateway->post($plugin, 'filters/apply', [
                 'tag' => $tag, 'value' => $value, 'arguments' => $arguments,
             ], $token);

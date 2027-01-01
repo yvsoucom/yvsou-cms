@@ -18,7 +18,7 @@ final class PluginShortcodeManager
             if (!$user instanceof User) return $this->unavailable($plugin);
             $token = null;
             try {
-                $token = $this->delegations->issue($user, $plugin, ['shortcodes.render']);
+                $token = $this->delegations->issue($user, $plugin, ['shortcodes.render'], 'shortcode:' . $tag);
                 $result = $this->gateway->post($plugin, 'shortcodes/render', [
                     'tag' => $tag, 'attributes' => $this->parseAttributes($m[3] ?? ''), 'content' => $m[4] ?? '',
                 ], $token);

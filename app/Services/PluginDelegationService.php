@@ -17,11 +17,21 @@ final class PluginDelegationService
     ) {}
 
     /** @param list<string> $scopes */
-    public function issue(User $user, string $plugin, array $scopes, int $ttlSeconds = 60): string
+    public function issue(User $user, string $plugin, array $scopes, string $resource, int $ttlSeconds = 60): string
     {
         if (!preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $plugin)
-            || $scopes === [] || $ttlSeconds < 10 || $ttlSeconds > 300) {
+            || $scopes === [] || $ttlSeconds < 10 || $ttlSeconds > 300
+            || count($scopes) !== 1 || !is_string($scopes[0] ?? null)) {
             throw new InvalidArgumentException('Invalid plugin delegation request.');
+        }
+        $expectedPrefix = match ($scopes[0]) {
+            'shortcodes.render' => 'shortcode:',
+            'filters.apply' => 'filter:',
+            default => null,
+        };
+        if ($expectedPrefix === null || !str_starts_with($resource, $expectedPrefix)
+            || !preg_match('/\\A(?:shortcode|filter):[a-z][a-z0-9_-]{0,63}\\z/D', $resource)) {
+            throw new InvalidArgumentException('Delegation resource does not match the requested operation.');
         }
         foreach ($scopes as $scope) {
             if (!is_string($scope) || !in_array($scope, ['shortcodes.render', 'filters.apply'], true)
@@ -50,6 +60,8 @@ final class PluginDelegationService
             'audience' => $plugin,
             'subject_id' => (int) $user->getAuthIdentifier(),
             'scopes' => $scopes,
+            'operation' => $scopes[0],
+            'resource' => $resource,
             'credential_generation' => (int) $identity['credential_generation'],
             'expires_at' => time() + $ttlSeconds,
         ]);
@@ -89,6 +101,8 @@ final class PluginDelegationService
                 'subject_id' => (int) $record['subject_id'],
                 'plugin' => $plugin,
                 'scopes' => array_values($record['scopes']),
+                'operation' => (string) ($record['operation'] ?? ''),
+                'resource' => (string) ($record['resource'] ?? ''),
                 'expires_at' => date(DATE_ATOM, (int) $record['expires_at']),
             ];
         } catch (\Throwable $exception) {

@@ -61,9 +61,8 @@ For each request, Core sends a short-lived, one-time user delegation token to
 the plugin. The plugin must call Core's plugin-specific introspection endpoint
 using its own signed registration identity. Core checks that the caller is
 enabled and owns the namespace, atomically consumes the delegation token, and
-returns the user subject, audience, scopes, and expiry. The SDK exposes this
-as introspectDelegation(). The plugin must enforce the returned scopes before
-running a handler. Do not configure static plugin bearer secrets or treat
+returns the user subject, audience, operation, exact resource, scopes, and expiry. The SDK exposes this
+as introspectDelegation(). The plugin SDK verifies the returned audience, operation scope, exact shortcode/filter resource, and expiry before running a handler. Do not configure static plugin bearer secrets or treat
 endpoint reachability as plugin activation.
 
 The independent PHP HTTP runtimes now use the public SDK PluginApiKernel and

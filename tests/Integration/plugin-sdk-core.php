@@ -19,6 +19,7 @@ use Yvsou\PluginSdk\RegistrationClient;
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/Protocol.php';
 require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/RegistrationClient.php';
+require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/DelegationVerifier.php';
 require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/PluginApiKernel.php';
 
 function check(bool $condition, string $message): void
@@ -93,10 +94,11 @@ $user = User::query()->create([
     'password' => Hash::make(bin2hex(random_bytes(16))),
     'role' => 'user',
 ]);
-$delegation = $app->make(PluginDelegationService::class)->issue($user, 'sdkfixture', ['shortcodes.render']);
+$delegation = $app->make(PluginDelegationService::class)->issue($user, 'sdkfixture', ['shortcodes.render'], 'shortcode:integration-card');
 $delegated = $client->introspectDelegation('sdkfixture', $delegation);
 check(($delegated['subject_id'] ?? null) === $user->id, 'Signed plugin delegation did not resolve the user subject.');
 check(($delegated['scopes'] ?? null) === ['shortcodes.render'], 'Signed plugin delegation returned unexpected scopes.');
+check(($delegated['resource'] ?? null) === 'shortcode:integration-card', 'Signed plugin delegation returned an unexpected resource.');
 expectCoreRejection(
     fn () => $client->introspectDelegation('sdkfixture', $delegation),
     'HTTP 401',
@@ -104,8 +106,8 @@ expectCoreRejection(
 
 $kernel = new PluginApiKernel(
     'sdkfixture',
-    static function (string $token, string $operation) use ($client): array {
-        $claims = $client->introspectDelegation('sdkfixture', $token);
+    static function (string $token, string $operation, string $resource) use ($client): array {
+        $claims = (new DelegationVerifier($client, 'sdkfixture'))->verify($token, $operation, $resource);
         check(in_array($operation, $claims['scopes'] ?? [], true), 'Core delegation omitted the requested operation scope.');
         return $claims;
     },
@@ -141,7 +143,7 @@ $rendered = (new PluginShortcodeManager($gateway, $app->make(PluginDelegationSer
 Auth::forgetGuards();
 check(str_contains($rendered, 'SDK shortcode OK'), 'Core shortcode manager did not delegate to the isolated SDK handler.');
 
-$filterToken = $app->make(PluginDelegationService::class)->issue($user, 'sdkfixture', ['filters.apply']);
+$filterToken = $app->make(PluginDelegationService::class)->issue($user, 'sdkfixture', ['filters.apply'], 'filter:integration-count');
 $filterResponse = $kernel->handle(
     'POST',
     '/api/v1/core/filters/apply',
