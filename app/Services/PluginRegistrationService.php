@@ -131,8 +131,8 @@ final class PluginRegistrationService
         if(!$record||!in_array($record['status'],['registered','enabled','disabled'],true)) throw new RuntimeException('Plugin registration is not approved.');
         $key=self::decode((string)$record['public_key']); $sig=self::decode($signature);
         if(!$key||!$sig||strlen($sig)!==SODIUM_CRYPTO_SIGN_BYTES) throw new RuntimeException('Invalid signed metadata request.');
-        $allowed=['endpoint','namespace','ip_address','port','version']; $clean=[];
-        foreach($allowed as $field) if(array_key_exists($field,$metadata)&&(is_string($metadata[$field])||is_int($metadata[$field]))) $clean[$field]=$metadata[$field];
+        $allowed=['endpoint'=>true,'namespace'=>true,'ip_address'=>true,'port'=>true,'version'=>true]; $clean=[];
+        foreach($metadata as $field=>$value) if(isset($allowed[$field])&&(is_string($value)||is_int($value))) $clean[$field]=$value;
         if(isset($clean['ip_address'])&&filter_var($clean['ip_address'],FILTER_VALIDATE_IP)===false) throw new RuntimeException('Plugin-reported IP address is invalid.');
         if(isset($clean['port'])&&(!is_int($clean['port'])||$clean['port']<1||$clean['port']>65535)) throw new RuntimeException('Plugin-reported port is invalid.');
         if(isset($clean['namespace'])&&!preg_match('/\\A[a-z][a-z0-9_-]{1,63}\\z/D',(string)$clean['namespace'])) throw new RuntimeException('Plugin namespace is invalid.');
