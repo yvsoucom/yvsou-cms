@@ -20,7 +20,7 @@ final class PluginDelegationSessionController extends Controller
         }
         $input = $request->validate([
             'session_handle' => ['required', 'string', 'min:32', 'max:256'],
-            'operation' => ['required', 'string', 'in:shortcodes.render,filters.apply'],
+            'operation' => ['required', 'string', 'regex:/^[a-z][a-z0-9._-]{0,95}$/'],
             'resource' => ['required', 'string', 'max:128'],
         ]);
         try {
