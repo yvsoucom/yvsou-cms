@@ -249,7 +249,20 @@ jobs:
           source storage/plugin-sdk-integration/core-keys.env
           env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/edu/identity.json" PLUGIN_PUBLIC_BASE_URL=https://localhost:9444 php -d "openssl.cafile=$CERT" plugins/EduPlugin/bin/publish-runtime-metadata.php
           env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/money/identity.json" PLUGIN_PUBLIC_BASE_URL=https://localhost:9445 php -d "openssl.cafile=$CERT" plugins/MoneyPlugin/bin/publish-runtime-metadata.php
-          php -d "openssl.cafile=$CERT" tests/Integration/plugin-processes.php verify
+          if ! php -d "openssl.cafile=$CERT" tests/Integration/plugin-processes.php verify; then
+            echo "::group::Core Laravel diagnostics"
+            if [ -f storage/logs/laravel.log ]; then tail -n 160 storage/logs/laravel.log; fi
+            echo "::endgroup::"
+            for name in eduplugin moneyplugin plugins-stunnel moneyplugin-stunnel; do
+              log="$RUNNER_TEMP/yvsou-plugin-tls/$name.log"
+              if [ -f "$log" ]; then
+                echo "::group::$name diagnostics"
+                tail -n 100 "$log"
+                echo "::endgroup::"
+              fi
+            done
+            exit 1
+          fi
           # Confirm each runtime created only its own business tables.
           test "$(docker exec eduplugin-pg psql -U eduplugin -d eduplugin -Atqc 'SELECT current_database()')" = "eduplugin"
           test "$(docker exec moneyplugin-pg psql -U moneyplugin -d moneyplugin -Atqc 'SELECT current_database()')" = "moneyplugin"
