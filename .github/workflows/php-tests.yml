@@ -239,6 +239,9 @@ jobs:
           env CORE_API_BASE_URL=https://localhost:8443 PLUGIN_CORE_PUBLIC_KEY="$PLUGIN_CORE_PUBLIC_KEY" PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-process-integration/money/identity.json" PLUGIN_DISPLAY_NAME=MoneyPlugin php -d "openssl.cafile=$CERT" plugins/MoneyPlugin/runtime/register.php register
           echo "MoneyPlugin is running independently and has submitted its registration request."
       - name: Approve, enable, and execute both independent plugins through Core
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: storage/plugin-process-integration/core.sqlite
         run: |
           set -euo pipefail
           CERT="$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
