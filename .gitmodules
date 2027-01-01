@@ -9,3 +9,7 @@
 [submodule "plugins/EduPlugin"]
 	path = plugins/EduPlugin
 	url = https://github.com/yvsoucom/EduPlugin.git
+
+[submodule "plugins/YVSOU-Plugin-SDK"]
+	path = plugins/YVSOU-Plugin-SDK
+	url = https://github.com/yvsoucom/YVSOU-Plugin-SDK.git
