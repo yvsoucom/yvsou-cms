@@ -6,6 +6,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Models\Post;
 use App\Services\PluginDelegationService;
 use App\Services\PluginRegistrationService;
 use App\Services\PluginServiceGatewayContract;
@@ -13,9 +14,11 @@ use App\Services\PluginShortcodeManager;
 use App\Services\PluginDelegationSessionService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Contracts\Console\Kernel;
 use Yvsou\PluginSdk\PluginApiKernel;
 use Yvsou\PluginSdk\RegistrationClient;
+use Yvsou\PluginSdk\Protocol;
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/Protocol.php';
@@ -115,7 +118,7 @@ $secondUser = User::query()->create([
     'password' => Hash::make(bin2hex(random_bytes(16))),
     'role' => 'user',
 ]);
-Gate::define('viewAny', static fn ($actor, $modelClass): bool => $modelClass === \\App\\Models\\Post::class);
+Gate::define('viewAny', static fn ($actor, $modelClass): bool => $modelClass === Post::class);
 $sessionService = $app->make(PluginDelegationSessionService::class);
 $sessionA = $sessionService->create($user, 'sdkfixture');
 $sessionB = $sessionService->create($secondUser, 'sdkfixture');
@@ -123,7 +126,7 @@ $issueForSession = static function (string $handle) use ($client): array {
     return $client->signedRequest(
         'POST',
         '/api/v1/plugins/sdkfixture/delegation-sessions/token',
-        \\Yvsou\\PluginSdk\\Protocol::canonicalJson([
+        Protocol::canonicalJson([
             'session_handle' => $handle,
             'operation' => 'posts.read',
             'resource' => 'api:GET:/api/v1/posts',
@@ -145,7 +148,7 @@ expectCoreRejection(
     fn () => $client->signedRequest(
         'POST',
         '/api/v1/plugins/sdkfixture/delegation-sessions/token',
-        \\Yvsou\\PluginSdk\\Protocol::canonicalJson([
+        Protocol::canonicalJson([
             'session_handle' => $sessionA,
             'operation' => 'posts.read',
             'resource' => 'api:DELETE:/api/v1/posts/1',
