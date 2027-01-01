@@ -19,7 +19,7 @@ return [
     // Plugin identity and replay state are file-backed; neither uses a database or cache driver.
     // Keep these paths on protected local storage shared by all workers on this Core host.
     'registration_path' => env('PLUGIN_REGISTRATION_PATH', storage_path('app/private/plugin-registrations')),
-    'nonce_path' => env('PLUGIN_NONCE_PATH', storage_path('app/private/plugin-nonces')),
+    'nonce_path' => env('PLUGIN_NONCE_PATH', storage_path('app/private/plugin-nonces')),\n    'credential_path' => env('PLUGIN_CREDENTIAL_PATH', storage_path('app/private/plugin-credentials')),
     // Base64url-encoded Ed25519 64-byte secret key; provision out-of-band, never commit it.
     'core_signing_secret_key' => env('PLUGIN_CORE_SIGNING_SECRET_KEY'),
     'health_path' => '/api/v1/health',
