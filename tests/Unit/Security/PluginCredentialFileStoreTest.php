@@ -2,11 +2,11 @@
 /** SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Proprietary */
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Security;
+namespace Tests\Unit\Security;
 
-use App\\Security\\PluginCredentialFileStore;
+use App\Security\PluginCredentialFileStore;
 use RuntimeException;
-use Tests\\TestCase;
+use Tests\TestCase;
 
 final class PluginCredentialFileStoreTest extends TestCase
 {
