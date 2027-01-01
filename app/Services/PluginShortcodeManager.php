@@ -15,7 +15,7 @@ final class PluginShortcodeManager
         $pattern = '/\[([a-z][a-z0-9_-]{1,63})\/([a-z][a-z0-9_-]{1,63})([^\]]*)\](?:(.*?)\[\/\1\/\2\])?/si';
         return preg_replace_callback($pattern, function (array $m): string {
             $plugin = $m[1]; $tag = $m[2]; $user = Auth::user();
-            if (!$user instanceof User || !is_string(config("plugins.services.{$plugin}"))) return $this->unavailable($plugin);
+            if (!$user instanceof User) return $this->unavailable($plugin);
             $token = null;
             try {
                 $token = $this->tokens->issueDelegation($user, $plugin, ['shortcodes.render']);
