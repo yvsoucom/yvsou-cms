@@ -7,7 +7,6 @@ use App\Services\PluginCredentialService;
 use App\Services\PluginRegistrationFileStore;
 use App\Services\PluginRegistrationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 final class PluginRegistrationTest extends TestCase
@@ -17,12 +16,14 @@ final class PluginRegistrationTest extends TestCase
     private string $pluginPublic;
     private string $coreSecret;
     private string $storeDirectory;
+    private string $nonceDirectory;
 
     protected function setUp(): void
     {
         parent::setUp();
-        config(['plugins.auth_cache_store'=>'file']);
-        Cache::store('file')->flush();
+        $nonceDirectory=sys_get_temp_dir().'/yvsou-plugin-nonces-'.bin2hex(random_bytes(8));
+        config(['plugins.nonce_path'=>$nonceDirectory]);
+        $this->nonceDirectory=$nonceDirectory;
         $this->storeDirectory=sys_get_temp_dir().'/yvsou-plugin-registry-'.bin2hex(random_bytes(8));
         $this->app->singleton(PluginRegistrationFileStore::class,fn()=>new PluginRegistrationFileStore($this->storeDirectory));
         $plugin=sodium_crypto_sign_keypair();
@@ -37,6 +38,9 @@ final class PluginRegistrationTest extends TestCase
         @unlink($this->storeDirectory.'/registry.json');
         @unlink($this->storeDirectory.'/.registry.lock');
         @rmdir($this->storeDirectory);
+        @unlink($this->nonceDirectory.'/nonce-ledger.json');
+        @unlink($this->nonceDirectory.'/.nonce-ledger.lock');
+        @rmdir($this->nonceDirectory);
         parent::tearDown();
     }
     public function test_registration_creates_pending_identity_without_slug_and_returns_signed_receipt(): void
