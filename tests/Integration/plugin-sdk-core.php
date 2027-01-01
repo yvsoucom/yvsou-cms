@@ -74,7 +74,7 @@ check($registrationId !== '', 'Core did not return a registration ID.');
 check(($initial['status'] ?? null) === 'pending', 'A new registration must remain pending.');
 check(($client->poll()['status'] ?? null) === 'pending', 'The pending registration could not be polled.');
 
-$registrations->approve($registrationId, ['identity.read', 'shortcodes.render', 'filters.apply', 'posts.read']);
+$registrations->approve($registrationId, ['identity.read', 'shortcodes.render', 'filters.apply', 'posts.read', 'users.read']);
 check(($client->poll()['status'] ?? null) === 'registered', 'Approval must not enable Core API access.');
 
 $client->updateRuntimeMetadata([
@@ -91,7 +91,7 @@ $oldBearer = (string) ($credential['access_token'] ?? '');
 check($oldBearer !== '', 'Core did not issue a bearer credential.');
 $identity = $client->signedRequest('GET', '/api/v1/plugins/core/identity', '', $oldBearer);
 check(($identity['registration_id'] ?? null) === $registrationId, 'The protected identity endpoint returned a different registration.');
-check(($identity['scopes'] ?? null) === ['identity.read', 'shortcodes.render', 'filters.apply', 'posts.read'], 'The protected identity endpoint returned unexpected scopes.');
+check(($identity['scopes'] ?? null) === ['identity.read', 'shortcodes.render', 'filters.apply', 'posts.read', 'users.read'], 'The protected identity endpoint returned unexpected scopes.');
 
 $user = User::query()->create([
     'name' => 'SDK integration user',
