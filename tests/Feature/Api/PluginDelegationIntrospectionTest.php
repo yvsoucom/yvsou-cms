@@ -65,14 +65,15 @@ final class PluginDelegationIntrospectionTest extends TestCase
     public function test_signed_registered_plugin_can_introspect_and_consume_one_time_user_delegation(): void
     {
         $user = $this->user();
-        $token = app(PluginDelegationService::class)->issue($user, 'eduplugin', ['shortcodes.render']);
+        $token = app(PluginDelegationService::class)->issue($user, 'eduplugin', ['shortcodes.render'], 'shortcode:sdk-status');
         $response = $this->signedIntrospection($token, $this->nonce());
 
         $response->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('subject_id', $user->id)
             ->assertJsonPath('plugin', 'eduplugin')
-            ->assertJsonPath('scopes.0', 'shortcodes.render');
+            ->assertJsonPath('scopes.0', 'shortcodes.render')
+            ->assertJsonPath('resource', 'shortcode:sdk-status');
 
         $ledger = file_get_contents($this->credentialDirectory . '/credential-ledger.json');
         self::assertIsString($ledger);
@@ -85,7 +86,7 @@ final class PluginDelegationIntrospectionTest extends TestCase
     public function test_disabled_plugin_cannot_introspect_delegation(): void
     {
         $user = $this->user();
-        $token = app(PluginDelegationService::class)->issue($user, 'eduplugin', ['shortcodes.render']);
+        $token = app(PluginDelegationService::class)->issue($user, 'eduplugin', ['shortcodes.render'], 'shortcode:sdk-status');
         app(PluginRegistrationService::class)->disable($this->registrationId);
 
         $this->signedIntrospection($token, $this->nonce())->assertForbidden();
@@ -124,7 +125,7 @@ final class PluginDelegationIntrospectionTest extends TestCase
     public function test_plugin_signature_cannot_be_replayed(): void
     {
         $user = $this->user();
-        $token = app(PluginDelegationService::class)->issue($user, 'eduplugin', ['shortcodes.render']);
+        $token = app(PluginDelegationService::class)->issue($user, 'eduplugin', ['shortcodes.render'], 'shortcode:sdk-status');
         $nonce = $this->nonce();
         $first = $this->signedIntrospection($token, $nonce);
         $first->assertOk();
