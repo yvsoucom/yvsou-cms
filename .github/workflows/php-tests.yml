@@ -89,7 +89,7 @@ jobs:
           php -r '$pair=sodium_crypto_sign_keypair(); $encode=static fn($v)=>rtrim(strtr(base64_encode($v),"+/","-_"),"="); file_put_contents("storage/plugin-sdk-integration/core-keys.env", "PLUGIN_CORE_SIGNING_SECRET_KEY=".$encode(sodium_crypto_sign_secretkey($pair))."\nPLUGIN_CORE_PUBLIC_KEY=".$encode(sodium_crypto_sign_publickey($pair))."\n");'
           cat storage/plugin-sdk-integration/core-keys.env >> .env
           sed -i 's#^APP_URL=.*#APP_URL=https://localhost:8443#' .env
-          printf '\nPLUGIN_REGISTRATION_PATH=%s\n' "$PWD/storage/plugin-sdk-integration/registry" >> .env
+          printf '\nPLUGIN_REGISTRATION_PATH=%s\nREMOTE_API_ALLOWED_HOSTS=localhost\n' "$PWD/storage/plugin-sdk-integration/registry" >> .env
           php artisan config:clear
           cat > "$RUNNER_TEMP/yvsou-plugin-tls/stunnel.conf" <<EOF
           foreground = yes
@@ -119,6 +119,12 @@ jobs:
           fi
           PLUGIN_IDENTITY_FILE="$PWD/storage/plugin-sdk-integration/identity.json" \
             php -d "openssl.cafile=$RUNNER_TEMP/yvsou-plugin-tls/core.crt" tests/Integration/plugin-sdk-core.php "$RUNNER_TEMP/yvsou-plugin-tls/core.crt"
+      - name: Install PHP PostgreSQL driver for isolated plugin runtimes
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql
+          coverage: none
       - name: Start EduPlugin and MoneyPlugin as separate OS processes
         run: |
           set -euo pipefail
