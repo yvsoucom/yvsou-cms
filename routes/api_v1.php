@@ -44,7 +44,9 @@ Route::middleware([ApiRequestAuditMiddleware::class])->prefix('v1')->group(funct
         Route::get('/posts/{id}',[PostController::class,'show'])->whereNumber('id')->middleware('plugin.scope:posts.read');
     });
     Route::post('/plugins/{plugin}/introspect',[PluginDelegationController::class,'introspect'])->where('plugin','[a-z][a-z0-9_-]{1,63}')->middleware(['plugin.signature','throttle:60,1']);
-    Route::get('/plugins/start/menu',[PluginStartController::class,'menu'])->middleware(ApiTokenMiddleware::class);\n    Route::post('/plugins/{plugin}/actions/{action}',[PluginStartController::class,'execute'])->where('plugin','[a-z][a-z0-9_-]{1,63}')->where('action','[a-z][a-z0-9_-]{0,63}')->middleware(ApiTokenMiddleware::class);\n    Route::post('/plugins/{plugin}/delegation-sessions/token',[PluginDelegationSessionController::class,'issueToken'])->where('plugin','[a-z][a-z0-9_-]{1,63}')->middleware(['plugin.signature','throttle:120,1']);
+    Route::get('/plugins/start/menu',[PluginStartController::class,'menu'])->middleware(ApiTokenMiddleware::class);
+    Route::post('/plugins/{plugin}/actions/{action}',[PluginStartController::class,'execute'])->where('plugin','[a-z][a-z0-9_-]{1,63}')->where('action','[a-z][a-z0-9_-]{0,63}')->middleware(ApiTokenMiddleware::class);
+    Route::post('/plugins/{plugin}/delegation-sessions/token',[PluginDelegationSessionController::class,'issueToken'])->where('plugin','[a-z][a-z0-9_-]{1,63}')->middleware(['plugin.signature','throttle:120,1']);
     Route::get('/openapi.yaml',function () {
         $document=base_path('docs/api/openapi.yaml'); abort_unless(is_file($document)&&is_readable($document),404);
         return response(file_get_contents($document),200,['Content-Type'=>'application/vnd.oai.openapi; charset=UTF-8','Cache-Control'=>'public, max-age=300']);
