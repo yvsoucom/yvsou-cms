@@ -28,8 +28,11 @@ final class PluginDelegationService
         $resourceValid = in_array($scope, ['shortcodes.render', 'filters.apply'], true)
             ? (($scope === 'shortcodes.render' && str_starts_with($resource, 'shortcode:'))
                 || ($scope === 'filters.apply' && str_starts_with($resource, 'filter:')))
-                && (bool) preg_match('/\A(?:shortcode|filter):[a-z][a-z0-9_-]{0,63}\z/D', $resource)
-            : (bool) preg_match('~\Aapi:(?:GET|POST|PUT|PATCH|DELETE):/api/v1/[A-Za-z0-9_/-]+\z~D', $resource);
+                && (bool) preg_match('/\\A(?:shortcode|filter):[a-z][a-z0-9_-]{0,63}\\z/D', $resource)
+            : ($scope === 'menus.read' ? $resource === 'menu:tree'
+                : ($scope === 'actions.execute'
+                    ? (bool) preg_match('/\\Aaction:[a-z][a-z0-9_-]{0,63}\\z/D', $resource)
+                    : (bool) preg_match('~\\Aapi:(?:GET|POST|PUT|PATCH|DELETE):/api/v1/[A-Za-z0-9_/-]+\\z~D', $resource)));
         if (!$resourceValid) {
             throw new InvalidArgumentException('Delegation resource does not match the requested operation.');
         }

@@ -198,6 +198,22 @@ final class PluginRegistrationService
         });
     }
 
+    public function enabledPluginsForScope(string $scope): array
+    {
+        if (!preg_match('/\\A[a-z][a-z0-9._-]{0,95}\\z/D', $scope)) return [];
+        return $this->store->synchronized(static function(array &$data) use($scope): array {
+            $plugins = [];
+            foreach ($data['registrations'] as $record) {
+                $metadata = $record['runtime_metadata'] ?? null;
+                if (($record['status'] ?? null) !== 'enabled' || !is_array($metadata)
+                    || !in_array($scope, (array) ($record['approved_scopes'] ?? []), true)
+                    || !is_string($metadata['namespace'] ?? null) || !is_string($metadata['endpoint'] ?? null)) continue;
+                $plugins[] = ['namespace'=>$metadata['namespace'],'display_name'=>$record['display_name'] ?? $metadata['namespace']];
+            }
+            return $plugins;
+        });
+    }
+
     public function all(): array
     {
         return $this->store->synchronized(static function(array &$data): array {

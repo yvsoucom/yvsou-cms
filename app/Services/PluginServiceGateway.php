@@ -21,6 +21,8 @@ final class PluginServiceGateway implements PluginServiceGatewayContract
         [$path, $scope] = match ($operation) {
             'shortcodes/render' => [config('plugins.shortcode_path'), 'shortcodes.render'],
             'filters/apply' => [config('plugins.filter_path'), 'filters.apply'],
+            'menu/tree' => [config('plugins.menu_path'), 'menus.read'],
+            'actions/execute' => [config('plugins.action_path'), 'actions.execute'],
             default => throw new RuntimeException('Unsupported plugin operation.'),
         };
         $service = $this->registrations->enabledService($plugin, $scope);
