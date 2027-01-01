@@ -100,7 +100,7 @@ Plugins and third-party themes are optional extensions and are installed separat
 - [MoneyPlugin](https://github.com/yvsoucom/MoneyPlugin)
 - [PurityTheme](https://github.com/yvsoucom/PurityTheme)
 
-Plugin registration records are stored in the Core filesystem under `storage/app/private/plugin-registrations`; signed-request replay protection uses a separate file ledger guarded by an exclusive filesystem lock and atomic rename. Neither mechanism uses a database. Keep the registration directory and cache directory on durable storage, restrict their filesystem permissions, and back them up securely. This file-backed configuration is intended for one Core host with all Core workers sharing the same local filesystem. Multi-host Core deployments must explicitly configure a shared atomic non-database cache and shared registration storage with reliable locking; do not use Laravel's database cache for plugin authentication.
+Plugin registration records are stored in the Core filesystem under `storage/app/private/plugin-registrations`; signed-request replay protection uses a separate file ledger under `storage/app/private/plugin-nonces`, guarded by an exclusive filesystem lock and atomic rename. Neither mechanism uses a database or Laravel's cache driver. Keep both directories on durable local storage, restrict their permissions, and back them up securely. This configuration is supported for one Core host with all Core workers sharing the same local filesystem. Multi-host Core deployments are not supported for plugin authentication unless the shared filesystem's cross-host `flock` and atomic-rename semantics have been independently verified; do not assume a network filesystem provides them.
 
 ## License
 
