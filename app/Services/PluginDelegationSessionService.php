@@ -44,7 +44,7 @@ final class PluginDelegationSessionService
         return $handle;
     }
 
-    public function issueToken(string $handle, array $pluginIdentity, string $pluginNamespace, string $operation, string $resource): string
+    public function revoke(string $handle): void\n    {\n        if ($handle !== '' && strlen($handle) <= 256) $this->sessions->delete(hash('sha256', $handle));\n    }\n\n    public function issueToken(string $handle, array $pluginIdentity, string $pluginNamespace, string $operation, string $resource): string
     {
         if ($handle === '' || strlen($handle) > 256 || !preg_match('/\A[A-Za-z0-9_-]{32,256}\z/D', $handle)) {
             throw new RuntimeException('Invalid delegation session handle.');
