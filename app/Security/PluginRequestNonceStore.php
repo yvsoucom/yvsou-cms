@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace App\Security;
 
-use RuntimeException;
 use Throwable;
 
 /**
  * File-backed replay protection. All workers on a host coordinate through
- * one flock-protected ledger. A claim is successful only after durable rename.
+ * one flock-protected ledger. A claim is successful only after atomic replacement.
  */
 final class PluginRequestNonceStore
 {
@@ -36,17 +35,22 @@ final class PluginRequestNonceStore
             if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
                 return false;
             }
-            @chmod($directory, 0700);
+            if (is_link($directory) || !@chmod($directory, 0700)) {
+                return false;
+            }
             if (is_link($directory) || is_link($lockPath) || is_link($ledgerPath)) {
                 return false;
             }
 
             $lock = @fopen($lockPath, 'c+b');
-            if ($lock === false || !@chmod($lockPath, 0600) || !flock($lock, LOCK_EX)) {
+            if ($lock === false || is_link($lockPath) || !@chmod($lockPath, 0600) || !flock($lock, LOCK_EX)) {
                 return false;
             }
 
             $ledger = [];
+            if (is_link($ledgerPath)) {
+                return false;
+            }
             if (is_file($ledgerPath)) {
                 $raw = @file_get_contents($ledgerPath);
                 if (!is_string($raw)) {
