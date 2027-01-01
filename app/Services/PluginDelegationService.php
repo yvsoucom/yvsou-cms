@@ -58,8 +58,11 @@ final class PluginDelegationService
 
     public function discard(string $plainToken, string $plugin): void
     {
-        if ($plainToken !== '' && preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $plugin)) {
+        if ($plainToken === '' || !preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $plugin)) return;
+        try {
             $this->store->consumeDelegation(hash('sha256', $plainToken), $plugin);
+        } catch (\Throwable $exception) {
+            report($exception);
         }
     }
 
