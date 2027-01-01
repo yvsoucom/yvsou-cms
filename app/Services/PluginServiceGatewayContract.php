@@ -4,5 +4,5 @@ declare(strict_types=1);
 namespace App\Services;
 interface PluginServiceGatewayContract
 {
-    public function post(string $plugin, string $operation, array $payload, string $delegationToken): array;
+    public function post(string $plugin, string $operation, array $payload, string $delegationToken, ?string $delegationSessionHandle = null): array;
 }
