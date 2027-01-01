@@ -54,8 +54,8 @@ class AppServiceProvider extends ServiceProvider
         // Delegated plugin API access must resolve through the same Core Gate ability
         // used by first-party callers. Missing policies/abilities fail closed.
         Gate::define('plugin.api', function ($user, string $plugin, string $operation, string $resource) {
-            if (!preg_match('/\\A[a-z][a-z0-9_-]{1,63}\\z/D', $plugin)
-                || !preg_match('/\\A[a-z][a-z0-9._-]{0,95}\\z/D', $operation)
+            if (!preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $plugin)
+                || !preg_match('/\A[a-z][a-z0-9._-]{0,95}\z/D', $operation)
                 || !is_string($resource) || $resource === '') {
                 return false;
             }
