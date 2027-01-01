@@ -49,10 +49,23 @@ new delegated calls. If a plugin endpoint cannot be reached, Core returns a
 safe unavailable placeholder for its shortcode or preserves the original
 filter value. This is ordinary request failure handling, not health monitoring.
 
-The delegation path remains unavailable until the plugin endpoint, signed
-Core-to-plugin request, user delegation verification, and end-to-end
-authorization tests are complete. Do not configure static plugin bearer
-secrets or treat endpoint reachability as plugin activation.
+A plugin publishes its namespace and HTTPS API endpoint as signed runtime
+metadata using the shared SDK. Core stores this metadata with the registration;
+it does not poll the endpoint. Core resolves shortcode routes only from an
+enabled registration whose approved scopes include the requested operation.
+
+For each request, Core sends a short-lived, one-time user delegation token to
+the plugin. The plugin must call Core's plugin-specific introspection endpoint
+using its own signed registration identity. Core checks that the caller is
+enabled and owns the namespace, atomically consumes the delegation token, and
+returns the user subject, audience, scopes, and expiry. The SDK exposes this
+as introspectDelegation(). The plugin must enforce the returned scopes before
+running a handler. Do not configure static plugin bearer secrets or treat
+endpoint reachability as plugin activation.
+
+The Core gateway and introspection protocol are implemented and covered by
+Core tests. The independent HTTP shortcode/filter handlers in each plugin
+still need to be deployed and verified before enabling real plugin rendering.
 
 ## Optional ZIP source scan
 
