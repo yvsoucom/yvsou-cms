@@ -2,7 +2,7 @@
 <section class="admin-card" id="plugin-start" aria-labelledby="plugin-start-title">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h2 id="plugin-start-title" class="text-lg font-semibold">{{ __('Plugin Start') }}</h2>
+            <h3 id="plugin-start-title" class="text-lg font-semibold">{{ __('Plugin Start') }}</h3>
             <p class="text-sm text-gray-600">{{ __('Open tools provided by enabled plugins without leaving this page.') }}</p>
         </div>
         <button type="button" id="plugin-start-open" class="admin-button admin-button-primary">{{ __('Start') }}</button>
