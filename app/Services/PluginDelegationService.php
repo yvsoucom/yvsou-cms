@@ -34,7 +34,7 @@ final class PluginDelegationService
             throw new InvalidArgumentException('Delegation resource does not match the requested operation.');
         }
         foreach ($scopes as $scope) {
-            if (!is_string($scope) || !in_array($scope, ['shortcodes.render', 'filters.apply'], true)
+            if (!is_string($scope) || !preg_match('/\\\\A[a-z][a-z0-9._-]{0,95}\\\\z/D', $scope)
                 || $this->registrations->enabledService($plugin, $scope) === null) {
                 throw new InvalidArgumentException('Plugin is not enabled for the requested delegation scope.');
             }
