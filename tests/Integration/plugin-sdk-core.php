@@ -8,6 +8,9 @@ declare(strict_types=1);
 use App\Models\User;
 use App\Services\PluginDelegationService;
 use App\Services\PluginRegistrationService;
+use App\Services\PluginServiceGatewayContract;
+use App\Services\PluginShortcodeManager;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Contracts\Console\Kernel;
 use Yvsou\PluginSdk\PluginApiKernel;
@@ -115,15 +118,28 @@ $kernel = new PluginApiKernel(
             (int) $claims['subject_id'] + (int) ($arguments['offset'] ?? 0),
     ],
 );
-$kernelToken = $app->make(PluginDelegationService::class)->issue($user, 'sdkfixture', ['shortcodes.render']);
-$kernelResponse = $kernel->handle(
-    'POST',
-    '/api/v1/core/shortcodes/render',
-    ['Authorization' => 'Bearer ' . $kernelToken],
-    json_encode(['tag' => 'integration-card', 'attributes' => [], 'content' => ''], JSON_THROW_ON_ERROR),
-);
-check($kernelResponse['status'] === 200, 'SDK plugin API kernel did not accept a valid Core delegation.');
-check(str_contains((string) ($kernelResponse['body']['html'] ?? ''), 'SDK shortcode OK'), 'SDK plugin API kernel did not dispatch the shortcode handler.');
+$gateway = new class($kernel) implements PluginServiceGatewayContract {
+    public function __construct(private readonly PluginApiKernel $kernel) {}
+    public function post(string $plugin, string $operation, array $payload, string $delegationToken): array
+    {
+        if ($plugin !== 'sdkfixture' || $operation !== 'shortcodes/render') {
+            throw new RuntimeException('Unexpected plugin gateway operation.');
+        }
+        $response = $this->kernel->handle(
+            'POST',
+            '/api/v1/core/shortcodes/render',
+            ['Authorization' => 'Bearer ' . $delegationToken],
+            json_encode($payload, JSON_THROW_ON_ERROR),
+        );
+        if ($response['status'] !== 200) throw new RuntimeException('Isolated plugin kernel rejected the Core gateway request.');
+        return $response['body'];
+    }
+};
+Auth::login($user);
+$rendered = (new PluginShortcodeManager($gateway, $app->make(PluginDelegationService::class)))
+    ->render('[sdkfixture/integration-card]');
+Auth::logout();
+check(str_contains($rendered, 'SDK shortcode OK'), 'Core shortcode manager did not delegate to the isolated SDK handler.');
 
 $filterToken = $app->make(PluginDelegationService::class)->issue($user, 'sdkfixture', ['filters.apply']);
 $filterResponse = $kernel->handle(
