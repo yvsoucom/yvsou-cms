@@ -35,4 +35,22 @@ final class PluginRequestNonceStoreTest extends TestCase
         self::assertFalse($store->claim('instance-1', 'key-1', '0123456789abcdef', 0));
         self::assertFalse($store->claim('instance-1', 'key-1', '0123456789abcdef', 901));
     }
+
+    public function test_database_and_array_cache_are_rejected_for_plugin_replay_protection(): void
+    {
+        $store = new PluginRequestNonceStore();
+
+        config(['plugins.auth_cache_store' => 'database']);
+        self::assertFalse($store->claim('instance-1', 'key-1', '0123456789abcdef'));
+
+        config(['plugins.auth_cache_store' => 'array']);
+        self::assertFalse($store->claim('instance-1', 'key-1', '0123456789abcdef'));
+    }
+
+    public function test_missing_plugin_cache_configuration_fails_closed(): void
+    {
+        config(['plugins.auth_cache_store' => null]);
+
+        self::assertFalse((new PluginRequestNonceStore())->claim('instance-1', 'key-1', '0123456789abcdef'));
+    }
 }
