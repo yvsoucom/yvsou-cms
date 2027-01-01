@@ -21,6 +21,7 @@ final class PluginRequestNonceStoreTest extends TestCase
     protected function tearDown(): void
     {
         @unlink($this->directory . '/nonce-ledger.json');
+        @unlink($this->directory . '/outside.json');
         @unlink($this->directory . '/.nonce-ledger.lock');
         @rmdir($this->directory);
         parent::tearDown();
