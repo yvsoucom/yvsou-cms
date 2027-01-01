@@ -27,6 +27,8 @@ require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/Protoc
 require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/RegistrationClient.php';
 require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/DelegationVerifier.php';
 require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/PluginApiKernel.php';
+require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/DelegationSessionClient.php';
+require dirname(__DIR__, 2) . '/plugins/YVSOU-Plugin-SDK/packages/php/src/DelegatedCoreApiClient.php';
 
 function check(bool $condition, string $message): void
 {
