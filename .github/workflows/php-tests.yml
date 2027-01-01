@@ -65,6 +65,12 @@ jobs:
           repository: yvsoucom/EduPlugin
           ref: b367a39f9dbf3b000334aaa1d773ce7664b160b9
           path: plugins/EduPlugin
+      - name: Check out pinned Plugin SDK for protocol integration tests
+        uses: actions/checkout@v5
+        with:
+          repository: yvsoucom/YVSOU-Plugin-SDK
+          ref: f53f5898bacad44d49095569f2cad36eb3bd1a4c
+          path: plugins/YVSOU-Plugin-SDK
       - name: Enforce API-only Core/plugin boundary
         run: |
           set -eu
