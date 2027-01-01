@@ -34,8 +34,6 @@ function expectCoreRejection(callable $request, string $expectedStatus): void
 
 $certificate = $argv[1] ?? '';
 check($certificate !== '' && is_file($certificate), 'The local HTTPS certificate is missing.');
-check(ini_set('openssl.cafile', $certificate) !== false, 'Could not configure the test CA certificate.');
-
 $app = require dirname(__DIR__, 2) . '/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
