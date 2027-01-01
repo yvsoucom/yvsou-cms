@@ -145,6 +145,42 @@ final class PluginRegistrationTest extends TestCase
         $this->getJson($path,$headers)->assertForbidden();
     }
 
+    public function test_replay_is_rejected_and_disable_reenable_requires_a_fresh_bearer(): void
+    {
+        $this->postJson('/api/v1/plugins/registrations',$this->registrationInput())->assertAccepted();
+        $service=app(PluginRegistrationService::class); $record=$service->all()[0];
+        $service->approve($record['id'],['identity.read']); $service->enable($record['id']);
+        $identity=$service->enabledIdentity($record['id'],$record['key_id']);
+        $credentials=app(PluginCredentialService::class);
+        $oldCredential=$credentials->issue($identity,60);
+        $path='/api/v1/plugins/core/identity'; $timestamp=time(); $nonce=$this->nonce();
+        $message=PluginRequestSignature::message('GET',$path,'',$record['id'],$record['key_id'],$timestamp,$nonce,rtrim((string)config('app.url'),'/'));
+        $signature=$this->encode(sodium_crypto_sign_detached($message,$this->pluginSecret));
+        $headers=['Authorization'=>'Bearer '.$oldCredential['access_token'],'X-Plugin-Registration-Id'=>$record['id'],'X-Plugin-Key-Id'=>$record['key_id'],'X-Plugin-Timestamp'=>(string)$timestamp,'X-Plugin-Nonce'=>$nonce,'X-Plugin-Signature'=>$signature];
+        $this->withHeaders($headers)->get($path)->assertOk();
+        $this->withHeaders($headers)->get($path)->assertStatus(409);
+
+        $service->disable($record['id']);
+        self::assertNull($credentials->resolve($oldCredential['access_token']));
+        $service->enable($record['id']);
+        self::assertNull($credentials->resolve($oldCredential['access_token']));
+        $fresh=$credentials->issue($service->enabledIdentity($record['id'],$record['key_id']),60);
+        self::assertNotNull($credentials->resolve($fresh['access_token']));
+    }
+
+    public function test_revocation_invalidates_existing_bearer_and_prevents_reenable(): void
+    {
+        $this->postJson('/api/v1/plugins/registrations',$this->registrationInput())->assertAccepted();
+        $service=app(PluginRegistrationService::class); $record=$service->all()[0];
+        $service->approve($record['id'],['identity.read']); $service->enable($record['id']);
+        $credentials=app(PluginCredentialService::class);
+        $credential=$credentials->issue($service->enabledIdentity($record['id'],$record['key_id']),60);
+        $service->revoke($record['id']);
+        self::assertNull($credentials->resolve($credential['access_token']));
+        $this->expectException(\\RuntimeException::class);
+        $service->enable($record['id']);
+    }
+
     public function test_request_signature_binds_method_path_body_identity_and_audience(): void
     {
         $message=PluginRequestSignature::message('POST','/api/v1/plugins/credentials','{}','123e4567-e89b-12d3-a456-426614174000',str_repeat('a',32),time(),$this->nonce(),config('app.url'));

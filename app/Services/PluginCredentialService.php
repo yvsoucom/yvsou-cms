@@ -14,7 +14,8 @@ final class PluginCredentialService
         if($ttlSeconds<10||$ttlSeconds>300) throw new \InvalidArgumentException('Plugin credential lifetime must be between 10 and 300 seconds.');
         $plain=Str::random(80);
         Cache::store(config('plugins.auth_cache_store'))->put($this->cacheKey($plain),[
-            'registration_id'=>$identity['id'],'key_id'=>$identity['key_id'],'scopes'=>array_values($identity['scopes'])
+            'registration_id'=>$identity['id'],'key_id'=>$identity['key_id'],'scopes'=>array_values($identity['scopes']),
+            'credential_generation'=>(int)($identity['credential_generation']??0)
         ],now()->addSeconds($ttlSeconds));
         return ['access_token'=>$plain,'token_type'=>'Bearer','expires_in'=>$ttlSeconds,'scopes'=>array_values($identity['scopes'])];
     }
@@ -25,7 +26,7 @@ final class PluginCredentialService
         $stored=Cache::store(config('plugins.auth_cache_store'))->get($this->cacheKey($plain));
         if(!is_array($stored)||!isset($stored['registration_id'],$stored['key_id'])||!is_array($stored['scopes']??null)) return null;
         $identity=$this->registrations->enabledIdentity((string)$stored['registration_id'],(string)$stored['key_id']);
-        if(!$identity) return null;
+        if(!$identity || (int)($stored['credential_generation']??0)!==(int)($identity['credential_generation']??0)) return null;
         $scopes=array_values(array_intersect($identity['scopes'],array_filter($stored['scopes'],'is_string')));
         return ['registration_id'=>$identity['id'],'key_id'=>$identity['key_id'],'scopes'=>$scopes];
     }

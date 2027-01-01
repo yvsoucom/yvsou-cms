@@ -42,7 +42,7 @@ final class PluginRegistrationService
                 return $existing;
             }
             $record=['id'=>(string)\Illuminate\Support\Str::uuid(),'key_id'=>$keyId,'public_key'=>$publicKey]+$details+[
-                'status'=>'pending','approved_scopes'=>[],'runtime_metadata'=>null,'observed_ip'=>null,
+                'status'=>'pending','credential_generation'=>0,'approved_scopes'=>[],'runtime_metadata'=>null,'observed_ip'=>null,
                 'approved_at'=>null,'enabled_at'=>null,'disabled_at'=>null,'revoked_at'=>null,
                 'last_seen_at'=>null,'created_at'=>now()->toISOString(),'updated_at'=>now()->toISOString()
             ];
@@ -99,6 +99,7 @@ final class PluginRegistrationService
         $record=$this->store->synchronized(function(array &$data) use($id): array {
             $i=$this->indexById($data,$id); if($i===null) throw new RuntimeException('Plugin registration not found.');
             $data['registrations'][$i]['status']='revoked';
+            $data['registrations'][$i]['credential_generation']=(int)($data['registrations'][$i]['credential_generation']??0)+1;
             $data['registrations'][$i]['approved_scopes']=[];
             $data['registrations'][$i]['revoked_at']=now()->toISOString();
             $data['registrations'][$i]['updated_at']=now()->toISOString();
@@ -114,6 +115,7 @@ final class PluginRegistrationService
             $i=$this->indexById($data,$id); if($i===null) throw new RuntimeException('Plugin registration not found.');
             if(!in_array($data['registrations'][$i]['status'],$from,true)) throw new RuntimeException('Invalid plugin registration state transition.');
             $data['registrations'][$i]['status']=$to;
+            $data['registrations'][$i]['credential_generation']=(int)($data['registrations'][$i]['credential_generation']??0)+1;
             $data['registrations'][$i][$dateField]=now()->toISOString();
             $data['registrations'][$i]['updated_at']=now()->toISOString();
             return $data['registrations'][$i];
@@ -153,7 +155,7 @@ final class PluginRegistrationService
     {
         $record=$this->findById($id);
         if(!$record||$record['status']!=='enabled'||!hash_equals((string)$record['key_id'],$keyId)) return null;
-        return ['id'=>$record['id'],'key_id'=>$record['key_id'],'public_key'=>$record['public_key'],'scopes'=>$record['approved_scopes']];
+        return ['id'=>$record['id'],'key_id'=>$record['key_id'],'public_key'=>$record['public_key'],'scopes'=>$record['approved_scopes'],'credential_generation'=>(int)($record['credential_generation']??0)];
     }
 
     public function all(): array
