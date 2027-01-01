@@ -5,7 +5,10 @@
  */
 declare(strict_types=1);
 
+use App\Models\User;
+use App\Services\ApiTokenService;
 use App\Services\PluginRegistrationService;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Contracts\Console\Kernel;
 use Yvsou\PluginSdk\RegistrationClient;
 
@@ -52,15 +55,21 @@ $initial = $client->register([
     'version' => '1.0.0',
     'operator' => 'CI',
     'deployment_type' => 'remote',
-    'requested_scopes' => ['identity.read'],
+    'requested_scopes' => ['identity.read', 'shortcodes.render'],
 ]);
 $registrationId = (string) ($initial['registration_id'] ?? '');
 check($registrationId !== '', 'Core did not return a registration ID.');
 check(($initial['status'] ?? null) === 'pending', 'A new registration must remain pending.');
 check(($client->poll()['status'] ?? null) === 'pending', 'The pending registration could not be polled.');
 
-$registrations->approve($registrationId, ['identity.read']);
+$registrations->approve($registrationId, ['identity.read', 'shortcodes.render']);
 check(($client->poll()['status'] ?? null) === 'registered', 'Approval must not enable Core API access.');
+
+$client->updateRuntimeMetadata([
+    'namespace' => 'sdkfixture',
+    'endpoint' => 'https://localhost:9444',
+    'version' => '1.0.0',
+]);
 
 $registrations->enable($registrationId);
 check(($client->poll()['status'] ?? null) === 'enabled', 'The plugin did not observe its enabled status.');
@@ -70,7 +79,23 @@ $oldBearer = (string) ($credential['access_token'] ?? '');
 check($oldBearer !== '', 'Core did not issue a bearer credential.');
 $identity = $client->signedRequest('GET', '/api/v1/plugins/core/identity', '', $oldBearer);
 check(($identity['registration_id'] ?? null) === $registrationId, 'The protected identity endpoint returned a different registration.');
-check(($identity['scopes'] ?? null) === ['identity.read'], 'The protected identity endpoint returned unexpected scopes.');
+check(($identity['scopes'] ?? null) === ['identity.read', 'shortcodes.render'], 'The protected identity endpoint returned unexpected scopes.');
+
+$user = User::query()->create([
+    'name' => 'SDK integration user',
+    'alias_name' => 'sdk-integration-' . bin2hex(random_bytes(4)),
+    'email' => 'sdk-integration-' . bin2hex(random_bytes(4)) . '@example.test',
+    'password' => Hash::make(bin2hex(random_bytes(16))),
+    'role' => 'user',
+]);
+$delegation = $app->make(ApiTokenService::class)->issueDelegation($user, 'sdkfixture', ['shortcodes.render']);
+$delegated = $client->introspectDelegation('sdkfixture', $delegation);
+check(($delegated['subject_id'] ?? null) === $user->id, 'Signed plugin delegation did not resolve the user subject.');
+check(($delegated['scopes'] ?? null) === ['shortcodes.render'], 'Signed plugin delegation returned unexpected scopes.');
+expectCoreRejection(
+    fn () => $client->introspectDelegation('sdkfixture', $delegation),
+    'HTTP 401',
+);
 
 $registrations->disable($registrationId);
 check(($client->poll()['status'] ?? null) === 'disabled', 'The plugin did not observe the disabled status.');
