@@ -16,11 +16,11 @@ return [
     // Legacy credentials are retained for configuration compatibility only.
     // The Core introspection endpoint rejects them until public-key auth is active.
     'credentials' => $decode((string) env('PLUGIN_CREDENTIALS_JSON', '{}')),
-    // File cache is the default: plugin registration and replay protection do not use a DB.
-    // For multiple Core hosts, configure a shared atomic non-database cache explicitly.
-    'auth_cache_store' => env('PLUGIN_AUTH_CACHE_STORE', 'file'),
-    // Base64url-encoded Ed25519 64-byte secret key; provision out-of-band, never commit it.
+    // Plugin identity and replay state are file-backed; neither uses a database or cache driver.
+    // Keep these paths on protected local storage shared by all workers on this Core host.
     'registration_path' => env('PLUGIN_REGISTRATION_PATH', storage_path('app/private/plugin-registrations')),
+    'nonce_path' => env('PLUGIN_NONCE_PATH', storage_path('app/private/plugin-nonces')),
+    // Base64url-encoded Ed25519 64-byte secret key; provision out-of-band, never commit it.
     'core_signing_secret_key' => env('PLUGIN_CORE_SIGNING_SECRET_KEY'),
     'health_path' => '/api/v1/health',
     'shortcode_path' => '/api/v1/core/shortcodes/render',
